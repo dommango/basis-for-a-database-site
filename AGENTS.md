@@ -52,7 +52,8 @@ instead. Every test is offline — no live network.
   load, at most: one external script (d3 from cdnjs), Google Fonts, its own
   `data.json`, the GoatCounter beacon host when `GOATCOUNTER_CODE` is set
   (`server/config.js`), and — only after a reader presses "Hear the tape",
-  plays Follow the Tour or presses Bisco Cracked's sound button — exactly
+  plays Follow the Tour, presses Bisco Cracked's sound button or makes its
+  video — exactly
   `api.relisten.net` and `archive.org`.
   When `SENTRY_LOADER_KEY` is configured (`server/config.js`), the Sentry
   loader script (`js.sentry-cdn.com`) and its report host are also allowed.

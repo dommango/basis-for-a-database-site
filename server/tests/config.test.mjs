@@ -63,3 +63,22 @@ test('PREVIEW_KEY is optional, and a short key or one unsafe in a cookie is refu
   assert.throws(() => readConfig({ PREVIEW_KEY: 'short' }), /Invalid environment: PREVIEW_KEY/);
   assert.throws(() => readConfig({ PREVIEW_KEY: 'has;semicolon0123456' }), /Invalid environment: PREVIEW_KEY/);
 });
+
+test('DATABASE_URL and FEEDBACK_ADMIN_TOKEN are optional, empty means unset, and FEEDBACK_DIR has a default', () => {
+  const bare = readConfig({});
+  assert.equal(bare.DATABASE_URL, undefined);
+  assert.equal(bare.FEEDBACK_ADMIN_TOKEN, undefined);
+  assert.match(bare.FEEDBACK_DIR, /feedback-store$/);
+  const blank = readConfig({ DATABASE_URL: '', FEEDBACK_ADMIN_TOKEN: '', FEEDBACK_DIR: '' });
+  assert.equal(blank.DATABASE_URL, undefined);
+  assert.equal(blank.FEEDBACK_ADMIN_TOKEN, undefined);
+  assert.match(blank.FEEDBACK_DIR, /feedback-store$/);
+  assert.equal(readConfig({ FEEDBACK_DIR: '/data/feedback' }).FEEDBACK_DIR, '/data/feedback');
+});
+
+test('a FEEDBACK_ADMIN_TOKEN too short to guess-proof, or with unsafe characters, is refused at boot', () => {
+  const good = 'a'.repeat(24);
+  assert.equal(readConfig({ FEEDBACK_ADMIN_TOKEN: good }).FEEDBACK_ADMIN_TOKEN, good);
+  assert.throws(() => readConfig({ FEEDBACK_ADMIN_TOKEN: 'short' }), /Invalid environment: FEEDBACK_ADMIN_TOKEN/);
+  assert.throws(() => readConfig({ FEEDBACK_ADMIN_TOKEN: `${good};x` }), /Invalid environment: FEEDBACK_ADMIN_TOKEN/);
+});

@@ -1,5 +1,9 @@
 // Environment, read and validated once at the process boundary.
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+
+const blank = (v) => (v === '' ? undefined : v);
 
 const schema = z.object({
   NODE_ENV: z.enum(['production', 'development', 'test']).default('development'),
@@ -40,6 +44,18 @@ const schema = z.object({
   PREVIEW_KEY: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.string().regex(/^[A-Za-z0-9_-]{16,128}$/, 'must be 16 to 128 letters, digits, - or _').optional(),
+  ),
+  // The project's Railway Postgres (Railway sets it when the database is referenced).
+  // Set, reader feedback is stored there; unset, a development server keeps it in a file
+  // under FEEDBACK_DIR, and a production one takes none.
+  DATABASE_URL: z.preprocess(blank, z.string().optional()),
+  // The development-only file store's directory. Outside hub/dist and never served.
+  FEEDBACK_DIR: z.preprocess(blank, z.string().default(join(dirname(fileURLToPath(import.meta.url)), '..', 'feedback-store'))),
+  // The secret that opens /admin/feedback, the private triage page. Never sent to the page.
+  // Unset or empty, the triage page does not exist.
+  FEEDBACK_ADMIN_TOKEN: z.preprocess(
+    blank,
+    z.string().regex(/^[A-Za-z0-9_-]{24,256}$/, 'must be 24 to 256 letters, digits, - or _').optional(),
   ),
 });
 

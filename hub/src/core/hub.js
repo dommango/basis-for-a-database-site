@@ -121,7 +121,7 @@ HUB.tooThin = function tooThin(root, why) {
       el('p', { text: 'This view couldn’t draw.' }),
       el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '10px' } }, [
         el('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Reload'),
-        el('button', { type: 'button', class: 'btn', onclick: () => HUB.feedback.open() }, 'Report on GitHub'),
+        el('button', { type: 'button', class: 'btn', onclick: () => HUB.feedback.open() }, 'Report it'),
       ]),
     ]));
   }

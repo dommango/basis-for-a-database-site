@@ -274,6 +274,21 @@ test('each card\'s moment on tape: the right night, the right song and where to 
   assert.equal(c.where.moment, crackedFacts.CARRY);
 });
 
+test('the film\'s tape: the strongest take of their best rated night on tape, an all-timer before a longer one', () => {
+  const spec = [
+    { date: day(0), cal: 5, songs: [['Huge', 0, 0, 1500]] },
+    { date: day(1), tape: true, cal: 3, songs: [['Big', 0, 0, 1400]] },
+    { date: day(2), tape: true, cal: 4.5, songs: [['Short', 0, 0, 300], ['Long', 0, 0, 900], ['Gem', 0, 0, 600, true]] },
+    { date: day(3), tape: true, cal: 4.5, songs: [['Other', 0, 0, 1000]] },
+  ];
+  const { f, T } = facts(spec, [day(0), day(1), day(2), day(3)]);
+  assert.deepEqual([f.tape.show.date, T(f.tape.show.tracks[f.tape.k].song), f.tape.cue, f.tape.other, f.tape.moved], [day(2), 'Gem', 'jam', false, false]);
+  const plain = facts(spec.map((s) => ({ ...s, songs: s.songs.map(([t, a, b, secs]) => [t, a, b, secs]) })), [day(1), day(2)]);
+  assert.equal(plain.T(plain.f.tape.show.tracks[plain.f.tape.k].song), 'Long', 'no all-timer: the longest take');
+  assert.equal(facts(spec, [day(0)]).f.tape, null, 'no night on tape: the film is silent');
+  assert.equal(facts(spec, []).f.tape, null);
+});
+
 test('a card whose night has no tape is silent', () => {
   const { c } = facts([{ date: day(0), songs: [['A', 0, 1, 300], ['B', 0, 0, 300]] }], [day(0)]);
   for (const id of ['nights', 'first', 'hours', 'segues']) assert.equal(c[id].moment, null, id);
