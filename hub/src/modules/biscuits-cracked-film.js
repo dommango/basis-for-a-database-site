@@ -3,25 +3,30 @@
 // the frame t ms in, from the same faces the cards are built from, so the film can never say anything a card
 // does not. It opens on the Photograph, runs every fact card with its drawing building, and ends on the
 // Photograph. The credit is on every frame. Recording is the browser's own MediaRecorder on the canvas, in real
-// time; nothing is uploaded and no host is asked for anything. The film is silent: AUDIO is the one switch.
+// time; nothing is uploaded. The film carries a tape: from the first card, up to 15 s of the reader's top night
+// (HUB.crackedClip), with its credit under the data's while it sounds. That is the one time Make the video asks a
+// host for anything: api.relisten.net and archive.org, once pressed. A browser that will not record sound, or a
+// tape that will not come, gives the silent film, and the card says so. AUDIO is the one switch.
 (function () {
   const { el, clamp } = HUB;
   const { paint, boxOf, span } = HUB.crackedDraw;
   const { SHAPES, CREDIT, LINK, drawPhotograph } = HUB.crackedPhoto;
   const L = SHAPES.story, W = L.W, H = L.H, PX = L.px;
   const FPS = 30, BITS = 5000000;
-  const AUDIO = false;   // a shared film carries no tape. Turning this on is a decision, not a build: see record().
+  const AUDIO = true;   // a shared film carries a tape. Off, it is silent and asks no host for anything: see record().
 
   // What the recorder is asked for, in order. H.264 in MP4 plays everywhere a story is posted; a browser that
   // only writes WebM gets WebM. A bare video/mp4 is asked for last of the MP4s because Chromium answers it with VP9.
   const TYPES = Object.freeze(['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E028', 'video/mp4;codecs=avc1', 'video/mp4',
     'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']);
-  const SOUND = Object.freeze({ mp4: 'mp4a.40.2', webm: 'opus' });
+  // With sound, each type that names its codecs is asked for with AAC and then Opus (an MP4 Chromium writes); a type
+  // that names none promises no sound, so it is asked for only silent.
+  const SOUND = Object.freeze({ mp4: Object.freeze(['mp4a.40.2', 'opus']), webm: Object.freeze(['opus']) });
   const kindOf = (type) => (type.startsWith('video/mp4') ? 'mp4' : 'webm');
-  const withSound = (type) => (type.includes('codecs=') ? `${type},${SOUND[kindOf(type)]}` : type);
+  const withSound = (type) => (type.includes('codecs=') ? SOUND[kindOf(type)].map((a) => `${type},${a}`) : []);
   const can = () => typeof MediaRecorder === 'function' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
-  // Every type this browser says it can record, best first.
-  const types = (audio) => (can() ? TYPES.map((x) => (audio ? withSound(x) : x)).filter((x) => MediaRecorder.isTypeSupported(x)) : []);
+  // Every type this browser says it can record, best first: with sound, or silent.
+  const types = (audio) => (can() ? TYPES.flatMap((x) => (audio ? withSound(x) : [x])).filter((x) => MediaRecorder.isTypeSupported(x)) : []);
   // An MP4 that is not H.264 will not play on a phone: such a recording is thrown away and the next type tried.
   const playable = (asked, got) => kindOf(asked) !== 'mp4' || !/codecs=/.test(got || '') || /avc1|h264/i.test(got);
 
@@ -29,7 +34,7 @@
   const OPEN = 1000, PLATE = 500, END = 3000, FADE = 250, TAIL = 250, SHARE = 18000, MIN = 1500, MAX = 3000;
   const BUILD_IN = 100, REST = 600;   // within a card: the build starts 100 ms in and is whole 600 ms before the cut
   const ART = Object.freeze({ x: 24, y: 280, w: 342, h: 222 });
-  const Y = Object.freeze({ strip: 94, head: 114, name: 148, plain: 164, big: 226, unit: 246, rule: L.y.rule, credit: L.y.credit });
+  const Y = Object.freeze({ strip: 94, head: 114, name: 148, plain: 164, big: 226, unit: 246, rule: L.y.rule, credit: L.y.credit, tape: 561 });
 
   const MONO = (px) => `500 ${px}px "IBM Plex Mono", monospace`;
   const BODY = (px, w = 500) => `${w} ${px}px "IBM Plex Sans", sans-serif`;
@@ -204,9 +209,26 @@
       g.restore();
     }
 
-    // The frame t ms in. g is already scaled to u.
-    function draw(g, t) {
-      const at = clamp(t, 0, total - 1), i = segs.findIndex((s) => at < s.from + s.ms), s = segs[i], ct = at - s.from;
+    // The tape's credit, the two lines under the data's, in and out with the sound.
+    function tapeCredit(g, tape, at) {
+      const ct = at - OPEN;
+      if (ct < FADE || ct >= tape.ms) return;
+      const { IN, OUT } = HUB.crackedClip;
+      g.save();
+      g.globalAlpha = Math.min(1, (ct - FADE) / IN, (tape.ms - ct) / OUT);
+      g.fillStyle = P.textMuted; g.font = MONO(9.5); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      tape.lines.forEach((s, i) => g.fillText(wrap(g, s, 342, 1)[0], 24, Y.tape + i * 12));
+      g.restore();
+    }
+
+    // The frame t ms in. g is already scaled to u. tape: the clip under it, whose credit it carries.
+    function draw(g, t, tape) {
+      const at = clamp(t, 0, total - 1);
+      frame(g, at);
+      if (tape) tapeCredit(g, tape, at);
+    }
+    function frame(g, at) {
+      const i = segs.findIndex((s) => at < s.from + s.ms), s = segs[i], ct = at - s.from;
       if (!i || ct >= FADE) { seg(g, s, ct); return; }
       // The cut: the frame before, whole, with this one coming up through it. Into the last Photograph it is a flash.
       const q = ct / FADE;
@@ -221,7 +243,8 @@
       g.save(); g.globalAlpha = q; g.drawImage(layer, 0, 0, W, H); g.restore();
     }
 
-    return Object.freeze({ draw, total, each, segs: segs.map((s) => ({ kind: s.kind, id: s.e ? s.e.id : null, set: s.kind === 'plate' ? s.set : null, from: s.from, ms: s.ms })) });
+    // room: how long a tape may sound, from the first card to the last Photograph.
+    return Object.freeze({ draw, total, each, room: segs[segs.length - 1].from - OPEN, segs: segs.map((s) => ({ kind: s.kind, id: s.e ? s.e.id : null, set: s.kind === 'plate' ? s.set : null, from: s.from, ms: s.ms })) });
   }
 
   // A canvas of the film's own size, scaled to u.
@@ -231,23 +254,31 @@
     return { c, g };
   }
 
-  // Record film f as it plays once on canvas c (which must be in the page), and resolve with { blob, type }.
-  // o: { told(part) as it runs, track: an audio MediaStreamTrack }. The track is used only when AUDIO is on.
-  // Rejects when no type this browser offers gives a playable file, or the tab is hidden mid-way.
+  // Record film f as it plays once on canvas c (which must be in the page), and resolve with { blob, type, sound }.
+  // o: { told(part) as it runs, clip: HUB.crackedClip's tape }. The clip is used only when AUDIO is on: every
+  // type with sound is tried first, then, the silent film, every type without. Rejects when no type this browser
+  // offers gives a playable file, or the tab is hidden mid-way.
   function record(f, c, g, o = {}) {
-    const audio = AUDIO && o.track ? o.track : null;
+    const clip = AUDIO && o.clip ? o.clip : null;
+    const tries = [...(clip ? types(true).map((type) => ({ type, clip })) : []), ...types(false).map((type) => ({ type, clip: null }))];
     const tryType = (list) => new Promise((done, fail) => {
       if (!list.length) { fail(new Error('no recorder')); return; }
-      const asked = list[0], stream = c.captureStream(FPS), chunks = [];
-      if (audio) stream.addTrack(audio);
-      const rec = new MediaRecorder(stream, { mimeType: asked, videoBitsPerSecond: BITS });
-      let raf = 0, start = 0, bad = false, hidden = false;
-      const stop = () => { cancelAnimationFrame(raf); if (rec.state !== 'inactive') rec.stop(); };
+      const asked = list[0].type, tape = list[0].clip, stream = c.captureStream(FPS), chunks = [];
+      if (tape) stream.addTrack(tape.track);
+      let rec;
+      try { rec = new MediaRecorder(stream, { mimeType: asked, videoBitsPerSecond: BITS }); } catch (e) {
+        for (const tr of stream.getVideoTracks()) tr.stop();
+        tryType(list.slice(1)).then(done, fail);
+        return;
+      }
+      let raf = 0, start = 0, bad = false, hidden = false, sounding = false;
+      const stop = () => { cancelAnimationFrame(raf); if (tape) tape.stop(); if (rec.state !== 'inactive') rec.stop(); };
       const onHidden = () => { if (document.hidden) { hidden = true; stop(); } };
       const step = (now) => {
         if (!start) start = now;
         const t = now - start;
-        f.draw(g, t);
+        if (tape && !sounding && t >= OPEN) { sounding = true; tape.play(tape.ms); }
+        f.draw(g, t, tape);
         if (o.told) o.told(Math.min(1, t / f.total));
         if (t >= f.total + TAIL) stop(); else raf = requestAnimationFrame(step);
       };
@@ -260,14 +291,14 @@
         if (hidden) { fail(new Error('hidden')); return; }
         const blob = new Blob(chunks, { type: `video/${kindOf(asked)}` });
         if (bad || !blob.size) { tryType(list.slice(1)).then(done, fail); return; }
-        done({ blob, type: `video/${kindOf(asked)}`, asked, got: rec.mimeType });
+        done({ blob, type: `video/${kindOf(asked)}`, asked, got: rec.mimeType, sound: !!tape });
       };
       document.addEventListener('visibilitychange', onHidden);
       f.draw(g, 0);
       rec.start();
       raf = requestAnimationFrame(step);
     });
-    return tryType(types(!!audio));
+    return tryType(tries);
   }
 
   const fileName = (type) => `bisco-cracked.${kindOf(type)}`;
@@ -294,6 +325,7 @@
   }
 
   const SAID = Object.freeze({ making: 'Making your video. Keep this page open.', ready: 'Your video is ready.', saved: 'Video saved.', shared: '',
+    silent: 'Your video is ready. It is silent: the tape of your top night could not be added here.',
     failed: 'The video could not be made in this browser. The picture still can.', hidden: 'The page was put away, so the video stopped. Make it again.' });
 
   // The Video chip on the Photograph, and what it does. v: the story; v.film keeps a made video across redraws.
@@ -341,14 +373,18 @@
     }, true);
     make.addEventListener('click', async () => {
       st.busy = true; said.textContent = SAID.making;
-      await fonts();
+      // The tape's player is made inside the press, so iOS lets it play; it is asked for while the fonts load.
+      const tape = AUDIO && v.F.tape ? HUB.crackedClip.open() : null;
+      show();
+      const [, clip] = await Promise.all([fonts(), tape ? tape.load(v.F.tape, f.room).catch(() => null) : null]);
       show();
       try {
-        st.made = await record(f, cg.c, cg.g, { told: (part) => { make.textContent = `Making the video… ${Math.round(part * 100)}%`; } });
-        said.textContent = SAID.ready;
+        st.made = await record(f, cg.c, cg.g, { clip, told: (part) => { make.textContent = `Making the video… ${Math.round(part * 100)}%`; } });
+        said.textContent = st.made.sound || !tape ? SAID.ready : SAID.silent;
       } catch (e) {
         said.textContent = e.message === 'hidden' ? SAID.hidden : SAID.failed;
       }
+      if (tape) tape.close();
       st.busy = false; make.textContent = 'Make the video';
       show();
     });

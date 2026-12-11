@@ -11,7 +11,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-11
-- The site's code is now public on GitHub. Project on GitHub in the footer, and the feedback button's Report on GitHub, open it, so anyone can file a report or suggest a view.
+- The site's code is now public on GitHub: Project on GitHub in the footer, and the GitHub issue links in the feedback form, open it, so anyone can read the code or suggest a view.
+- You can now send feedback from the page with no GitHub account: press the note button, pick an idea, something broken, a data fix or just saying hi, and write. GitHub issues are still linked.
 - On a phone, each view's Try buttons fold into one dropdown so the chart stays on the first screen. Links and switches are easier to tap; long song names in Song timelines no longer run off.
 
 ## 2026-12-10

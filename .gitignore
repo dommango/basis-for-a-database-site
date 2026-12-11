@@ -19,3 +19,6 @@ playwright-report/
 
 # Your own archive, built with your own discobiscuits.net key (CONTRIBUTING.md): never committed
 /my-archive/
+
+# Reader feedback the local server stored (server/feedback/store-file.js): never committed
+/feedback-store/

@@ -1,10 +1,11 @@
-// Acceptance checks for Bisco Cracked's video, the reel cut from the story: BV1 to BV9.
+// Acceptance checks for Bisco Cracked's video, the reel cut from the story: BV1 to BV12.
 // Usage: node tests/biscuits-cracked-film.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-film
 //
-// Chromium records H.264 MP4 headless, so the video made here is real. Nothing reaches the network.
+// Chromium records H.264 MP4 headless, so the video made here is real. Nothing reaches the network: the tape
+// hosts are answered in the page (mockTapes), archive.org with a silent clip.
 import { serve, browser, reporter, assert, sleep } from './harness.mjs';
-import { FANS, VIEW, openStory, story } from './cracked-story.mjs';
+import { FANS, VIEW, openStory, story, mockTapes, RELISTEN, ARCHIVE } from './cracked-story.mjs';
 
 const { server, base } = await serve();
 const r = reporter();
@@ -12,6 +13,12 @@ const b = await browser();
 const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 const outside = (log) => log.requests.filter((u) => !u.startsWith(base) && !FONTS.test(u) && u !== D3 && !u.startsWith('data:') && !u.startsWith('blob:'));
+const TAPE = 'Your video is ready.', SILENT = 'Your video is ready. It is silent: the tape of your top night could not be added here.';
+// Whether a made video’s bytes hold a sound track: an MP4 AAC or Opus sample entry, or WebM’s Opus codec id.
+const hasSound = (page, id) => page.evaluate(async (v) => {
+  const b = new Uint8Array(await window.__hub.view(v).film.made.blob.arrayBuffer()), s = new TextDecoder('latin1').decode(b);
+  return /mp4a|Opus|A_OPUS/.test(s);
+}, id);
 const fan = (id) => FANS.find((f) => f.id === id);
 const round500 = (ms) => Math.round(ms / 500) * 500;
 
@@ -128,6 +135,7 @@ let recorded = null;   // BV4's video, which BV8 reads
 
 await r.check('BV4', 'Make the video makes a 1080 by 1920 MP4 the length of the film, under 8 MB, and the box rests on its last frame', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('c'), { phone: true, init: watchRecorder });
+  await mockTapes(page);
   await toPhotograph(page);
   const chip = page.locator('.ck-chip-film');
   assert(await chip.count() === 1, 'no Video chip on the Photograph');
@@ -141,7 +149,7 @@ await r.check('BV4', 'Make the video makes a 1080 by 1920 MP4 the length of the 
   const making = await page.locator('.ck-film-make').textContent(), said = await page.locator('.ck-said').textContent();
   assert(/^Making the video… \d+%$/.test(making) && await page.locator('.ck-film-make').isDisabled(), `while making the button says "${making}"`);
   assert(said === 'Making your video. Keep this page open.', `while making the card says "${said}"`);
-  await page.waitForFunction(() => document.querySelector('.ck-said').textContent === 'Your video is ready.', null, { timeout: total + 20000 });
+  await page.waitForFunction((x) => document.querySelector('.ck-said').textContent === x, TAPE, { timeout: total + 20000 });
   const made = await page.evaluate((id) => new Promise((done) => {
     const m = window.__hub.view(id).film.made, url = URL.createObjectURL(m.blob), vid = document.createElement('video');
     vid.muted = true; vid.preload = 'metadata';
@@ -170,6 +178,8 @@ await r.check('BV4', 'Make the video makes a 1080 by 1920 MP4 the length of the 
   assert(rest, 'the box does not rest on the film’s last frame');
   made.asked = outside({ requests: log.requests.slice(before) });
   made.streams = await page.evaluate(() => window.__ckRec);
+  made.sound = await hasSound(page, VIEW);
+  made.top = await page.evaluate((id) => window.__hub.view(id).F.tape.show.date, VIEW);
   recorded = made;
   // Another shape brings the picture back; Video again shows the made video, not Make.
   await page.locator('.ck-chip[data-shape="square"]').click();
@@ -252,16 +262,21 @@ await r.check('BV7', 'Share the video hands the sheet one file, bisco-cracked.mp
   await ctx.close();
 });
 
-await r.check('BV8', 'Making the video asks no host for anything, and nothing it records carries sound', async () => {
+await r.check('BV8', 'Making the video asks only api.relisten.net for the top night and archive.org for its tape, and the video carries the sound', async () => {
   assert(recorded, 'BV4 made no video');
-  assert(!recorded.asked.length, 'making the video asked ' + recorded.asked.join(', '));
+  const relisten = recorded.asked.filter((u) => RELISTEN.test(u)), other = recorded.asked.filter((u) => !RELISTEN.test(u) && !ARCHIVE.test(u));
+  assert(!other.length, 'making the video asked ' + other.join(', '));
+  assert(relisten.length === 1 && relisten[0].endsWith('/' + recorded.top), 'asked relisten for ' + relisten.join(', '));
+  assert(recorded.asked.some((u) => ARCHIVE.test(u)), 'no archive.org stream was asked for');
   const rec = recorded.streams;
-  assert(rec.length >= 1 && rec.every((x) => x.audio === 0 && x.video === 1), 'recorded streams: ' + JSON.stringify(rec));
-  return `${rec.length} stream${rec.length === 1 ? '' : 's'}, no audio track`;
+  assert(rec.length >= 1 && rec.every((x) => x.audio === 1 && x.video === 1) && /^video\/mp4;codecs=avc1[^,]*,(mp4a|opus)/.test(rec[0].asked), 'recorded streams: ' + JSON.stringify(rec));
+  assert(recorded.sound, 'the video holds no sound track');
+  return `${recorded.top}, asked ${rec[0].asked}`;
 });
 
 await r.check('BV9', 'Under reduced motion the box holds the ticket still over the recording, and the button counts the progress', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('c'), { phone: true, reducedMotion: 'reduce' });
+  await mockTapes(page);
   await toPhotograph(page);
   await page.locator('.ck-chip-film').click();
   await page.locator('.ck-film-make').click();
@@ -274,6 +289,82 @@ await r.check('BV9', 'Under reduced motion the box holds the ticket still over t
   assert(/\d+%$/.test(got.text), 'the button says ' + got.text);
   await ctx.close();
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+});
+
+await r.check('BV10', 'The tape is the strongest take of each fan’s best rated night on tape, from its jam, up to 15 s and short of its last 15%', async () => {
+  const out = [];
+  for (const f of FANS) {
+    const { ctx, page } = await openStory(b, base, f, { phone: true });
+    await mockTapes(page);
+    const got = await page.evaluate(async (id) => {
+      const v = window.__hub.view(id), m = v.F.tape;
+      if (!m) return { none: true, taped: v.F.nights.filter((s) => s.tracks.some((t) => t.tapeSecs) && s.source).length };
+      const onTape = (s) => s.source && s.tracks.some((t) => t.tapeSecs);
+      const best = v.F.nights.filter((s) => s.tracks.length && onTape(s)).sort((a, b) => (b.cal || 0) - (a.cal || 0) || a.i - b.i)[0];
+      const rank = (t, k) => [t.allTimer ? 1 : 0, t.tapeSecs, -k];
+      const takes = m.show.tracks.map((t, k) => ({ t, k })).filter(({ t }) => t.tapeSecs);
+      const top = takes.reduce((a, x) => { const p = rank(x.t, x.k), q = rank(a.t, a.k); for (let n = 0; n < 3; n++) if (p[n] !== q[n]) return p[n] > q[n] ? x : a; return a; });
+      const film = window.HUB.crackedFilm.film(v.k, v.F, v.ids, v.you), tape = window.HUB.crackedClip.open();
+      const clip = await tape.load(m, film.room);
+      tape.close();
+      const secs = m.show.tracks[m.k].tapeSecs, from = secs * window.HUB.tapeJam(secs);
+      return { date: m.show.date, best: best.date, k: m.k, top: top.k, cue: m.cue, secs, from, ms: clip && clip.ms, room: film.room, lines: clip && clip.lines };
+    }, VIEW);
+    await ctx.close();
+    if (got.none) { assert(got.taped === 0, `fan ${f.id} has ${got.taped} nights on tape but no tape`); out.push(`${f.id} none`); continue; }
+    assert(got.date === got.best && got.k === got.top && got.cue === 'jam', `fan ${f.id}: ${JSON.stringify(got)}`);
+    assert(got.ms >= 3000 && got.ms <= 15000 && got.ms <= got.room, `fan ${f.id}: a ${got.ms} ms clip`);
+    assert(got.from >= 0.15 * got.secs && got.from + got.ms / 1000 <= 0.85 * got.secs + 1e-6, `fan ${f.id}: ${got.from} s + ${got.ms} ms of ${got.secs} s`);
+    assert(got.lines[0].startsWith(`${got.date} · `) && /^(\w+( and \w+)* tapes|Tapes) on archive\.org/.test(got.lines[1]), `fan ${f.id}: ${JSON.stringify(got.lines)}`);
+    out.push(`${f.id} ${got.date} #${got.k} ${(got.ms / 1000).toFixed(1)} s`);
+  }
+  return out.join(', ');
+});
+
+await r.check('BV11', 'The tape’s credit shows under the data’s only while the tape sounds, and a frame without the tape has none', async () => {
+  const { ctx, page } = await openStory(b, base, fan('a'), { phone: true });
+  await makeFilm(page);
+  const got = await page.evaluate(() => {
+    const f = window.__ckFilm, { c, g } = window.__ckCanvas, PX = c.width / 390;
+    const tape = { ms: 9000, lines: ['1999-12-31 · Somewhere, Philadelphia, PA', 'Audience tapes on archive.org · taped by Somebody'] };
+    const inked = () => { const d = g.getImageData(Math.round(24 * PX), Math.round(550 * PX), Math.round(300 * PX), Math.round(26 * PX)).data, bg = g.getImageData(2, Math.round(550 * PX), 1, 1).data;
+      for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 60) return true; return false; };
+    const at = (t, x) => { f.draw(g, t, x); return inked(); };
+    return { during: at(1000 + 4000, tape), plain: at(1000 + 4000), after: at(1000 + 9500, tape) };
+  });
+  assert(got.during && !got.plain && !got.after, JSON.stringify(got));
+  await ctx.close();
+});
+
+await r.check('BV12', 'A browser that will not record sound makes the silent video, and the card says it is silent', async () => {
+  const { ctx, page, log } = await openStory(b, base, fan('c'), { phone: true, init: () => {
+    const Real = window.MediaRecorder;
+    window.__ckRec = [];
+    window.MediaRecorder = class extends Real { constructor(stream, o) { super(stream, o); window.__ckRec.push({ asked: o && o.mimeType, audio: stream.getAudioTracks().length }); } };
+    window.MediaRecorder.isTypeSupported = (t) => !/mp4a|opus/.test(t) && Real.isTypeSupported(t);
+  } });
+  await mockTapes(page);
+  await toPhotograph(page);
+  await page.locator('.ck-chip-film').click();
+  const total = await page.evaluate((id) => { const v = window.__hub.view(id); return window.HUB.crackedFilm.film(v.k, v.F, v.ids, v.you).total; }, VIEW);
+  await page.locator('.ck-film-make').click();
+  await page.waitForFunction((x) => document.querySelector('.ck-said').textContent === x, SILENT, { timeout: total + 20000 });
+  const rec = await page.evaluate(() => window.__ckRec);
+  assert(rec.length >= 1 && rec.every((x) => x.audio === 0), 'recorded streams: ' + JSON.stringify(rec));
+  assert(!(await hasSound(page, VIEW)), 'the silent video holds a sound track');
+  assert(JSON.stringify(await page.locator('.ck-btns button').allTextContents()) === '["Share the video","Save the video"]', 'no video to share');
+  // No tape to be had, from the same press, is the same silent video.
+  const none = await page.evaluate(async (id) => {
+    const v = window.__hub.view(id), tape = window.HUB.crackedClip.open();
+    const m = { ...v.F.tape, show: { ...v.F.tape.show, source: 'gone' } };
+    const clip = await tape.load(m, 15000);
+    tape.close();
+    return clip;
+  }, VIEW);
+  assert(none === null, 'a night relisten does not hold gave a clip');
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+  return rec[0].asked;
 });
 
 await b.close();

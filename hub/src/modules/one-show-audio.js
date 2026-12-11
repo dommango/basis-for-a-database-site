@@ -72,10 +72,12 @@
   // then runs on into the next row), 'jam' inside the music: past the tuning and the intro, short of the
   // fade-out (JAM). A row the tape split in two runs across several tape tracks.
   const JAM = Object.freeze({ long: 480, inLong: 0.55, inShort: 0.5 });   // a row of 8 minutes or more starts in its jam
+  // How far into a row of secs seconds its 'jam' cue starts, as a share of the row.
+  HUB.tapeJam = (secs) => (secs >= JAM.long ? JAM.inLong : JAM.inShort);
   HUB.tapeCue = function tapeCue(show, tape, k, cue = 'top', tail = 20) {
     const j0 = tape && tape.map ? tape.map[k] : -1, row = show.tracks[k];
     if (!(j0 >= 0) || !row || !row.tapeSecs) return null;
-    const secs = row.tapeSecs, jam = secs * (secs >= JAM.long ? JAM.inLong : JAM.inShort);
+    const secs = row.tapeSecs, jam = secs * HUB.tapeJam(secs);
     let at = cue === 'third' ? secs / 3 : cue === 'tail' ? Math.max(0, secs - tail) : cue === 'jam' ? jam : 0, j = j0;
     while (j + 1 < tape.tracks.length && at >= tape.tracks[j].secs) { at -= tape.tracks[j].secs; j++; }
     return Object.freeze({ j, at });

@@ -41,7 +41,7 @@ function boot(env) {
   });
 }
 
-test('boots and serves the page with no database or Notion variables set', async () => {
+test('boots and serves the page with no database or admin token set', async () => {
   const output = await boot({ PORT: String(await freePort()) });
   assert.match(output, /\[info\] the long segue is up/);
 });

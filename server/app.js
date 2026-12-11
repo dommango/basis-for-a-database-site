@@ -1,10 +1,19 @@
 // The express app, built from injected parts so tests can run it with no setup.
 import express from 'express';
 import { createStaticRouter } from './static.js';
+import { createFeedbackRouter } from './feedback/route.js';
+import { createAdminRouter } from './feedback/admin.js';
 
-export function createApp({ config, logger, page, previewPage = page, landings, assets }) {
+// `feedback` mounts the reader feedback route and, when it carries `adminToken`, the
+// private triage page: { store, adminToken?, rateLimit?, adminRateLimit?, loginLimit?, now? }.
+// `store` may be null (no storage available): the routes then answer 503. Left out
+// altogether, there is no feedback route at all.
+export function createApp({ config, logger, page, previewPage = page, landings, assets, feedback }) {
   const app = express();
   app.disable('x-powered-by');
+  // Railway's edge proxy is the one hop in front of this process, so the client address
+  // the feedback rate limit keys on is the last one it appends to X-Forwarded-For.
+  app.set('trust proxy', 1);
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -18,6 +27,12 @@ export function createApp({ config, logger, page, previewPage = page, landings, 
     res.setHeader('Cache-Control', 'no-store');
     res.json({ status: 'ok', pageBytes: page.length });
   });
+
+  if (feedback) {
+    const { store, adminToken, rateLimit, adminRateLimit, loginLimit, now } = feedback;
+    app.use(createFeedbackRouter({ store, logger, rateLimit, now }));
+    app.use(createAdminRouter({ store, token: adminToken, logger, rateLimit: adminRateLimit, loginLimit, now }));
+  }
 
   app.use(createStaticRouter({ page, previewPage, landings, previewKey: config.PREVIEW_KEY, assets }));
 

@@ -2,7 +2,7 @@
 // moment on tape each card plays. The diary in Your Shows reads its figures from stats() here, so
 // the diary and the story count the same way. Nothing here draws, and nothing leaves the browser.
 //
-// HUB.crackedFacts(ctx, nights, { year, today }) returns { year, nights, stats, cards }; today (the
+// HUB.crackedFacts(ctx, nights, { year, today }) returns { year, nights, stats, cards, tape }; today (the
 // reader's local date, YYYY-MM-DD, by default) is where the white whale's next chance is looked for. cards holds the
 // thirteen cards by id, in story order (CARDS); a card is null when its rule below is not met, so a
 // short list gets a short story and no card reads a fact off too small a sample:
@@ -23,7 +23,8 @@
 // not at, and moved a stand-in night of theirs when the one the card is about has no tape. CARRY
 // means the music carries on from the card before; null means the card is silent. canon marks the standard
 // take of a song, played by the one card about a song in general (songs); every other card's moment is
-// tied to one night or one take, played from the reader's own tape where there is one.
+// tied to one night or one take, played from the reader's own tape where there is one. tape is the film's
+// moment (biscuits-cracked-film.js): the strongest take of the reader's best rated night on tape, cue 'jam'.
 (function () {
   const TOP_N = 8;
   const FOLLOW_MIN = 3;        // the fewest nights a song is heard on before it can follow you
@@ -186,6 +187,16 @@
     if (prefer && onTape(prefer.show, prefer.k)) return moment(prefer.show, prefer.k, cue);
     const alt = [...F.sets].sort(byRating).find((s) => onTape(s, kOf(s, song)));
     return alt ? moment(alt, kOf(alt, song), cue, { moved: !!prefer }) : null;
+  }
+
+  // The film's tape: the strongest take of the reader's top night, their best rated night with anything on tape.
+  // Strongest is a take the archive marks as an all-timer, then the longest on tape, then the earlier.
+  function filmMoment(F) {
+    const s = [...F.sets].sort(byRating).find((x) => firstOnTape(x) >= 0);
+    if (!s) return null;
+    const rank = (k) => [s.tracks[k].allTimer ? 1 : 0, s.tracks[k].tapeSecs, -k];
+    const best = s.tracks.reduce((b, t, k) => (onTape(s, k) && (b < 0 || greater(rank(k), rank(b))) ? k : b), -1);
+    return moment(s, best);
   }
 
   function openerMoment(shows, o) {
@@ -399,14 +410,14 @@
     const { eras, stretches } = eraCounts({ att });
     const F = { att, year, stats: st, sets: att.filter((s) => s.tracks.length), eras, stretches,
       drums: eras.length > 1 || stretches.length > 0 };
-    if (!att.length) return Object.freeze({ year, nights: att, stats: st, cards: Object.freeze(Object.fromEntries(CARDS.map((c) => [c, null]))) });
+    if (!att.length) return Object.freeze({ year, nights: att, stats: st, cards: Object.freeze(Object.fromEntries(CARDS.map((c) => [c, null]))), tape: null });
     const cards = {
       nights: nightsCard(F, ctx), first: firstCard(F), hours: hoursCard(F, d), songs: songsCard(F, d),
       segues: seguesCard(F, d), bustOuts: bustOutsCard(F), versions: versionsCard(F, d), drums: drumsCard(F),
       rarest: rarestCard(F, d), where: whereCard(F), whale: whaleCard(F, ctx, today), missed: missedCard(F, d),
     };
     cards.card = cardCard(F, cards);
-    return Object.freeze({ year, nights: att, stats: st, cards: Object.freeze(cards) });
+    return Object.freeze({ year, nights: att, stats: st, cards: Object.freeze(cards), tape: filmMoment(F) });
   }
 
   HUB.crackedFacts = Object.freeze(Object.assign(crackedFacts, { stats, CARDS, CARRY, TAIL_SECS, FOLLOW_MIN }));

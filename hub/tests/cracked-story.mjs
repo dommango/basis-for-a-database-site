@@ -1,7 +1,8 @@
 // Shared by tests/biscuits-cracked.mjs and tests/screens.mjs: open Bisco Cracked for one of the five
 // invented sample fans (tests/sample-fans.json), move through the story, measure the card on screen, and
-// hold a segue still at a chosen frame. Nothing here reaches the network.
+// hold a segue still at a chosen frame. Nothing here reaches the network: mockTapes answers for the tape hosts.
 import { readFileSync } from 'node:fs';
+import { silentAudio } from './harness.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -111,3 +112,24 @@ export async function segueStarted(page) {
 }
 
 export const hex = (h) => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slice(3, 5), 16)}, ${parseInt(h.slice(5, 7), 16)})`;
+
+// The tape hosts, answered in the page: api.relisten.net with a recording built from the lengths this archive
+// baked for the night asked about (a filler track, then one tape track per setlist row with a length), and
+// archive.org with a silent clip. o.relisten: false answers every night with a 404.
+export const RELISTEN = /^https:\/\/api\.relisten\.net\//;
+export const ARCHIVE = /^https:\/\/(?:[a-z0-9-]+\.)*archive\.org\//;
+const CORS = { 'access-control-allow-origin': '*' };
+export async function mockTapes(page, o = {}) {
+  const nights = await page.evaluate(() => Object.fromEntries(window.__hub.ctx().data.shows.filter((s) => s.source)
+    .map((s) => [s.date, { source: s.source, tape: s.tracks.map((t) => t.tapeSecs || 0) }])));
+  await page.route(RELISTEN, (route) => {
+    const date = route.request().url().split('/').pop(), n = o.relisten === false ? null : nights[date];
+    if (!n) return route.fulfill({ status: 404, headers: CORS, body: '' });
+    const tracks = [{ title: 'Crowd', duration: 41, mp3_url: `https://archive.org/download/${date}/filler.mp3` }];
+    n.tape.forEach((secs, k) => { if (secs) tracks.push({ title: `Track ${k}`, duration: secs, mp3_url: `https://archive.org/download/${date}/t${k}.mp3` }); });
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: CORS,
+      body: JSON.stringify({ sources: [{ id: n.source, sets: [{ index: 1, tracks: tracks.map((x, i) => ({ ...x, track_position: i + 1 })) }] }] }) });
+  });
+  const clip = silentAudio(120);
+  await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: CORS, body: clip }));
+}

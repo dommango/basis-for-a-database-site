@@ -125,7 +125,7 @@ hub/            The page itself
                  and the marked stretches from core/lineup.js and core/eras.js; records.test.mjs: the Record book's
                  boards, on records-fixture.mjs; paste-dates.test.mjs: the show dates Your shows reads
                  out of a pasted list (12/31/99, Dec 31 1999, other text around them) from core/paste-dates.js; cracked-facts.test.mjs: Bisco Cracked's cards, each card's
-                 moment on tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
+                 moment on tape, the video's tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
                  on derived-harness.mjs; cracked-fans.test.mjs: the same cards for the five invented fans in
                  sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
@@ -149,6 +149,9 @@ hub/            The page itself
                                      and issues, and a stubbed Sunday dry run end to end
   test_check_archive.py             Python unit tests for check_archive.py, on tiny invented archives
 server/         Express app: serves hub/dist/
+  db.js         Postgres pool and the migration runner (migrations/, applied at boot)
+  migrations/   versioned, idempotent SQL: the reader_feedback table
+  feedback/     POST /api/feedback (reader notes) and /admin/feedback (the private triage page)
   tests/        node:test unit/integration tests
 ```
 
@@ -349,8 +352,9 @@ line; the crossfades, set breaks, carries and fast taps; a paused story pausing 
 tape hosts stubbed), the Bisco Cracked play suite (`tests/biscuits-cracked-play.mjs`: the story
 playing itself to the Photograph for every sample fan, each card's dwell, its build and count-up,
 pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracked video suite
-(`tests/biscuits-cracked-film.mjs`: the reel's timeline and frames, a real recorded MP4, the
-step-down from an MP4 that is not H.264, sharing and saving it) and the
+(`tests/biscuits-cracked-film.mjs`: the reel's timeline and frames, a real recorded MP4 with the
+top night's tape and its credit, the step-down from an MP4 that is not H.264, the silent video where a
+browser will not record sound, sharing and saving it) and the
 feedback-widget and footer-link suite (`tests/feedback.mjs`). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes and What's new pages at desktop and 390 px phone width, lays the phone
@@ -362,7 +366,7 @@ no network access; acceptance test **A7** specifically asserts the page
 makes zero network requests outside an allowlist — one script (d3 from
 cdnjs), Google Fonts, `data.json`, the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
-the tape", plays Follow the Tour or presses Bisco Cracked's sound button)
+the tape", plays Follow the Tour, presses Bisco Cracked's sound button or makes its video)
 `api.relisten.net` and `archive.org`.
 When `SENTRY_LOADER_KEY` is set, the Sentry loader script
 (`js.sentry-cdn.com`) and its report host are also allowed; the test
@@ -449,7 +453,7 @@ path argument they read and write the same files the export does.
 `archive/gazetteer.json` (GeoNames, CC BY 4.0) is read from `archive/`, not
 `BISCO_ARCHIVE_DIR`; `BISCO_GAZETTEER` overrides it (the data-repo build
 below and `build:fixture` use that), and `archive/upcoming.json` likewise,
-overridden by `BISCO_UPCOMING` (`build:fixture` uses that). The Dockerfile takes `BISCO_ARCHIVE_DIR`
+overridden by `BISCO_UPCOMING` (both use that too). The Dockerfile takes `BISCO_ARCHIVE_DIR`
 as a build argument: a folder in the build context, relative to the
 repository root. With the build argument `BISCO_FIXTURE=1` it builds the
 image from the invented fixture archive instead, as CI's `docker` job does.
@@ -783,16 +787,34 @@ commits:
 | `GOATCOUNTER_CODE` | no | A GoatCounter site code (lowercase letters, digits, hyphens only; not a secret). When set, the page counts a visit to each view, a press of a Try button, and a press of Hear the tape or Play the tour, through a vendored `count.js` (`hub/src/vendor/goatcounter-count.js`), never a show date, year, song or anything from Your shows. Unset or empty, the page carries no analytics tag and counts nothing. |
 | `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. Views registered with `preview: true` (held back until they're ready; see `hub/src/core/registry.js`) get no home tile (unless registered with `teaser: true`, which leaves an inert "Coming soon" tile that opens nothing), no "Next:" link and no Look-alikes arrangement on Every show while `hidden`. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
 | `PREVIEW_KEY` | no | 16–128 letters, digits, `-` or `_`. When set, opening the site with `?preview=<key>` sets a 30-day cookie that shows the held-back views to that browser. Unset or empty, no key opens them. |
+| `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback is written there, into the `reader_feedback` table that `server/migrations/` creates on boot. Unset, a development server keeps notes in `FEEDBACK_DIR` instead and a production one refuses them (503), pointing readers to GitHub. A database that cannot be reached or migrated at boot only fails feedback calls until a later call migrates it, with no restart; the page still serves. |
+| `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes are kept, as one append-only `feedback.ndjson`, when `DATABASE_URL` is unset. Never served. |
+| `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback`. Never sent to the public page. Unset or empty, the triage page does not exist (404). |
 
 ## Feedback widget
 
-An in-page button (or Cmd/Ctrl+Shift+F) opens a GitHub "new issue" form for
-this repository in a new tab, prefilled with the current page, the loaded
-show, and the browser's user agent, backed by this repo's own issue
-templates (`.github/ISSUE_TEMPLATE/`). There is no server-side feedback
-path — filing a report needs a GitHub account, not a database. A footer
-link on every page points to the same repository, its address taken from
-the same `REPO` constant in `hub/src/core/feedback.js`.
+An in-page button (or Cmd/Ctrl+Shift+F) opens a "Send feedback" sheet. Its
+form needs no account: a reader picks a kind (an idea, something broken, a
+data fix, or just saying hi), writes a note, optionally adds a name and an
+email, and sends it to `POST /api/feedback` with the current page, the loaded
+show and the browser's user agent. The server (`server/feedback/`) validates
+it, caps its size, rate-limits each address (5 notes per 15 minutes), drops
+anything that fills the hidden honeypot field, and writes it to Postgres
+before replying (a local file in development; see `DATABASE_URL`). Under the form, links open
+a prefilled GitHub "new issue" form for this repository, backed by its own
+issue templates (`.github/ISSUE_TEMPLATE/`), for contributors who prefer
+that path. A footer link on every page points to the same repository, its
+address taken from the same `REPO` constant in `hub/src/core/feedback.js`.
+
+Notes are triaged at `/admin/feedback`, a server-rendered page with no
+script that works on a phone. It exists only when `FEEDBACK_ADMIN_TOKEN` is
+set: a triager types the token into its sign-in form once, and the browser
+keeps a 30-day session cookie derived from it (HttpOnly, Secure,
+SameSite=Strict, scoped to `/admin/feedback`; changing the token signs
+everyone out). It lists notes newest first, filters by kind and by status,
+and sets each note to new, seen, done or spam. Every response is `noindex`
+and uncached, every request is rate-limited per address, and sign-in
+attempts have a tighter limit of their own.
 
 ## CI
 

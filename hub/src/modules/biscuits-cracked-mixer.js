@@ -148,5 +148,5 @@
     };
   }
 
-  HUB.crackedMixer = Object.freeze({ mixer, FULL, CUT, curve });
+  HUB.crackedMixer = Object.freeze({ mixer, FULL, CUT, curve, SILENT });
 })();

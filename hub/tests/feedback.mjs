@@ -1,16 +1,18 @@
-// Acceptance checks for the in-page feedback control and the footer link: F1 to F8.
+// Acceptance checks for the in-page feedback control and the footer link: F1 to F13.
 // Usage: node tests/feedback.mjs   (after python3 -I export.py && node build.mjs)
 //
-// There is no server-side feedback path any more: the control opens a prefilled
-// GitHub issue in a new tab. Nothing here reaches github.com: every request to it
-// is answered locally, so a check can follow a click into the new tab without
-// leaving the machine.
+// The control opens a sheet with a no-account note form, which POSTs to the page's own
+// /api/feedback, and under it the prefilled GitHub issue links. Nothing here reaches a
+// real server: /api/feedback is answered by a per-check stub, and every request to
+// github.com is answered locally, so a check can follow a click into the new tab
+// without leaving the machine.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { browser, reporter, assert, sleep } from './harness.mjs';
 import http from 'node:http';
 import { wrapPage } from '../skeleton.mjs';
+import { feedbackSchema } from '../../server/feedback/route.js';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const REPO = 'dommango/basis-for-a-database-site';
@@ -76,13 +78,13 @@ const linkHrefs = (page) => page.evaluate(() =>
 {
   const { ctx, page, log } = await open('/');
 
-  await r.check('F1', 'The note button is there at rest and nothing is sent to the old endpoint', async () => {
+  await r.check('F1', 'The note button is there at rest and nothing is sent before a note is', async () => {
     const button = page.locator('.fb-open');
     assert(await button.count() === 1, 'no feedback button');
     assert(await button.isVisible(), 'the feedback button is not visible');
     assert(await page.locator('dialog.fb-sheet[open]').count() === 0, 'the sheet is open before it was asked for');
     const posts = log.requests.filter((q) => q.url.includes('/api/feedback'));
-    assert(!posts.length, 'the page reached the removed feedback endpoint');
+    assert(!posts.length, 'the page reached the feedback endpoint unasked');
     const local = log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
     assert(local.every((u) => u === '/' || u === '/data.json'), 'local: ' + local.join(', '));
   });
@@ -154,6 +156,63 @@ const linkHrefs = (page) => page.evaluate(() =>
     await link.focus();
     const ring = await link.evaluate((a) => parseFloat(getComputedStyle(a).outlineWidth) > 0 && getComputedStyle(a).outlineStyle !== 'none');
     assert(ring, 'no focus ring on the footer link');
+  });
+
+  await r.check('F11', 'The note form needs no account: it sends the kind, words and context to /api/feedback and says thanks', async () => {
+    const sent = [];
+    await page.route('**/api/feedback', async (route) => {
+      sent.push(JSON.parse(route.request().postData()));
+      await route.fulfill({ status: 201, contentType: 'application/json', body: '{"success":true,"data":{"id":"x"}}' });
+    });
+    await openSheet(page);
+    assert(await page.evaluate(() => document.activeElement.classList.contains('fb-kind')), 'focus did not land on the kind picker');
+    const kinds = await page.locator('.fb-kind option').evaluateAll((os) => os.map((o) => o.value));
+    assert(kinds.join() === 'idea,broken,data,hi', 'kinds: ' + kinds.join());
+    await page.locator('.fb-send').click();
+    assert(/Write a note first/.test(await page.locator('.fb-status').textContent()), 'an empty note was not stopped');
+    assert(!sent.length, 'an empty note was sent');
+
+    await page.locator('.fb-kind').selectOption('data');
+    await page.locator('.fb-text').fill('The 1999-12-31 encore is missing a song');
+    await page.locator('.fb-name').fill('Sam');
+    await page.locator('.fb-send').click();
+    await page.waitForFunction(() => document.querySelector('.fb-status').dataset.state === 'sent', null, { timeout: 3000 });
+    assert(sent.length === 1, 'posts: ' + sent.length);
+    const [body] = sent;
+    assert(body.type === 'data' && body.text.startsWith('The 1999-12-31') && body.name === 'Sam', JSON.stringify(body));
+    assert(body.website === '', 'the honeypot was filled: ' + body.website);
+    assert(/ · /.test(body.context) && body.pageUrl.startsWith(base), 'context: ' + JSON.stringify(body));
+    assert(await page.locator('.fb-text').inputValue() === '', 'the note was not cleared after sending');
+    assert(await page.locator('.fb-trap input').getAttribute('tabindex') === '-1', 'the honeypot is in the tab order');
+    const github = await page.locator('.fb-github').textContent();
+    assert(/GitHub issue/.test(github), 'the GitHub path is gone: ' + github);
+    await page.keyboard.press('Escape');
+    await waitOpen(page, false);
+    await page.unroute('**/api/feedback');
+  });
+
+  await r.check('F12', 'A refused or failed send says so in the sheet and points to GitHub', async () => {
+    // The browser logs each refused or failed request itself; those two are this check's
+    // own doing, so they are taken back out before F-console reads the log.
+    const errorsBefore = log.errors.length;
+    let status = 429;
+    await page.route('**/api/feedback', (route) => (status ? route.fulfill({ status, contentType: 'application/json', body: '{"success":false,"error":"x"}' }) : route.abort()));
+    await openSheet(page);
+    await page.locator('.fb-text').fill('hello');
+    const sendAndRead = async () => {
+      await page.locator('.fb-send').click();
+      await page.waitForFunction(() => document.querySelector('.fb-status').dataset.state === 'error', null, { timeout: 3000 });
+      return page.locator('.fb-status').textContent();
+    };
+    assert(/Too many notes/.test(await sendAndRead()), '429 message');
+    status = 0;
+    assert(/GitHub issue below/.test(await sendAndRead()), 'network failure message');
+    assert(await page.locator('.fb-text').inputValue() === 'hello', 'the note was lost after a failure');
+    await page.keyboard.press('Escape');
+    await waitOpen(page, false);
+    await page.unroute('**/api/feedback');
+    const own = log.errors.splice(errorsBefore);
+    assert(own.every((e) => /Failed to load resource/.test(e)), 'unexpected errors: ' + own.join(' | '));
   });
 
   await r.check('F-console', 'Opening and closing the control raises nothing in the console', async () => {
@@ -234,6 +293,32 @@ const linkHrefs = (page) => page.evaluate(() =>
   });
   await mac.close();
   await other.close();
+}
+
+// ---------- F13: an unusual browser never blocks a note ----------
+{
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, userAgent: 'Mozilla/5.0 ' + 'InApp/1.0 '.repeat(80) });
+  const page = await ctx.newPage();
+  await page.goto(base + '/?ref=' + 'a'.repeat(2100), { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+  r.setPage(page);
+  await r.check('F13', 'A long user agent and address are trimmed to what the server takes, so the note still goes', async () => {
+    const sent = [];
+    await page.route('**/api/feedback', async (route) => {
+      sent.push(JSON.parse(route.request().postData()));
+      await route.fulfill({ status: 201, contentType: 'application/json', body: '{"success":true,"data":{"id":"x"}}' });
+    });
+    await openSheet(page);
+    await page.locator('.fb-text').fill('hello from an in-app browser');
+    await page.locator('.fb-send').click();
+    await page.waitForFunction(() => document.querySelector('.fb-status').dataset.state === 'sent', null, { timeout: 3000 });
+    const [body] = sent;
+    assert(body.userAgent.length === 500 && body.userAgent.startsWith('Mozilla/5.0 InApp'), 'userAgent: ' + body.userAgent.length);
+    assert(!('pageUrl' in body), 'an over-long address was sent: ' + String(body.pageUrl).length);
+    const parsed = feedbackSchema.safeParse(body);
+    assert(parsed.success, 'the server would refuse it: ' + JSON.stringify(parsed.error?.issues));
+  });
+  await ctx.close();
 }
 
 // ---------- F6: the archive did not load ----------

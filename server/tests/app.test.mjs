@@ -43,7 +43,7 @@ test('serves the page, the archive and a healthcheck', async () => {
   });
 });
 
-test('the feedback API is gone: nothing answers at the old path', async () => {
+test('built without its feedback part, the app has no feedback route', async () => {
   await withApp({}, async ({ base }) => {
     const res = await fetch(`${base}/api/feedback`, { method: 'POST' });
     assert.equal(res.status, 404);

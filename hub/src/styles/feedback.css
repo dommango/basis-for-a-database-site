@@ -1,4 +1,4 @@
-/* In-page feedback: opens a GitHub issue in a new tab. Square corners, hairline
+/* In-page feedback: a no-account note form, with GitHub issue links under it. Square corners, hairline
    rules and the room's own surfaces, like every other control on the page. */
 .fb-open{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;
   width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;color:var(--text-muted);
@@ -18,6 +18,18 @@ dialog.fb-sheet::backdrop{background:rgba(19,13,10,.72)}
 .fb-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .fb-head h2{font-size:1.0625rem}
 .fb-hint,.fb-context{line-height:1.5;text-transform:none;letter-spacing:.02em}
-.fb-link{height:auto;min-height:44px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:10px 20px}
-.fb-link-label{font-size:.9375rem}
-.fb-link-what{font-size:.78rem;font-weight:500;opacity:.8}
+.fb-note{display:grid;gap:10px}
+.fb-field{display:grid;gap:4px;min-width:0}
+.fb-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:420px){.fb-pair{grid-template-columns:1fr}}
+.fb-name,.fb-email{min-height:44px}
+.fb-kind{width:100%}
+.fb-send{justify-self:start}
+.fb-send:disabled{opacity:.6;cursor:progress}
+.fb-status{min-height:1.5em;font-size:.875rem;line-height:1.5}
+.fb-status[data-state="sent"]{color:var(--text)}
+.fb-status[data-state="error"]{color:var(--now)}
+/* The honeypot: out of sight and out of the tab order; people never reach it. */
+.fb-trap{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fb-github{font-size:.8125rem;line-height:1.9;color:var(--text-muted);padding-top:10px;box-shadow:inset 0 1px 0 var(--rule)}
+.fb-link{display:inline-block;min-height:24px}
