@@ -1,0 +1,31 @@
+/* Basis for a Database · Afterglow palette (locked in the design handoff, 2026-12-01).
+   Layout: one long dark room; the page is a setlist, each module a song; prose stays narrow, stages bleed.
+   Single committed dark look: the room is dark by subject, so there is no light theme. */
+:root{
+  color-scheme:dark;
+  /* surfaces + text */
+  --surface:#130d0a; --surface-raised:#1d1713; --rule:#39312d;
+  --text:#f3eee6; --text-muted:#aca39b;
+  /* roles · emit (strokes ≤3px) */
+  --segue:#81c9e9; --return:#f8ac3d; --now:#fbf2d0; --ground:#867f79;
+  /* roles · fill (areas) */
+  --segue-fill:#4f88a5; --return-fill:#ba782e; --now-fill:#958f7b; --ground-fill:#68625e;
+  /* rating ramp: ash until a show gets good, then up through the rig to RETURN amber */
+  --rating-1:#68625e; --rating-2:#796a8c; --rating-3:#976da9; --rating-4:#d97599; --rating-5:#f68b66; --rating-6:#f8ac3d;
+  /* PEAK: texture only, never a category */
+  --peak-1:#e9a1e3; --peak-2:#ff9f9f; --peak-3:#ebb25f; --peak-4:#a4cd79; --peak-5:#47d6cf; --peak-6:#76c7ff; --peak-7:#bcb2ff;
+  /* type */
+  --display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --fs-display-xl:clamp(3rem,9vw,7.25rem);
+  --fs-display-l:clamp(2rem,4.4vw,3rem);
+  --fs-display-m:clamp(1.35rem,3vw,2rem);
+  --fs-body-l:clamp(1.05rem,1.6vw,1.3125rem);
+  --fs-body:1rem; --fs-mono-setlist:1rem; --fs-mono-narration:1.0625rem; --fs-label:.75rem;
+  /* motion · 120 BPM */
+  --beat:500ms; --t-tick:125ms; --t-step:250ms; --t-bar:2000ms; --t-hold:4000ms; --lead:83ms;
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+  /* layout */
+  --deck-h:48px; --measure:62ch; --wide:1296px;
+}

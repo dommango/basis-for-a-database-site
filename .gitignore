@@ -1,0 +1,21 @@
+node_modules/
+__pycache__/
+dist/
+*.pyc
+test-results/
+playwright-report/
+.superpowers/
+.env
+.env.*
+
+# hub/fetch_setlists.py's raw cache holds the source's fan-written text: never committed
+/private/
+
+# Local agent settings
+.claude/
+
+# make_fixture_archive.py's stand-in archive (npm run build:fixture)
+/fixture-archive/
+
+# Your own archive, built with your own discobiscuits.net key (CONTRIBUTING.md): never committed
+/my-archive/

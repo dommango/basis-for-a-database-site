@@ -1,0 +1,120 @@
+/* Home: the title and totals, three doors, every night as a strip with the disc, one night drawn, then the tiles under their headings.
+   #top's own min-height, and each region's below, hold this page's shape from the very first paint,
+   before any script has run, so nothing shifts once the archive fills them in. */
+#top{padding-block:40px 72px;min-height:2520px}
+.home{display:grid;gap:clamp(20px,3vw,32px)}
+.home-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px 28px;min-width:0}
+.mq-title{position:relative;font-family:var(--display);font-size:clamp(2rem,4.4vw,3.25rem);line-height:.98;letter-spacing:-.02em;font-weight:400;
+  font-variation-settings:normal}
+.mq-title br{display:none}
+.mq-title .echo{position:absolute;left:0;top:0;color:transparent;pointer-events:none;white-space:nowrap}
+.mq-title .main{position:relative;color:var(--text);white-space:nowrap}
+.mq-title .ltr{transition:font-weight var(--t-tick) var(--ease-out)}
+.home-lede{font-size:.9375rem;line-height:1.5;min-height:1.5em;color:var(--text-muted)}
+/* The band's next announced show, under the totals; a whole row of its own on any width. */
+.home-sub{display:grid;min-width:0}
+.home-next{font-size:.9375rem;line-height:1.5;color:var(--text-muted)}
+.night + .home-next{margin-top:12px}
+
+/* The three doors: today's date in other years, the newest night, and search. */
+.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:72px}
+.door{display:grid;gap:4px;line-height:1.35;align-content:start;padding:12px 16px;min-width:0;text-align:left;text-decoration:none;color:var(--text);font:inherit;
+  background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--t-tick) var(--ease-out)}
+.door:hover,.door:focus-visible{box-shadow:inset 0 0 0 1px var(--segue)}
+.door .label{color:var(--return)}
+
+/* The strip: every night as a dot, and the disc that reads it. Its height is reserved here, before any
+   script runs. The range input is the disc for the keyboard and a screen reader; the canvas is its picture. */
+.strip{min-width:0;min-height:172px}
+.strip-stage{position:relative;height:172px}
+.strip-cv{display:block;width:100%;height:172px;touch-action:pan-y;cursor:crosshair}
+.strip-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.strip-stage:has(.strip-range:focus-visible){outline:2px solid var(--now);outline-offset:4px}
+.strip-foot{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;gap:12px;min-height:56px;margin-top:calc(-1 * clamp(8px,2vw,20px))}
+.strip-play{align-self:center;white-space:nowrap}
+.strip-play[hidden]{display:none}
+.night-years{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-width:0}
+.year-door{display:grid;gap:2px;align-content:center;padding:8px 12px;min-width:0;text-decoration:none;color:var(--text);font-size:.875rem;line-height:1.3;
+  box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--t-tick) var(--ease-out)}
+.year-door:hover,.year-door:focus-visible{box-shadow:inset 0 0 0 1px var(--segue)}
+.year-door .label{font-size:.6875rem}
+.night-stage.waiting{visibility:hidden}
+
+/* The night: who, where and the doors on it, then the drawing, a hint and the setlist line. */
+.night{display:grid;gap:14px;align-content:start;min-height:560px;padding:22px 24px 20px;box-shadow:inset 0 0 0 1px var(--rule);min-width:0}
+.night-head{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"id keys" "acts keys";align-items:end;gap:14px 28px;min-width:0}
+.night-id{grid-area:id}
+.night-keys{grid-area:keys}
+.night-acts{grid-area:acts}
+.night-id{display:grid;gap:6px;min-width:0}
+.night-kicker{color:var(--return)}
+.night-h{font-size:var(--fs-display-l);line-height:1.05}
+.night-date{color:var(--text);text-decoration:none}
+.night-date:hover{text-decoration:underline;text-decoration-color:var(--segue);text-decoration-thickness:2px}
+.night-where{font-size:var(--fs-body-l)}
+.night-facts{color:var(--text-muted);font-size:.875rem}
+.night-acts{display:flex;flex-wrap:wrap;gap:10px}
+.night-keys{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:12px;min-width:0}
+.key-door{display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:center;padding:12px 14px;min-width:0;text-decoration:none;color:var(--text);
+  box-shadow:inset 0 0 0 1px var(--return);transition:box-shadow var(--t-tick) var(--ease-out),transform var(--t-step) var(--ease-out)}
+.key-door:hover,.key-door:focus-visible{box-shadow:inset 0 0 0 2px var(--return);transform:translateY(-2px)}
+.key-pic .tile-art{display:block;width:100%;height:auto;aspect-ratio:120/46}
+.key-text{display:grid;gap:4px;min-width:0}
+.key-name{color:var(--return)}
+.key-line{font-size:.9375rem;line-height:1.35}
+.night-stage{overflow-y:hidden}
+.night-setlist{font-size:.875rem;line-height:1.7;color:var(--text-muted);border-top:1px solid var(--rule);padding-top:12px;margin:0}
+.night-setlist .link{color:var(--text)}
+
+/* The tiles: one row per heading, the heading in a narrow column at its left. */
+#home-tiles{display:grid;gap:22px;min-height:1340px}
+.tile-group{display:grid;grid-template-columns:150px 1fr;gap:12px 20px;padding-top:14px;border-top:1px solid var(--rule)}
+.tile-group-h{font-size:var(--fs-label);padding-top:4px}
+.tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}
+.tiles-key{grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}
+.tiles li{display:grid;min-width:0}
+.tile,.tile-soon{display:grid;grid-template-rows:auto auto auto 1fr;gap:6px;padding:16px 18px 18px;min-width:0;text-decoration:none;color:var(--text);
+  background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);
+  transition:box-shadow var(--t-tick) var(--ease-out),transform var(--t-step) var(--ease-out)}
+.tiles-key .tile{box-shadow:inset 0 0 0 1px var(--return)}
+.tiles-key .tile-art{width:auto;max-width:100%;height:72px}
+.tile:hover,.tile:focus-visible{box-shadow:inset 0 0 0 1px var(--segue);transform:translateY(-2px)}
+/* A teaser tile is not yet open: no hover or focus lift, a dashed edge in place of the solid one (the border takes the pixel
+   the inset line did, so the padding gives it back), the picture held back, the line in the accent. */
+.tile-soon{background:transparent;box-shadow:none;border:1px dashed var(--ground);padding:15px 17px 17px;cursor:default}
+.tile-soon .tile-pic{opacity:.5}
+.tile-soon .tile-does{color:var(--now)}
+.tile-pic{display:block;margin-bottom:6px}
+.tile-art{display:block;width:100%;height:auto;aspect-ratio:120/46}
+.tile-name{font-size:1.0625rem;line-height:1.2}
+.tile-does{color:var(--text-muted);font-size:.9375rem;line-height:1.4}
+@media (max-width:900px){
+  .tile-group{grid-template-columns:1fr}
+  .night-years{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* A phone keeps the disc in the middle and drags the strip through it; Play and the year doors wait under the night. */
+@media (max-width:760px){
+  .strip,.strip-stage,.strip-cv{min-height:0;height:114px}
+  .strip-cv{cursor:grab}
+  .strip-foot{grid-template-columns:1fr;margin-top:0;min-height:187px}
+  .strip-play{justify-self:start}
+}
+@media (max-width:560px){
+  #top{padding-block:24px 56px;min-height:3600px}
+  .mq-title br{display:inline}
+  .night-date{display:inline-flex;align-items:center;min-height:44px}
+  .doors{gap:8px;min-height:100px}
+  .door{padding:10px;font-size:.8125rem}
+  .door .label{font-size:.6875rem;letter-spacing:.04em}
+  .night-head{grid-template-columns:1fr;grid-template-areas:"id" "keys" "acts"}
+  .night{padding:16px 14px;min-height:900px}
+  .night-keys{grid-template-columns:1fr;width:100%}
+  .key-door{grid-template-columns:72px 1fr}
+  #home-tiles{min-height:1980px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tiles-key{grid-template-columns:1fr}
+  .tile{padding:12px 12px 14px}
+  .tile-soon{padding:11px 11px 13px}
+  .tile-name{font-size:.9375rem}
+  .tile-does{font-size:.8125rem}
+}

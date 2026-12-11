@@ -1,0 +1,154 @@
+/* Song connections */
+.scrub{display:inline-flex;align-items:center;justify-content:center;min-width:2.4em;min-height:44px;margin:0 2px;padding:0 6px;
+  font:600 1.05em var(--mono);color:var(--text);cursor:ew-resize;touch-action:none;box-shadow:inset 0 -1.5px 0 var(--segue);vertical-align:middle}
+.web-wrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:start}
+.web-ego{display:grid;gap:10px;font-size:.9rem;min-width:0}
+.ego-h{font-size:1.25rem}
+.ego-site,.takes-site{justify-self:start;display:inline-flex;align-items:center;min-height:44px;font-size:.85rem}
+.takes-site[hidden]{display:none}
+.ego-bars{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-family:var(--mono);font-size:.78rem}
+.ego-bars li{display:grid;grid-template-columns:minmax(0,1fr) 70px 3ch;gap:8px;align-items:center}
+.eb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eb-bar{height:6px;background:var(--rule)}
+.eb-bar i{display:block;height:100%;background:var(--segue-fill)}
+@media (max-width:900px){.web-wrap{grid-template-columns:minmax(0,1fr)}}
+
+/* Song timelines */
+.life-controls{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center}
+.life-stage canvas{width:auto;max-width:none}
+
+/* Tour map */
+.road-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.road-years{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:.85rem;color:var(--text-muted)}
+.road-years input{width:min(200px,36vw);accent-color:var(--segue);min-height:44px}
+.road-controls .era-strip{flex:1 1 100%}
+.road-era-note,.road-rule{flex:1 1 100%;font-size:.85rem}
+.road-wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
+.road-svg{display:block;width:100%;height:auto;max-height:78vh}
+.road-svg .tile{cursor:pointer}
+.road-svg .tile:focus-visible{outline:2px solid var(--now);outline-offset:-2px}
+.road-svg .tk{fill:var(--text);font:600 18px var(--mono)}
+.road-svg .tn{fill:var(--text-muted);font:16px var(--mono)}
+.road-svg .route{stroke:var(--segue);stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.road-svg .route-head{fill:none;stroke:var(--now);stroke-width:4}
+.road-side{display:grid;gap:12px;min-width:0}
+.road-transport{display:flex;align-items:center;gap:4px}
+.road-card{display:grid;gap:4px;min-height:5.5em}
+.road-list ol{margin:6px 0 0;padding-left:1.4em;display:grid;gap:2px;font-size:.85rem}
+.road-list .link{min-height:36px;text-align:left;font-family:var(--mono);font-size:.8rem}
+.road-run-h{padding-top:14px;box-shadow:inset 0 1px 0 var(--rule)}
+.road-run{display:grid;gap:4px}
+.road-run ol{margin:4px 0 0;padding-left:1.4em;display:grid;gap:2px}
+.road-run .link{min-height:36px;text-align:left;font-family:var(--mono);font-size:.8rem}
+@media (max-width:900px){.road-wrap{grid-template-columns:minmax(0,1fr)}}
+
+/* Follow the Tour: one stage. The map lies under everything; the year, the totals and the transport are laid over it. */
+/* --clear is the strip left under the stage when play scrolls it into view: room for the feedback button, which is fixed in that corner */
+.ftt-stage{--ink:#0c0807;--edge:clamp(12px,2.2vw,26px);--clear:68px;aspect-ratio:1.8;width:100%;min-height:440px;max-height:calc(100vh - var(--deck-h) - 12px - var(--clear));overflow:hidden;
+  background:var(--ink);box-shadow:inset 0 0 0 1px var(--rule);isolation:isolate;scroll-margin:calc(var(--deck-h) + 12px) 0 var(--clear)}
+.ftt-stage::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(12,8,7,.78),rgba(12,8,7,0) 24%,rgba(12,8,7,0) 60%,rgba(12,8,7,.9) 92%)}
+.ftt-stage:fullscreen{aspect-ratio:auto;width:100vw;height:100vh;max-height:none;box-shadow:none}
+.ftt-svg{position:absolute;inset:0;display:block;width:100%;height:100%}
+.ftt-world{fill:var(--surface-raised);stroke:var(--ground);stroke-opacity:.35;stroke-width:.8;vector-effect:non-scaling-stroke}
+.ftt-states{fill:var(--surface-raised);stroke:var(--rule);stroke-width:.9;vector-effect:non-scaling-stroke}
+.ftt-lit{fill:var(--return-fill);fill-opacity:0;stroke:none;transition:fill-opacity var(--t-bar) linear}
+.ftt-lit.on{fill-opacity:.16}
+/* a town is a path of no length with a round cap: a dot whose size, in pixels, is its stroke width */
+.ftt-town{fill:none;stroke:var(--return-fill);stroke-linecap:round;stroke-width:calc(var(--d,4)*var(--k,1)*1px);vector-effect:non-scaling-stroke;opacity:0;pointer-events:none;
+  transition:opacity var(--t-step) linear,stroke var(--t-bar) linear,stroke-width var(--t-step) var(--ease-out)}
+.ftt-town.on{opacity:.8;pointer-events:stroke}
+.ftt-town.now{stroke:var(--return);opacity:1}
+.ftt-route,.ftt-trail{stroke:var(--segue);stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.ftt-route{stroke-width:1.1;stroke-opacity:.34}
+.ftt-trail{stroke-width:2.4}
+.ftt-head,.ftt-halo,.ftt-ping{fill:none;stroke:var(--now);vector-effect:non-scaling-stroke}
+.ftt-head{stroke-width:11px}
+.ftt-halo{stroke-width:20px;stroke-opacity:.2}
+.ftt-ping{stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
+.ftt-card,.ftt-tally,.ftt-callout,.ftt-labels,.ftt-inset,.ftt-bar{position:absolute;z-index:2}
+.ftt-card,.ftt-tally,.ftt-callout,.ftt-labels,.ftt-inset{pointer-events:none}
+.ftt-card{left:var(--edge);top:var(--edge);display:grid;gap:3px;max-width:min(58%,30rem)}
+.ftt-year{font:600 clamp(2.5rem,6.4vw,5.4rem)/.9 var(--display);letter-spacing:-.02em;color:var(--now);font-variant-numeric:tabular-nums}
+.ftt-card .num{font-size:.8125rem;color:var(--text-muted)}
+.ftt-stop-out{font-size:.95rem;line-height:1.3;min-height:2.7em}
+.ftt-date{font-family:var(--mono);color:var(--now)}
+.ftt-tally{right:var(--edge);top:var(--edge);margin:0;display:flex;gap:clamp(12px,2vw,30px);text-align:right}
+.ftt-tally dd{margin:2px 0 0}
+.ftt-tally-n{font:500 clamp(1rem,1.75vw,1.45rem)/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.ftt-callout{left:var(--edge);bottom:132px;max-width:min(72%,36rem);padding-left:14px;box-shadow:inset 3px 0 0 var(--return);opacity:0;transform:translateY(8px);
+  transition:opacity var(--t-step) linear,transform var(--beat) var(--ease-out)}
+.ftt-callout.on{opacity:1;transform:none}
+.ftt-call-title{font:600 clamp(1.05rem,2.3vw,1.8rem)/1.1 var(--display);text-transform:uppercase}
+.ftt-call-sub{margin-top:5px;font:.8125rem/1.4 var(--mono);color:var(--text-muted)}
+.ftt-labels{inset:0;overflow:hidden}
+.ftt-label{position:absolute;left:0;top:0;margin:-6px 0 0 11px;font:500 .75rem/1 var(--mono);color:var(--now);white-space:nowrap;
+  text-shadow:0 0 3px var(--ink),0 0 3px var(--ink),0 0 6px var(--ink);animation:ftt-name 3800ms linear forwards}
+@keyframes ftt-name{0%{opacity:0}5%,74%{opacity:1}100%{opacity:0}}
+.ftt-inset{--k:.4;right:var(--edge);bottom:132px;width:clamp(128px,17%,216px);aspect-ratio:1.84;background:rgba(12,8,7,.82);box-shadow:0 0 0 1px var(--rule);transition:opacity var(--beat) linear}
+.ftt-inset.far{opacity:0}
+.ftt-inset-box{fill:none;stroke:var(--now);stroke-width:1;vector-effect:non-scaling-stroke}
+.ftt-inset-head{fill:none;stroke:var(--now);stroke-width:4px;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.ftt-bar{left:0;right:0;bottom:0;display:grid;gap:8px;padding:0 var(--edge) 10px}
+.ftt-controls{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.ftt-jump{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;color:var(--text-muted)}
+.ftt-full{margin-left:auto}
+.ftt-shared{font:.8125rem/1.3 var(--mono);color:var(--text-muted);overflow-wrap:anywhere;user-select:all}
+/* empty, it takes no room but stays on the page, so a screen reader hears it when it fills */
+.ftt-shared:empty{position:absolute}
+.ftt-full[hidden]{display:none}
+/* the bar of years: one column a year, as tall as that year's count of shows, filled as the tour passes it */
+.ftt-timeline{display:flex;align-items:flex-end;gap:2px;height:34px;margin-bottom:16px}
+.ftt-yr{position:relative;flex:1 1 0;min-width:0;height:100%;display:flex;align-items:flex-end;cursor:pointer}
+.ftt-yr i{display:block;width:100%;height:calc(var(--h)*100%);background:linear-gradient(90deg,var(--return) calc(var(--p,0)*100%),var(--ground-fill) 0);opacity:.6}
+.ftt-yr.done i{background:var(--return-fill)}
+.ftt-yr.done i,.ftt-yr.cur i,.ftt-yr:hover i{opacity:1}
+.ftt-yr:hover i{box-shadow:0 0 0 1px var(--now)}
+.ftt-yr-n{position:absolute;left:0;top:100%;font:10px/16px var(--mono);color:var(--text-muted)}
+.ftt-below{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px 28px;align-items:start}
+.ftt-sound{display:grid;gap:4px}
+.ftt-now{margin:0;font:.8125rem/1.5 var(--mono);color:var(--text-muted);overflow-wrap:anywhere}
+.ftt-note{margin:0;font-size:.8125rem}
+/* a phone stands the stage up: the camera's frame keeps its shape across the middle, and the card above it and the totals below it get the rest */
+@media (max-width:760px){
+  .ftt-stage{aspect-ratio:.58;min-height:0}
+  .ftt-inset{display:none}
+  /* the year picker starts a second row, with share and full screen beside it, so it is still there for a keyboard */
+  .ftt-jump{order:1;flex:1 0 calc(100% - 120px);min-width:0}
+  .ftt-jump select{flex:1}
+  .ftt-share,.ftt-full{order:2}
+  .ftt-shared{order:3;flex:1 0 100%}
+  .ftt-card{max-width:none;right:var(--edge)}
+  .ftt-tally{top:auto;bottom:180px;left:var(--edge);right:var(--edge);justify-content:space-between;text-align:left;gap:8px}
+  .ftt-tally .label{font-size:.625rem}
+  .ftt-tally-n{font-size:.95rem}
+  .ftt-callout{bottom:236px;max-width:none;right:var(--edge)}
+  .ftt-call-title{font-size:1rem}
+  .ftt-call-sub{font-size:.75rem}
+  .ftt-yr-n{font-size:9px}
+  .ftt-below{grid-template-columns:minmax(0,1fr)}
+}
+/* a phone draws the tile grid at under a third of its size, so the state codes and counts are set larger there */
+@media (max-width:640px){.road-svg .tk{font-size:32px}.road-svg .tile .tk{transform:translateY(12px)}.road-svg .tn{font-size:26px}}
+
+/* Top songs by year */
+.rot-controls{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.rot-scrub{flex:1;min-width:140px;max-width:420px;display:flex;flex-direction:column}
+.rot-scrub input{width:100%;margin:0;accent-color:var(--now);min-height:44px}
+.rot-year{font-size:1.1rem}
+
+/* The longest versions on tape: a ranked list under the lifespan grid */
+.takes,.covers-by-artist{display:grid;gap:8px;max-width:760px}
+.takes-note{font-size:.85rem;max-width:var(--measure)}
+.takes-list{list-style:none;margin:0;padding:0;display:grid}
+.takes-row{width:100%;min-height:44px;display:grid;grid-template-columns:3ch minmax(0,1.1fr) minmax(0,1fr) auto;gap:2px 16px;
+  align-items:baseline;text-align:left;padding:8px 0;box-shadow:inset 0 -1px 0 var(--rule);font:inherit;color:var(--text)}
+.takes-row:hover .tt{box-shadow:inset 0 -1.5px 0 var(--segue)}
+.takes-row .rk{color:var(--text-muted)}
+.takes-row .tt{font-size:.9rem;overflow-wrap:break-word}
+.takes-row .tv{color:var(--text-muted);font-size:.85rem;overflow-wrap:break-word}
+.takes-row .ts{font-size:.85rem;white-space:nowrap}
+@media (max-width:560px){
+  .takes-row{grid-template-columns:3ch minmax(0,1fr) auto}
+  .takes-row .tv{grid-column:2 / 4}
+}

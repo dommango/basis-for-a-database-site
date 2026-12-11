@@ -1,0 +1,110 @@
+# Changelog
+
+What's changed on the site, in plain terms. Dated, not versioned.
+
+How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet over 200 characters):
+
+- One bullet per change, under the merge day's `## YYYY-MM-DD` heading (UTC), newest first. Group several small related fixes into one bullet.
+- Fan words. Lead with what a fan can now do, or what got fixed. Use the names the page uses; don't invent labels.
+- One or two short sentences, 200 characters at most.
+- At most one example. No mechanics, thresholds or counts, beyond a single headline number.
+- The detail lives in the view itself, not here.
+
+## 2026-12-11
+- The site's code is now public on GitHub. Project on GitHub in the footer, and the feedback button's Report on GitHub, open it, so anyone can file a report or suggest a view.
+- On a phone, each view's Try buttons fold into one dropdown so the chart stays on the first screen. Links and switches are easier to tap; long song names in Song timelines no longer run off.
+
+## 2026-12-10
+- Marking your shows is quicker: Your shows takes pasted dates like 12/31/99 or Dec 31, 1999 and ticks a whole year at once, and Inside one show and Every show have an I was there button.
+- Every view now says who made it at the foot of its page, and About the data names everyone who made one. Views still being tried out, where shown, sit together on a Workshop shelf.
+- Tour map, Bust-outs and Segues by year no longer break when there are too few shows to draw them. They say so in one line instead.
+- Want to build your own views? With your own free discobiscuits.net API key you can now pull your own copy of the archive and build the site from it. CONTRIBUTING.md shows how.
+- Got an idea for a new view? Adding one is now a single file: the site picks it up and checks it opens, draws and answers its Try buttons. CONTRIBUTING.md has the recipe.
+- Spring 2010 is now marked as the Mega-Biscuits, with each night's guitarists named. Michetti and Hamilton filling in for Jon no longer count as Guests sit-ins.
+- Lineup fixes: the 2010 New Year's Run names who drummed while Allen was in hospital, 1999-12-07 reads as a Magner & Barber duo set, and Brownstein is back on bass at Mayan Holidaze 2011.
+- 2023-10-13 at Harpa, Reykjavik is off the site until another source confirms it was played.
+- A song played twice in one night is now a reprise, the fan word, not a "return" — and Most overdue now no longer calls a still-missing song "dusted off".
+- Home's listed debut is now 2015, not 2000: a 2000 setlist line upstream mislabeled Home Again as Home, now corrected.
+- About the data now opens on every night at once: one ring a year, 1995 in the middle out to today, each night in its fan rating colour, with the site's mark faint behind.
+- Every show now opens on a clock in the shape of the site's mark: every night a light, the years running clockwise. Switch to Eras of look-alikes to see which nights read alike; drag to turn it.
+- Every show now draws each night as its fingerprint, not a dot, and takes in Show fingerprints as a new way to arrange it, by date. Point at a night to see it whole; old links still land.
+- Fan reviews are gone: the jam-review excerpts no longer appear anywhere on the site, including Inside one show, or in the committed archive.
+
+## 2026-12-09
+- Every page now credits the source in its footer: setlist data from the Biscuits Internet Project (discobiscuits.net), linked. About the data thanks them at the top.
+- Teases now counts each song once however the notes spell it, and lyric quotes like Happy New Year at midnight get their own chart instead of topping Most teased.
+- The home screen now names the band's next show, from the official tour dates, and a night just played says its setlist is on the way.
+- Each song now has its own disc: a bar for every year it was played, and the site's mark filled blue as far as it segued. See it in Song connections, Top songs, Song timelines, Bust-outs and search.
+- Show fingerprints are cleaner: one ring weight, even gaps where the band stopped, and the site's mark inside each disc. Songs left unfinished are named on hover and in the setlist.
+- Each night now wears its fingerprint as a badge beside its date: in Inside one show, search results, Every show and the Your shows diary. A night with no setlist yet gets a dashed ring.
+- What's new now reads one short line per change, in plain words.
+- Track lengths now come from discobiscuits.net itself, with relisten.net only where the source has none, so the Record book's longest versions and nights are ranked right.
+- The home screen now shows every night as one strip of dots, 1995 to today. Slide the disc along it to land on any night, or press Play through the years.
+- The Record book, Guests, Teases, Fan reviews and Show fingerprints' Look-alikes are off the home screen while their figures are checked. Their links still work.
+- Small fixes across Segue chains, Tour map, Follow the Tour, Show fingerprints and the lineup line, like "Follow the most-played road" now following only chains the band really played.
+- The home screen now opens on a real night: one played on today's date if there is one, else the top-rated night. Every song and the date open something, and Deal another night draws a new one.
+- Follow the Tour and Song connections now lead the home screen, and the other views are sorted under Shows, Songs, and Segues and records.
+- Under the title: the archive's totals, and doors to the nights played on today's date, the newest night, and Find your show.
+- New view, Show fingerprints: every night drawn as its own small disc. Point at one to read the night, click it to open the show.
+- New view, Teases: the songs the band quoted inside other songs, from discobiscuits.net. Pick a song to see every time it was teased.
+- Who played each night now comes from discobiscuits.net's own lineups, so fill-in drummers show up, like Mike Greenfield at Terminal 5 on 2010-12-27.
+- Unfinished now comes straight from discobiscuits.net: 414 songs left open one night and finished on a later one.
+- Inside one show now prints discobiscuits.net's marks after a song, like "Nughuffer (dyslexic) (ending only)" on 2016-07-14.
+- Fixed: opening a show from another view on its very first song now puts the playhead on that song.
+- New view, Guests: who sat in with the band, how often and on which songs, from discobiscuits.net's credits. Tom Hamilton tops the list with 37 nights.
+- The all-timers are here, as discobiscuits.net marks them. Every show can light up the all-timer nights, and the Record book ranks the rooms that hold the most.
+
+## 2026-12-08
+- Inside one show now draws each set as a strip of tape under the arcs, each song as long as it ran. Click a song on the tape to move the playhead.
+- Shows now have a setlist rarity: how long their songs had gone unplayed. Every show can colour by it, and the Record book has a Rarest nights board.
+- Bust-outs has a new Try, "Most overdue now": the songs that have waited longest since their last play.
+- Song connections has a new Try, "Where this song sits in a show": how often your song opens or closes a set, or comes in an encore.
+- Inside one show has a new Try, "The typical night that year": each set's regular opener and closer, and that year's night closest to them.
+- Every show has a new Try, "On this day": every show played on today's date in any year.
+- Inside one show has a new Try, "Shows like this one, by songs and segues": it jumps to the night that reads most like the one you're on.
+- Inside one show now says what's on the Live Music Archive for the night and who taped it, like "Soundboard tapes", with a link. Credit to the tapers.
+- Inside one show, Song connections and Song timelines now link straight to that show or song on discobiscuits.net.
+- Fixed "Hear the tape" on some recent 2026 shows whose tapes relisten had swapped. 2026-10-09 and 2026-10-10 still can't play: archive.org is holding those tapes back.
+- Tidied the wording in a few places, like the notes on the data and Your shows, so it reads plainer.
+- The charts now know the exact night the drummer changed, not just the year, and the Triscuits show as their own stretch on Tour map.
+- Tapes now count: Inside one show says how many tapes of the night relisten holds and the best rating, and Every show has a "Most-taped night" Try.
+- The charts now shade the years by who was on drums: Sammy era, the Sammy → Allen changeover, Allen era and Marlon era. On Tour map, pick an era in one tap.
+- The footer now shows which build of the site you're on, so you can tell when the page has changed since your last visit.
+- Song timelines now splits out mashups, stops calling some band songs covers, and has a Covers by artist panel: "When did they last play Floyd?"
+- Your shows now reads like a fan's stats page: your first show, your white whale, you vs the band, and the rarities you caught.
+- Longest gaps is now Bust-outs, listing every bust-out of 100 setlists or more. Inside one show prints a plain-text setlist to copy, and the About page explains the show count.
+- Search now opens with the / key and lists an exact song title first, a link to a missing show says so, and the feedback button no longer covers charts on phones.
+- Chart tooltips now work with a tap or the keyboard, and terms like segue, bust-out and run explain themselves with a tap.
+- Added Record book: the all-time records, board by board.
+- Fixed a view that could freeze on a blank screen; now it says so and offers a way out instead.
+
+## 2026-12-07
+- Added a favicon and a picture that shows up when you share a link to the site.
+- Added Unfinished: songs the band left open one night and came back to finish on a later one.
+- Fixed some misplaced towns on Tour map and Follow the Tour, and added a note on the dates that don't count as shows.
+- Fixed song counts and venues that were off because of a couple of data mix-ups.
+- Clearer line on the home screen about what this site is.
+- Follow the Tour now runs as one continuous trip through a year, and you can share a link to the year you're on.
+- Added a footer with a link to the project on GitHub.
+- The two guessing games are now Segues by year and Segue chains, built around real segue patterns instead of quizzing you.
+- Follow the Tour now rides along to one beat-synced jam.
+- Added Follow the Tour: watch the band's route unfold on a map, night by night.
+
+## 2026-12-06
+- Reporting a problem now opens a prefilled GitHub issue instead of going through the server.
+
+## 2026-12-05
+- Fixed Song timelines' sorting and its trend line, and sped up Every show's animation.
+- Fixed Song connections so the panel, the show picker and the tooltip all agree on what's on screen.
+- Added search to the top bar, for shows, songs, venues and cities.
+- Fixed the year range to come from the archive instead of a hardcoded span.
+- Home is now one tile per view, and the site is renamed Basis for a Database.
+
+## 2026-12-04
+- Clearer wayfinding, grouped notes on the data, and fixes for small screens.
+
+## 2026-12-03
+- Added a way to report feedback right from the page.
+- Fixed a duplicate show that had snuck into the archive.
+- Added track lengths and in-page listening, from relisten.net.
+- Added bust-out badges, a Your shows diary, similar nights, and multi-night runs.

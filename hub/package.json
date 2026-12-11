@@ -1,0 +1,39 @@
+{
+  "name": "the-long-segue",
+  "version": "1.0.0",
+  "scripts": {
+    "export": "python3 -I export.py",
+    "build": "node build.mjs",
+    "test:export": "python3 -m unittest test_export test_archive_clean test_fixture_archive test_sanitize_archive test_gazetteer test_lma test_setlists test_tease_names test_add_shows test_upcoming test_bot test_check_archive",
+    "test:archive": "python3 -I check_archive.py",
+    "test:build": "node --test tests/build-jam.test.mjs tests/build-version.test.mjs tests/build-views.test.mjs",
+    "test:changelog": "node --test tests/build-changelog.test.mjs",
+    "test:derived": "node --test tests/paste-dates.test.mjs tests/unfinished.test.mjs tests/similar.test.mjs tests/set-stats.test.mjs tests/overdue.test.mjs tests/rarity.test.mjs tests/all-timers.test.mjs tests/guests.test.mjs tests/teases.test.mjs tests/fingerprints.test.mjs tests/song-disc.test.mjs tests/tree-rings.test.mjs tests/upcoming.test.mjs tests/every-show-solid.test.mjs tests/cracked-facts.test.mjs",
+    "test:tape": "node --test tests/tape.test.mjs tests/lengths.test.mjs tests/tape-cue.test.mjs",
+    "test:white-whale": "node --test tests/white-whale.test.mjs",
+    "test:eras": "node --test tests/eras.test.mjs",
+    "test:records": "node --test tests/records.test.mjs",
+    "test:contrast": "node --test tests/contrast.test.mjs",
+    "test:site-pages": "node --test tests/site-pages.test.mjs",
+    "test:cracked-fans": "node --test tests/cracked-fans.test.mjs",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:acceptance": "node tests/acceptance.mjs",
+    "test:follow-the-tour": "node tests/follow-the-tour.mjs",
+    "test:follow-the-tour-sound": "node tests/follow-the-tour-sound.mjs",
+    "test:feedback": "node tests/feedback.mjs",
+    "test:biscuits-cracked": "node tests/biscuits-cracked.mjs",
+    "test:biscuits-cracked-sound": "node tests/biscuits-cracked-sound.mjs",
+    "test:biscuits-cracked-play": "node tests/biscuits-cracked-play.mjs",
+    "test:biscuits-cracked-film": "node tests/biscuits-cracked-film.mjs",
+    "test:fixture": "python3 -m unittest test_fixture_archive test_gazetteer test_lma && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run test:smoke",
+    "test": "npm run test:archive && npm run test:export && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run build && npm run test:site-pages && npm run test:cracked-fans && npm run test:smoke && npm run test:acceptance && npm run test:follow-the-tour && npm run test:follow-the-tour-sound && npm run test:biscuits-cracked && npm run test:biscuits-cracked-sound && npm run test:biscuits-cracked-play && npm run test:biscuits-cracked-film && npm run test:feedback"
+  },
+  "description": "The Disco Biscuits archive, played as one show.",
+  "devDependencies": {
+    "playwright": "^1.65.2",
+    "us-atlas": "^3.0.1",
+    "world-atlas": "^2.0.2"
+  },
+  "private": true,
+  "type": "module"
+}

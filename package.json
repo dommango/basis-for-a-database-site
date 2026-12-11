@@ -1,0 +1,24 @@
+{
+  "name": "the-long-segue",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serves The Long Segue.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "python3 -I hub/export.py && node hub/build.mjs",
+    "build:fixture": "python3 -I hub/make_fixture_archive.py fixture-archive && BISCO_ARCHIVE_DIR=fixture-archive BISCO_GAZETTEER=fixture-archive/gazetteer.json BISCO_UPCOMING=fixture-archive/upcoming.json python3 -I hub/export.py && node hub/build.mjs",
+    "start": "node server/index.js",
+    "test:server": "npm run build && node --test server/tests/*.test.mjs",
+    "test:hub": "npm --prefix hub test",
+    "test": "npm run test:server && npm run test:hub",
+    "test:server:fixture": "npm run build:fixture && node --test server/tests/*.test.mjs",
+    "test:fixture": "npm run build:fixture && npm --prefix hub run test:fixture"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "zod": "^4.1.12"
+  }
+}

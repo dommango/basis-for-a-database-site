@@ -1,0 +1,12 @@
+{
+  "note": "Hand-built test fixture in the shape of the Seated tour feed discobiscuits.com/shows reads. Dates and venues are invented for the tests.",
+  "data": {"id": "fixture-artist", "type": "tours", "attributes": {"name": "The Disco Biscuits"}},
+  "included": [
+    {"id": "e2", "type": "tour-events", "attributes": {"starts-at-date-local": "2026-12-15", "ends-at-date-local": "2026-12-15", "venue-name": "Fixture Hall", "formatted-address": "Fixture Town, PA"}},
+    {"id": "e1", "type": "tour-events", "attributes": {"starts-at-date-local": "2026-12-14", "ends-at-date-local": "2026-12-14", "venue-name": "The Ardmore Music Hall", "formatted-address": "Ardmore, PA"}},
+    {"id": "e3", "type": "tour-events", "attributes": {"starts-at-date-local": "2027-01-06", "ends-at-date-local": null, "venue-name": "Vilar Performing Arts Center", "formatted-address": "Beaver Creek, CO"}},
+    {"id": "e4", "type": "tour-events", "attributes": {"starts-at-date-local": "2027-08-01", "ends-at-date-local": "2027-08-03", "venue-name": "Fixture Festival Grounds", "formatted-address": "Reykjavik"}},
+    {"id": "x1", "type": "venues", "attributes": {"name": "not an event"}},
+    {"id": "x2", "type": "tour-events", "attributes": {"venue-name": "no date"}}
+  ]
+}

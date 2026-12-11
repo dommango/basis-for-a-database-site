@@ -1,0 +1,150 @@
+*{box-sizing:border-box}
+html{background:var(--surface)}
+body{background:var(--surface);color:var(--text);font-family:var(--body);font-size:var(--fs-body);line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:-.01em;font-weight:600}
+p{margin:0}
+a{color:var(--text)}
+.wrap{max-width:var(--wide);margin:0 auto}
+.label{font-family:var(--mono);font-size:var(--fs-label);letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.num{font-family:var(--mono);font-weight:500;color:var(--text);font-variant-numeric:tabular-nums}
+.muted{color:var(--text-muted)}
+.mono{font-family:var(--mono)}
+
+/* links: the SEGUE draw-through underline means "this is a link" */
+.link{color:var(--text);text-decoration:none;background:linear-gradient(var(--segue),var(--segue)) 0 100%/0 1.5px no-repeat;
+  box-shadow:inset 0 -1px 0 var(--rule);transition:background-size var(--t-step) var(--ease-out)}
+.link:hover,.link:focus-visible{background-size:100% 1.5px}
+
+/* controls: square corners except pills; 44px touch targets */
+button,select{font:500 .875rem var(--body);color:var(--text);background:transparent;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--now);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;display:inline-flex;align-items:center;gap:8px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule)}
+.btn:hover{box-shadow:inset 0 0 0 1px var(--text-muted)}
+.btn[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--now)}
+.pill{min-height:44px;padding:0 20px 0 16px;border-radius:22px;background:var(--now);color:var(--surface);font-weight:600;
+  display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-size:.9375rem}
+.pill svg{flex:none}
+.icon-btn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;color:var(--text)}
+.icon-btn:hover{color:var(--now)}
+select.pick,select.try-pick{min-height:44px;max-width:100%;min-width:0;padding:0 12px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);font-family:var(--mono);font-size:.8125rem}
+.switch{display:flex;flex-wrap:wrap;gap:4px 18px;font-family:var(--mono);font-size:.8125rem}
+.switch button{min-height:44px;padding:0;color:var(--text-muted);font:inherit}
+.switch button[aria-pressed="true"]{color:var(--text);box-shadow:inset 0 -1.5px 0 var(--segue)}
+.switch button:hover{color:var(--text)}
+/* Drummer eras under a year slider: labelled bands, with the years the slider holds outlined.
+   Inset by half a slider thumb so a band lines up with the years it sits under. */
+.era-strip{position:relative;height:20px;margin:0 8px;font-size:.6875rem;color:var(--text-muted)}
+.era-seg{position:absolute;top:0;bottom:0;container-type:inline-size;background:color-mix(in srgb,var(--text) 9%,transparent);overflow:hidden;white-space:nowrap}
+.era-seg.odd{background:color-mix(in srgb,var(--text) 3%,transparent)}
+.era-seg span{display:block;padding:2px 4px;white-space:nowrap}
+/* A band too narrow for its whole name shows none of it; the switch and the tooltip still name it. */
+@container (max-width:76px){.era-seg span{visibility:hidden}}
+@container (max-width:104px){.era-seg.long span{visibility:hidden}}
+/* A marked stretch (the Triscuits) overlaps the eras: hatched in a dashed outline, so it never reads as one more era. */
+.era-seg.era-stretch{top:9px;background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--return) 45%,transparent) 0 1px,transparent 1px 5px);outline:1px dashed color-mix(in srgb,var(--return) 70%,transparent);outline-offset:-1px}
+.era-switch .era-pick-stretch{text-decoration:underline dashed var(--return);text-underline-offset:5px}
+/* Who was in the band that night, under a show's date and venue. */
+.lineup{font-size:.8125rem;color:var(--text-muted)}
+.era-win{position:absolute;top:0;bottom:0;box-shadow:inset 0 0 0 1.5px var(--now);pointer-events:none}
+
+/* tooltip */
+#tip{position:fixed;left:0;top:0;pointer-events:none;z-index:40;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);
+  padding:8px 10px;font:12px/1.45 var(--mono);color:var(--text);max-width:280px;opacity:0;visibility:hidden;
+  transition:opacity var(--t-tick),visibility 0s var(--t-tick)}
+#tip.on{opacity:1;visibility:visible;transition-delay:0s}
+#tip .k{color:var(--text-muted)}
+#tip .h{color:var(--text);font-weight:500}
+
+/* glossary term button + its popover */
+.term{background:none;border:none;padding:0;margin:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:help;
+  text-decoration:underline dotted;text-decoration-color:var(--text-muted);text-underline-offset:3px}
+.term:hover,.term:focus-visible,.term[aria-expanded="true"]{text-decoration-color:var(--text)}
+.term-pop{position:fixed;left:0;top:0;z-index:50;max-width:min(300px,calc(100vw - 16px));background:var(--surface-raised);
+  box-shadow:inset 0 0 0 1px var(--rule),0 8px 24px rgba(0,0,0,.3);padding:10px 12px;font-size:var(--fs-body);
+  line-height:1.45;color:var(--text);opacity:0;visibility:hidden;transition:opacity var(--t-tick),visibility 0s var(--t-tick)}
+.term-pop.on{opacity:1;visibility:visible;transition-delay:0s}
+.term-pop p{margin:0}
+
+/* a view: its name, one line on how to use it, things to try, then the chart */
+.mod{padding-block:40px 88px;display:grid;grid-template-columns:minmax(0,1fr);gap:20px;max-width:var(--wide);margin:0 auto}
+.mod-head{display:grid;gap:10px;max-width:var(--measure)}
+.mod-head h1{font-size:var(--fs-display-l);line-height:1}
+.mod-head .how{font-size:var(--fs-body-l);color:var(--text-muted);line-height:1.5}
+.tries{display:grid;gap:8px}
+.try-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.try-row .label{color:var(--return);margin-right:4px}
+.try{min-height:44px;padding:0 16px;border-radius:22px;box-shadow:inset 0 0 0 1px var(--return-fill);color:var(--return);font-size:.875rem}
+.try:hover{box-shadow:inset 0 0 0 1px var(--return)}
+.try[aria-pressed="true"]{background:var(--return);color:var(--surface);box-shadow:none}
+.try-answer{color:var(--text);max-width:var(--measure);min-height:1.55em}
+/* A phone swaps the row of Try pills for one dropdown of the same Tries, so they don't push the chart off the first screen. */
+.try-pick-row{display:none;align-items:center;gap:12px;min-width:0}
+.try-pick-row .label{color:var(--return)}
+.try-pick{flex:1;color:var(--return)}
+.try-pick option{color:var(--text);background:var(--surface-raised)}
+@media (max-width:560px){
+  .try-row{display:none}
+  .try-pick-row{display:flex}
+  .try-answer:empty{min-height:0;margin-top:-8px}
+  /* A phone is all thumbs: a text button or a link standing on its own line grows to 44px to land on, its underline
+     drawn under the words rather than at the foot of the taller box; a one-word switch gets the same width. */
+  button.link,a.link:not(:is(p,li,h1,h2,h3,figcaption,.es-set) a){display:inline-flex;align-items:center;min-height:44px;box-shadow:none;
+    text-decoration:underline 1px var(--rule);text-underline-offset:5px}
+  .switch button{min-width:44px}
+}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mod-by{margin-top:40px;color:var(--text-muted);font-size:.8125rem}
+.mod-by + .mod-more{margin-top:0}
+.mod-more{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;margin-top:40px;padding-top:16px;box-shadow:inset 0 1px 0 var(--rule)}
+.mod-more .link{display:inline-flex;align-items:center;min-height:44px}
+.lede{max-width:var(--measure);color:var(--text-muted)}
+.lede b,.lede strong{color:var(--text);font-weight:500}
+.stage{position:relative;min-width:0}
+.mod-body{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}
+.stage canvas{display:block;width:100%}
+.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-family:var(--mono);font-size:.75rem;color:var(--text-muted);align-items:center}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.legend i.ring{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ground)}
+.legend i.line{width:18px;height:2.5px;border-radius:0}
+.axis text,.lbl{fill:var(--text-muted);font:11px var(--mono);pointer-events:none}
+.axis line,.axis path{stroke:var(--rule)}
+
+/* notes on the data: grouped by subject and set in columns, so a reader can find the caveat they came for */
+.about{padding-block:40px 88px;display:grid;gap:28px;color:var(--text-muted);font-size:.875rem}
+.about h1{font-size:var(--fs-display-l);line-height:1.05;color:var(--text)}
+.about-credit{color:var(--text);font-size:1rem}
+.tree-rings-figure{margin:0;display:grid;gap:12px;max-width:560px;min-width:0}
+.tree-rings-stage{width:100%;min-width:0}
+.tree-rings-stage canvas{display:block;max-width:100%}
+.tree-rings-figure figcaption{font-size:.8125rem;max-width:56ch}
+.about-groups{columns:3 320px;column-gap:clamp(28px,4vw,56px)}
+.about-group{margin-bottom:28px;break-inside:avoid}
+.about-group h2{font-family:var(--mono);font-weight:400;color:var(--text);margin-bottom:10px;padding-bottom:8px;box-shadow:inset 0 -1px 0 var(--rule);break-after:avoid}
+.about-group ul{margin:0;padding:0;list-style:none}
+.about-group li{break-inside:avoid;overflow-wrap:break-word;padding-bottom:10px}
+.about-end .link{display:inline-flex;align-items:center;min-height:44px}
+
+/* site footer: a couple of quiet links; the bottom padding keeps them clear of the fixed note button */
+.site-foot{display:flex;flex-wrap:wrap;gap:16px;padding-block:16px calc(76px + env(safe-area-inset-bottom,0px));box-shadow:inset 0 1px 0 var(--rule);
+  font-family:var(--mono);font-size:var(--fs-label)}
+.site-foot .link{display:inline-flex;align-items:center;min-height:44px;color:var(--text-muted)}
+.site-foot .link:hover{color:var(--text)}
+
+/* skip link: off-stage until the keyboard finds it */
+.skip{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 2px);z-index:60;min-height:44px;padding:0 16px;
+  display:inline-flex;align-items:center;background:var(--now);color:var(--surface);font-weight:600;text-decoration:none;transform:translateY(-200%)}
+.skip:focus{transform:none}
+.noscript{max-width:var(--measure);margin:72px auto 0;padding:24px;background:var(--surface-raised);color:var(--text)}
+.mod-head h1:focus,.about h1:focus{outline:none}
+.mod-head h1:focus-visible,.about h1:focus-visible{outline:2px solid var(--now);outline-offset:6px}
+
+.status{padding:24px;background:var(--surface-raised);display:grid;gap:12px;justify-items:start;max-width:var(--measure)}
+.status p{color:var(--text)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+html.rm *{transition:none!important;animation:none!important}

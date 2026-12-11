@@ -1,0 +1,361 @@
+// Boot and page switching. The hub shows one page at a time: the home screen of tiles, one view, or the
+// notes on the data. Opening a view builds it, mounts it and hands it the clock; leaving destroys it.
+// Reports to Sentry when the loader script (hub/skeleton.mjs, config-gated) is on the page; otherwise
+// window.Sentry is undefined and this is a no-op. Left outside the frozen HUB.hub object, so it stays reassignable.
+HUB.reportError = function reportError(err, def) {
+  if (window.Sentry) window.Sentry.captureException(err, { tags: { view: def && def.id } });
+};
+
+// A view whose archive is too thin to draw it (the invented fixture, or a contributor's own new
+// archive) returns HUB.tooThin(root, why) from poster instead of a view: the page says why in one
+// line, nothing is mounted, and every Try answers with the same line. It draws nothing rather than
+// a chart or a fact read off too small a sample.
+HUB.tooThin = function tooThin(root, why) {
+  root.append(HUB.el('p', { class: 'muted too-thin', text: why }));
+  return Object.freeze({ thin: why });
+};
+
+(function () {
+  const { el } = HUB;
+  const NAME = 'Basis for a Database';
+  let ctx = null, ready = false;
+  let where = Object.freeze({ page: 'home' });
+  let open = null; // { def, section, view, inst, answer }
+  let errorNode = null; // the view error boundary's own element, if one is on screen
+  const nodes = {}; // home, main, about, whatsNew
+  let rings = null; // the tree rings at the top of the notes on the data
+
+  // The Try buttons as a row, and the same Tries as one dropdown that takes the row's place on a phone
+  // (base.css shows one or the other by width). Both run the same Try and share its one answer line.
+  function tryRow(def, answer) {
+    if (!def.tries.length) return null;
+    const buttons = def.tries.map((t, i) => el('button', { type: 'button', class: 'try', 'data-try': i, text: t.label }));
+    const pick = el('select', { class: 'try-pick', 'aria-label': 'Things to try' }, [
+      el('option', { value: '', text: 'Pick one…' }),
+      ...def.tries.map((t, i) => el('option', { value: String(i), text: t.label })),
+    ]);
+    return el('div', { class: 'tries' }, [
+      el('div', { class: 'try-row', role: 'group', 'aria-label': 'Things to try' }, [el('span', { class: 'label', text: 'Try' }), ...buttons]),
+      el('label', { class: 'try-pick-row' }, [el('span', { class: 'label', text: 'Try' }), pick]),
+      answer,
+    ]);
+  }
+
+  // Pressing a Try button, or picking one from the phone's dropdown, asks the view to move its chart;
+  // whatever it returns is the one-line answer.
+  function runTry(i) {
+    if (!open) return;
+    HUB.visits.event('try/' + open.def.id + '/' + i);
+    const said = open.view.thin || open.def.tries[i].run(open.view, ctx);
+    showPicked(String(i));
+    open.answer.textContent = said || '';
+    HUB.clock.wake();
+  }
+
+  function showPicked(i) {
+    for (const x of open.section.querySelectorAll('[data-try]')) x.setAttribute('aria-pressed', String(x.dataset.try === i));
+    const pick = open.section.querySelector('.try-pick');
+    if (pick) pick.value = i;
+  }
+
+  function onTryClick(e) {
+    const b = e.target.closest('[data-try]');
+    if (b) runTry(+b.dataset.try);
+  }
+
+  function onTryPick(e) {
+    if (e.target.matches('.try-pick') && e.target.value !== '') runTry(+e.target.value);
+  }
+
+  function build(def) {
+    const body = el('div', { class: 'mod-body' });
+    const answer = el('p', { class: 'try-answer', 'aria-live': 'polite' });
+    const next = HUB.registry.after(def.id);
+    const section = el('section', { class: 'mod', id: def.id, 'aria-labelledby': def.id + '-h' }, [
+      el('header', { class: 'mod-head' }, [
+        el('h1', { id: def.id + '-h', tabindex: -1, text: def.title }),
+        el('p', { class: 'how' }, typeof def.how === 'function' ? def.how() : def.how),
+      ]),
+      tryRow(def, answer),
+      body,
+      el('p', { class: 'mod-by', text: 'Made by ' + names(def.by) }),
+      el('nav', { class: 'mod-more', 'aria-label': 'More views' }, [pageLink('home', '← All views'), pageLink(next.id, `Next: ${next.title} →`)]),
+    ]);
+    section.addEventListener('click', onTryClick);
+    section.addEventListener('change', onTryPick);
+    return { def, section, body, answer };
+  }
+
+  // 'a', 'a and b', 'a, b and c'.
+  function names(list) {
+    return list.length < 3 ? list.join(' and ') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+  }
+
+  function pageLink(id, text) {
+    return el('a', { class: 'link', href: id === 'home' ? '#' : '#' + id, text, onclick: HUB.hub.go(id) });
+  }
+
+  // A Try's answer describes the chart as the Try left it; once the reader moves the chart another way it no longer does.
+  function clearTry() {
+    if (!open) return;
+    showPicked('');
+    open.answer.textContent = '';
+  }
+
+  function close() {
+    if (errorNode) { errorNode.remove(); errorNode = null; }
+    if (!open) return;
+    if (open.inst.destroy) open.inst.destroy();
+    HUB.clock.setActive(null, null);
+    HUB.tip.hide(true);
+    HUB.term.close();
+    HUB.preview.hide();
+    open.section.remove();
+    open = null;
+  }
+
+  // Shown in place of a view that threw while opening: no orphaned section or heading stays
+  // behind, and the reader gets a reason plus a way out instead of a silently broken page.
+  function viewError() {
+    return el('section', { class: 'mod wrap' }, el('div', { class: 'status', role: 'alert' }, [
+      el('p', { text: 'This view couldn’t draw.' }),
+      el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '10px' } }, [
+        el('button', { type: 'button', class: 'btn', onclick: () => location.reload() }, 'Reload'),
+        el('button', { type: 'button', class: 'btn', onclick: () => HUB.feedback.open() }, 'Report on GitHub'),
+      ]),
+    ]));
+  }
+
+  function mountView(def) {
+    const made = build(def);
+    nodes.main.append(made.section);
+    try {
+      const view = def.poster(made.body, ctx);
+      const inst = (!view.thin && def.mount(view, ctx)) || {};
+      open = { ...made, view, inst };
+      HUB.clock.setActive(def.id, inst);
+    } catch (err) {
+      made.section.remove();
+      open = null;
+      HUB.reportError(err, def);
+      errorNode = viewError();
+      nodes.main.append(errorNode);
+    }
+  }
+
+  function heading() {
+    if (where.page === 'view') return open ? open.section.querySelector('h1') : null;
+    if (where.page === 'about') return nodes.about.querySelector('h1');
+    if (where.page === 'whats-new') return nodes.whatsNew.querySelector('h1');
+    return nodes.home.querySelector('.tile');
+  }
+
+  function pageTitle() {
+    if (open) return `${open.def.title} · ${NAME}`;
+    if (where.page === 'about') return `About the data · ${NAME}`;
+    if (where.page === 'whats-new') return `What's new · ${NAME}`;
+    return NAME;
+  }
+
+  // Show a page. A view already on screen stays as it is, so a night loaded from the address bar
+  // does not rebuild the page around it.
+  function show(target, opts = {}) {
+    const same = target.page === 'view' && open && open.def.id === target.id;
+    if (!same) {
+      close();
+      where = Object.freeze({ page: target.page, id: target.page === 'view' ? target.id : null });
+      nodes.home.hidden = where.page !== 'home';
+      nodes.about.hidden = where.page !== 'about';
+      nodes.whatsNew.hidden = where.page !== 'whats-new';
+      nodes.main.hidden = where.page !== 'view';
+      document.body.dataset.page = where.page;
+      if (where.page === 'view') mountView(HUB.registry.get(where.id));
+      if (where.page === 'whats-new') HUB.changelog.markSeen();
+      if (where.page === 'about') rings.draw();
+      HUB.home.shown(where.page === 'home');
+      document.title = pageTitle();
+      scrollTo(0, 0);
+      HUB.deck.setPage(where, open ? open.def : null);
+    }
+    if (opts.focus) { const h = heading(); if (h) h.focus({ preventScroll: true }); }
+  }
+
+  function about(D, derived) {
+    const t = derived.totals();
+    const timed = derived.timed();
+    const unf = derived.unfinished(), sameRun = unf.filter((r) => r.sameRun).length;
+    const unplaced = D.shows.filter((s) => s.countable && s.venue.lon == null).length;
+    const noSetlist = D.shows.filter((s) => s.countable && !s.tracks.length).length;
+    const diff = D.counts.rows - t.shows;
+    const { Y1 } = derived.range();
+    const reportsErrors = Boolean(document.querySelector('meta[name="error-reporting"]'));
+    const countsVisits = Boolean(document.querySelector('meta[name="analytics"]'));
+    const groups = [
+      ['Where the data comes from', [
+        `The data comes from the Biscuits Internet Project, the fan archive at discobiscuits.net. We copied it on ${D.built}. The year ${Y1} is not complete. The last show in the file is on ${D.shows[D.shows.length - 1].date}.`,
+        `The archive at discobiscuits.net lists ${HUB.fmt(D.counts.rows)} dates. This page counts ${HUB.fmt(t.shows)} shows. The difference is ${HUB.fmt(diff)} dates: ${HUB.fmt(D.counts.cancelled)} shows that were cancelled, ${HUB.fmt(D.counts.other)} that were not public concerts (radio and studio sessions, web streams, VIP soundchecks), one show that the archive lists two times, one show that the archive files under the wrong year, and one date that no source but the archive's own list of shows records, left out until more turns up. We treat discobiscuits.net as the source of truth and do not mix in other setlist sites, so a count on biscuithead.com or nugs.net can be a little different. ${HUB.fmt(noSetlist)} of the ${HUB.fmt(t.shows)} shows have no setlist in the archive, almost all from 1996 to 1998.`,
+        'On 29 dates, the band played two shows. The page puts them in the same order as the archive. The link to the second show ends in -2.',
+      ]],
+      ['How the page counts', [
+        HUB.GLOSSARY.reprise.text,
+        HUB.GLOSSARY.segue.text,
+        `Some views shade the years by drummer: ${derived.eras().map((e) => `${e.name} ${HUB.eraDates(e)}`).join(', ')}. Each era starts on its drummer's first show, so a year with a change is split between two eras. The archive file we copied lists who played most nights, but it does not mark the eras, so these dates come from each show's own page on discobiscuits.net and from the music press. Every show, Inside one show and Follow the Tour say who played each show, from the archive's lineup for that night, with a link to the source for each night of a change. The hatched stretches are ${derived.stretches().map((s) => `the ${s.name}, the shows from ${HUB.eraDates(s)} ${s.about}`).join(', and ')}.`,
+        'One play is one show. If the band starts a song and goes back to it later in the same show, that is one play, not two.',
+        'About 24 song titles are mashups, or have parentheses or slashes in them. The archive counts each of these titles as a different song. The page does the same.',
+        `${HUB.GLOSSARY['bust-out'].text} ${HUB.GLOSSARY.run.text}`,
+        `Sometimes the band starts a song, goes straight into another song, and does not finish the first one that night. They play the ending on a later night. The archive at discobiscuits.net marks these plays as unfinished, and names the later play that finishes each one. The page takes both from the archive and does not guess. It finds ${HUB.fmt(unf.length)} of these pairs, ${HUB.fmt(sameRun)} of them finished on a later night of the same run. Another ${HUB.fmt(derived.leftHanging().length)} plays are marked unfinished, but the archive names no play that finishes them.`,
+        'The archive also marks how the band played a song. A play can be inverted or dyslexic, or it can be only the beginning, only the middle or only the ending of the song. Inside one show prints these marks after the song in the setlist and in the song tooltip.',
+        'A sandwich is a song, then one other song, then the same song again. Every step must be a segue, and all of it must be in one set. The Record book counts sandwiches in this way. Its board of the biggest ones is wider: there a song may come back after several songs, as long as the segues never stop.',
+        'The Record book leaves a jam, Drumz, a medley or a soundcheck out of its song records, because these are open playing and not a song. They are not ranked as a version of a song, a one-off or a debut, and they cannot be the song a sandwich comes back to. The Record book still counts them among the songs of a night. A night counts as a complete setlist when it has two sets or more, because the archive does not say which setlists are partial. A debut is the first setlist in the archive for that song, so the earliest debuts may not be the true first time.',
+      ]],
+      ['Ratings', [
+        HUB.GLOSSARY['adjusted-rating'].text,
+      ]],
+      ['Places', [
+        'The archive does not give a country for each show. For shows outside the USA and Canada, the page uses a list of 14 cities that we made by hand. Tour map is a grid of squares, not a real map, so the positions on it are approximate.',
+        `Follow the Tour uses a real map. The outlines come from Natural Earth, which anyone may use for free. We looked up each city one time, when we made this file, so the page never asks a map site for anything. A show sits on its city, not on its address: two rooms in one city share a point. ${unplaced ? `${HUB.fmt(unplaced)} shows are in towns we could not find. The map leaves them off, and the view says how many.` : 'Every show could be placed.'}`,
+        'The coordinates come from GeoNames (geonames.org) and are used under the CC BY 4.0 licence.',
+      ]],
+      ['Recordings and track lengths', [
+        'The Listen links open relisten.net or archive.org in a new tab.',
+        `The track lengths are the archive's own: discobiscuits.net lists how long most songs ran, and the page takes those first. Where it lists no length for a song, the page uses the length of that song on the night's recording on relisten.net, and says so next to the length: ${HUB.fmt(timed.relisten)} songs have a length from relisten.net. We read the relisten.net lengths one time, when we made this file, and we matched each track to the setlist by its title. ${HUB.fmt(timed.tracks)} of ${HUB.fmt(t.tracks)} songs, on ${HUB.fmt(timed.shows)} shows, have a length. The other songs show no length, because the page does not guess. You can still play the recording of any night relisten.net has.`,
+        'Inside one show says whether the tapes of a night on the Live Music Archive (archive.org) are soundboard, audience or a matrix of both, and who taped them. We read this one time, when we made this file, from the source each taper lists. A tape is a soundboard only if its chain starts at the board: audience mics that sat next to the board still make an audience tape. The notes of the tapers and the reviews stay on archive.org, one link away.',
+        'The page does not get data from relisten.net or archive.org until you click Hear the tape. Then it gets the recording for that show from api.relisten.net and plays the mp3 file from archive.org. If it cannot connect to one of these sites, it tells you and gives you a link to the show on relisten.net.',
+      ]],
+      ['Visits and errors', [
+        ...(reportsErrors ? ['Errors in the page are reported to Sentry, with IP storage turned off. No personal data is sent.'] : []),
+        ...(countsVisits ? [
+          'The page counts a visit to each view, a Try button and a press of Hear the tape or Play the tour. It counts no show date, year, song or anything you mark, and it sets no cookie.',
+          'Your marked shows (Your shows) still never leave this browser.',
+        ] : []),
+      ]],
+    ];
+    return el('section', { class: 'about wrap', id: 'about', 'aria-labelledby': 'about-h', hidden: true }, [
+      el('h1', { id: 'about-h', tabindex: -1, text: 'About the data' }),
+      el('p', { class: 'about-credit' }, [
+        el('a', { class: 'link', href: 'https://discobiscuits.net', target: '_blank', rel: 'noopener', text: 'Setlist data from the Biscuits Internet Project (discobiscuits.net)' }),
+        '. Every show, setlist and segue on this page comes from their archive, which fans build and keep. Thank you.',
+      ]),
+      el('p', { class: 'about-disclaimer', text: 'Unofficial fan project, not affiliated with the Disco Biscuits. Band names and marks belong to their owners.' }),
+      el('p', { class: 'about-contributors', text: `Views made by ${names(HUB.registry.contributors())}.` }),
+      rings.node,
+      el('div', { class: 'about-groups' }, groups.filter(([, notes]) => notes.length).map(([name, notes]) => el('section', { class: 'about-group' }, [
+        el('h2', { class: 'label', text: name }),
+        el('ul', {}, notes.map((x) => el('li', { text: x }))),
+      ]))),
+      el('p', { class: 'about-end' }, pageLink('home', '← All views')),
+    ]);
+  }
+
+  // The skip link is in the shell so it works before the archive loads; it lands on the page's own content.
+  function wireSkip() {
+    const skip = document.querySelector('.skip');
+    if (skip) skip.addEventListener('click', (e) => { e.preventDefault(); const h = heading(); if (h) h.focus(); });
+  }
+
+  // The footer's What's new link is static markup in the shell, like the skip link.
+  function wireFooter() {
+    const link = document.querySelector('.whats-new-link');
+    if (link) link.addEventListener('click', HUB.hub.go('whats-new'));
+  }
+
+  function defaultShow(derived) {
+    return derived.setlists().filter((s) => s.countable && s.votes >= 20).reduce((a, b) => (b.avg > a.avg ? b : a));
+  }
+
+  async function start() {
+    HUB.tip.mount();
+    HUB.mark.favicon();
+    nodes.main = document.getElementById('main');
+    nodes.home = document.getElementById('top');
+    HUB.home.shell(nodes.home);
+    HUB.deck.shell();
+    let D;
+    try {
+      D = await HUB.data.load('data.json');
+    } catch (e) {
+      HUB.home.failure(nodes.home, e);
+      window.__hub.ready = true;
+      return;
+    }
+    const derived = HUB.makeDerived(D);
+    ctx = Object.freeze({ data: D, derived, store: HUB.store, tip: HUB.tip, clock: HUB.clock, motion: HUB.motion,
+      env: HUB.env, palette: HUB.palette() });
+    HUB.store.set({ show: defaultShow(derived).i }, 'init');
+    HUB.feedback.setContext(ctx);
+    HUB.deck.build(ctx);
+    HUB.home.fill(nodes.home, ctx);
+    rings = HUB.treeRings.figure(ctx);
+    nodes.about = about(D, derived);
+    nodes.main.after(nodes.about);
+    nodes.whatsNew = HUB.changelog.page();
+    nodes.about.after(nodes.whatsNew);
+    wireSkip();
+    wireFooter();
+    addEventListener('resize', HUB.debounce(() => {
+      if (where.page === 'home') HUB.home.resize();
+      else if (where.page === 'about') rings.draw();
+      else if (open && open.inst.resize) open.inst.resize();
+    }, 200));
+    HUB.router.start(ctx);
+    HUB.attract.start();
+    ready = true;
+    window.__hub.ready = true;
+  }
+
+  HUB.hub = Object.freeze({
+    instance(id) { return open && open.def.id === id ? open.inst : null; },
+    view(id) { return open && open.def.id === id ? open.view : null; },
+    where: () => where,
+    show,
+    // Go to a view, the home screen ('home'), the notes on the data ('about') or the release
+    // notes ('whats-new'), adding a history entry. Navigation the reader asked for by name passes
+    // focus: true, so the keyboard and a screen reader land where the page did.
+    open(id, opts = {}) {
+      const target = id === 'home' || id === 'about' || id === 'whats-new' ? { page: id } : { page: 'view', id };
+      if (target.page === 'view' && !HUB.registry.get(id)) return;
+      show(target, opts);
+      HUB.router.push(target);
+    },
+    // A click handler for a link to a page. A modified or middle click is left to the browser, so it can open a new tab.
+    go(id) {
+      return (e) => {
+        if (!ready || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        HUB.hub.open(id, { focus: true });
+      };
+    },
+    clearTry,
+    // Open one night in Inside one show, with the playhead on song `cursor`. A night with no setlist has nothing to draw.
+    openShow(i, named = -1) {
+      if (!ctx.data.shows[i] || !ctx.data.shows[i].tracks.length) return;
+      HUB.store.set({ show: i, playing: false, cursor: Math.max(0, named), named }, 'open');
+      this.open('one-show', { focus: true });
+    },
+    motionChanged() {
+      HUB.home.motionChanged();
+      if (open && open.inst.update) open.inst.update(HUB.store.get(), ['motion']);
+      HUB.clock.wake();
+    },
+  });
+
+  window.__hub = {
+    ready: false,
+    state: () => HUB.store.get(),
+    loops: () => HUB.clock.loops(),
+    mounted: () => (open ? [open.def.id] : []),
+    active: () => (open ? open.def.id : null),
+    page: () => where.page,
+    open: (id) => HUB.hub.open(id),
+    frameAvg: () => HUB.clock.frameAvg(),
+    view: (id) => (open && open.def.id === id ? open.view : null),
+    ctx: () => ctx,
+    attract: () => HUB.attract.running(),
+    quality: () => HUB.clock.quality(),
+    strip: () => HUB.home.strip(),
+    renderAt(id, t) { if (open && open.def.id === id && open.inst.frame) open.inst.frame(t); },
+    isReady: () => ready,
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

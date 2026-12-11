@@ -1,0 +1,59 @@
+Data notice: credit, and no license granted
+
+The code in this repository is MIT-licensed; see LICENSE. This file is
+about the data: everything under `archive/` (the real archive, kept in a
+private data repository and never in the public code repository), the
+`data.json` that `hub/export.py` generates from it, and the page built from
+that file.
+
+This project does not own that data and does not license it to anyone.
+Nothing in this repository gives you any right to use the data
+commercially, to resell it, or to redistribute it as a dataset. Each
+source below sets its own terms for what you may do with its data. Those
+terms apply to you, and this file does not replace them.
+
+Setlist data from the Biscuits Internet Project (discobiscuits.net)
+https://discobiscuits.net
+
+  - Show dates, venues, songs, setlists, segues, ratings, track lengths,
+    performance marks, lineups, sit-ins and teases all come from the
+    Biscuits Internet Project (BIP) at discobiscuits.net. So does
+    everything else in `archive/db.sqlite`, and every statistic derived
+    from it. This project uses that data under discobiscuits.net's own
+    terms (https://discobiscuits.net/terms and
+    https://discobiscuits.net/developers):
+      - credit it wherever the data is shown, linked to discobiscuits.net
+      - use it for non-commercial purposes only, unless BIP has agreed
+        otherwise in writing
+      - do not resell it or redistribute it as a dataset
+    Ask the Biscuits Internet Project, not this project, for any use
+    beyond those terms.
+  - The community ratings are third-party content, written and submitted
+    by discobiscuits.net users, credited to their source. Any rights in
+    them remain with their authors.
+
+Credited, and not relicensed:
+
+  - `archive/lma-cache.json` holds tape facts (taper, source chain,
+    lineage) read from the Live Music Archive at archive.org
+    (https://archive.org/details/DiscoBiscuits). They are used under
+    archive.org's terms of use (https://archive.org/about/terms). No audio
+    is stored here.
+  - `archive/relisten-cache.json` holds recording ids, track lengths, tape
+    counts and ratings read from relisten.net (https://relisten.net). They
+    are used under relisten.net's own terms.
+
+Included under their own open licenses:
+
+  - `archive/gazetteer.json` holds coordinates taken from the GeoNames
+    country dumps (https://download.geonames.org/export/dump/), which are
+    licensed CC BY 4.0. Attribution: place coordinates (c) GeoNames,
+    https://www.geonames.org/, CC BY 4.0. The coordinates themselves were
+    not changed. Only the places this archive uses were kept.
+  - `hub/src/basemap.json` holds map outlines derived from Natural Earth
+    (https://www.naturalearthdata.com/), which is in the public domain. The
+    outlines came by way of the us-atlas and world-atlas packages, and
+    `hub/make-basemap.mjs` simplified and re-quantized them.
+
+See README.md's "Data and provenance" section for the snapshot date and
+for the documented corrections applied at export time.

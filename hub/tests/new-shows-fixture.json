@@ -1,0 +1,57 @@
+{
+  "v": 1,
+  "source": "https://discobiscuits.net/api/v1",
+  "note": "Hand-built test fixture in fetch_shows.py's bundle shape. The shows, venue, song, ratings, notes, flags and annotations here are invented for the tests; none of it is source data.",
+  "add": ["2026-12-14-ardmore-music-hall-ardmore-pa", "2026-12-15-fixture-hall-fixture-town-pa"],
+  "refresh": ["2026-10-31-the-palladium-worcester-ma"],
+  "reimport": [],
+  "bulk": 0,
+  "shows": [
+    {"slug": "2026-12-14-ardmore-music-hall-ardmore-pa", "sourceId": "00000000-0000-4000-8000-0000000000a1", "date": "2026-12-14",
+     "venue": {"slug": "ardmore-music-hall", "name": "Ardmore Music Hall", "city": "Ardmore", "state": "PA", "country": "United States"},
+     "countForStats": true, "dayOrder": null, "averageRating": 4.5, "calibratedRating": 4.4, "ratingsCount": 2,
+     "notes": "an invented fan note", "relistenUrl": null, "rockOperaSlugs": [], "showYoutubesCount": 0, "showPhotosCount": 1, "likesCount": 3},
+    {"slug": "2026-12-15-fixture-hall-fixture-town-pa", "sourceId": "00000000-0000-4000-8000-0000000000a2", "date": "2026-12-15",
+     "venue": {"slug": "fixture-hall", "name": "Fixture Hall", "city": "Fixture Town", "state": "PA", "country": "United States"},
+     "countForStats": false, "dayOrder": null, "averageRating": null, "calibratedRating": null, "ratingsCount": 0,
+     "notes": "Show cancelled (invented)", "relistenUrl": null, "rockOperaSlugs": [], "showYoutubesCount": null, "showPhotosCount": null, "likesCount": null},
+    {"slug": "2026-10-31-the-palladium-worcester-ma", "sourceId": "84f5497e-bdda-4762-a21e-f2b83ccfa505", "date": "2026-10-31",
+     "venue": {"slug": "the-palladium", "name": "The Palladium", "city": "Worcester", "state": "MA", "country": "United States"},
+     "countForStats": true, "dayOrder": null, "averageRating": 4.5, "calibratedRating": 4.55, "ratingsCount": 18,
+     "notes": null, "relistenUrl": null, "rockOperaSlugs": [], "showYoutubesCount": 1, "showPhotosCount": 0, "likesCount": 0}
+  ],
+  "venues": [
+    {"slug": "fixture-hall", "name": "Fixture Hall", "city": "Fixture Town", "state": "PA", "country": "United States", "timesPlayed": 1}
+  ],
+  "songs": [
+    {"slug": "fixture-new-song", "title": "Fixture New Song", "author": "Marc Brownstein", "lyrics": "invented lyric text", "notes": "invented song note",
+     "timesPlayed": 1, "dateFirstPlayed": "2026-12-14T00:00:00.000Z", "dateLastPlayed": "2026-12-14T00:00:00.000Z"}
+  ],
+  "setlists": {
+    "2026-12-14-ardmore-music-hall-ardmore-pa": {
+      "showSlug": "2026-12-14-ardmore-music-hall-ardmore-pa", "showDate": "2026-12-14",
+      "lineup": [{"musicianSlug": "jon-gutwillig", "musicianName": "Jon Gutwillig", "instruments": [{"slug": "guitar", "name": "guitar"}], "knownFrom": null}],
+      "sets": [
+        {"label": "S1", "tracks": [
+          {"id": "00000000-0000-4000-8000-0000000000b1", "position": 1, "songTitle": "Basis for a Day", "songSlug": "basis-for-a-day", "segue": ">", "flags": ["INVERTED"], "completes": [], "annotations": ["With ‘Shelby Rose’ tease"], "trackMusicians": [], "note": null, "duration": 900, "allTimer": true},
+          {"id": "00000000-0000-4000-8000-0000000000b2", "position": 2, "songTitle": "Fixture New Song", "songSlug": "fixture-new-song", "segue": null, "flags": [], "completes": [], "annotations": [], "trackMusicians": [], "note": "an invented track note", "duration": 400, "allTimer": false}
+        ]},
+        {"label": "E1", "tracks": [
+          {"id": "00000000-0000-4000-8000-0000000000b3", "position": 1, "songTitle": "Shelby Rose", "songSlug": "shelby-rose", "segue": null, "flags": [], "completes": [], "annotations": [], "trackMusicians": [], "note": null, "duration": null, "allTimer": false}
+        ]}
+      ]
+    },
+    "2026-12-15-fixture-hall-fixture-town-pa": {
+      "showSlug": "2026-12-15-fixture-hall-fixture-town-pa", "showDate": "2026-12-15", "lineup": [], "sets": []
+    },
+    "2026-10-31-the-palladium-worcester-ma": {
+      "showSlug": "2026-10-31-the-palladium-worcester-ma", "showDate": "2026-10-31", "lineup": [],
+      "sets": [
+        {"label": "S2", "tracks": [
+          {"id": "e62e83ea-e7c8-40f9-85d0-dcab0105ed2d", "position": 1, "songTitle": "42", "songSlug": "42", "segue": ">", "flags": [], "completes": [], "annotations": [], "trackMusicians": [], "note": null, "duration": 928, "allTimer": false},
+          {"id": "00000000-0000-4000-8000-0000000000b4", "position": 2, "songTitle": "Shelby Rose", "songSlug": "shelby-rose", "segue": null, "flags": [], "completes": [], "annotations": [], "trackMusicians": [], "note": null, "duration": 692, "allTimer": false}
+        ]}
+      ]
+    }
+  }
+}

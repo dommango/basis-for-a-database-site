@@ -1,0 +1,11 @@
+line-length = 100
+
+[lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[lint.per-file-ignores]
+# Long literal tuples and strings of test data and expected values; wrapping risks a
+# transcription error for no real readability gain.
+"test_export.py" = ["E501"]
+"test_sanitize_archive.py" = ["E501"]
+"test_gazetteer.py" = ["E501"]

@@ -1,0 +1,811 @@
+# Basis for a Database
+
+**This is an unofficial fan project. It is not affiliated with, endorsed by,
+or sponsored by the Disco Biscuits.** Band names, song titles and other
+marks belong to their owners; this repository only arranges publicly
+visible setlist facts about their shows.
+
+## Credit: the Biscuits Internet Project
+
+**Setlist data from the Biscuits Internet Project ([discobiscuits.net](https://discobiscuits.net)).**
+
+Every show, setlist, segue, song, rating and lineup in this project comes
+from the [Biscuits Internet Project](https://discobiscuits.net), the fan-run
+archive of the Disco Biscuits at discobiscuits.net. This project only draws
+pictures of what their fans have collected and kept. Without that archive,
+none of this would exist. Thank you, BIP.
+
+The site says the same in its footer, on every page, and again at the top of
+its notes on the data. The data is BIP's, used under their terms, and this
+repository does not relicense it. See [DATA-LICENSE](DATA-LICENSE).
+
+The Disco Biscuits live archive as something to click around in, built
+from a SQLite archive of ~1,925 shows and ~11,676 segues. The home screen
+draws every night as one strip of dots with a disc you move along it, and
+under it the night at the disc's centre (one played on today's date to begin
+with), every part of it a door, and lists twelve tiles under four headings, Follow
+the Tour and Song connections first. Each tile opens its own interactive view: every show as its
+fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, a tour map, segues year by
+year, the chains one song led into, the songs left open one night and
+finished on a later one, and more. Three
+more views (a record book of all-time boards, the guests who sat in, and the
+songs teased inside other songs) are held back from the
+home screen until they're checked, and Bisco Cracked, still being
+finished, shows there only as an inert "Coming soon" tile; their addresses
+still open them (see `PREVIEW_VIEWS` below).
+
+Follow the Tour plays the band's reach growing across a map of the world,
+from one city to the whole country and abroad, set to one long, highly rated
+jam with every show landing on one of its beats. Its Share button hands on a
+link to the year on screen (`#follow-the-tour-2001`).
+
+**Live:** https://basis-for-a-database.up.railway.app
+
+The site is one self-contained HTML page (`hub/dist/the-long-segue.html`)
+plus its `data.json`, served by a small Node/Express service.
+
+## Repository layout
+
+```
+archive/        The real archive. Not in the public repository: it lives in a private data
+                 repo (see "The real archive from a separate data repo"), and a public clone
+                 builds from the invented fixture instead ("Without the real archive").
+                 It holds db.sqlite (the Biscuits setlist archive),
+                 relisten-cache.json (committed cache of relisten.net
+                 recording metadata, used for audio and for a track length
+                 the archive's own duration_sec lacks),
+                 lma-cache.json (committed cache of the Live Music Archive's tape
+                 facts: taper, source, lineage),
+                 gazetteer.json (committed coordinates for the archive's cities) and
+                 upcoming.json (the band's announced dates, from its official tour page)
+hub/            The page itself
+  src/          Page source: core/ (shell, home screen, routing), modules/ (the views), styles/,
+                 vendor/ (third-party scripts kept in-tree: GoatCounter's count.js),
+                 shell.html — joined into one file by build.mjs
+                 basemap.json: the Natural Earth outlines Follow the Tour draws, inlined by build.mjs
+                 jam.json: the jam Follow the Tour runs on and its beat grid, inlined by build.mjs
+                 constellation.json: Every show's Eras of look-alikes arrangement, inlined by build.mjs
+  export.py     Reads archive/db.sqlite (+ the relisten and LMA caches and gazetteer) -> data.json
+  relisten.py   Aligns relisten tracks with archive setlists (export.py imports it)
+  gazetteer.py  Matches the archive's city names to gazetteer coordinates (export.py imports it)
+  lma.py        Sorts Live Music Archive tapes into soundboard, audience and matrix and credits
+                 their tapers (export.py imports it)
+  fetch_relisten.py                 Refreshes the committed relisten cache
+  fetch_lma.py                      Refreshes the committed Live Music Archive cache
+  fetch_setlists.py                 Hand-run: the source's get_setlists replies -> a private raw cache
+  fetch_shows.py                    New and recently changed shows from discobiscuits.net -> a bundle
+  add_shows.py                      Adds a bundle's shows to archive/db.sqlite, then imports and sanitizes;
+                                     --from-scratch builds a whole archive with your own key
+  archive_diff.py                   Row-level markdown diff of two archive files (GitHub shows none)
+  check_archive.py                  The archive's consistency checks (npm test runs them; allowlist
+                                     in archive/check-allowlist.json)
+  fetch_upcoming.py                 The band's announced dates -> archive/upcoming.json
+  upcoming.py                       When an announced date flips to played (export.py imports it)
+  bot/          The archive bot, a Railway cron service: run.py clones main and runs refresh.py
+                 (daily, and on Sundays the weekly sweep; quality.py and issues.py say what it
+                 proposes and what it files as an issue)
+  import_setlists.py                Loads that cache's per-track facts into archive/db.sqlite
+  teases.py                         Reads teases and samples out of annotation text (sanitize uses it)
+  tease_names.py                    Folds the spellings of one teased song into one (export uses it)
+  analyse_jam.py                    Measures Follow the Tour's jam -> src/jam.json (needs ffmpeg)
+  fetch_gazetteer.py                Refreshes the committed gazetteer from the GeoNames dumps
+  sanitize_archive.py               Strips/trims unshippable text from archive/db.sqlite
+  make_fixture_archive.py           Builds a stand-in archive from tests/fixture-archive.json
+                                     -> fixture-archive/ (gitignored), for working without the real one
+  build.mjs     Inlines src/ into hub/dist/the-long-segue.html
+  build-version.mjs                 The footer's build stamp (vYYYY.MM.DD-<short commit>), worked out by build.mjs
+  build-views.mjs                   Finds every view and helper in src/modules/ and their load order, for build.mjs
+                                     and the acceptance tests (CONTRIBUTING.md's "Add a view")
+  make-basemap.mjs                  Rebuilds src/basemap.json from the us-atlas/world-atlas packages
+  make-constellation.mjs            Works out Every show's Eras of look-alikes -> src/constellation.json
+  og/           Social preview cards: template.html and cracked.html, rendered once by
+                 render-og.mjs to the committed og.png and og-cracked.png, which build.mjs
+                 copies into hub/dist/
+  tests/        Playwright acceptance tests (acceptance.mjs, follow-the-tour.mjs,
+                 follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
+                 biscuits-cracked-film.mjs, feedback.mjs, which check the real
+                 archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
+                 smoke.mjs, which holds on any archive; jam-fixture.mjs answers the tape hosts)
+                 and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
+                 beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
+                 derived-harness.mjs on synthetic setlists; similar.test.mjs: Shows like this one
+                 from core/similar.js, on the same harness; set-stats.test.mjs: openers, closers
+                 and a year's typical night from core/set-stats.js, on that harness too; overdue.test.mjs: Bust-outs'
+                 Most overdue now and its dusted-off mark from core/overdue.js, on it as well; rarity.test.mjs: each night's
+                 setlist rarity from core/rarity.js, on it too; all-timers.test.mjs: the deepest rooms
+                 and the hottest weekday from core/all-timers.js, on it again; guests.test.mjs: who sat in
+                 and the songs guests join most from core/guests.js, on it once more; teases.test.mjs: the songs
+                 teased most and the songs that carry them from core/teases.js, on it as well; fingerprints.test.mjs:
+                 each night's fingerprint and the look-alike families from core/fingerprints.js, on it too; song-disc.test.mjs:
+                 each song disc's bars, baseline breaks and segue share from core/song-disc.js, on it again; tree-rings.test.mjs:
+                 where each night sits on the tree rings and where the drummer changes step across, from core/tree-rings.js; tape.test.mjs: Inside one show's
+                 setlist as tape from modules/one-show-tape.js; tape-cue.test.mjs: where a song starts on its tape, from modules/one-show-audio.js; every-show-solid.test.mjs: Every show's 3D mark, its even
+                 places, the exact assignment and the clock from modules/every-show-solid.js; lengths.test.mjs: each track's length,
+                 the source's own first and relisten's only in its place, from core/data.js; eras.test.mjs: the drummer-era bands
+                 and the marked stretches from core/lineup.js and core/eras.js; records.test.mjs: the Record book's
+                 boards, on records-fixture.mjs; paste-dates.test.mjs: the show dates Your shows reads
+                 out of a pasted list (12/31/99, Dec 31 1999, other text around them) from core/paste-dates.js; cracked-facts.test.mjs: Bisco Cracked's cards, each card's
+                 moment on tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
+                 on derived-harness.mjs; cracked-fans.test.mjs: the same cards for the five invented fans in
+                 sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
+                 malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
+                 contrast.test.mjs: text colours in src/styles/tokens.css
+                 clear WCAG AA)
+  test_export.py                    Python unit tests for export.py
+  test_gazetteer.py                 Python unit tests for gazetteer.py
+  test_sanitize_archive.py          Python unit tests for sanitize_archive.py
+  test_archive_clean.py             Checks the archive file itself holds none of the text
+                                     sanitize_archive.py strips
+  test_fixture_archive.py           Python unit tests for make_fixture_archive.py
+  test_setlists.py                  Python unit tests for fetch_setlists.py, import_setlists.py and
+                                     teases.py, on the hand-built tests/setlists-fixture.json
+  test_tease_names.py               Python unit tests for tease_names.py
+  test_add_shows.py                 Python unit tests for fetch_shows.py, add_shows.py and
+                                     archive_diff.py, on the hand-built tests/new-shows-fixture.json
+  test_upcoming.py                  Python unit tests for the announced dates (tests/seated-fixture.json),
+                                     their export, and fetch_relisten.py --since
+  test_bot.py                       Python unit tests for the archive bot's settings, PR rules and git
+  test_bot_quality.py               Python unit tests for the weekly sweep, its data-quality rules
+                                     and issues, and a stubbed Sunday dry run end to end
+  test_check_archive.py             Python unit tests for check_archive.py, on tiny invented archives
+server/         Express app: serves hub/dist/
+  tests/        node:test unit/integration tests
+```
+
+## Data pipeline
+
+```
+archive/db.sqlite  --export.py-->  hub/data.json  --build.mjs-->  hub/dist/the-long-segue.html
+      ^                                                 ^
+      |                                                 |
+archive/relisten-cache.json (tape lengths, recording ids, tape counts and ratings; read, never fetched live)
+archive/lma-cache.json      (each tape's taper, source and lineage; read, never fetched live)
+archive/gazetteer.json      (one coordinate per city; read, never geocoded live)
+archive/upcoming.json       (the band's announced dates; read, never fetched live)
+                                            hub/src/basemap.json (Natural Earth outlines, inlined)
+                                            hub/src/jam.json     (the jam and its beats, inlined)
+                                            hub/src/constellation.json (Every show's eras layout, inlined)
+                                            CHANGELOG.md         (the What's new page, inlined)
+```
+
+`export.py` never touches the network — it only reads the sqlite archive,
+the relisten and Live Music Archive caches (from `archive/`, or from
+`BISCO_ARCHIVE_DIR`; see "The real archive from outside the repository"),
+the committed gazetteer and the committed announced dates, so the
+export and every test run offline and deterministically. `build.mjs` inlines
+`hub/src/basemap.json` into the page, so the published site asks no tile or
+map server for anything. It enforces a **1,000,000-byte limit** on the
+raw `data.json` (`SIZE_LIMIT` in `export.py`) and fails the build if exceeded.
+
+## Data and provenance
+
+- **Sources:** setlist data from the Biscuits Internet Project
+  ([discobiscuits.net](https://discobiscuits.net)). The show, rating and
+  track-length data come from there too.
+  [relisten.net](https://relisten.net) supplies the track timing the archive
+  lacks. Whether a night's tapes are soundboard, audience or matrix, and who taped them, comes from the
+  [Live Music Archive](https://archive.org/details/DiscoBiscuits) at
+  archive.org. This repository is not affiliated with any of these sites.
+- **Tape facts:** `hub/lma.py` sorts each tape by its source chain: a chain
+  that starts at the board or a broadcast is a soundboard, the board mixed
+  with mics is a matrix, anything else is an audience tape (mics placed "at
+  SBD" are a taper spot, not a source); a tape whose sets come from different
+  sources counts as each. Taper names are shown as archive.org
+  has them, with spellings that differ only in case or spacing merged and any
+  email address cut at fetch time. Taper notes and reviews stay on
+  archive.org; Inside one show links to the date there.
+- **Place data:** `archive/gazetteer.json` holds one coordinate per city the
+  archive uses, resolved once from the
+  [GeoNames](https://www.geonames.org/) country dumps, which are licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The map outlines
+  in `hub/src/basemap.json` are derived from
+  [Natural Earth](https://www.naturalearthdata.com/) (public domain) by way of
+  the `us-atlas` and `world-atlas` packages. A few archive places no name
+  match can find (a misfiled state, an island, a resort road) are pinned to
+  one GeoNames id each (see `PLACE_ALIASES` in `hub/gazetteer.py`). A city
+  still without a match is left unplaced: the map leaves that venue off and
+  Follow the Tour says how many it left off, rather than putting a show
+  somewhere it was not.
+- **Snapshot:** the archive bot (see "Daily archive refresh") proposes each
+  new night as a pull request, so the archive moves with the band; the page's
+  About the data page names the date it was last refreshed and its last show.
+- **Documented fixes**, applied at export time rather than to the
+  source archive, so the archive's setlist facts stay a faithful copy of
+  upstream (the archive is a sanitized copy; see below):
+  - **2025-10-31 duplicate**: the archive's setlist-recovery step stored the
+    2025-10-31 Suwannee Music Park show twice; the export keeps it once.
+  - **2015-04-22 phantom**: a row filed as
+    `2015-04-22-centennial-olympic-park-atlanta-ga` is upstream mislabeling
+    of the real 2016-04-22 SweetWater 420 Fest show; the export drops the
+    phantom row entirely (see `PHANTOM_SHOWS` in `hub/export.py`).
+  - **2000-12-28 "Home"**: the archive's song "Home" is LCD Soundsystem's,
+    debut 2015-07-18; the one 2000-12-28 setlist line under that title is
+    almost certainly Home Again (Marc Brownstein, debuted 2000-08-26),
+    entered under the wrong title upstream. The export recasts that one
+    track as Home Again (see `TRACK_TITLE_FIXES` in `hub/export.py`).
+  - **2023-10-13 Harpa, Reykjavik**: listed on discobiscuits.net's own index
+    only, with no setlist, tape, press or Phantasy Tour record; the band's
+    only Harpa run was 2023-05-20 to 05-22. The export leaves it out
+    everywhere until more evidence turns up (see `UNCONFIRMED_SHOWS` in
+    `hub/export.py`).
+  - **2011-01-21 Mayan Holidaze lineup**: upstream's show lineup has Ryan
+    Stasik on bass instead of Marc Brownstein, but its own track data has
+    Brownstein on every song but the On Time encore, Stasik's one sit-in.
+    The export restores Brownstein to the lineup (see `LINEUP_FIXES` in
+    `hub/export.py`).
+  - **Song stats**: each song's times played, debut and last played are
+    recomputed from the exported setlists rather than copied from upstream
+    (see `song_stats()` in `hub/export.py`).
+  - **Song kinds**: each song is exported as a cover, an original or a
+    mashup ("X x Y" titles, counted as neither). Band-written songs the
+    archive files as covers (Allen Aucoin's credits, side-project authors,
+    songs with no listed author) are exported as originals (see `KINDS` and
+    `ORIGINAL_AUTHOR_ALIASES` in `hub/export.py`).
+  - **Split venues**: venues are keyed on their slug, so spellings of one
+    venue merge, plus a small alias map for the one pair whose slugs differ
+    (see `VENUE_SLUG_ALIASES` in `hub/export.py`).
+  - **Song titles**: the page shows each title with straight quote marks
+    and no stray outer spaces; the archive keeps upstream's spelling (see
+    `tidy_title()` in `hub/export.py`).
+  - **Tease spellings**: the spellings of one teased song count as one,
+    linked to the archive's own song where it has one; the band's own
+    segments the archive keeps no song for (Tractorbeam (Eden), History of
+    the Disco Biscuits) are credited to the band; two titles glued into
+    one note are split, and the source's artist misspellings are corrected.
+    The `teases` table keeps the source's spelling (see `hub/tease_names.py`
+    and `tidy_teases()` in `hub/export.py`).
+- **What was deliberately removed, and why:** the committed archive is a
+  faithful but sanitized copy of upstream. Setlist facts (dates, venues,
+  songs, segues, ratings) are untouched, but it never ships song lyrics (the
+  band's copyrighted text), fan-contributed show notes, or fan jam reviews.
+  Before it empties the show notes, it keeps one word
+  for why a date the archive does not count is not a concert (cancelled,
+  radio, studio or VIP) in `shows.status`, so the page can say so without
+  shipping the note. Track annotations loaded by `hub/import_setlists.py` go
+  the same way: only the teases read out of them (kind, title, artist, the
+  song they name) stay, in the `teases` table. `hub/sanitize_archive.py` applies this to
+  the archive's `db.sqlite` itself; re-run it after refreshing the archive from a
+  new upstream snapshot.
+- **License:** the code is MIT-licensed (see [LICENSE](LICENSE)). The data
+  under `archive/` and in the generated `data.json` is not this project's to
+  license, and no license is granted over it (see
+  [DATA-LICENSE](DATA-LICENSE)). The setlist data is the Biscuits Internet
+  Project's, used under discobiscuits.net's terms: credit wherever it is
+  shown, non-commercial use only, and no resale or redistribution as a
+  dataset. The Live Music Archive's tape facts and relisten.net's recording
+  data are credited here and not relicensed. The community ratings are
+  third-party content from discobiscuits.net users, credited and not
+  relicensed.
+
+### Reporting data corrections
+
+Setlist facts (dates, venues, songs, segues) are corrected at the source,
+discobiscuits.net; this repo takes reports of facts the site shows wrongly.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for which goes where.
+
+## Build, test, run locally
+
+Requires Node >= 22 and Python 3 (stdlib `sqlite3` only, no pip packages).
+
+```bash
+npm ci                 # root deps (server): express, zod
+npm --prefix hub ci     # hub devDependencies: playwright, us-atlas, world-atlas
+npx --prefix hub playwright install chromium   # the browser the tests drive (once)
+
+npm run build:fixture          # builds the page from the invented fixture archive
+npm run test:fixture           # build:fixture, then every suite that needs no real archive
+npm run test:server:fixture    # the server tests on the same page
+```
+
+That is the whole loop for working on the code, and it is what CI runs. It
+needs no discobiscuits.net API key and no copy of the real archive, which the
+public repository does not carry (see "Without the real archive" below).
+
+With a real archive in reach (the private data repo's own checkout, or your
+own copy built with your own key, pointed at with `BISCO_ARCHIVE_DIR`; see
+CONTRIBUTING.md's "Building the archive yourself"), the full build and every
+suite run too:
+
+```bash
+npm run build           # python3 -I hub/export.py && node hub/build.mjs
+npm test                 # npm run test:server && npm run test:hub
+```
+
+With no archive there, `npm run build` stops at once and names the ways to
+get one, rather than building a page with no data.
+
+`npm run test:server` runs the build, then `node --test server/tests/*.test.mjs`
+(unit + integration, no live network required; the boot test starts the real
+entry point, which serves the built page). `npm run test:hub` runs `hub`'s own
+test script, which
+chains: Python unit tests for `export.py`, `gazetteer.py`,
+`sanitize_archive.py` and the fixture archive, a check that the archive file
+itself is sanitized (`test_archive_clean.py`), the build's jam check (`tests/build-jam.test.mjs`) and build-stamp check
+(`tests/build-version.test.mjs`), the Unfinished
+pairs' unit tests (`tests/unfinished.test.mjs`), Your shows' white-whale
+check (`tests/white-whale.test.mjs`), the drummer-era spans and the lineup table
+(`tests/eras.test.mjs`), the Record book's board checks
+(`tests/records.test.mjs`), the palette contrast check (`tests/contrast.test.mjs`:
+every text colour token clears WCAG AA, 4.5:1), the build, the discobiscuits.net
+link check (`tests/site-pages.test.mjs`: every show's and song's link lands on the
+slug the archive holds), Bisco Cracked's facts for the five sample fans
+(`tests/cracked-fans.test.mjs`), then the Playwright smoke suite (`tests/smoke.mjs`:
+every view opens without "This view couldn't draw", every Try returns without an
+error, and A7 holds, on whatever archive was built), the Playwright
+acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button),
+the Follow the Tour map suite (`tests/follow-the-tour.mjs`: playing, stepping
+years, what the map keeps from earlier years, the camera, the totals and
+callouts, sharing a year, reduced motion), the Follow the Tour sound suite
+(`tests/follow-the-tour-sound.mjs`), the Bisco Cracked story suite
+(`tests/biscuits-cracked.mjs`: every card for the five sample fans at phone, short-phone and
+desk width with motion on and off, the fans' colours, a thin list's short story,
+five frames of every segue, stops, reduced motion, the story's input, the way
+out into Every show's clock with only the fan's nights lit, the flash into the
+Photograph, its four share-picture shapes, silent sharing and the `/cracked`
+share landing), the
+Bisco Cracked sound suite (`tests/biscuits-cracked-sound.mjs`: A7-recap, that the
+story reaches neither tape host before its sound button is pressed; each card's tape
+line; the crossfades, set breaks, carries and fast taps; a paused story pausing the tape; with both
+tape hosts stubbed), the Bisco Cracked play suite (`tests/biscuits-cracked-play.mjs`: the story
+playing itself to the Photograph for every sample fan, each card's dwell, its build and count-up,
+pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracked video suite
+(`tests/biscuits-cracked-film.mjs`: the reel's timeline and frames, a real recorded MP4, the
+step-down from an MP4 that is not H.264, sharing and saving it) and the
+feedback-widget and footer-link suite (`tests/feedback.mjs`). `node
+tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
+the notes and What's new pages at desktop and 390 px phone width, lays the phone
+shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
+contact sheets (every card of the five sample fans, and five frames of every
+hand-off, one picture per width); add `cracked` after the folder for the sheets alone,
+or `views` to skip them. Every test runs with
+no network access; acceptance test **A7** specifically asserts the page
+makes zero network requests outside an allowlist — one script (d3 from
+cdnjs), Google Fonts, `data.json`, the GoatCounter beacon host when
+`GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
+the tape", plays Follow the Tour or presses Bisco Cracked's sound button)
+`api.relisten.net` and `archive.org`.
+When `SENTRY_LOADER_KEY` is set, the Sentry loader script
+(`js.sentry-cdn.com`) and its report host are also allowed; the test
+harness injects no key or code, so A7 itself is unaffected and separate
+checks (A7-visits, A7-errors) cover those cases with a fake code and key.
+
+To run the sound overlay's checks on their own:
+
+```bash
+npm --prefix hub run test:follow-the-tour-sound
+```
+
+That suite drives the jam behind Follow the Tour with both tape hosts stubbed
+(`tests/jam-fixture.mjs` answers `api.relisten.net` with a recording built from
+the tape lengths in the page's own data.json, and `archive.org` with a byte-range-serving
+silence as long as the jam): play starts the jam, pause and resume hold and
+pick it up, mute, jumping a year seeks the jam to that year's place in it, every
+stop of the tour sits on a beat of the grid, a recording that cannot be read
+says so and the tour runs on silently, and no request leaves the two allowed
+hosts.
+
+### Without the real archive
+
+The real archive is the Biscuits Internet Project's data (see
+[DATA-LICENSE](DATA-LICENSE)), and the public repository does not carry it:
+it lives in a private data repo that only the live site's build reads (see
+"The real archive from a separate data repo" below). You need neither it nor
+a discobiscuits.net API key to work on the code:
+
+```bash
+npm run build:fixture   # builds the page from a small invented archive
+npm run test:fixture    # build:fixture, then every suite that needs no real archive
+```
+
+`hub/tests/fixture-archive.json` is an archive in the real one's schema, made
+up from end to end: 24 invented venues in real cities, 28 invented songs and
+114 nights from 1999 to 2024, with two tours of eight shows or more,
+multi-night stands, New Year's runs, a song that sits out more than 100
+setlists before it comes back, an overdue song, covers, a mashup, songs left
+unfinished and finished on a later night, performance marks, sit-ins, teases,
+a drummer change, a cancelled date and a double date. It carries no lyrics,
+show notes or fan reviews. Every name and number in it is made up except the
+cities' coordinates, which it carries as its own small gazetteer (GeoNames,
+CC BY 4.0). `hub/make_fixture_archive.py` turns it into
+`fixture-archive/db.sqlite` (gitignored), plus empty relisten and Live Music
+Archive caches, that gazetteer and an `upcoming.json` of invented announced
+dates, and `build:fixture` points the export at that folder with
+`BISCO_ARCHIVE_DIR`, `BISCO_GAZETTEER` and `BISCO_UPCOMING`, so it reads nothing
+under `archive/`. `test:fixture` runs the Python tests for the fixture, the
+gazetteer and the tape facts, the `node:test` suites that run on synthetic
+data (the build checks, the changelog, the derived views, the tape, Your
+shows, the eras, the Record book and the colour contrast) and the Playwright
+smoke suite on the fixture-built page. `npm run test:server:fixture` runs the
+server tests on the same page. The tests that read the real archive, and the
+Playwright suites that check its real figures (`acceptance.mjs`,
+`follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
+`biscuits-cracked-play.mjs`, `biscuits-cracked-film.mjs`, `feedback.mjs`), need the
+real archive and run under `npm test`.
+
+A view the archive is too thin to draw (no tour of eight shows, no bust-out, no
+2024 setlist to chart) says so in one line instead of drawing: it returns
+`HUB.tooThin(root, why)` from its poster (`hub/src/core/hub.js`). A new view
+that needs data the fixture lacks adds invented rows to the fixture in the
+same pull request. The smoke suite fails a view that shows that line; set
+`SMOKE_ALLOW_THIN=1` to run it on your own archive that really is too thin.
+
+Have a discobiscuits.net API key of your own? CONTRIBUTING.md's "Building the
+archive yourself (bring your own key)" walks through pulling your own copy of
+the archive from the source into a gitignored `my-archive/` and building
+against it.
+
+### The real archive from outside the repository
+
+The export reads `db.sqlite`, `relisten-cache.json` and `lma-cache.json` from
+`BISCO_ARCHIVE_DIR` when it is set (a relative path is taken from the
+repository root, whatever the working directory), and from the committed
+`archive/` when it is not. The tests that read the archive (`test_export.py`,
+`test_archive_clean.py`, `test_sanitize_archive.py`, `test_setlists.py`)
+follow the same setting, and so do the hand-run scripts below
+(`fetch_relisten.py`, `fetch_lma.py`, `fetch_setlists.py`,
+`import_setlists.py`, `sanitize_archive.py`, `fetch_gazetteer.py`): with no
+path argument they read and write the same files the export does.
+`BISCO_DB`, `BISCO_RELISTEN` and `BISCO_LMA` still override one file each.
+`archive/gazetteer.json` (GeoNames, CC BY 4.0) is read from `archive/`, not
+`BISCO_ARCHIVE_DIR`; `BISCO_GAZETTEER` overrides it (the data-repo build
+below and `build:fixture` use that), and `archive/upcoming.json` likewise,
+overridden by `BISCO_UPCOMING` (`build:fixture` uses that). The Dockerfile takes `BISCO_ARCHIVE_DIR`
+as a build argument: a folder in the build context, relative to the
+repository root. With the build argument `BISCO_FIXTURE=1` it builds the
+image from the invented fixture archive instead, as CI's `docker` job does.
+
+```bash
+BISCO_ARCHIVE_DIR=/path/to/archive npm run build
+```
+
+### The real archive from a separate data repo
+
+The code and the real archive live in two repositories. The public code
+repo, [`dommango/basis-for-a-database-site`](https://github.com/dommango/basis-for-a-database-site),
+carries no archive at all, only the invented fixture. The real archive lives
+in the private data repo, `dommango/basis-for-a-database`, as `archive/` at
+its root; the archive bot commits its refreshes there. The live site's
+Railway build therefore clones the real archive at build time instead of
+reading it from the build context: set two Railway service variables on that
+build, `BISCO_DATA_REPO_URL` (the data repo's host and path, no scheme:
+`github.com/dommango/basis-for-a-database.git`) and `BISCO_DATA_REPO_TOKEN`
+(a token scoped to read that repo's contents, never written in either
+repository). The Dockerfile clones it into a build-only directory and reads
+the export, the gazetteer and the announced dates included, from its
+`archive/` subfolder. An optional third variable, `BISCO_DATA_REPO_SHA`,
+pins the data commit to build and keys the clone's build cache to it, so a
+data change is picked up even on a redeploy of the same code commit. Set neither of
+the first two, and the build reads `archive/` from its own build context: a
+build of the data repo's own checkout, which still carries the code, works
+from its committed archive; a build of the public code repo, which has none,
+stops at the export with a message naming both variables, rather than
+building a page with no data. Setting only one of the two fails the build on
+purpose, rather than silently falling back to a possibly stale committed
+archive. The exact human steps (the token's minimal scope, where each
+variable goes, and moving the live service onto the public repo) are in
+[`docs/private-data-repo-setup.md`](docs/private-data-repo-setup.md).
+
+### Refresh the relisten cache
+
+```bash
+python3 -I hub/fetch_relisten.py [db.sqlite] [cache.json]
+```
+
+Defaults to the export's `db.sqlite` and `relisten-cache.json` (in
+`BISCO_ARCHIVE_DIR` when set, else `archive/`). Re-run and
+commit the result when the archive snapshot moves on. This section and the
+four after it maintain the real archive, so they run in the private data
+repo's checkout (or on your own archive through `BISCO_ARCHIVE_DIR`), and
+what they change is committed there, never to the public code repo.
+
+### Refresh the Live Music Archive cache
+
+```bash
+python3 -I hub/fetch_lma.py [cache.json]
+```
+
+Defaults to the export's `lma-cache.json` (in `BISCO_ARCHIVE_DIR` when set,
+else `archive/`). One request to archive.org's
+`advancedsearch` for the `DiscoBiscuits` collection. Re-run and commit the
+result when the archive snapshot moves on.
+
+### Import the source's per-track facts
+
+```bash
+DISCOBISCUITS_API_KEY=... python3 -I hub/fetch_setlists.py [cache.json] [db.sqlite]
+python3 -I hub/import_setlists.py private/setlists-raw.json [db.sqlite]
+python3 -I hub/sanitize_archive.py [db.sqlite]
+```
+
+`fetch_setlists.py` asks the discobiscuits.net MCP server's `get_setlists`
+tool for every show the archive holds, 25 at a time and at most one request
+every 1.1 seconds (the server allows 60 a minute). It needs your own API key
+(Settings on your discobiscuits.net profile; see
+https://discobiscuits.net/mcp-info), read from `DISCOBISCUITS_API_KEY` only and
+never printed or stored. The raw cache, by default `private/setlists-raw.json`,
+holds fan-written text, so the script refuses to write it anywhere git could
+stage it. It is rewritten after every batch, so an interrupted run picks up
+where it stopped when you run it again.
+
+`import_setlists.py` checks the cache's shape first and imports nothing if a
+field it reads has changed shape. It then adds, to the shows and tracks the
+archive already holds: the source's track id, all-timer mark, duration,
+performance flags (`track_flags`, any value), the earlier tracks a track
+completes (`completions`, kept even when that show isn't in the archive),
+`musicians`, `show_lineup` and `sit_ins`. It never changes a setlist's own
+columns. `export.py` ships the flags it has a word for (inverted, dyslexic,
+unfinished, beginning, middle or ending only) and the completions whose two
+ends are both exported shows; Unfinished and Inside one show read them. It ships
+each track's `duration_sec` as the page's track length, ahead of relisten's,
+which stands in (labelled) only where the source gives none. It also
+ships each night's `show_lineup`, from which Every show, Inside one show and
+Follow the Tour name who played; `hub/src/core/lineup.js` keeps by hand only the
+era boundaries, the marked stretches' players (the Triscuits' bass, the Mega-Biscuits' guitar) and the notes on each change. `sanitize_archive.py` then turns the annotations into `teases` and
+empties them; `export.py` ships those parsed teases (the song quoted, its artist,
+the kind and the track it was in, never the annotation's own words), which the
+Teases view reads. Until it runs, the export refuses to build.
+
+### Daily archive refresh
+
+The archive bot (`hub/bot/`) keeps the archive current: once a day it adds the
+nights discobiscuits.net has posted since the last refresh, and proposes them as
+one pull request for a person to merge or close. It never pushes to `main` and
+never merges. Each run clones fresh `main` and:
+
+1. reads the band's announced dates from its official tour page
+   (`fetch_upcoming.py`: one request to the open feed discobiscuits.com/shows
+   itself reads) into `archive/upcoming.json`. A date flips to played once the
+   archive holds a show on that date in that city (or at that venue), and
+   leaves the file; a played date with no setlist yet stays until one arrives;
+   a date that leaves the feed before it happens is named in the PR as no
+   longer listed;
+2. asks discobiscuits.net's REST API for every show from the archive's last
+   date (or 28 days back, if earlier) on and every show changed since its last
+   refresh (`fetch_shows.py`), then its MCP tools for their full detail: new
+   shows are added whole the day after they are played, and a night from the
+   last 14 days only once its setlist is posted (so an announced night keeps
+   its upcoming line until then), shows from the last 14 days are replaced whole (lengths and flags
+   arrive a few days late), and older changed shows have only their per-track facts re-read.
+   More than 200 older shows re-stamped at once is a bulk change, left for a
+   person;
+3. adds them (`add_shows.py`, which runs `import_setlists.py` and
+   `sanitize_archive.py`, so nothing unsanitized is ever committed);
+4. refreshes tapes for the last 60 days only (`fetch_relisten.py --since`)
+   and the Live Music Archive cache;
+5. if any fact changed, stamps the archive's build date, runs `export.py`'s
+   own size and coverage checks, and force-pushes the `bot/archive-refresh`
+   branch with one rolling pull request. The PR body carries the row-level
+   diff of `archive/db.sqlite` (`archive_diff.py`), since GitHub shows none
+   for the binary file, and a hash of the proposal: a run that finds the same
+   proposal changes nothing, and a proposal closed without merging is never
+   opened again.
+
+To build a whole archive from nothing with your own key instead (see
+CONTRIBUTING.md), one command walks the source's full show list the same way:
+
+```bash
+DISCOBISCUITS_API_KEY=... python3 -I hub/add_shows.py --from-scratch NEW.sqlite
+```
+
+The daily steps by hand:
+
+```bash
+python3 -I hub/fetch_upcoming.py [db.sqlite] [upcoming.json]
+DISCOBISCUITS_API_KEY=... python3 -I hub/fetch_shows.py private/bundle.json [db.sqlite]
+python3 -I hub/add_shows.py private/bundle.json [db.sqlite]
+python3 -I hub/fetch_relisten.py --since YYYY-MM-DD [db.sqlite] [cache.json]
+python3 -I hub/archive_diff.py OLD.sqlite NEW.sqlite
+python3 -I hub/check_archive.py [db.sqlite] [allowlist.json]
+```
+
+### Weekly sweep and data quality
+
+On Sundays (UTC) the same run is also the weekly sweep, in case the source
+changes facts the daily windows never see. It re-reads every show
+discobiscuits.net lists (its full REST listing, then `get_shows` and
+`get_setlists` for each, about 165 requests), re-fetches every relisten tape
+and the Live Music Archive, and compares the result with `main` row by row.
+If the bot's PR is still open, every run starts from that PR's archive files
+rather than from `main`'s, so Monday's daily run adds to Sunday's corrections
+instead of dropping them.
+
+What it proposes, in the same rolling PR:
+
+- **source corrections**: facts that changed upstream in shows the archive
+  already held. Mirroring discobiscuits.net is always the archive's change; if
+  upstream looks wrong, the reviewer adds an export-time adjustment in
+  `hub/export.py` (CONTRIBUTING.md), never an archive edit;
+- **setlist changes** in those shows (a song, a segue, a track gained or
+  lost), mirrored like the rest but listed apart as needing a look;
+- **rating and vote-count drift**, as one count and the biggest movers, not
+  row by row;
+- **regression guards**: `export.py`'s own counts (tracks, segues, tracks with
+  the source's own length, the relisten match rate) must not fall unless the
+  row diff or a changed tape cache explains it. A fall nothing explains is
+  marked as needing a look.
+
+What it files as an issue instead, labelled `data` and `bot` (it creates the
+labels if the repository lacks them), each with a stable key at the end of
+its title: an issue with that key, open or closed, is never filed again, so
+closing one means "seen, leave it":
+
+- a slug the archive holds that the source no longer lists;
+- the source's setlists changing shape (`import_setlists.verify()` fails;
+  nothing is imported that run);
+- an export-time adjustment that no longer applies (a `PHANTOM_SHOWS` slug,
+  the 2025-10-31 `dedupe()`, a `VENUE_SLUG_ALIASES` entry);
+- an announced date three or more days past with still no setlist;
+- a city the gazetteer cannot place;
+- any archive check that fails (below).
+
+The shape change and failing checks are filed by the daily run too; the rest
+only on Sundays.
+
+`hub/check_archive.py` holds the archive's internal-consistency checks, which
+`npm test` (so CI, and every human PR) and every bot run make. Some must find
+nothing: a track whose song or show has no row, a show whose venue has none,
+a set whose positions skip, a completion naming a track the archive lacks, a
+setlist for a night still ahead. Others find cases the source really holds,
+so the ones known today are listed in `archive/check-allowlist.json` and only
+a new one fails: an uncounted date with no reason kept, a date with several
+shows, a show with no setlist, and a show that stores "no segue" as `''`
+rather than the usual `NULL`. When a new case is a true fact of the source,
+`python3 -I hub/check_archive.py --accept` adds it to the allowlist to
+commit.
+
+### Re-measure the Follow the Tour jam
+
+```bash
+python3 -I hub/analyse_jam.py [out.json]
+```
+
+Defaults to `hub/src/jam.json`, which `build.mjs` inlines into the page; the
+build fails if that file is missing or holds fewer than two beats or no length. The
+choice of jam is the `JAM` constant at the top of `hub/analyse_jam.py` — one
+date and one song title; change it, re-run, commit what it writes. The script
+needs `ffmpeg` on PATH and a built `hub/dist/data.json`: it resolves the song
+against the export, asks `api.relisten.net` for that night's recording, streams
+the one track from `archive.org`, and keeps only the numbers — the recording's
+address, the track's length and every beat in it. No audio is committed. Like
+`fetch_relisten.py` it is run by hand, never from the build and never from a
+test.
+
+### Refresh the gazetteer
+
+```bash
+python3 -I hub/fetch_gazetteer.py [db.sqlite] [out.json]
+```
+
+Defaults to the export's `db.sqlite` (in `BISCO_ARCHIVE_DIR` when set, else
+`archive/`) and `archive/gazetteer.json`. It downloads the
+GeoNames dumps for the countries the archive's venues sit in (set
+`BISCO_GEONAMES_DIR` to reuse dumps already on disk), matches every city the
+archive names, and prints what it matched by similarity and what it could not
+place at all. Re-run and commit the result, in the data repo, when the archive
+gains a city. Building your own archive, pass both paths
+(`my-archive/db.sqlite my-archive/gazetteer.json`) and build with
+`BISCO_GAZETTEER` pointed at the second.
+
+`fetch_relisten.py`, `fetch_lma.py`, `fetch_gazetteer.py` and
+`fetch_setlists.py` are the only scripts in the pipeline that touch the
+network; none is run by the build or the tests.
+
+### Rebuild the map outlines
+
+```bash
+npm --prefix hub ci
+node hub/make-basemap.mjs
+```
+
+Reads the Natural Earth TopoJSON in the `us-atlas` and `world-atlas`
+packages, simplifies it, and writes `hub/src/basemap.json`. Run by hand and
+committed, so the build needs neither package nor the network.
+
+### Rebuild Every show's Eras of look-alikes
+
+```bash
+npm run build
+node hub/make-constellation.mjs
+```
+
+Reads `hub/dist/data.json` and works out where each night sits in Every show's
+second 3D arrangement: each era its own piece of the mark, and inside it nights
+whose setlists read alike placed together. Seeded, so the same archive always
+gives the same `hub/src/constellation.json`; run by hand and committed, since
+the layout takes seconds. Re-run it whenever the archive gains or loses shows.
+A night missing from it still gets a place (the free one nearest its place on
+the clock), so the acceptance tests tolerate a few; they fail once more than 2%
+of counted nights are missing.
+
+### Run the server locally
+
+```bash
+npm run build:fixture   # or npm run build, with a real archive in reach
+npm start               # node server/index.js, PORT defaults to 8080
+```
+
+`GET /healthz` reports `{"status":"ok", "pageBytes":…}`.
+
+## Deployment
+
+Railway project **`basis-for-a-database`**, web service **`basis-for-a-database`**. The
+GitHub source is the public code repo, triggered on pushes to `main`; Railway builds with its
+`Dockerfile` (a `node:22-slim` build stage installs Python 3 and git, clones the
+data repo only when its variables are set — see "The real archive from a
+separate data repo" — and runs `python3 -I hub/export.py && node hub/build.mjs`; a `node:22-slim` runtime
+stage, running as the non-root `node` user, copies only `server/`,
+`hub/skeleton.mjs`, `hub/dist`, `package*.json` and the production
+`node_modules`) and deploys
+with the `railway.json` config: start command `node server/index.js`,
+healthcheck `/healthz`, restart on failure.
+
+The archive bot is a second service in the same project, **`archive-bot`**,
+built from the private data repo, where it commits, with its own config file. To set
+it up:
+
+1. New service from the data repo's GitHub repository, named `archive-bot`.
+2. Settings → Config-as-code path: `railway.bot.json`. That file sets the
+   `Dockerfile.bot` build (Python 3.12 and git only), the start command
+   `python3 -I hub/bot/run.py`, the cron schedule `0 14 * * *` (daily, 14:00
+   UTC, the morning after a show), restart policy `NEVER`, and watch patterns
+   limited to the bot's own files, so a merged data PR does not rebuild it.
+   Railway skips a run while the previous one is still going, so two runs
+   never race on the branch.
+3. Variables on this service only (never on the web service, never in the
+   repository or in GitHub secrets):
+   - `DISCOBISCUITS_API_KEY`: your discobiscuits.net API key.
+   - `BOT_GITHUB_TOKEN`: a fine-grained personal access token for this one
+     repository: Contents, Pull requests and Issues read/write (Metadata read
+     comes with them), about a year's expiry. It clones the private
+     repository, pushes `bot/archive-refresh` and opens the PR.
+   - `BOT_MODE`: `check` for the first deploy. That run only clones `main`,
+     makes one keyed `GET /api/v1/shows?limit=1` and logs its status and
+     rate-limit headers, which proves the key works from Railway. Then
+     `dry-run` (the whole refresh, printing the PR and the issues it would
+     file instead of pushing or filing), then unset it (the default is
+     `refresh`, the real daily run).
+   - `BOT_REPO` (optional): `owner/name`, default `dommango/basis-for-a-database`,
+     the data repo.
+
+## Configuration
+
+Read once at the process boundary in `server/config.js`; nothing else in the
+server reads `process.env`. Names only — no values belong in docs, chat, or
+commits:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `NODE_ENV` | no (default `development`) | `production` \| `development` \| `test`. |
+| `PORT` | no (default `8080`) | Server listen port. |
+| `SITE_URL` | no | The site's absolute http(s) origin (e.g. `https://example.com`; any path is dropped). When set, the page's `og:image` and `twitter:image` tags point to `<origin>/og.png` (and the Bisco Cracked share landing, `/cracked`, to `<origin>/og-cracked.png`); unset, link previews carry no image. |
+| `SENTRY_LOADER_KEY` | no | Sentry's Loader Script public key. When set, the page emits the lazy loader and reports uncaught errors to Sentry (IP storage off, no tracing or replay); unset or empty, the page ships no error reporting at all. |
+| `RAILWAY_GIT_COMMIT_SHA` | no (set by Railway) | The deployed commit; used as the Sentry release tag when it is a hex SHA, otherwise ignored. The Dockerfile also passes it to `hub/build.mjs` as a build arg, which stamps the page footer with it (a local build asks git instead). |
+| `GOATCOUNTER_CODE` | no | A GoatCounter site code (lowercase letters, digits, hyphens only; not a secret). When set, the page counts a visit to each view, a press of a Try button, and a press of Hear the tape or Play the tour, through a vendored `count.js` (`hub/src/vendor/goatcounter-count.js`), never a show date, year, song or anything from Your shows. Unset or empty, the page carries no analytics tag and counts nothing. |
+| `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. Views registered with `preview: true` (held back until they're ready; see `hub/src/core/registry.js`) get no home tile (unless registered with `teaser: true`, which leaves an inert "Coming soon" tile that opens nothing), no "Next:" link and no Look-alikes arrangement on Every show while `hidden`. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
+| `PREVIEW_KEY` | no | 16–128 letters, digits, `-` or `_`. When set, opening the site with `?preview=<key>` sets a 30-day cookie that shows the held-back views to that browser. Unset or empty, no key opens them. |
+
+## Feedback widget
+
+An in-page button (or Cmd/Ctrl+Shift+F) opens a GitHub "new issue" form for
+this repository in a new tab, prefilled with the current page, the loaded
+show, and the browser's user agent, backed by this repo's own issue
+templates (`.github/ISSUE_TEMPLATE/`). There is no server-side feedback
+path — filing a report needs a GitHub account, not a database. A footer
+link on every page points to the same repository, its address taken from
+the same `REPO` constant in `hub/src/core/feedback.js`.
+
+## CI
+
+`.github/workflows/ci.yml` runs three jobs on pushes and pull requests against
+`main`, all on the invented fixture archive, so they pass in a copy of the
+repository with no `archive/`: `test` (Node 22 + Python 3.12, lints the Python
+data scripts with a pinned `ruff` against `hub/ruff.toml`, installs
+Playwright's Chromium, runs `npm run test:fixture`), `server` (Node 22,
+`npm run test:server:fixture`) and `docker` (builds the image with
+`BISCO_FIXTURE=1`, starts it, and waits for `/healthz` to answer). Where the
+real archive is committed (the data repo, with `archive/db.sqlite` present), `test` and `server`
+also run the full `npm test` and `npm run test:server` on it. When the
+`test` job fails it uploads `hub/test-results/` as a `test-results` artifact
+(kept 7 days): the `test:fixture` log, the full `npm test` log where that ran,
+plus a screenshot of the page for each failing Playwright check. To lint locally, run `uvx ruff@<version> check .`
+from `hub/`, using the version pinned in `ci.yml`.

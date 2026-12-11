@@ -1,0 +1,17 @@
+# The archive bot (hub/bot/run.py), a Railway cron service separate from the web service.
+# The image is only a runtime: Python for the hub scripts and git to clone main and push the bot
+# branch. Each run clones fresh main and runs that clone's own code, so the image holds nothing
+# but the bootstrap in hub/bot/ and rarely needs rebuilding (railway.bot.json watches only it).
+FROM python:3.12-slim
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git ca-certificates \
+  && rm -rf /var/lib/apt/lists/* \
+  && python3 -c "import sqlite3"
+
+RUN useradd --create-home --shell /usr/sbin/nologin bot
+WORKDIR /bot
+COPY --chown=bot:bot hub/bot/ ./hub/bot/
+
+USER bot
+CMD ["python3", "-I", "hub/bot/run.py"]

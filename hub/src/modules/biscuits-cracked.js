@@ -1,0 +1,166 @@
+// Bisco Cracked: the reader's own marked nights played back as a story, one card at a time. Every
+// fact comes from HUB.crackedFacts; the cards, their drawings and the hand-offs between them are in the
+// sibling biscuits-cracked-*.js files. It reads the marked shows from this browser, stores nothing, and
+// its address is #biscuits-cracked and nothing more. It asks no host for anything until the reader
+// presses its sound button; then, like Hear the tape, only api.relisten.net and archive.org.
+(function () {
+  const { el } = HUB;
+  const WHY = 'Crack yours: mark a show you were at in Your shows, and this page plays your nights back.';
+  const CARD_W = 390;
+
+  // The reader's marked nights that are shows in this archive, oldest first.
+  function markedNights(ctx) {
+    const by = ctx.derived.showByKey();
+    return HUB.attended.load().attended.map((k) => by.get(k)).filter((i) => i != null).map((i) => ctx.data.shows[i]).sort((a, b) => a.i - b.i);
+  }
+
+  // The card's size on this screen. A phone card is the full width of the screen, under the top bar;
+  // wider screens get a 9:16 card between 600 and 860 px tall, centred.
+  function sizeOf() {
+    const deck = parseFloat(HUB.css('--deck-h')) || 48;
+    if (HUB.env.phone) {
+      const width = document.documentElement.clientWidth, u = width / CARD_W;
+      return { u, width, height: Math.max(600 * u, innerHeight - deck) };
+    }
+    const height = HUB.clamp(innerHeight - deck - 48, 600, 860), width = (height * 9) / 16;
+    return { u: width / CARD_W, width, height };
+  }
+
+  function poster(root, ctx) {
+    const nights = markedNights(ctx);
+    if (!nights.length) return HUB.tooThin(root, WHY);
+    const F = HUB.crackedFacts(ctx, nights), C = HUB.crackedCards, ids = C.shown(F);
+    const k = { D: ctx.data, d: ctx.derived, P: ctx.palette, T: (i) => ctx.data.songs[i].title };
+    const you = C.colourOf(F, ctx.palette).colour;
+    const v = { ctx, F, ids, k, you, nights, size: sizeOf() };
+    v.stage = el('div', { class: 'ck-stage', role: 'group', 'aria-roledescription': 'story', 'aria-label': 'Your nights, one card at a time' });
+    v.prev = el('button', { type: 'button', class: 'icon-btn ck-step', 'aria-label': 'Back' }, HUB.icon('prev', 22));
+    v.next = el('button', { type: 'button', class: 'icon-btn ck-step', 'aria-label': 'Next' }, HUB.icon('next', 22));
+    v.said = el('p', { class: 'sr-only', 'aria-live': 'polite' });
+    v.clock = el('a', { href: '#every-show', class: 'ck-clock', text: 'See your nights in Every show' });
+    v.after = el('p', { class: 'ck-after' }, [v.clock]);
+    v.after.hidden = true;
+    root.append(el('div', { class: 'ck-play' }, [v.prev, v.stage, v.next]), v.after, v.said);
+    root.closest('.mod')?.classList.add('ck-on');
+    v.stage.style.setProperty('--you', you);
+    fit(v);
+    v.sound = HUB.crackedSound.sound(v);
+    v.first = make(v, 0);
+    v.stage.append(v.first.root);
+    v.first.draw();
+    return v;
+  }
+
+  function fit(v) {
+    v.size = sizeOf();
+    v.stage.style.setProperty('--u', v.size.u + 'px');
+    v.stage.style.width = v.size.width + 'px';
+    v.stage.style.height = v.size.height + 'px';
+  }
+
+  function make(v, i) {
+    const card = HUB.crackedCards.build(v.k, v.F, v.ids[i], { u: v.size.u, height: v.size.height, you: v.you, ids: v.ids });
+    v.sound.dress(card.root, i);
+    dress(v, card.root);
+    if (v.ids[i] === 'card') HUB.crackedFilm.dress(card.root, v);
+    return card;
+  }
+
+  // The pause button in row 1, left of the sound button. On the last card, where the story has stopped, it plays it again.
+  function dress(v, root) {
+    const where = root.querySelector('.ck-where');
+    let ctl = where.querySelector('.ck-ctl'), btn = where.querySelector('.ck-pp');
+    if (!btn) {
+      btn = el('button', { type: 'button', class: 'ck-pp' });
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!v.run) return;
+        if (v.run.state().ended) { v.run.resume(); v.player.go(0); } else v.run.toggle();
+      });
+      ctl = el('span', { class: 'ck-ctl' }, [btn]);
+      where.append(ctl);
+      const snd = where.querySelector('.ck-snd');
+      if (snd) ctl.append(snd);
+    }
+    const s = v.run ? v.run.state() : { paused: false, ended: false }, play = s.paused || s.ended;
+    btn.replaceChildren(HUB.icon(play ? 'play' : 'pause', 18, true));
+    btn.setAttribute('aria-label', s.ended ? 'Play it again' : s.paused ? 'Play' : 'Pause');
+  }
+
+  function plateOf(v, id) {
+    const C = HUB.crackedCards, set = C.SET_OF[id];
+    return HUB.crackedPlayer.plate(set, v.ids.filter((x) => C.SET_OF[x] === set).map((x) => C.nameOf(x, v.F.cards)));
+  }
+
+  function changed(v, at) {
+    const C = HUB.crackedCards, id = v.ids[at];
+    v.prev.disabled = at === 0;
+    v.next.disabled = at === v.ids.length - 1;
+    // Once the story has reached its last card, the way out into the clock stays under it.
+    if (at === v.ids.length - 1) v.after.hidden = false;
+    v.said.textContent = `${C.nameOf(id, v.F.cards)}. ${C.PLAIN[id]}. ${C.SETS[C.SET_OF[id]]}, ${at + 1} of ${v.ids.length}.`;
+  }
+
+  // Every show opens on the clock with only the reader's nights lit, the way search lights a venue's
+  // nights there; they stay lit until the reader picks a night or a Try.
+  function toClock(v, e) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    HUB.hub.open('every-show', { focus: true });
+    const ev = HUB.hub.view('every-show');
+    if (!ev) return;
+    HUB.everyShowApi.light(ev, v.nights);
+    HUB.clock.wake();
+  }
+
+  function mount(v) {
+    let alive = true, p = null;
+    const told = (s) => { for (const c of v.stage.querySelectorAll('.ck-card')) dress(v, c); v.sound.played(s); };
+    const clock = HUB.crackedPlay.play({ go: (j) => p.go(j), at: () => p.at(), busy: () => p.busy(), told });
+    v.run = clock;
+    p = HUB.crackedPlayer.player(v.stage, { ids: v.ids, first: v.first, make: (i) => make(v, i), plate: (id) => plateOf(v, id), changed: (at) => changed(v, at),
+      handoff: v.sound.handoff, skipped: v.sound.skipped, entered: clock.entered, again: clock.again, hold: (on) => clock.hold('press', on), toggle: clock.toggle });
+    v.player = p;
+    clock.entered(v.first, null);
+    // Keyboard focus coming into the card from outside pauses the story, as it does a carousel: it plays again
+    // only when the reader says so. A hidden tab stops the clock until the tab is back.
+    const onFocus = (e) => { if (e.target.matches(':focus-visible') && !v.stage.contains(e.relatedTarget)) clock.pause(); };
+    const onHidden = () => clock.hold('hidden', document.hidden);
+    v.stage.addEventListener('focusin', onFocus);
+    document.addEventListener('visibilitychange', onHidden);
+    v.prev.addEventListener('click', () => p.go(p.at() - 1));
+    v.next.addEventListener('click', () => p.go(p.at() + 1));
+    v.clock.addEventListener('click', (e) => toClock(v, e));
+    // A drawing with words in it waits for the page's fonts.
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (alive) p.redraw(); });
+    return {
+      player: p,
+      clock,
+      frame: (now) => clock.frame(now),
+      // The hub has stopped drawing frames: the story carries on without animation.
+      still() { clock.still(); },
+      update(_state, what) { if (what.includes('motion')) clock.still(); },
+      resize() { fit(v); p.redraw(); },
+      sound: v.sound,
+      destroy() {
+        alive = false;
+        v.stage.removeEventListener('focusin', onFocus);
+        document.removeEventListener('visibilitychange', onHidden);
+        clock.destroy(); p.destroy(); v.sound.destroy();
+      },
+    };
+  }
+
+  // The tile: the progress strip of a story in three sets over one lit card.
+  const art = () => HUB.tileArt([
+    ...[[10, 22], [34, 30], [66, 22]].flatMap(([x, w], s) => [0, 1, 2].map((n) =>
+      ['rect', { x: x + (n * w) / 3, y: 6, width: w / 3 - 1, height: 3, fill: s === 0 && n < 2 ? 'var(--return)' : s === 0 ? 'var(--now)' : 'var(--rule)' }])),
+    ['rect', { x: 44, y: 14, width: 26, height: 30, fill: 'none', stroke: 'var(--rule)' }],
+    ['circle', { cx: 57, cy: 29, r: 7, fill: 'var(--return)' }],
+  ]);
+
+  HUB.register({ id: 'biscuits-cracked', by: 'dommango', preview: true, teaser: true, order: 5.5, group: 'shows', title: 'Bisco Cracked',
+    does: 'Your marked nights, played back card by card.',
+    how: 'It plays itself. Hold the card to pause it; tap the right for the next card and the left for the one before.',
+    art, poster, mount });
+})();

@@ -1,0 +1,23 @@
+/* In-page feedback: opens a GitHub issue in a new tab. Square corners, hairline
+   rules and the room's own surfaces, like every other control on the page. */
+.fb-open{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;
+  width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;color:var(--text-muted);
+  background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule)}
+.fb-open:hover{color:var(--text);box-shadow:inset 0 0 0 1px var(--text-muted)}
+/* At phone widths the button floats over chart content otherwise (the Timelines grid's
+   lower-right cells, for one) - reserve its own footprint at the bottom of the page. */
+@media (max-width:560px){
+  #main{padding-bottom:calc(44px + 16px + env(safe-area-inset-bottom,0px))}
+}
+
+dialog.fb-sheet{position:fixed;z-index:55;margin:auto;width:min(420px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 48px);
+  border:0;padding:0;background:var(--surface-raised);color:var(--text);box-shadow:inset 0 0 0 1px var(--rule);overflow:auto}
+dialog.fb-sheet::backdrop{background:rgba(19,13,10,.72)}
+
+.fb-form{display:grid;gap:10px;padding:16px}
+.fb-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fb-head h2{font-size:1.0625rem}
+.fb-hint,.fb-context{line-height:1.5;text-transform:none;letter-spacing:.02em}
+.fb-link{height:auto;min-height:44px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:10px 20px}
+.fb-link-label{font-size:.9375rem}
+.fb-link-what{font-size:.78rem;font-weight:500;opacity:.8}

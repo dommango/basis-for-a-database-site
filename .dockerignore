@@ -1,0 +1,17 @@
+.git
+.github/*
+!.github/ISSUE_TEMPLATE
+node_modules
+hub/node_modules
+hub/dist
+plan
+reference
+v1
+test-results
+playwright-report
+__pycache__
+*.pyc
+.env
+.env.*
+private
+fixture-archive

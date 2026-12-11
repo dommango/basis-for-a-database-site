@@ -1,0 +1,40 @@
+/* Every show: the dot canvas with the picked night in a panel beside it (below it on a narrow screen) */
+.dots-controls{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:center}
+.dots-controls .switch{align-items:center}
+.es-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px);gap:20px;align-items:start}
+.es-panel{background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);padding:16px 18px;display:grid;gap:10px;min-width:0}
+.es-big{display:block;justify-self:center}
+.dots-stage canvas:focus-visible{outline:2px solid var(--now);outline-offset:4px}
+.es-date{font-size:1.0625rem;color:var(--now)}
+.es-venue{font-size:1rem;line-height:1.25}
+.es-rate{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font:.8125rem var(--mono);color:var(--text-muted)}
+.es-rate i{width:9px;height:9px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px var(--ground)}
+.es-tapes{font:.8125rem var(--mono);color:var(--text-muted)}
+.es-set{font:.8125rem/1.55 var(--mono);color:var(--text-muted);overflow-wrap:anywhere}
+.es-set .label{display:block}
+.es-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-top:4px}
+@media (max-width:900px){.es-wrap{grid-template-columns:minmax(0,1fr)}}
+/* On a phone the arranging switches would push the dots below the first screen: the dots come first, the switches under them. */
+@media (max-width:560px){.dots-controls{order:1}}
+
+/* Song connections: full-bleed canvas with a light pool */
+.web-stage{background:radial-gradient(ellipse at 50% 50%, rgba(251,242,208,.045), transparent 65%)}
+.web-stage canvas{touch-action:pan-y}
+
+/* shared preview card (image preview list) */
+.preview-card{position:fixed;left:0;top:0;z-index:35;pointer-events:none;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);
+  padding:10px;display:grid;gap:6px;opacity:0;transition:opacity var(--t-tick)}
+.preview-card.on{opacity:1}
+.preview-card .pc-cap{font:11.5px var(--mono);color:var(--text-muted)}
+/* the night badge (core/night-badge.js): a night's fingerprint beside its date, at 56, 24 or 16 px */
+.night-badge{display:inline-block;vertical-align:middle;flex:none;color:var(--text)}
+.search-option .night-badge{margin:-4px 8px -2px 0}
+.diary-note .night-badge{display:inline-block;margin:0 2px 0 6px}  /* inline in the sentence, over .stage canvas{display:block} */
+.home-lede .night-badge{margin:-2px 8px 0 0}
+/* the song disc (core/song-disc.js): a song's plays by year around the mark, at 72 or 24 px */
+.song-disc{display:inline-block;vertical-align:middle;flex:none}
+.search-option .song-disc,.sil-row .song-disc{margin:-4px 8px -2px 0}
+.ego-head,.takes-head,.rot-picked{display:flex;align-items:center;gap:14px;min-width:0}
+.takes-disc:empty,.rot-picked[hidden]{display:none}
+.rot-picked{margin-top:12px}
+.rot-picked-t{font-size:1.05rem}

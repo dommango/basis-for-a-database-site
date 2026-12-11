@@ -1,0 +1,46 @@
+{
+  "v": 1,
+  "source": "https://discobiscuits.net/mcp",
+  "tool": "get_setlists",
+  "fetched": "2026-12-08",
+  "note": "Hand-built test fixture in get_setlists' shape. Every flag, link, musician and annotation here is invented for the tests; none of it is source data.",
+  "errors": {"2009-03-08": "Not found"},
+  "setlists": {
+    "2026-10-09-town-ballroom-buffalo-ny": {
+      "showSlug": "2026-10-09-town-ballroom-buffalo-ny",
+      "showDate": "2026-10-09",
+      "venue": {"name": "Town Ballroom", "city": "Buffalo", "state": "NY"},
+      "lineup": [
+        {"musicianSlug": "fixture-guitar", "musicianName": "Fixture Guitar", "instruments": [{"slug": "guitar", "name": "guitar"}, {"slug": "vocals", "name": "vocals"}], "knownFrom": null},
+        {"musicianSlug": "fixture-bass", "musicianName": "Fixture Bass", "instruments": [{"slug": "bass", "name": "bass"}], "knownFrom": null},
+        {"musicianSlug": "fixture-guest-horn", "musicianName": "Fixture Guest Horn", "instruments": [{"slug": "saxophone", "name": "saxophone"}], "knownFrom": "Fixture Band"}
+      ],
+      "sets": [
+        {"label": "S1", "tracks": [
+          {"id": "00000000-0000-4000-8000-000000000001", "position": 1, "songTitle": "Postcard", "songSlug": "postcard", "segue": null, "flags": [], "completes": [], "annotations": [], "trackMusicians": [], "note": null, "duration": 412, "allTimer": false},
+          {"id": "00000000-0000-4000-8000-000000000003", "position": 3, "songTitle": "Spacebirdmatingcall", "songSlug": "spacebirdmatingcall", "segue": ">", "flags": ["INVERTED", "UNFINISHED"], "completes": [], "annotations": ["With ‘Basis for a Day’ and ‘Dark Star’ (Grateful Dead) teases."], "trackMusicians": [{"musicianSlug": "fixture-guest-keys", "musicianName": "Fixture Guest Keys", "instruments": [{"slug": "keyboards", "name": "keyboards"}]}], "note": null, "duration": 845.6, "allTimer": true},
+          {"id": "00000000-0000-4000-8000-000000000006", "position": 6, "songTitle": "Spacebirdmatingcall", "songSlug": "spacebirdmatingcall", "segue": null, "flags": ["ENDING_ONLY"], "completes": [{"showSlug": "2026-10-09-town-ballroom-buffalo-ny", "set": "S1", "position": 3}], "annotations": ["This song was announced as 'Something Else'."], "trackMusicians": [{"musicianSlug": "fixture-bass", "musicianName": "Fixture Bass", "instruments": [], "present": false}], "note": null, "duration": null, "allTimer": null}
+        ]},
+        {"label": "S2", "tracks": [
+          {"id": "00000000-0000-4000-8000-000000000009", "position": 5, "songTitle": "A Song The Archive Does Not Have Here", "songSlug": "elsewhere", "segue": null, "flags": ["DYSLEXIC"], "completes": [], "annotations": [], "trackMusicians": [], "note": null, "duration": 300, "allTimer": false}
+        ]}
+      ]
+    },
+    "2026-10-10-town-ballroom-buffalo-ny": {
+      "showSlug": "2026-10-10-town-ballroom-buffalo-ny",
+      "showDate": "2026-10-10",
+      "lineup": [
+        {"musicianSlug": "fixture-guitar", "musicianName": "Fixture Guitar", "instruments": ["guitar"], "knownFrom": null}
+      ],
+      "sets": [
+        {"label": "S2", "tracks": [
+          {"id": "00000000-0000-4000-8000-000000000010", "position": 5, "songTitle": "Basis for a Day", "songSlug": "basis-for-a-day", "segue": ">", "flags": ["BEGINNING_ONLY", "SOMETHING_NEW"], "completes": [{"showSlug": "1990-01-01-a-show-not-in-the-archive", "set": "S2", "position": 4}], "annotations": ["with ‘Shem-Rah Boo’ vocal tease", "With 'Muppet Show' theme (Fixture Composer) sample"], "trackMusicians": [], "note": "fan note", "duration": 1201, "allTimer": false}
+        ]}
+      ]
+    },
+    "1990-01-01-a-show-not-in-the-archive": {
+      "showSlug": "1990-01-01-a-show-not-in-the-archive",
+      "sets": []
+    }
+  }
+}

@@ -1,0 +1,127 @@
+// Test harness: a static server for dist/ with failure variants, a browser, and a check reporter.
+import http from 'node:http';
+import { readFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
+import { join, dirname, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { homedir } from 'node:os';
+import { chromium } from 'playwright';
+import { wrapPage } from '../skeleton.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const resultsDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'test-results');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json' };
+
+// /       the real page and data
+// /nodata/ the page with data.json missing
+// /trunc/  the page with a data.json whose check block no longer matches
+// /nextyear/ the real data plus one synthetic show dated into the year after the last real one
+// opts are passed straight through to wrapPage: sentryKey and release for the one
+// check that needs the page built with a Sentry loader (A7-errors), analytics for the
+// GoatCounter path with a code set (A7-visits). Every other caller leaves them unset,
+// so the harness injects no key and visits.js stays a no-op by default.
+export function serve(opts = {}) {
+  // Wrap the page in the same skeleton the server and the Artifact publish add.
+  const page = Buffer.from(wrapPage(readFileSync(join(root, 'the-long-segue.html'), 'utf8'), opts));
+  const data = readFileSync(join(root, 'data.json'));
+  const raw = JSON.parse(data);
+  const trunc = Buffer.from(JSON.stringify({ ...raw, shows: raw.shows.slice(0, -40) }));
+  const nextYear = (() => {
+    const lastYear = +raw.shows[raw.shows.length - 1][0].slice(0, 4);
+    const show = [`${lastYear + 1}-01-15`, 0, 0, 0, 0, 0, []];
+    return Buffer.from(JSON.stringify({ ...raw, shows: [...raw.shows, show], check: { ...raw.check, shows: raw.check.shows + 1 } }));
+  })();
+  const server = http.createServer((req, res) => {
+    const url = req.url.split('?')[0].split('#')[0];
+    const variant = url.startsWith('/nodata/') ? 'nodata' : url.startsWith('/trunc/') ? 'trunc' : url.startsWith('/nextyear/') ? 'nextyear' : 'ok';
+    const file = url.replace(/^\/(nodata|trunc|nextyear)\//, '/').replace(/^\/$/, '/the-long-segue.html');
+    if (file === '/the-long-segue.html') { res.writeHead(200, { 'content-type': TYPES['.html'] }); return res.end(page); }
+    if (file === '/data.json') {
+      if (variant === 'nodata') { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, { 'content-type': TYPES['.json'] });
+      return res.end(variant === 'trunc' ? trunc : variant === 'nextyear' ? nextYear : data);
+    }
+    res.writeHead(404); res.end();
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` })));
+}
+
+function findChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const cache = join(homedir(), '.cache', 'ms-playwright');
+  if (!existsSync(cache)) return undefined;
+  const dirs = readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => +b.split('-')[1] - +a.split('-')[1]);
+  for (const d of dirs) {
+    for (const sub of readdirSync(join(cache, d))) {
+      const exe = join(cache, d, sub, 'chrome');
+      if (sub.startsWith('chrome-linux') && existsSync(exe) && (process.arch === 'arm64') === sub.includes('arm64')) return exe;
+    }
+  }
+  return undefined;
+}
+
+export async function browser(opts = {}) {
+  return chromium.launch({ executablePath: findChrome(), args: opts.args || [] });
+}
+
+// A silent 8-bit PCM wave, enough for a browser to accept as the body of a mocked mp3 request.
+// The default runs long on purpose: a clip that ends mid-check lets the player's auto-advance
+// walk on to the next track while the check is still reading the one it asked for.
+export function silentAudio(seconds = 30) {
+  const samples = Math.max(1, Math.round(8000 * seconds));
+  const body = Buffer.alloc(44 + samples, 128);
+  body.write('RIFF', 0);
+  body.writeUInt32LE(36 + samples, 4);
+  body.write('WAVEfmt ', 8);
+  body.writeUInt32LE(16, 16);
+  body.writeUInt16LE(1, 20);   // PCM
+  body.writeUInt16LE(1, 22);   // mono
+  body.writeUInt32LE(8000, 24);
+  body.writeUInt32LE(8000, 28);
+  body.writeUInt16LE(1, 32);
+  body.writeUInt16LE(8, 34);
+  body.write('data', 36);
+  body.writeUInt32LE(samples, 40);
+  return body;
+}
+
+export function reporter() {
+  const results = [];
+  const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
+  let currentPage;
+  return {
+    // Call after opening or switching to a page, so a failing check that follows
+    // can be screenshotted. Never required: a check that never calls this just
+    // gets no screenshot.
+    setPage(page) { currentPage = page; },
+    async check(id, name, fn) {
+      // ONLY=A1,P4 runs just the checks whose id starts with one of those, for a quick pass while working.
+      if (only && !only.some((p) => id.startsWith(p))) return;
+      const t0 = Date.now();
+      try {
+        const detail = await fn();
+        results.push({ id, name, ok: true, detail });
+        console.log(`PASS ${id} ${name}${detail ? ' · ' + detail : ''} (${Date.now() - t0}ms)`);
+      } catch (e) {
+        results.push({ id, name, ok: false, detail: e.message });
+        console.log(`FAIL ${id} ${name} · ${e.message.split('\n')[0]}`);
+        // Best-effort: a screenshot failure (e.g. the page already closed) must
+        // never replace or mask the original assertion error above.
+        if (currentPage && !currentPage.isClosed()) {
+          try {
+            mkdirSync(resultsDir, { recursive: true });
+            await currentPage.screenshot({ path: join(resultsDir, `${id}.png`), fullPage: true });
+          } catch { /* ignore */ }
+        }
+      }
+    },
+    summary() {
+      const failed = results.filter((r) => !r.ok);
+      console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
+      return failed.length;
+    },
+  };
+}
+
+export function assert(cond, msg) { if (!cond) throw new Error(msg); }
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export { extname };
