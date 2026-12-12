@@ -28,7 +28,7 @@
 // standard take of that card's song, so no card is quiet by design. A card is silent (null) only when nothing in
 // the archive is on tape. Every other moment is tied to one night or one take, played from the reader's own tape
 // where there is one: what a TUNES card plays when its song has no take on tape. tape is the film's moment (biscuits-cracked-film.js): the strongest
-// take of the reader's best rated night on tape, cue 'jam'; the Photograph plays it too. backups(d, nights, m)
+// take of the reader's best rated night on tape, cue 'jam'; the Photograph plays it where Photograph has no take on tape. backups(d, nights, m)
 // is what plays when m's tape will not come: the standard take of m's song, then its other takes on tape.
 (function () {
   const TOP_N = 8;
@@ -481,8 +481,8 @@
       moment: standIn(F, d, k >= 0 ? moment(m.show, k, 'jam', { other: true }) : null, m.show.tracks.map((t) => t.song)) };
   }
 
-  // The share picture's figures: five numbers and the most-heard song. It plays the film's tape, the strongest
-  // take of the reader's top night.
+  // The share picture's figures: five numbers and the most-heard song. Where Photograph has no take on tape it plays
+  // the film's tape, the strongest take of the reader's top night.
   function cardCard(F, cards, d) {
     return { nights: F.att.length, rooms: F.stats.venues, songs: F.stats.songs,
       hours: cards.hours ? cards.hours.hours : null, segues: F.stats.segues, bustOuts: F.stats.busts.length,
