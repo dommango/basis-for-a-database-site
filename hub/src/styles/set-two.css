@@ -17,31 +17,6 @@
 .life-controls{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center}
 .life-stage canvas{width:auto;max-width:none}
 
-/* Tour map */
-.road-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.road-years{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:.85rem;color:var(--text-muted)}
-.road-years input{width:min(200px,36vw);accent-color:var(--segue);min-height:44px}
-.road-controls .era-strip{flex:1 1 100%}
-.road-era-note,.road-rule{flex:1 1 100%;font-size:.85rem}
-.road-wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
-.road-svg{display:block;width:100%;height:auto;max-height:78vh}
-.road-svg .tile{cursor:pointer}
-.road-svg .tile:focus-visible{outline:2px solid var(--now);outline-offset:-2px}
-.road-svg .tk{fill:var(--text);font:600 18px var(--mono)}
-.road-svg .tn{fill:var(--text-muted);font:16px var(--mono)}
-.road-svg .route{stroke:var(--segue);stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
-.road-svg .route-head{fill:none;stroke:var(--now);stroke-width:4}
-.road-side{display:grid;gap:12px;min-width:0}
-.road-transport{display:flex;align-items:center;gap:4px}
-.road-card{display:grid;gap:4px;min-height:5.5em}
-.road-list ol{margin:6px 0 0;padding-left:1.4em;display:grid;gap:2px;font-size:.85rem}
-.road-list .link{min-height:36px;text-align:left;font-family:var(--mono);font-size:.8rem}
-.road-run-h{padding-top:14px;box-shadow:inset 0 1px 0 var(--rule)}
-.road-run{display:grid;gap:4px}
-.road-run ol{margin:4px 0 0;padding-left:1.4em;display:grid;gap:2px}
-.road-run .link{min-height:36px;text-align:left;font-family:var(--mono);font-size:.8rem}
-@media (max-width:900px){.road-wrap{grid-template-columns:minmax(0,1fr)}}
-
 /* Follow the Tour: one stage. The map lies under everything; the year, the totals and the transport are laid over it. */
 /* --clear is the strip left under the stage when play scrolls it into view: room for the feedback button, which is fixed in that corner */
 .ftt-stage{--ink:#0c0807;--edge:clamp(12px,2.2vw,26px);--clear:68px;aspect-ratio:1.8;width:100%;min-height:440px;max-height:calc(100vh - var(--deck-h) - 12px - var(--clear));overflow:hidden;
@@ -109,6 +84,32 @@
 .ftt-sound{display:grid;gap:4px}
 .ftt-now{margin:0;font:.8125rem/1.5 var(--mono);color:var(--text-muted);overflow-wrap:anywhere}
 .ftt-note{margin:0;font-size:.8125rem}
+.ftt-modes{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;margin-bottom:10px}
+.ftt-modes [hidden]{display:none}
+.ftt-span{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center}
+.ftt-era-note{flex:1 1 100%;margin:0;font-size:.8125rem}
+/* the States lens: the outlines carry the picture, so the road, its head and the running totals step aside */
+.ftt-shade{fill:var(--segue-fill);fill-opacity:0;stroke:none;pointer-events:none}
+.ftt-stage.states .ftt-shade.on{fill-opacity:var(--f);pointer-events:all;cursor:pointer}
+.ftt-stage:not(.states) .ftt-shade,.ftt-stage:not(.states) .ftt-picked{display:none}
+.ftt-picked{fill:none;stroke:var(--now);stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:none}
+.ftt-stage.states :is(.ftt-route,.ftt-trail,.ftt-head,.ftt-halo,.ftt-ping,.ftt-lits,.ftt-tally,.ftt-callout,.ftt-labels){display:none}
+.ftt-stage.states .ftt-town{opacity:.3;pointer-events:none}
+.ftt-stage.states .ftt-controls > :not(.ftt-full){display:none}
+.ftt-stage.states .ftt-yr i{background:var(--ground-fill);opacity:.3}
+.ftt-stage.states .ftt-yr.in i{background:var(--segue-fill);opacity:1}
+.ftt-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 28px;align-items:start;margin:20px 0 8px}
+.ftt-panels[hidden]{display:none}
+.ftt-panels section{display:grid;gap:6px;min-width:0;align-content:start}
+.ftt-panels ol{margin:0;padding-left:1.4em;display:grid;gap:2px}
+.ftt-panels .link{min-height:36px;text-align:left;font-family:var(--mono);font-size:.8rem}
+.ftt-rank{list-style:none;padding:0!important;max-height:26rem;overflow-y:auto}
+.ftt-rank li{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.5em;align-items:center;gap:10px}
+.ftt-rank i{display:block;height:8px;background:var(--segue-fill)}
+.ftt-rank li.on .link{color:var(--now)}
+.ftt-rank li.on i{background:var(--now)}
+.ftt-rank .num{font-size:.8rem;text-align:right}
+.ftt-run{display:grid;gap:4px}
 /* a phone stands the stage up: the camera's frame keeps its shape across the middle, and the card above it and the totals below it get the rest */
 @media (max-width:760px){
   .ftt-stage{aspect-ratio:.58;min-height:0}
@@ -127,9 +128,8 @@
   .ftt-call-sub{font-size:.75rem}
   .ftt-yr-n{font-size:9px}
   .ftt-below{grid-template-columns:minmax(0,1fr)}
+  .ftt-panels{grid-template-columns:minmax(0,1fr)}
 }
-/* a phone draws the tile grid at under a third of its size, so the state codes and counts are set larger there */
-@media (max-width:640px){.road-svg .tk{font-size:32px}.road-svg .tile .tk{transform:translateY(12px)}.road-svg .tn{font-size:26px}}
 
 /* Top songs by year */
 .rot-controls{display:flex;flex-wrap:wrap;gap:16px;align-items:center}

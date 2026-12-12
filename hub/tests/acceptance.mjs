@@ -222,7 +222,7 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
         years: [...document.querySelectorAll('.night-years .year-door')].map((a) => a.dataset.id) },
     }));
     assert(home.strip.canvas && home.strip.max === 1923, 'the strip does not hold every night: ' + JSON.stringify(home.strip));
-    assert(JSON.stringify(home.strip.years) === JSON.stringify(['every-show', 'tour-map', 'top-songs', 'segues-by-year']), 'year doors: ' + home.strip.years.join(', '));
+    assert(JSON.stringify(home.strip.years) === JSON.stringify(['every-show', 'follow-the-tour', 'top-songs', 'segues-by-year']), 'year doors: ' + home.strip.years.join(', '));
     assert(home.text.includes('1,924'), 'the show count is missing from the home screen');
     assert(/^1,924 shows · [\d,]+ songs · [\d,]+ segues · 1995 to \d{4}$/.test(home.lede), 'totals line: ' + home.lede);
     assert(home.doors.length === 3 && /^On \d+ [A-Z][a-z]+$/.test(home.doors[0]) && home.doors[1] === 'Newest night' && home.doors[2] === 'Find your show',
@@ -265,7 +265,7 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     const home = await page.evaluate(() => ({ page: window.__hub.page(), hash: location.hash, tiles: document.querySelectorAll('.tile').length,
       shown: !document.getElementById('top').hidden, mounted: window.__hub.mounted().length }));
     assert(home.page === 'home' && home.hash === '' && home.shown && home.tiles === OFFERED.length && home.mounted === 0, JSON.stringify(home));
-    await go(page, 'tour-map');
+    await go(page, 'timelines');
     await page.locator('.deck-back').click();
     await sleep(200);
     assert((await hub(page, () => window.__hub.page())) === 'home', 'All views in the top bar did not go home');
@@ -1002,13 +1002,15 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     await sleep(600);
     const st = await page.evaluate(() => ({ active: window.__hub.active(), date: window.__hub.view('one-show')?.show.date }));
     assert(st.active === 'one-show' && st.date === '1999-05-11', JSON.stringify(st));
-    for (const [old, now] of [['web', 'connections'], ['lifespans', 'timelines'], ['road', 'tour-map'], ['silence', 'bust-outs'],
+    for (const [old, now] of [['web', 'connections'], ['lifespans', 'timelines'], ['road', 'follow-the-tour'], ['tour-map', 'follow-the-tour'], ['silence', 'bust-outs'],
       ['gaps', 'bust-outs'], ['rotation', 'top-songs'],
       ['yours', 'biscuits-cracked'], ['your-shows', 'biscuits-cracked'], ['climb', 'segues-by-year'], ['call', 'segue-chains'],
       ['guess-trend', 'segues-by-year'], ['guess-song', 'segue-chains'], ['show-fingerprints', 'every-show']]) {
       await page.evaluate((h) => { location.hash = h; }, old);
       await sleep(250);
       assert((await hub(page, () => window.__hub.active())) === now, `#${old} did not open ${now}`);
+      // Tour map's addresses land on the part of Follow the Tour that took over its job.
+      if (now === 'follow-the-tour') assert((await hub(page, () => window.__hub.view('follow-the-tour').lens)) === 'states', `#${old} did not open the States lens`);
     }
     for (const dead of ['no-such-view', 'notebook', 'reviews']) {
       await page.evaluate((h) => { location.hash = h; }, dead);
@@ -1087,9 +1089,9 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     assert(text === `${title} doesn't open on one year. Showing 1999-05-11.`, `${text} (title ${title})`);
     await page.locator('#one-show [aria-label="Next show"]').click();
     assert((await notice()) === '', 'the notice outlived stepping to the next night');
-    await page.evaluate(() => { location.hash = 'tour-map-1990-01-01'; });
+    await page.evaluate(() => { location.hash = 'timelines-1990-01-01'; });
     text = await notice();
-    assert(text === 'No show on 1990-01-01 in the archive.' && (await hub(page, () => window.__hub.active())) === 'tour-map', text);
+    assert(text === 'No show on 1990-01-01 in the archive.' && (await hub(page, () => window.__hub.active())) === 'timelines', text);
     await page.evaluate(() => { location.hash = 'follow-the-tour-1980'; });
     text = await notice();
     assert(text === 'No shows from 1980 in the archive.' && (await hub(page, () => window.__hub.active())) === 'follow-the-tour', text);
@@ -1395,10 +1397,12 @@ const STEPS = 30; // the night the checks aim for: this many nights after the on
     const lit = await page.evaluate(() => [window.__hub.active(), window.__hub.view('every-show')?.lit?.size]);
     assert(lit[0] === 'every-show' && lit[1] === facts.nights, 'Every show opened with ' + JSON.stringify(lit));
     await go(page, 'home');
-    await page.locator('.year-door[data-id="tour-map"]').click();
+    const toured = await page.locator('.year-door[data-id="follow-the-tour"]').textContent();
+    await page.locator('.year-door[data-id="follow-the-tour"]').click();
     await sleep(500);
-    const map = await page.evaluate(() => [window.__hub.active(), window.__hub.view('tour-map')?.from, window.__hub.view('tour-map')?.to]);
-    assert(map[0] === 'tour-map' && map[1] === at.year && map[2] === at.year, 'Tour map opened on ' + JSON.stringify(map));
+    const map = await page.evaluate(() => { const v = window.__hub.view('follow-the-tour'), st = v?.states.get(); return [window.__hub.active(), v?.lens, st?.a, st?.b, st?.places]; });
+    assert(map[0] === 'follow-the-tour' && map[1] === 'states' && map[2] === `${at.year}-01-01` && map[3] === `${at.year}-12-31`, 'Follow the Tour opened on ' + JSON.stringify(map));
+    assert(toured.includes(`${map[4]} state`), `the door says ${toured}, the States lens counts ${map[4]}`);
     await go(page, 'home');
     await page.locator('.year-door[data-id="top-songs"]').click();
     await sleep(500);
@@ -1550,49 +1554,49 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     assert(avg < 20 || q < 1, `average ${avg.toFixed(1)} ms and the ladder did not engage`);
     return `${g.links} links, ${g.parts} particles, ${avg.toFixed(1)} ms`;
   });
-  await r.check('P2-road', 'On the Road plays the 49-stop winter 1999 tour end to end', async () => {
-    await go(page, 'tour-map');
+  await r.check('P2-road', 'Follow the Tour steps the 49-stop winter 1999 tour end to end, and a tour abroad names its countries', async () => {
+    await go(page, 'follow-the-tour');
     await sleep(400);
-    const leg = await page.evaluate(() => { const l = window.__hub.view('tour-map').leg; return { n: l.shows.length, first: l.shows[0].date, last: l.shows[l.shows.length - 1].date, states: l.states }; });
+    await page.selectOption('#ftt-tour', '0');
+    const leg = await page.evaluate(() => { const t = window.__hub.view('follow-the-tour').tour; return { n: t.shows.length, first: t.from, last: t.to, states: t.states, stops: t.last - t.first + 1 }; });
     assert(leg.n === 49 && leg.first === '1999-01-18' && leg.last === '1999-03-27', JSON.stringify(leg));
-    await page.locator('#tour-map .road-transport .pill').click();
-    await sleep(49 * 500 + 1500);
-    const end = await page.evaluate(() => { const v = window.__hub.view('tour-map'); return { stop: v.stop, done: !!v.finished, pts: v.route.getAttribute('points').split(' ').length }; });
-    assert(end.stop === 48 && end.done && end.pts === 49, JSON.stringify(end));
+    for (let k = 0; k < leg.stops; k++) await page.locator('#follow-the-tour [aria-label="Next stop"]').click();
+    const end = await page.evaluate(() => { const v = window.__hub.view('follow-the-tour'); return { at: v.i - v.tour.first, hops: (v.stage.route.getAttribute('d').match(/Q/g) || []).length, card: v.count.textContent }; });
+    assert(end.at === leg.stops - 1 && end.hops === leg.stops - 1 && end.card === `Tour · stop ${leg.stops} of ${leg.stops}`, JSON.stringify(end));
     const abroad = await page.evaluate(() => {
-      const v = window.__hub.view('tour-map');
-      const i = v.legs.findIndex((l) => l.shows.some((s) => s.venue.city === 'London'));
-      if (i < 0) return null;
-      if (![...v.legSel.options].some((o) => o.value === String(i))) v.legSel.add(new Option('2008 Europe', String(i)));
-      v.legSel.value = String(i);
-      v.legSel.dispatchEvent(new Event('change'));
-      return v.card.querySelector('.num').textContent;
+      const v = window.__hub.view('follow-the-tour'), k = v.tours.listed.findIndex((t) => t.shows.some((s) => s.venue.city === 'London'));
+      if (k < 0) return null;
+      v.tourPick.value = String(k);
+      v.tourPick.dispatchEvent(new Event('change'));
+      return v.count.textContent;
     });
     assert(abroad === '8 shows · the UK, the Netherlands, Germany, Denmark and Sweden · 11 days', 'a tour abroad names its countries, not states: ' + abroad);
-    return `${leg.n} stops, ${leg.states} states; ${abroad}`;
+    return `${leg.n} shows, ${leg.stops} stops, ${leg.states} states; ${abroad}`;
   });
-  await r.check('P2-eras', 'Picking a drummer era on Tour map counts only that era’s nights, first show to last', async () => {
-    await go(page, 'tour-map');
+  await r.check('P2-eras', 'Picking a drummer era in Follow the Tour\'s States lens counts only that era’s nights, first show to last', async () => {
+    await go(page, 'follow-the-tour');
     await sleep(300);
-    const eras = await page.evaluate(() => window.__hub.view('tour-map').ctx.derived.eras().map((e) => [e.name, e.first, e.last]));
+    await page.locator('#follow-the-tour [data-lens="states"]').click();
+    const eras = await page.evaluate(() => window.__hub.ctx().derived.eras().map((e) => [e.name, e.first, e.last]));
     assert(eras.map((e) => e[0]).join('|') === 'Sammy era|Sammy → Allen|Allen era|Marlon era', JSON.stringify(eras));
     const [name, first, last] = eras[1];
     assert(first === '2005-09-13' && last === '2005-11-19', JSON.stringify(eras[1]));
-    await page.locator('#tour-map .era-switch button', { hasText: name }).first().click();
+    await page.locator('#follow-the-tour .era-switch button', { hasText: name }).first().click();
     const got = await page.evaluate(() => {
-      const v = window.__hub.view('tour-map');
-      return { years: [+v.fromIn.value, +v.toIn.value], range: v.range.textContent, total: [...v.svgEl.querySelectorAll('.tile .tn')].reduce((n, t) => n + (+t.textContent.replace(/,/g, '') || 0), 0) };
+      const v = window.__hub.view('follow-the-tour'), st = v.states.get();
+      return { years: [+document.getElementById('ftt-from').value, +document.getElementById('ftt-to').value], range: v.states.spanText(),
+        total: [...st.counts.values()].reduce((n, c) => n + c, 0), head: v.yearOut.textContent };
     });
-    assert(got.years[0] === 2005 && got.years[1] === 2005 && got.range === `${first} to ${last}`, JSON.stringify(got));
+    assert(got.years[0] === 2005 && got.years[1] === 2005 && got.range === `${first} to ${last}` && got.head === name, JSON.stringify(got));
     assert(got.total === 3, `the changeover holds 3 counted shows on the map, not ${got.total}`);
-    const pressed = await page.locator('#tour-map .era-switch button[aria-pressed="true"]').innerText();
+    const pressed = await page.locator('#follow-the-tour .era-switch button[aria-pressed="true"]').innerText();
     assert(pressed === name, 'pressed: ' + pressed);
-    await page.locator('#tour-map .era-switch button', { hasText: 'Triscuits' }).click();
-    const tri = await page.evaluate(() => window.__hub.view('tour-map').range.textContent);
+    await page.locator('#follow-the-tour .era-switch button', { hasText: 'Triscuits' }).click();
+    const tri = await page.evaluate(() => window.__hub.view('follow-the-tour').states.spanText());
     assert(tri === '2000-03-11 to 2000-07-12', 'Triscuits: ' + tri);
-    await page.locator('#road-from').fill('1999');
-    const whole = await page.evaluate(() => [window.__hub.view('tour-map').range.textContent, document.querySelectorAll('#tour-map .era-switch button[aria-pressed="true"]').length]);
-    assert(whole[0] === '1999–2000' && whole[1] === 0, 'moving a slider goes back to whole years: ' + JSON.stringify(whole));
+    await page.selectOption('#ftt-from', '1999');
+    const whole = await page.evaluate(() => [window.__hub.view('follow-the-tour').states.spanText(), document.querySelectorAll('#follow-the-tour .era-switch button[aria-pressed="true"]').length]);
+    assert(whole[0] === '1999–2000' && whole[1] === 0, 'moving a year picker goes back to whole years: ' + JSON.stringify(whole));
     return `${name}: ${got.range}, ${got.total} shows`;
   });
   await r.check('P2-lineup', 'Inside one show says who drummed the night, from the source’s lineup, with its source on a night of a change', async () => {
@@ -1884,7 +1888,7 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
 }
 {
   const { page, ctx } = await open('/');
-  await r.check('P4-runs', 'Multi-night runs: 279 stands, and a night opened from the tour map is labelled Night 2 of 6 at Ardmore', async () => {
+  await r.check('P4-runs', 'Multi-night runs: 279 stands, and a night opened from Follow the Tour’s stands is labelled Night 2 of 6 at Ardmore', async () => {
     const got = await page.evaluate(() => {
       const d = window.__hub.ctx().derived, runs = d.runs();
       const longest = runs.reduce((a, b) => (b.nights > a.nights ? b : a));
@@ -1894,22 +1898,22 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     assert(got.runs === 279 && got.three === 77 && got.inside === 645, JSON.stringify(got));
     assert(got.longest.nights === 6 && got.longest.venue === 'Ardmore Music Hall' && got.longest.from === '2025-08-19'
       && got.longest.to === '2025-08-24', JSON.stringify(got.longest));
-    await go(page, 'tour-map');
+    await go(page, 'follow-the-tour');
     await sleep(500);
-    const head = await page.locator('#tour-map .road-run .num').innerText();
+    await page.locator('#follow-the-tour [data-lens="states"]').click();
+    const head = await page.locator('#follow-the-tour .ftt-run .num').innerText();
     assert(head === '6 nights · 2025-08-19 to 2025-08-24', 'run card reads ' + head);
     const blank = await page.evaluate(() => {
       const d = window.__hub.ctx().derived, run = d.runs().find((x) => x.shows.some((y) => !y.tracks.length));
-      window.__hub.view('tour-map').runSel.value = String(run.i);
-      window.__hub.view('tour-map').runSel.dispatchEvent(new Event('change'));
+      window.__hub.view('follow-the-tour').states.showRun(run);
       const s = run.shows.find((y) => !y.tracks.length);
-      return { date: s.date, offered: [...document.querySelectorAll('#tour-map .road-run [data-i]')].some((b) => +b.dataset.i === s.i),
-        said: document.querySelector('#tour-map .road-run').textContent.includes(s.date + ' · no setlist') };
+      return { date: s.date, offered: [...document.querySelectorAll('#follow-the-tour .ftt-run [data-i]')].some((b) => +b.dataset.i === s.i),
+        said: document.querySelector('#follow-the-tour .ftt-run').textContent.includes(s.date + ' · no setlist') };
     });
     assert(!blank.offered && blank.said, 'a night with no setlist is offered as a link: ' + JSON.stringify(blank));
     const ardmore = await page.evaluate(() => window.__hub.ctx().derived.runs().find((x) => x.nights === 6).i);
-    await page.evaluate((i) => { const v = window.__hub.view('tour-map'); v.runSel.value = String(i); v.runSel.dispatchEvent(new Event('change')); }, ardmore);
-    await page.locator('#tour-map .road-run ol li', { hasText: 'Night 2' }).locator('.link').click();
+    await page.selectOption('#ftt-run', String(ardmore));
+    await page.locator('#follow-the-tour .ftt-run ol li', { hasText: 'Night 2' }).locator('.link').click();
     await sleep(600);
     const [view, date, night] = await page.evaluate(() => [window.__hub.active(), document.querySelector('#one-show .inv-info .num')?.textContent,
       document.querySelector('#one-show .inv-info .sn')?.textContent]);
@@ -2846,9 +2850,9 @@ const wholeTape = (page) => page.evaluate(() => {
     const small = await page.evaluate(() => [...document.querySelectorAll('.tile')].map((t) => t.getBoundingClientRect())
       .filter((b) => b.width < 120 || b.height < 88).length);
     assert(small === 0, small + ' tiles are too small to tap');
-    await page.locator('.tile', { hasText: 'Tour map' }).tap();
+    await page.locator('.tile', { hasText: 'Song timelines' }).tap();
     await sleep(300);
-    assert((await hub(page, () => window.__hub.active())) === 'tour-map', 'a tap on a tile did not open its view');
+    assert((await hub(page, () => window.__hub.active())) === 'timelines', 'a tap on a tile did not open its view');
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     await sleep(200);
     const hit = await page.evaluate(() => {
@@ -4206,31 +4210,24 @@ const wholeTape = (page) => page.evaluate(() => {
     assert(/adjusted rating/.test(rating), 'adjusted rating popover reads ' + JSON.stringify(rating));
     return 'both terms open their own text';
   });
-  await r.check('G4', 'Tour map: Tab onto a state square shows its tooltip, Tab off hides it', async () => {
-    await go(page, 'tour-map');
+  await r.check('G4', 'Follow the Tour\'s States lens: a state is picked from the keyboard in the ranked list', async () => {
+    await go(page, 'follow-the-tour');
     await sleep(200);
-    await page.evaluate(() => document.querySelector('#tour-map .road-svg').scrollIntoView({ block: 'center' }));
-    await sleep(100);
-    await page.locator('#tour-map .road-years input').last().focus();
-    // Focusing the input can scroll it into view; that scroll's event lands a frame later and
-    // hides the tooltip, so let it fire before Tab opens one.
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const onTile = () => page.evaluate(() => document.activeElement.classList.contains('tile') ? document.activeElement.dataset.k : null);
-    let tile = null;
-    for (let i = 0; i < 3 && !tile; i++) { await page.keyboard.press('Tab'); tile = await onTile(); }
-    assert(tile, 'Tab did not land on a state square: ' + await page.evaluate(() => document.activeElement.outerHTML.slice(0, 120)));
-    await page.waitForFunction(() => document.getElementById('tip').classList.contains('on'));
-    const shown = await page.evaluate(() => document.getElementById('tip').textContent);
-    assert(/show/.test(shown), 'the focus tooltip reads ' + JSON.stringify(shown));
-    await page.locator('#tour-map .road-years input').last().focus();
-    await page.waitForFunction(() => !document.getElementById('tip').classList.contains('on'));
-    return `tooltip followed focus on ${tile}`;
+    await page.locator('#follow-the-tour [data-lens="states"]').click();
+    await page.locator('#follow-the-tour .ftt-rank [data-k]').first().focus();
+    await page.keyboard.press('Enter');
+    const picked = await page.evaluate(() => [window.__hub.view('follow-the-tour').states.get().pick, document.activeElement.dataset.k || null]);
+    assert(picked[0] && picked[0] === picked[1], 'Enter on a ranked state did not pick it: ' + JSON.stringify(picked));
+    await page.keyboard.press('Escape');
+    assert(!(await page.evaluate(() => window.__hub.view('follow-the-tour').states.get().pick)), 'Escape did not let the state go');
+    return `picked ${picked[0]} from the keyboard`;
   });
   await r.check('G5', 'A glossary term inside an uppercase label renders in the label\'s case', async () => {
-    await go(page, 'tour-map');
+    await go(page, 'follow-the-tour');
     await sleep(200);
-    const shown = await page.locator('#tour-map .road-run-h').innerText();
-    assert(/\(RUNS\)/.test(shown), 'the Tour map label renders as ' + JSON.stringify(shown));
+    await page.locator('#follow-the-tour [data-lens="states"]').click();
+    const shown = await page.locator('#follow-the-tour .ftt-panels section:last-child .label').innerText();
+    assert(/\(RUNS\)/.test(shown), 'the stands label renders as ' + JSON.stringify(shown));
     return shown;
   });
   await ctx.close();

@@ -23,9 +23,9 @@ The Disco Biscuits live archive as something to click around in, built
 from a SQLite archive of ~1,925 shows and ~11,676 segues. The home screen
 draws every night as one strip of dots with a disc you move along it, and
 under it the night at the disc's centre (one played on today's date to begin
-with), every part of it a door, and lists twelve tiles under four headings, Follow
+with), every part of it a door, and lists eleven tiles under four headings, Follow
 the Tour and Song connections first. Each tile opens its own interactive view: every show as its
-fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, a tour map, segues year by
+fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, segues year by
 year, the chains one song led into, the songs left open one night and
 finished on a later one, and more. Bisco Cracked plays the nights a reader
 was at back as a story, card by card; a reader with none marked yet starts on
@@ -39,7 +39,10 @@ still open them (see `PREVIEW_VIEWS` below).
 Follow the Tour plays the band's reach growing across a map of the world,
 from one city to the whole country and abroad, set to one long, highly rated
 jam with every show landing on one of its beats. Its Share button hands on a
-link to the year on screen (`#follow-the-tour-2001`).
+link to the year on screen (`#follow-the-tour-2001`). Its States lens counts
+the states and provinces played over any span of years or an era, with the
+multi-night stands under the map, and its tour picker follows one tour stop by
+stop; it took over from the retired Tour map, whose old links open the lens.
 
 **Live:** https://basis-for-a-database.up.railway.app
 
@@ -345,7 +348,8 @@ error, and A7 holds, on whatever archive was built), the Playwright
 acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button),
 the Follow the Tour map suite (`tests/follow-the-tour.mjs`: playing, stepping
 years, what the map keeps from earlier years, the camera, the totals and
-callouts, sharing a year, reduced motion), the Follow the Tour sound suite
+callouts, sharing a year, reduced motion, a picked tour stepped stop by stop, the
+States lens), the Follow the Tour sound suite
 (`tests/follow-the-tour-sound.mjs`), the Bisco Cracked story suite
 (`tests/biscuits-cracked.mjs`: every card for the five sample fans at phone, short-phone and
 desk width with motion on and off, the fans' colours, a thin list's short story,

@@ -35,7 +35,8 @@
     for (const s of ctx.derived.countable()) {
       const r = rows.get(s.year) || { nights: [], states: new Set() };
       r.nights.push(s.i);
-      if (s.venue.state) r.states.add(s.venue.state);
+      // States and provinces as Follow the Tour's States lens counts them, so the door and the lens it opens agree.
+      if (HUB.dotLayouts.TILES[HUB.dotLayouts.placeKey(s)]) r.states.add(HUB.dotLayouts.placeKey(s));
       rows.set(s.year, r);
     }
     const top = new Map();
@@ -215,7 +216,7 @@
     };
     return [
       door('every-show', 'Every show', [el('b', { text: fmt(y.nights) }), ` night${y.nights === 1 ? '' : 's'} in ${s.year}`]),
-      door('tour-map', 'Tour map', [el('b', { text: fmt(y.states) }), ` state${y.states === 1 ? '' : 's'} and provinces`]),
+      door('follow-the-tour', 'Toured', [el('b', { text: fmt(y.states) }), ` state${y.states === 1 ? '' : 's'} and provinces`]),
       door('top-songs', 'Most played', y.top == null ? ['No setlists that year'] : [el('b', { text: ctx.data.songs[y.top].title }), `, ${plural(y.topN, 'night')}`]),
       door('segues-by-year', 'Segued', y.share == null ? ['Too few songs on record'] : [el('b', { text: HUB.pct(y.share) }), ` of songs in ${s.year}`]),
     ];

@@ -212,7 +212,7 @@ HUB.tooThin = function tooThin(root, why) {
         HUB.GLOSSARY['adjusted-rating'].text,
       ]],
       ['Places', [
-        'The archive does not give a country for each show. For shows outside the USA and Canada, the page uses a list of 14 cities that we made by hand. Tour map is a grid of squares, not a real map, so the positions on it are approximate.',
+        'The archive does not give a country for each show. For shows outside the USA and Canada, the page uses a list of 14 cities that we made by hand.',
         `Follow the Tour uses a real map. The outlines come from Natural Earth, which anyone may use for free. We looked up each city one time, when we made this file, so the page never asks a map site for anything. A show sits on its city, not on its address: two rooms in one city share a point. ${unplaced ? `${HUB.fmt(unplaced)} shows are in towns we could not find. The map leaves them off, and the view says how many.` : 'Every show could be placed.'}`,
         'The coordinates come from GeoNames (geonames.org) and are used under the CC BY 4.0 licence.',
       ]],
