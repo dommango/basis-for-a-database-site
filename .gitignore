@@ -22,3 +22,6 @@ playwright-report/
 
 # Reader feedback the local server stored (server/feedback/store-file.js): never committed
 /feedback-store/
+
+# The real archive, checked out locally for builds and tests: never committed
+/archive/
