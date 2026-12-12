@@ -137,11 +137,11 @@ test('every moment is a track on tape, cued inside the music: one of the fan\'s 
       if (!m || m.carry) continue;
       assert.ok(m.show.source && m.show.tracks[m.k].tapeSecs, `${id} ${card}: not on tape`);
       assert.equal(m.other, !marked.has(m.show.i), `${id} ${card}: other is ${m.other}`);
-      // Every clip starts inside the music; only the segue card's own transition starts in the song's last seconds.
-      assert.equal(m.cue, card === 'segues' && !m.canon ? 'tail' : 'jam', `${id} ${card}: cue ${m.cue}`);
+      // Every clip starts inside the music; only the segue card's starts on its transition, in the song's last seconds.
+      assert.equal(m.cue, card === 'segues' ? 'tail' : 'jam', `${id} ${card}: cue ${m.cue}`);
       // A card named for a song plays that song's top-rated take: every one of them is on tape in the archive.
       const tune = HUB.crackedFacts.TUNES[card];
-      if (tune && !['bustOuts', 'versions', 'whale'].includes(card)) {
+      if (tune && !['hours', 'segues', 'bustOuts', 'versions', 'rarest', 'whale'].includes(card)) {
         assert.deepEqual([T(m.show.tracks[m.k].song), m.canon], [tune, true], `${id} ${card}`);
       }
     }

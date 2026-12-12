@@ -322,7 +322,7 @@ test('a card named for a song plays that song\'s top-rated take, the same for ev
   assert.deepEqual(at(one.c.nights.moment), [day(1), 0, 'jam', true, true], 'Home Again\'s all-timer, at a night they were not at');
   assert.deepEqual(at(two.c.nights.moment), [day(1), 0, 'jam', true, false], 'the same take for a reader who was there');
   assert.deepEqual(at(one.c.where.moment), [day(2), 1, 'jam', true, true], 'Magellan\'s best rated take, where the card used to carry on');
-  assert.deepEqual(at(one.c.segues.moment), [day(2), 0, 'jam', true, true], 'Conga Line\'s take, not a transition');
+  assert.deepEqual(at(one.c.segues.moment), [day(0), 0, 'tail', false, false], 'the segues card keeps the transition they heard, not Conga Line\'s take');
   assert.deepEqual(at(one.c.versions.moment), [day(0), 2, 'jam', false, false], 'the versions card keeps the inverted take they heard');
   assert.equal(one.c.first.moment.canon, false, 'no Overture on tape: the card keeps its own night');
   assert.equal(one.T(one.c.first.moment.show.tracks[one.c.first.moment.k].song), 'Opener');

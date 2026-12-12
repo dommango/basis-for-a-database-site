@@ -23,8 +23,8 @@
 // not at, and moved a stand-in night of theirs when the one the card is about has no tape. CARRY
 // means the music carries on from the card before. canon marks the standard take of a song, its top-rated take:
 // a card named for a Biscuits song (TUNES, the song on its ♪ line) plays that song's standard take, the same for
-// every reader, unless the card is about a take of its own (songs, bustOuts, versions, whale). The songs card
-// plays the standard take of the song it is about, and any card whose own night or take has no tape plays the
+// every reader, unless the card is about a take of its own (hours, songs, segues, bustOuts, versions, rarest,
+// whale). The songs card plays the standard take of the song it is about, and any card whose own night or take has no tape plays the
 // standard take of that card's song, so no card is quiet by design. A card is silent (null) only when nothing in
 // the archive is on tape. Every other moment is tied to one night or one take, played from the reader's own tape
 // where there is one: what a TUNES card plays when its song has no take on tape. tape is the film's moment (biscuits-cracked-film.js): the strongest
@@ -49,7 +49,7 @@
   const TUNES = Object.freeze({ nights: 'Home Again', first: 'The Overture', hours: 'Basis for a Day',
     segues: 'Little Shimmy in a Conga Line', bustOuts: 'Resurrection', versions: 'Jigsaw Earth', drums: 'Boom Shanker',
     rarest: 'Spacebirdmatingcall', where: 'Magellan', whale: 'Above the Waves', missed: 'Mirrors', card: 'Photograph' });
-  const OWN_TAKE = Object.freeze(new Set(['songs', 'bustOuts', 'versions', 'whale']));
+  const OWN_TAKE = Object.freeze(new Set(['hours', 'songs', 'segues', 'bustOuts', 'versions', 'rarest', 'whale']));
   const archiveCache = new WeakMap();   // band-wide figures, once per archive
 
   // ---- the figures ----
