@@ -50,6 +50,7 @@ plus its `data.json`, served by a small Node/Express service.
 archive/        The real archive. Not in the public repository: it lives in a private data
                  repo (see "The real archive from a separate data repo"), and a public clone
                  builds from the invented fixture instead ("Without the real archive").
+                 A copy checked out here for local builds and tests is gitignored.
                  It holds db.sqlite (the Biscuits setlist archive),
                  relisten-cache.json (committed cache of relisten.net
                  recording metadata, used for audio and for a track length
