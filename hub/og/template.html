@@ -2,41 +2,50 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- The site's share card: the mark built from every counted night, one dot each, coloured by the rating ramp
+     (hub/src/styles/tokens.css), the name beside it. render-og.mjs passes the nights in and waits for the fonts. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&amp;family=IBM+Plex+Mono:wght@400&amp;display=block">
 <style>
   :root { color-scheme: dark; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 1200px; height: 630px; overflow: hidden; }
-  body {
-    background: #130d0a;
-    color: #f3eee6;
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 36px;
-  }
-  svg { width: 160px; height: 160px; }
-  h1 {
-    font-size: 64px;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-  }
-  p {
-    font-size: 28px;
-    color: #aca39b;
-  }
+  body { background: #130d0a; color: #f3eee6; position: relative; }
+  svg { position: absolute; left: 115px; top: 100px; width: 430px; height: 430px; }
+  .words { position: absolute; left: 604px; top: 186px; }
+  .eyebrow, .sub { font: 400 30px/1.4 "IBM Plex Mono", monospace; letter-spacing: .06em; }
+  .eyebrow { color: #f8ac3d; }
+  h1 { margin-top: 26px; font: 800 76px/1.13 "Unbounded", sans-serif; letter-spacing: -1px; }
+  .sub { margin-top: 30px; color: #aca39b; letter-spacing: .02em; }
 </style>
 </head>
 <body>
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="493 118 514 514">
-    <rect x="493" y="118" width="514" height="514" fill="#130d0a"/>
-    <clipPath id="c"><circle cx="750" cy="375" r="255"/></clipPath>
-    <path d="M 0 0 H 665 V 375 A 85 85 0 0 0 750 460 V 760 H 0 Z" fill="#f3eee6" clip-path="url(#c)"/>
-    <path d="M 722 0 H 1100 V 292 H 750 Q 722 292 722 300 Z" fill="#f3eee6" clip-path="url(#c)"/>
-    <path d="M 829 347 H 1100 V 760 H 833 V 375 Q 833 355 829 347 Z" fill="#f3eee6" clip-path="url(#c)"/>
-  </svg>
-  <h1>Basis for a Database</h1>
-  <p>The Disco Biscuits &mdash; Setlist Data &amp; Analytics</p>
+  <svg id="mark" xmlns="http://www.w3.org/2000/svg" viewBox="493 118 514 514"></svg>
+  <div class="words">
+    <p class="eyebrow">THE DISCO BISCUITS</p>
+    <h1>Basis for a<br>Database</h1>
+    <p class="sub">Every show since 1995,<br>one dot a night.</p>
+  </div>
+<script>
+  // The mark (hub/src/core/mark.js): a disc of radius 255 about (750, 375) less its channel.
+  function inMark(x, y) {
+    if ((x - 750) ** 2 + (y - 375) ** 2 > 255 ** 2) return false;
+    if (x < 665) return true;
+    if (x < 750 && y > 375 + Math.sqrt(Math.max(0, 85 ** 2 - (x - 750) ** 2))) return true;
+    if (x >= 722 && y < 292) return true;
+    return x >= 833 && y >= 347;
+  }
+  const RAMP = ['#68625e', '#796a8c', '#976da9', '#d97599', '#f68b66', '#f8ac3d'], UNRATED = '#68625e', STEP = 9.5;
+  // steps: one per counted night in date order, its rating step (0-5) or -1 when no one rated it.
+  // The dots fill the mark left to right, so the years run across it.
+  window.draw = function draw(steps) {
+    const pts = [];
+    for (let y = 120 + STEP / 2; y < 632; y += STEP) for (let x = 495 + STEP / 2; x < 1007; x += STEP) if (inMark(x, y)) pts.push([x, y]);
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    document.getElementById('mark').innerHTML = pts.map(([x, y], i) => {
+      const s = steps[Math.floor((i / pts.length) * steps.length)];
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(STEP * 0.42).toFixed(2)}" fill="${s < 0 ? UNRATED : RAMP[s]}"/>`;
+    }).join('');
+  };
+</script>
 </body>
 </html>
