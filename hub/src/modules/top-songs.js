@@ -196,16 +196,18 @@
   // The tile: the year the view opens on, its nine most-played songs as bubbles, higher and bigger for more plays.
   function art(ctx) {
     const year = ctx.derived.range().Y1 - 1, plays = [];
-    for (const [song, m] of ctx.derived.songYearly()) if (m.get(year)) plays.push(m.get(year));
+    for (const m of ctx.derived.songYearly().values()) if (m.get(year)) plays.push(m.get(year));
     const top = plays.sort((a, b) => b - a).slice(0, 9);
     if (!top.length) return HUB.tileArt([]);
     const max = top[0], min = top[top.length - 1], fill = ['var(--return-fill)', 'var(--segue-fill)', 'var(--segue-fill)', 'var(--rating-3)', 'var(--rating-3)', 'var(--rating-3)'];
+    const radii = top.map((n) => 2.4 + (n / max) * 4.6), gap = 1.6;
+    const k = Math.min(1, 108 / (radii.reduce((a, r) => a + 2 * r, 0) + gap * (top.length - 1)));
     let x = 8;
     return HUB.tileArt([
       ['line', { x1: 4, y1: 42, x2: 116, y2: 42, stroke: 'var(--rule)', 'stroke-width': 0.6 }],
       ...top.map((n, i) => {
-        const r = 2.4 + (n / max) * 4.6, cx = x + r;
-        x += 2 * r + 1.6;
+        const r = radii[i] * k, cx = x + r;
+        x += 2 * r + gap * k;
         return ['circle', { cx, cy: 38 - (max > min ? ((n - min) / (max - min)) * 22 : 11) - r * 0.2, r, fill: fill[i] || 'var(--ground-fill)' }];
       }),
     ]);

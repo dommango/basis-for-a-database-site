@@ -34,16 +34,20 @@
     if (x >= 722 && y < 292) return true;
     return x >= 833 && y >= 347;
   }
-  const RAMP = ['#68625e', '#796a8c', '#976da9', '#d97599', '#f68b66', '#f8ac3d'], UNRATED = '#68625e', STEP = 9.5;
-  // steps: one per counted night in date order, its rating step (0-5) or -1 when no one rated it.
-  // The dots fill the mark left to right, so the years run across it.
-  window.draw = function draw(steps) {
+  const RAMP = ['#68625e', '#796a8c', '#976da9', '#d97599', '#f68b66', '#f8ac3d'], UNRATED = '#68625e';
+  function grid(step) {
     const pts = [];
-    for (let y = 120 + STEP / 2; y < 632; y += STEP) for (let x = 495 + STEP / 2; x < 1007; x += STEP) if (inMark(x, y)) pts.push([x, y]);
-    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    document.getElementById('mark').innerHTML = pts.map(([x, y], i) => {
-      const s = steps[Math.floor((i / pts.length) * steps.length)];
-      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(STEP * 0.42).toFixed(2)}" fill="${s < 0 ? UNRATED : RAMP[s]}"/>`;
+    for (let y = 120 + step / 2; y < 632; y += step) for (let x = 495 + step / 2; x < 1007; x += step) if (inMark(x, y)) pts.push([x, y]);
+    return pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  }
+  // steps: one per counted night in date order, its rating step (0-5) or -1 when no one rated it.
+  // The grid is the coarsest that holds every night; the nights fill it left to right, so the years run across it.
+  window.draw = function draw(steps) {
+    let step = 9.5, pts = grid(step);
+    while (pts.length < steps.length) pts = grid(step -= 0.05);
+    document.getElementById('mark').innerHTML = steps.map((s, i) => {
+      const [x, y] = pts[i];
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(step * 0.42).toFixed(2)}" fill="${s < 0 ? UNRATED : RAMP[s]}"/>`;
     }).join('');
   };
 </script>
