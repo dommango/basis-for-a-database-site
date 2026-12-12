@@ -10,12 +10,13 @@
 // A tape is primed before it is wanted: load() puts it on an element at its cue (a #t= media fragment, so
 // the element starts there and never plays the top of the track first) and plays it at gain 0. Once it is
 // really playing it rolls on there, silent and ready, so a fade in starts at once: a paused element is not sure
-// to have its data. Its promise says whether it came: false on an error, or when it has not played within WAIT ms.
+// to have its data. Its promise says whether it came: false on an error, or when nothing of it has arrived for
+// WAIT ms and it is not playing.
 // A tape let go stops downloading (its source removed and the element loaded empty).
 (function () {
   const FULL = 0.9;
   const POINTS = 32;
-  const WAIT = 10000;   // ms a tape has to start playing before it is given up
+  const WAIT = 10000;   // ms a tape may go with nothing arriving and not playing before it is given up
   const LEAD = 0.005;   // seconds between holding a gain and the curve that starts from it
   // A 1 ms silent wave, played and paused in the press so each element may play later without a gesture.
   const SILENT = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
@@ -51,6 +52,8 @@
       const v = { audio, src, gain, key: null, owner: null, live: false, want: false, sounding: false, refused: false, used: 0, token: 0,
         timer: 0, tape: null, j: -1, state: 'idle', waiting: null, outOpt: null, done: null, wait: 0 };
       audio.addEventListener('playing', () => onPlaying(v));
+      // A tape still coming in is not given up: its wait starts again with every stretch of it that arrives.
+      audio.addEventListener('progress', () => { if (v.state === 'loading' && v.wait) { clearTimeout(v.wait); v.wait = setTimeout(() => stalled(v), WAIT); } });
       for (const e of ['pause', 'waiting', 'emptied']) audio.addEventListener(e, () => { v.sounding = false; });
       audio.addEventListener('error', () => { if (v.tape) fail(v); });
       // The tape runs on: when one tape track ends, the next one plays.
@@ -108,6 +111,8 @@
       told();
     }
 
+    function stalled(v) { if (v.state === 'loading') fail(v); }
+
     function fail(v) {
       if (v.state === 'failed') return;
       v.state = 'failed';
@@ -126,13 +131,15 @@
     function run(v, w) {
       const g = hold(v);
       v.gain.gain.setValueCurveAtTime(curve(g, 'in'), ac.currentTime + LEAD, w.ms / 1000);
-      if (w.cross && w.cross !== v && w.cross.owner === w.crossOwner && w.cross.live) fade(w.cross, 'out', w.ms, { keep: w.keep });
+      const from = typeof w.cross === 'function' ? w.cross() : w.cross;
+      if (from && from !== v && from.live) fade(from, 'out', w.ms, { keep: w.keep });
       if (w.then) w.then();
     }
 
     // Fade voice v out or in over ms. Going out, it is paused once silent and, unless o.keep, gives up its
     // tape; coming in, a paused tape plays on from where it stopped, and the curve starts only once it is
-    // really playing. o.cross: a voice to fade out over the same ms from that moment; o.then: called then.
+    // really playing. o.cross: the voice to fade out over the same ms from that moment, or a function that names it
+    // then; o.then: called then.
     function fade(v, dir, ms, opt = {}) {
       const token = ++v.token;
       clearTimeout(v.timer);
@@ -140,7 +147,7 @@
         v.live = true;
         v.want = true;
         v.used = ++used;
-        const w = { ms, cross: opt.cross || null, crossOwner: opt.cross ? opt.cross.owner : null, keep: !!opt.keep, then: opt.then || null };
+        const w = { ms, cross: opt.cross || null, keep: !!opt.keep, then: opt.then || null };
         if (v.sounding && !v.audio.paused) { v.waiting = null; if (v.tape && v.state === 'ready') v.state = 'playing'; run(v, w); told(); return; }
         // Not playing yet: silent until it is.
         hold(v);
@@ -235,7 +242,7 @@
       v.gain.gain.setValueAtTime(0, ac.currentTime + LEAD);
       v.audio.src = cueUrl(tape.tracks[at.j].url, at.at);
       const p = new Promise((done) => { v.done = done; });
-      v.wait = setTimeout(() => { if (v.state === 'loading') fail(v); }, WAIT);
+      v.wait = setTimeout(() => stalled(v), WAIT);
       start(v);
       return p;
     }
@@ -297,7 +304,7 @@
         for (const v of voices) {
           if (!v.refused || !v.tape) continue;
           v.refused = false;
-          if (v.state === 'loading') v.wait = setTimeout(() => { if (v.state === 'loading') fail(v); }, WAIT);
+          if (v.state === 'loading') v.wait = setTimeout(() => stalled(v), WAIT);
           if (v.state === 'loading' || v.want) start(v);
         }
       },

@@ -1,10 +1,11 @@
 // Bisco Cracked's sound: every card plays a song, streamed from archive.org through api.relisten.net as Hear the
 // tape does; nothing is fetched until the sound button is pressed. A card plays its own moment (HUB.crackedFacts):
 // the reader's own tape where there is one, the standard take of the card's song where there is not. A tape that
-// will not come (relisten has no source for it, it errors, or it has not played within HUB.crackedMixer.WAIT) gives
+// will not come (relisten has no source for it, it errors, or nothing of it arrives for HUB.crackedMixer.WAIT ms) gives
 // way to the next: the standard take of that song, then its other takes on tape (HUB.crackedFacts.backups).
-// While a card is up the next card's tape is found and primed, paused at gain 0 at its cue, so at the hand-off it
-// is ready to play from its start. Every hand-off is a crossfade on equal-power curves that starts once the
+// While a card is up the next card's tape is found and primed at its cue, rolling silent at gain 0, so at the
+// hand-off it is already playing. While nothing sounds yet (a slow link), a tape an earlier card was still finding
+// stays wanted, so the first to come plays rather than each being dropped at the next hand-off. Every hand-off is a crossfade on equal-power curves that starts once the
 // incoming tape is really playing: SEGUE ms inside a set, SET ms across a set break, under the plate (SKIP when
 // the stop is skipped). Until then the outgoing tape plays on, so the story never falls silent between songs. A
 // card that carries leaves the tape playing, and so does a card none of whose tapes would play. A paused or held
@@ -53,7 +54,23 @@
       if (s && s.state === 'found' && !owns(s)) { s.state = 'idle'; s.voice = null; s.token++; }
       return s;
     }
-    const keep = () => [heard, wanted, ahead].filter(owns).map((s) => s.voice);
+    const keep = () => [heard, ahead, ...[...slots.values()].filter((x) => x.want)].filter(owns).map((s) => s.voice);
+    const audible = () => owns(heard) && heard.voice.live && heard.voice.state === 'playing';
+
+    // Slot x is no longer asked for: a tape it has stops coming in (one still being primed goes on, silent).
+    function unwant(x) {
+      x.want = false;
+      if (owns(x) && x.voice.want) mix.fade(x.voice, 'out', SKIP, { keep: true });
+    }
+
+    // Slot s is sounding now. A tape that came for a card already gone gives way to the stage card's own once that
+    // comes; any other still on its way is not wanted any more.
+    function nowHeard(s) {
+      if (heard && heard !== s) heard.want = false;
+      heard = s;
+      for (const x of slots.values()) if (x !== s && x !== wanted && x.want) unwant(x);
+      redress();
+    }
 
     function tapeOf(show) {
       if (!tapes.has(show.i)) tapes.set(show.i, HUB.fetchTape(show));
@@ -84,20 +101,21 @@
       tend();
     }
 
-    // Bring slot s in over s.ms, crossing from the tape that sounds now, once s's tape is really playing.
+    // Bring slot s in over s.ms once its tape is really playing, crossing from the tape sounding at that moment.
     function bringIn(s) {
       if (!playing || !owns(s) || s.voice.want) return;
-      const from = heard && heard !== s && owns(heard) ? heard.voice : null;
-      mix.fade(s.voice, 'in', s.ms, { cross: from, then: () => { if (heard && heard !== s) heard.want = false; heard = s; redress(); } });
+      mix.fade(s.voice, 'in', s.ms, { cross: () => (heard && heard !== s && owns(heard) ? heard.voice : null), then: () => nowHeard(s) });
     }
 
     // Card j is coming up: its slot is wanted, over ms. A carry, or a card with nothing that will play, leaves
-    // the tape that sounds playing on.
+    // the tape that sounds playing on. While nothing sounds yet (a slow link), the tape the card before was still
+    // finding stays wanted (only the oldest such one, the nearest to coming): whichever comes first plays, so the
+    // story is not silent until one card's tape wins.
     function bring(j, ms) {
       const s = fresh(slotOf(j));
       if (wanted && wanted !== s && wanted !== heard) {
-        wanted.want = false;
-        if (owns(wanted) && wanted.voice.want) mix.fade(wanted.voice, 'out', SKIP, { keep: true });
+        const older = [...slots.values()].some((x) => x.want && x !== wanted && x !== heard && x !== s);
+        if (older || wanted.state !== 'finding' || audible()) unwant(wanted);
       }
       wanted = s;
       if (!s || s.state === 'failed') return;
@@ -115,7 +133,7 @@
       const s = fresh(slotOf(at));
       ahead = null;
       for (let j = at + 1; j < v.ids.length && !ahead; j++) { const n = fresh(slotOf(j)); if (n && n !== s) ahead = n; }
-      for (const x of slots.values()) if (owns(x) && x !== heard && x !== wanted && x !== ahead && x !== s) mix.drop(x.voice);
+      for (const x of slots.values()) if (owns(x) && x !== heard && !x.want && x !== ahead && x !== s) mix.drop(x.voice);
       if (s && s.state !== 'found' && s.state !== 'failed') { if (s.state === 'idle') find(s); return; }
       if (ahead && ahead.state === 'idle' && mix.spare(keep().filter((x) => x !== ahead.voice))) find(ahead);
     }
