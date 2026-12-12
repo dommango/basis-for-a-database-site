@@ -1,112 +1,179 @@
-// Bisco Cracked's sound: each card plays its own moment (HUB.crackedFacts), streamed from archive.org through
-// api.relisten.net as Hear the tape does. A card about one night or one take plays it from the reader's own
-// tape; Shadow / Sound One, a card about a song in general, plays the standard take of that song. Nothing is
-// fetched until the sound button is pressed. Every clip starts inside the music (HUB.tapeCue's 'jam'); the
-// segue card's starts on its real transition. Inside a set the tapes cross on equal-power curves over 1,000 ms
-// from the hand-off; at a set break the tape falls over 1,000 ms, there is silence, and the next one rises over
-// 1,000 ms from 1,500 ms, when the next card comes up (250 ms each when the stop is skipped). A card that carries
-// leaves the tape playing. A paused or held story pauses the tape where it is; under the Photograph the last
-// tape runs out over 4,000 ms. Reduced motion changes the picture only.
+// Bisco Cracked's sound: every card plays a song, streamed from archive.org through api.relisten.net as Hear the
+// tape does; nothing is fetched until the sound button is pressed. A card plays its own moment (HUB.crackedFacts):
+// the reader's own tape where there is one, the standard take of the card's song where there is not. A tape that
+// will not come (relisten has no source for it, it errors, or it has not played within HUB.crackedMixer.WAIT) gives
+// way to the next: the standard take of that song, then its other takes on tape (HUB.crackedFacts.backups).
+// While a card is up the next card's tape is found and primed, paused at gain 0 at its cue, so at the hand-off it
+// is ready to play from its start. Every hand-off is a crossfade on equal-power curves that starts once the
+// incoming tape is really playing: SEGUE ms inside a set, SET ms across a set break, under the plate (SKIP when
+// the stop is skipped). Until then the outgoing tape plays on, so the story never falls silent between songs. A
+// card that carries leaves the tape playing, and so does a card none of whose tapes would play. A paused or held
+// story, or a hidden tab, pauses the tape where it is. Reduced motion changes the picture only. The tape line under
+// the card names only a song that is really playing: "Finding the tape…" until it plays, and "Tap to hear it" while
+// the browser will not let it sound.
 (function () {
   const { t } = HUB.crackedParts;
-  const SEGUE = 1000, OUT = 1000, GAP = 1500, SKIP = 250, AWAY = 250, END = 4000;
+  const IN = 1000, SEGUE = 1000, SET = 2000, SKIP = 250, AWAY = 250;
 
   const keyOf = (m) => (m && !m.carry ? `${m.show.i}:${m.k}:${m.cue}` : null);
 
-  // v: the story (F, ids, k).
+  // v: the story (F, ids, k, stage).
   function sound(v) {
-    const C = HUB.crackedCards;
-    let on = false, mix = null, active = null, pending = null, alive = true;
-    let playing = true, ended = false;   // the story's own state, as the clock last told it
-    const tapes = new Map();
+    const C = HUB.crackedCards, facts = HUB.crackedFacts;
+    let on = false, mix = null, alive = true, at = 0;
+    let heard = null, wanted = null;      // the slot sounding, and the one the card on the stage asks for
+    let ahead = null;                     // the next card's slot, primed while this card is up
+    let playing = true;                   // the story's own state, as the clock last told it
+    const tapes = new Map(), slots = new Map();
 
     const momentOf = (i) => (v.F.cards[v.ids[i]] || {}).moment || null;
-    // What card i plays: its own moment, or for a carry the nearest moment before it.
-    function heard(i) {
-      for (let x = i; x >= 0; x--) { const m = momentOf(x); if (!m || !m.carry) return m; }
-      return null;
+    // The card whose moment card i plays: itself, or for a carry the nearest card before it; -1 when none.
+    function sourceOf(i) {
+      for (let x = i; x >= 0; x--) { const m = momentOf(x); if (!m) return -1; if (!m.carry) return x; }
+      return -1;
     }
+
+    // One slot per moment: the tapes to try in order, the one tried now (c) and its voice. Two cards with the same
+    // moment share a slot, so the second carries the first's tape. state: idle, finding, found or failed.
+    function slotOf(i) {
+      const x = sourceOf(i);
+      if (x < 0) return null;
+      const m = momentOf(x), key = keyOf(m);
+      if (!slots.has(key)) {
+        const seen = new Set([key]), cands = [m];
+        for (const b of facts.backups(v.k.d, v.F.nights, m)) if (!seen.has(keyOf(b))) { seen.add(keyOf(b)); cands.push(b); }
+        slots.set(key, { key, cands, c: 0, m: null, voice: null, state: 'idle', token: 0, want: false, ms: IN });
+      }
+      return slots.get(key);
+    }
+
+    const owns = (s) => !!(s && s.voice && s.voice.owner === s);
+    // A found slot whose voice has since gone to another tape starts again from the tape that came.
+    function fresh(s) {
+      if (s && s.state === 'found' && !owns(s)) { s.state = 'idle'; s.voice = null; s.token++; }
+      return s;
+    }
+    const keep = () => [heard, wanted, ahead].filter(owns).map((s) => s.voice);
 
     function tapeOf(show) {
       if (!tapes.has(show.i)) tapes.set(show.i, HUB.fetchTape(show));
       return tapes.get(show.i);
     }
 
-    // The next card's recording is asked for while this one plays, so its tape is ready at the hand-off.
-    function ahead(i) { const m = i + 1 < v.ids.length ? heard(i + 1) : null; if (m) tapeOf(m.show); }
-
-    // A voice for moment m, its tape asked for and cued when it arrives.
-    function voiceFor(m) {
-      const key = keyOf(m), voice = mix.take(key);
-      tapeOf(m.show).then((tape) => { if (alive) mix.cue(voice, key, tape, HUB.tapeCue(m.show, tape, m.k, m.cue, HUB.crackedFacts.TAIL_SECS)); });
-      return voice;
+    // Try slot s's tapes in order from s.c until one plays, priming it on a voice of its own.
+    async function find(s) {
+      if (s.state !== 'idle') return;
+      s.state = 'finding';
+      const token = ++s.token;
+      for (; s.c < s.cands.length; s.c++) {
+        const m = s.cands[s.c], tape = await tapeOf(m.show);
+        if (!alive || !mix || s.token !== token) return;
+        const cue = tape && HUB.tapeCue(m.show, tape, m.k, m.cue, facts.TAIL_SECS);
+        if (!cue) continue;
+        if (!owns(s)) s.voice = mix.take(keyOf(m), s, keep());
+        s.m = m;
+        const loaded = mix.load(s.voice, keyOf(m), tape, cue);
+        if (s.want) bringIn(s);
+        const ok = await loaded;
+        if (!alive || s.token !== token) return;
+        if (!owns(s)) { s.state = 'idle'; s.voice = null; return; }
+        if (ok) { s.state = 'found'; if (s.want) bringIn(s); redress(); tend(); return; }
+      }
+      s.state = 'failed';
+      redress();
+      tend();
     }
 
-    // Bring card i's tape up from silence, over ms; a paused story keeps it quiet until it plays on.
-    function up(i, ms) {
-      const m = heard(i);
-      if (!m || !on) { active = null; return; }
-      if (!active || active.key !== keyOf(m)) active = voiceFor(m);
-      if (playing) mix.fade(active, 'in', ms);
+    // Bring slot s in over s.ms, crossing from the tape that sounds now, once s's tape is really playing.
+    function bringIn(s) {
+      if (!playing || !owns(s) || s.voice.want) return;
+      const from = heard && heard !== s && owns(heard) ? heard.voice : null;
+      mix.fade(s.voice, 'in', s.ms, { cross: from, then: () => { if (heard && heard !== s) heard.want = false; heard = s; redress(); } });
     }
 
-    function down(ms, keep) { for (const x of mix.live()) mix.fade(x, 'out', ms, { keep }); }
+    // Card j is coming up: its slot is wanted, over ms. A carry, or a card with nothing that will play, leaves
+    // the tape that sounds playing on.
+    function bring(j, ms) {
+      const s = fresh(slotOf(j));
+      if (wanted && wanted !== s && wanted !== heard) {
+        wanted.want = false;
+        if (owns(wanted) && wanted.voice.want) mix.fade(wanted.voice, 'out', SKIP, { keep: true });
+      }
+      wanted = s;
+      if (!s || s.state === 'failed') return;
+      s.want = true;
+      if (s === heard) { if (playing && owns(s) && !s.voice.want) mix.fade(s.voice, 'in', AWAY); return; }
+      s.ms = ms;
+      if (s.state === 'idle') find(s); else if (s.state === 'found') bringIn(s);
+    }
+
+    // Keep the next tape ready: the card on the stage first; once its tape has come (or failed), the next card's
+    // own tape is found and primed, while a voice is free for it. A tape no card near the stage wants is let go,
+    // so it stops downloading.
+    function tend() {
+      if (!on || !mix || !alive) return;
+      const s = fresh(slotOf(at));
+      ahead = null;
+      for (let j = at + 1; j < v.ids.length && !ahead; j++) { const n = fresh(slotOf(j)); if (n && n !== s) ahead = n; }
+      for (const x of slots.values()) if (owns(x) && x !== heard && x !== wanted && x !== ahead && x !== s) mix.drop(x.voice);
+      if (s && s.state !== 'found' && s.state !== 'failed') { if (s.state === 'idle') find(s); return; }
+      if (ahead && ahead.state === 'idle' && mix.spare(keep().filter((x) => x !== ahead.voice))) find(ahead);
+    }
 
     // Called at the start of the hand-off from card i to card j.
     function handoff(i, j) {
+      at = j;
       if (!on || !mix) return;
-      clearTimeout(pending && pending.timer);
-      pending = null;
       mix.resume();
-      ahead(j);
-      // Into the Photograph: the last tape runs out under it.
-      if (v.ids[j] === 'card') { down(END, false); active = null; return; }
-      const stop = C.SET_OF[v.ids[i]] !== C.SET_OF[v.ids[j]], m = momentOf(j);
-      const out = active, carry = (m && m.carry) || (m && out && out.key === keyOf(m));
-      if (!stop) {
-        if (carry) return;
-        if (out) mix.fade(out, 'out', SEGUE);
-        active = m ? voiceFor(m) : null;
-        if (active && playing) mix.fade(active, 'in', SEGUE);
-        return;
-      }
-      // A stop: out, silence, in. A carried tape is paused, kept, and comes back from where it stopped.
-      if (out) mix.fade(out, 'out', OUT, { keep: carry });
-      active = carry ? out : m ? voiceFor(m) : null;
-      const rise = (ms) => { if (active && on && playing) mix.fade(active, 'in', ms); pending = null; };
-      pending = { rise, out, timer: setTimeout(() => rise(OUT), GAP) };
+      bring(j, C.SET_OF[v.ids[i]] === C.SET_OF[v.ids[j]] ? SEGUE : SET);
+      tend();
     }
 
-    // A tap during a stop skips it: both fades shorten to 250 ms.
-    function skipped() {
-      if (!pending) return;
-      const p = pending;
-      clearTimeout(p.timer);
-      if (p.out && p.out !== active && p.out.live) mix.fade(p.out, 'out', SKIP);
-      p.rise(SKIP);
-    }
+    // A tap during a stop skips it: the crossfade finishes in 250 ms.
+    function skipped() { if (on && mix) mix.hurry(SKIP); }
 
     // The clock's state changed: a held or paused story (or a hidden tab) pauses the tape where it is, and
-    // playing on brings it back from there. The Photograph's run-out is the hand-off's.
-    function played(s) {
+    // playing on brings it back from there. The Photograph plays its tape on.
+    function played(st) {
       const was = playing;
-      playing = s.playing || (s.ended && !s.paused);
-      ended = s.ended;
-      if (!on || !mix || ended || playing === was) return;
-      if (playing) { mix.resume(); if (active && !pending) mix.fade(active, 'in', AWAY); return; }
-      clearTimeout(pending && pending.timer);
-      pending = null;
-      down(AWAY, true);
+      playing = st.playing || (st.ended && !st.paused);
+      if (!on || !mix || playing === was) return;
+      mix.idle(playing);
+      if (playing) {
+        mix.resume();
+        if (owns(heard)) mix.fade(heard.voice, 'in', AWAY);
+        bring(at, SEGUE);
+        return;
+      }
+      for (const x of mix.live()) mix.fade(x, 'out', AWAY, { keep: true });
     }
 
+    // The tape line: what is really playing under card i, and whose it is.
+    function title(m) {
+      const a = v.k.T(m.show.tracks[m.k].song), nx = m.show.tracks[m.k + 1];
+      return m.cue === 'tail' && nx && v.k.d.segueAt(m.show, m.k) ? `${a} > ${v.k.T(nx.song)}` : a;
+    }
+    const whose = (m) => (m.canon ? (m.other ? 'The standard take of this song.' : 'The standard take of this song, at one of your nights.')
+      : m.other ? 'Not one of your nights.' : m.moved ? 'No tape of that night. This is another of yours.' : 'Your night.');
+    const named = (m, w) => [t('span', 'ck-tape on', `${title(m)} · ${m.show.date}`), t('span', 'ck-tape', w)];
+
+    function hear() {
+      const b = HUB.el('button', { type: 'button', class: 'ck-tape ck-hear', text: 'Tap to hear it' });
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (mix) mix.resume(); redress(); });
+      return b;
+    }
+
+    // A slot whose tape is sounding (or fading), or is the one held where it stopped while the story is paused.
+    const sounds = (s) => owns(s) && s.m && ((s.voice.live && s.voice.state === 'playing') || (!playing && s === heard));
+
     function line(i) {
-      const m = momentOf(i);
-      if (!m) return [t('span', 'ck-tape', 'No tape of this night in the archive.')];
-      // A carry only carries a tape that was sounding: after a silent card there is nothing to carry.
-      if (m.carry) return [t('span', 'ck-tape', heard(i) ? 'The tape carries on.' : 'No tape of this night in the archive.')];
-      const whose = m.canon ? (m.other ? 'The standard take of this song.' : 'The standard take of this song, at one of your nights.')
-        : m.other ? 'Not one of your nights.' : m.moved ? 'No tape of that night. This is another of yours.' : 'Your night.';
-      return [t('span', 'ck-tape on', `${v.k.T(m.show.tracks[m.k].song)} · ${m.show.date}`), t('span', 'ck-tape', whose)];
+      if (!mix) return [];
+      if (!mix.running()) return [hear()];
+      const s = slotOf(i);
+      if (sounds(s)) return named(s.m, momentOf(i).carry ? 'The tape carries on.' : whose(s.m));
+      if (s && s.state !== 'failed') return [t('span', 'ck-tape', 'Finding the tape…')];
+      if (sounds(heard)) return named(heard.m, 'The tape carries on.');
+      return [t('span', 'ck-tape', s ? 'This tape would not play here.' : 'No tape of this night in the archive.')];
     }
 
     // The sound button in row 1 and, once it is pressed, the tape line in row 6.
@@ -122,32 +189,38 @@
       btn.dataset.i = i;
       btn.replaceChildren(HUB.icon(on ? 'volume' : 'muted'));
       btn.setAttribute('aria-pressed', String(on));
-      btn.setAttribute('aria-label', on ? 'Sound on: each card plays its moment on tape' : 'Sound off: press to hear each card’s moment on tape');
+      btn.setAttribute('aria-label', on ? 'Sound on: every card plays a song on tape' : 'Sound off: press to hear a song on tape under every card');
       foot.classList.toggle('on', on);
       foot.replaceChildren(...(on ? line(i) : []));
     }
 
-    function redress() { for (const c of v.stage.querySelectorAll('.ck-card')) dress(c, v.ids.indexOf(c.dataset.card)); }
+    function redress() { if (alive) for (const c of v.stage.querySelectorAll('.ck-card')) dress(c, v.ids.indexOf(c.dataset.card)); }
 
-    // The press: the mixer is made inside it, so iOS lets the tapes play.
+    // The press: the mixer is made inside it, so iOS lets the tapes play; the audio session is set to playback
+    // there too, so an iPhone's silent switch does not mute them (Safari 16.4 on).
     function toggle(i) {
       on = !on;
       if (on) {
-        if (!mix) mix = HUB.crackedMixer.mixer();
+        if (navigator.audioSession) navigator.audioSession.type = 'playback';
+        if (!mix) mix = HUB.crackedMixer.mixer({ told: redress, freed: tend });
         mix.resume();
-        active = null;
-        if (!ended) { up(i, SEGUE); ahead(i); }
+        at = i;
+        bring(i, IN);
+        tend();
       } else if (mix) {
-        clearTimeout(pending && pending.timer);
-        pending = null;
-        down(AWAY, false);
-        active = null;
+        mix.hush(AWAY);
+        slots.clear();
+        heard = null;
+        wanted = null;
+        ahead = null;
       }
       redress();
     }
 
     return {
       dress,
+      // The tape line on every card on the stage, as it stands now (a card put up after a stop's plate).
+      redress,
       handoff,
       skipped,
       played,
@@ -155,10 +228,9 @@
       state: () => (mix ? mix.state() : []),
       destroy() {
         alive = false;
-        clearTimeout(pending && pending.timer);
         if (!mix) return;
         const m = mix;
-        for (const x of m.live()) m.fade(x, 'out', AWAY);
+        m.hush(AWAY);
         setTimeout(() => m.close(), AWAY + 50);
       },
     };

@@ -12,6 +12,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-12
 - The home tiles now draw their own view in miniature from the archive, like the fall '99 tour's route on Follow the Tour. Shared links get a new card and the site has a proper icon on phones.
+- Bisco Cracked now plays a song under every card, with no silent gaps: the next card's tape is ready before it comes up. A night with no tape plays the song's best-known take.
 - Bisco Cracked is open to all: paste your shows in any format, even your whole Phantasy Tour list, or search for them, then press Crack it. Marking your shows now happens there.
 
 ## 2026-12-11

@@ -354,8 +354,12 @@ out into Every show's clock with only the fan's nights lit, the flash into the
 Photograph, its four share-picture shapes, silent sharing and the `/cracked`
 share landing), the
 Bisco Cracked sound suite (`tests/biscuits-cracked-sound.mjs`: A7-recap, that the
-story reaches neither tape host before its sound button is pressed; each card's tape
-line; the crossfades, set breaks, carries and fast taps; a paused story pausing the tape; with both
+story reaches neither tape host before its sound button is pressed; that every card of every
+sample fan plays a song and its tape line names only what is really playing; the next card's
+tape primed at its cue and heard within 400 ms of the hand-off on a slow stubbed link; the
+crossfades, set breaks with no silence, carries and fast taps; a tape that will not come
+giving way to the song's standard take, then its other takes; a fade held at 0 until its tape
+plays; a paused story pausing the tape; the playback audio session and Tap to hear it; with both
 tape hosts stubbed), the Bisco Cracked play suite (`tests/biscuits-cracked-play.mjs`: the story
 playing itself to the Photograph for every sample fan, each card's dwell, its build and count-up,
 pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracked video suite

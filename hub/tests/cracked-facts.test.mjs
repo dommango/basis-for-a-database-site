@@ -253,7 +253,7 @@ test('the night you missed reads most like the reader\'s own nights', () => {
 test('the card carries the share picture\'s figures', () => {
   const { c } = facts(yearOf(), [day(0), day(1), day(2)]);
   assert.deepEqual([c.card.nights, c.card.songs, c.card.segues, c.card.bustOuts, c.card.hours], [3, 7, 0, 0, null]);
-  assert.equal(c.card.moment, null, 'the picture is silent');
+  assert.equal(c.card.moment, null, 'nothing in the archive is on tape, so the picture is silent');
 });
 
 test('each card\'s moment on tape: the right night, the right song and where to start', () => {
@@ -289,9 +289,52 @@ test('the film\'s tape: the strongest take of their best rated night on tape, an
   assert.equal(facts(spec, []).f.tape, null);
 });
 
-test('a card whose night has no tape is silent', () => {
+test('a card is silent only when nothing in the archive is on tape', () => {
   const { c } = facts([{ date: day(0), songs: [['A', 0, 1, 300], ['B', 0, 0, 300]] }], [day(0)]);
-  for (const id of ['nights', 'first', 'hours', 'segues']) assert.equal(c[id].moment, null, id);
+  for (const id of ['nights', 'first', 'hours', 'segues', 'card']) assert.equal(c[id].moment, null, id);
+});
+
+test('a card whose own night has no tape plays the standard take of its song; the segue card the same segue elsewhere', () => {
+  const spec = [
+    { date: day(0), cal: 4, songs: [['A', 0, 1, 300], ['B', 0, 0, 300], ['C', 0, 0, 900]] },
+    { date: day(1), tape: true, cal: 2, songs: [['A', 0, 1, 300], ['B', 0, 0, 300], ['C', 0, 0, 400]] },
+    { date: day(2), tape: true, cal: 3, songs: [['C', 0, 0, 500], ['A', 0, 0, 300]] },
+  ];
+  const { c, f, T } = facts(spec, [day(0)]);
+  const at = (m) => [m.show.date, T(m.show.tracks[m.k].song), m.cue, m.canon, m.other];
+  assert.deepEqual(at(c.nights.moment), [day(2), 'A', 'jam', true, true], 'the opener of their best night, as the standard take');
+  assert.deepEqual(at(c.first.moment), [day(2), 'A', 'jam', true, true]);
+  assert.deepEqual(at(c.hours.moment), [day(2), 'C', 'jam', true, true], 'their longest take\'s song, as the standard take');
+  assert.deepEqual(at(c.segues.moment), [day(1), 'A', 'tail', false, true], 'the same segue, A into B, where it is on tape');
+  assert.equal(f.tape, null, 'none of their nights is on tape, so the film has no tape of theirs');
+  assert.deepEqual(at(c.card.moment), [day(2), 'A', 'jam', true, true], 'the Photograph falls back on their most heard song');
+});
+
+test('the Photograph plays the film\'s tape: the strongest take of their best rated night', () => {
+  const spec = [
+    { date: day(0), tape: true, cal: 2, songs: [['A', 0, 0, 300]] },
+    { date: day(1), tape: true, cal: 4, songs: [['B', 0, 0, 300], ['C', 0, 0, 700]] },
+  ];
+  const { c, f } = facts(spec, [day(0), day(1)]);
+  assert.deepEqual([c.card.moment.show.date, c.card.moment.k], [f.tape.show.date, f.tape.k]);
+  assert.deepEqual([c.card.moment.show.date, c.card.moment.k], [day(1), 1]);
+});
+
+test('backups: the standard take of the song, then its other takes on tape, best rated first, never the moment itself', () => {
+  const spec = [
+    { date: day(0), tape: true, cal: 1, songs: [['S', 0, 0, 300]] },
+    { date: day(1), tape: true, cal: 3, songs: [['S', 0, 0, 300]] },
+    { date: day(2), tape: true, cal: 2, songs: [['X', 0, 0, 300], ['S', 0, 0, 300, true]] },
+    { date: day(3), cal: 5, songs: [['S', 0, 0, 300]] },
+    { date: day(4), tape: true, cal: 4, songs: [['S', 0, 0, 300]] },
+  ];
+  const { c, d, f } = facts(spec, [day(0), day(1)]);
+  const own = c.first.moment;
+  assert.equal(own.show.date, day(0));
+  const list = crackedFacts.backups(d, f.nights, own).map((m) => [m.show.date, m.k, m.canon, m.other, m.moved]);
+  assert.deepEqual(list, [[day(2), 1, true, true, false], [day(4), 0, false, true, false], [day(1), 0, false, false, true]],
+    'the all-timer first, then by rating; a night of theirs is another of theirs; no tape, no take');
+  assert.deepEqual(crackedFacts.backups(d, f.nights, crackedFacts.CARRY), []);
 });
 
 test('a song wrapped round twice in one chain is one sandwich; a sandwich inside one is its own', () => {
