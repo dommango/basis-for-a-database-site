@@ -2,7 +2,7 @@
 // Inside a set the cards segue (a view transition carries the name, the figure and one piece of the
 // drawing into the next card's); between sets the band stops (dark, the set's plate, the next card).
 // With reduced motion every hand-off is one 125 ms cross-fade, read afresh at each hand-off so the top
-// bar's Motion button takes effect at once. Mirrors and the Photograph meet in a camera flash. Times
+// bar's Motion button takes effect at once. The night you missed and the Photograph meet in a camera flash. Times
 // are the page's motion tokens.
 (function () {
   const { h, t } = HUB.crackedParts;
@@ -24,7 +24,7 @@
     return [null, null];
   }
 
-  // Mirrors and the Photograph meet in a camera flash, either way round.
+  // The night you missed and the Photograph meet in a camera flash, either way round.
   const FLASH = Object.freeze(['missed', 'card']);
 
   function kindOf(a, b) {

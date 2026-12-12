@@ -77,20 +77,21 @@ await r.check('BC2', 'Fan B is teal, fan A amber, fan D pink, on the name, the s
   return out.join(', ');
 });
 
-await r.check('BC3', 'A thin list gets a short story: fan C has 10 cards and its strip, counter and plates say so', async () => {
+await r.check('BC3', 'A thin list gets a short story: fan C has 10 cards and its strip, counter and plates say so, each card headed in plain words with its song under them', async () => {
   const { ctx, page } = await openStory(b, base, fan('c'), {});
   const { ids } = await story(page);
   assert(JSON.stringify(ids) === JSON.stringify(['nights', 'first', 'hours', 'songs', 'segues', 'versions', 'rarest', 'where', 'missed', 'card']), 'fan C reads ' + ids.join(','));
   const first = await measure(page);
   assert(first.strip.length === 10 && first.counter === 'Set I · 1 of 10', `strip ${first.strip.length}, counter ${first.counter}`);
-  assert(first.name === 'Home Again', first.name);
+  assert(first.name === 'Your nights' && first.song === '\u266A Home Again', `${first.name} / ${first.song}`);
   await go(page, 3);
-  assert((await measure(page)).name === 'Sound One', 'fan C has a song that follows them');
+  const songs = await measure(page);
+  assert(songs.name === 'Your top song' && songs.song === '\u266A Sound One', `fan C has no song that follows them: ${songs.name} / ${songs.song}`);
   await start(page, 4);
   await page.waitForSelector('.ck-plate', { timeout: 2000 });
   const plate = await page.evaluate(() => document.querySelector('.ck-plate').textContent);
   await settle(page);
-  assert(plate === 'Set IIConga Line>Jigsaw Earth>Spacebirdmatingcall', 'the Set II plate reads ' + plate);
+  assert(plate === 'Set IISegues you heard>Songs turned around>Your rarest night', 'the Set II plate reads ' + plate);
   const set2 = await measure(page);
   assert(set2.counter === 'Set II · 5 of 10' && set2.strip.filter((c) => c === 'done').length === 4, `${set2.counter}, ${set2.strip}`);
   const hours = await page.evaluate(() => window.__hub.view('biscuits-cracked').F.cards.hours.days);
@@ -202,7 +203,7 @@ await r.check('BC6', 'With reduced motion no view transition starts, every hand-
   return `${ids.length - 1} cross-fades`;
 });
 
-await r.check('BC7', 'Tap right for next and left for back, swipe, arrows, Space to pause, Home and End; the link on Mirrors opens that show and does not advance', async () => {
+await r.check('BC7', 'Tap right for next and left for back, swipe, arrows, Space to pause, Home and End; the link on the night you missed opens that show and does not advance', async () => {
   const { ctx, page } = await openStory(b, base, fan('a'), { reducedMotion: 'reduce' });
   const { ids } = await story(page);
   const box = await page.locator('.ck-stage').boundingBox();
@@ -239,7 +240,7 @@ await r.check('BC7', 'Tap right for next and left for back, swipe, arrows, Space
   await page.keyboard.press('End');
   assert(await at() === ids.length - 1, 'End');
   await page.keyboard.press('ArrowLeft');
-  assert(await at() === ids.indexOf('missed'), 'back from the Photograph to Mirrors');
+  assert(await at() === ids.indexOf('missed'), 'back from the Photograph to the night you missed');
   const like = await page.evaluate(() => window.__hub.view('biscuits-cracked').F.cards.missed.like.i);
   await page.locator('.ck-link').click();
   await sleep(300);
@@ -315,7 +316,7 @@ await r.check('BC10', 'A resize during a stop lands the next card at the new siz
   return `u = ${m.u}`;
 });
 
-await r.check('BC12', 'Mirrors and the Photograph meet in a camera flash: the paper colour up in a tick and down in a beat, both ways, with no view transition', async () => {
+await r.check('BC12', 'The night you missed and the Photograph meet in a camera flash: the paper colour up in a tick and down in a beat, both ways, with no view transition', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('a'), {});
   await page.evaluate(() => {
     window.__vt = 0;
@@ -455,7 +456,7 @@ await r.check('BC15', 'The shared address /cracked opens Bisco Cracked at the si
   return at.join('');
 });
 
-await r.check('BC16', 'Boom Shanker for a fan under all four line-ups keeps every drum head’s label inside the drawing', async () => {
+await r.check('BC16', 'Who was on drums, for a fan under all four line-ups, keeps every drum head’s label inside the drawing', async () => {
   const out = [];
   for (const opts of [{ phone: true }, { phone: true, short: true }, {}]) {
     const { ctx, page } = await openStory(b, base, fan('e'), opts);

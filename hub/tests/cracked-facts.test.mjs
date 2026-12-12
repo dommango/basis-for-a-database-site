@@ -354,7 +354,7 @@ test('the band-wide figures are worked out per archive, never carried over from 
   assert.deepEqual([one, two], [0.5, 0]);
 });
 
-test('Shadow / Sound One plays the standard take of its song, the same for every reader: an all-timer first, then the best rated night', () => {
+test('The songs card plays the standard take of its song, the same for every reader: an all-timer first, then the best rated night', () => {
   const spec = [
     { date: day(0), songs: [['Song', 0, 0, 300], ['A', 0, 0, 300]] },
     { date: day(1), tape: true, cal: 3, songs: [['Song', 0, 0, 300], ['B', 0, 0, 300]] },
