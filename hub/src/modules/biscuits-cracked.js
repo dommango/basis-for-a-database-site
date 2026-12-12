@@ -163,7 +163,7 @@
   ]);
 
   HUB.register({ id: 'biscuits-cracked', by: 'dommango', order: 5, group: 'shows', title: 'Bisco Cracked',
-    does: 'Paste the shows you were at, and watch your nights played back card by card.',
+    does: 'Paste your shows, and watch your nights played back card by card.',
     how: 'It plays itself. Hold the card to pause it; tap the right for the next card and the left for the one before.',
     art, poster, mount });
 })();
