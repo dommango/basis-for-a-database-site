@@ -150,11 +150,16 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ['line', { x1: 6, y1: 36, x2: 114, y2: 36, stroke: 'var(--ground)' }],
-    ...[[14, 8], [22, 14], [38, 6], [47, 22], [60, 10], [74, 30], [82, 12], [97, 18], [108, 8]].map(([x, h], n) =>
-      ['line', { x1: x, y1: 36, x2: x, y2: 36 - h, stroke: n === 5 ? 'var(--return)' : 'var(--rule)', 'stroke-width': 2.4 }]),
-  ]);
+  // The tile: every night someone sat in, along the archive, taller for more guests.
+  function art(ctx) {
+    const g = ctx.derived.guests(), n = ctx.data.shows.length, crowds = g.nights.map((s) => [s.i, g.crowd(s)]);
+    const max = Math.max(1, ...crowds.map(([, c]) => c));
+    return HUB.tileArt([
+      ['line', { x1: 4, y1: 40, x2: 116, y2: 40, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
+      ...crowds.map(([i, c]) => ['line', { x1: HUB.tileX(i, n), y1: 40, x2: HUB.tileX(i, n), y2: 36 - (c / max) * 30,
+        stroke: c === max ? 'var(--return)' : 'var(--segue)', 'stroke-width': 0.5, opacity: 0.45 + (0.55 * c) / max }]),
+    ]);
+  }
 
   HUB.register({ id: 'guests', by: 'dommango', preview: true, order: 7, group: 'shows', title: 'Guests', does: 'Who sat in, how often, and on which songs.',
     how: 'Each tick is a night someone sat in; a taller tick had more guests. Click a tick or a name.',

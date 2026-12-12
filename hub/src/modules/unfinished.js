@@ -178,13 +178,20 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ['line', { x1: 6, y1: 36, x2: 114, y2: 36, stroke: 'var(--ground)' }],
-    ['path', { d: 'M20 36 C20 8, 40 8, 40 36', fill: 'none', stroke: 'var(--return)', 'stroke-width': 1.6 }],
-    ['path', { d: 'M62 36 C62 20, 76 20, 76 36', fill: 'none', stroke: 'var(--return)', 'stroke-width': 1.6, 'stroke-dasharray': '3 3' }],
-    ['path', { d: 'M92 36 C92 14, 108 14, 108 36', fill: 'none', stroke: 'var(--return)', 'stroke-width': 1.6 }],
-    ...[40, 76, 108].map((cx) => ['circle', { cx, cy: 36, r: 2.4, fill: 'var(--return)' }]),
-  ]);
+  // The tile: every song left open one night and finished on another, each an arc over the line of setlists,
+  // taller for a longer wait.
+  function art(ctx) {
+    const list = ctx.derived.setlists(), pos = new Map(list.map((s, p) => [s.i, p])), n = list.length, base = 41;
+    const rows = ctx.derived.unfinished().map((u) => [pos.get(u.from.i), pos.get(u.to.i)]).filter(([a, b]) => a != null && b != null);
+    const most = Math.log(1 + Math.max(1, ...rows.map(([a, b]) => b - a)));
+    return HUB.tileArt([
+      ['line', { x1: 4, y1: base, x2: 116, y2: base, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
+      ...rows.map(([a, b]) => {
+        const x1 = HUB.tileX(a, n), x2 = HUB.tileX(b, n), top = base - (5 + (22 * Math.log(1 + b - a)) / most) * 1.33;
+        return ['path', { d: `M${x1} ${base} C${x1} ${top}, ${x2} ${top}, ${x2} ${base}`, fill: 'none', stroke: 'var(--return)', 'stroke-width': 0.35, opacity: 0.4 }];
+      }),
+    ]);
+  }
 
   HUB.register({ id: 'unfinished', by: 'dommango', order: 12, group: 'songs', title: 'Unfinished', does: 'Songs left open one night, finished on another.',
     how: 'Each arc runs from the night a song was left hanging to the night it was finished; a taller arc waited longer. Click one.',

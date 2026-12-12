@@ -205,12 +205,20 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ['line', { x1: 6, y1: 26, x2: 114, y2: 26, stroke: 'var(--rule)' }],
-    ...[10, 18, 26].map((cx) => ['circle', { cx, cy: 26, r: 3, fill: 'var(--text)' }]),
-    ['circle', { cx: 108, cy: 26, r: 4, fill: 'var(--return)' }],
-    ['path', { d: 'M32 15 H102 M32 11 V19 M102 11 V19', fill: 'none', stroke: 'var(--return)' }],
-  ]);
+  // The tile: the longest silence any song broke, on a line of every setlist: its plays, the gap bracketed,
+  // and the night it came back.
+  function art(ctx) {
+    const list = ctx.derived.setlists(), gap = ctx.derived.gaps()[0];
+    if (!gap) return HUB.tileArt([]);
+    const n = list.length, x = (pos) => HUB.tileX(pos, n);
+    const plays = list.flatMap((s, pos) => (pos !== gap.toPos && s.tracks.some((t) => t.song === gap.song) ? [pos] : []));
+    return HUB.tileArt([
+      ['line', { x1: 6, y1: 30, x2: 114, y2: 30, stroke: 'var(--rule)', 'stroke-width': 0.8 }],
+      ...plays.map((pos) => ['line', { x1: x(pos), y1: 26, x2: x(pos), y2: 34, stroke: 'var(--text)', 'stroke-width': 0.9 }]),
+      ['path', { d: `M${x(gap.fromPos)} 16 H${x(gap.toPos)} M${x(gap.fromPos)} 12 V20 M${x(gap.toPos)} 12 V20`, fill: 'none', stroke: 'var(--return)', 'stroke-width': 0.9 }],
+      ['circle', { cx: x(gap.toPos), cy: 30, r: 3, fill: 'var(--return)' }],
+    ]);
+  }
 
   HUB.register({ id: 'bust-outs', by: 'dommango', order: 11, group: 'songs', title: 'Bust-outs', does: 'Songs that vanished, then busted out.',
     how: 'Pick a song from the list, then scroll inside the strip to sit through every setlist it missed.',

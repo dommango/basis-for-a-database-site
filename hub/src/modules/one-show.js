@@ -355,13 +355,25 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ['line', { x1: 6, y1: 36, x2: 114, y2: 36, stroke: 'var(--ground)' }],
-    ['path', { d: 'M14 36 C30 4, 70 4, 86 36', fill: 'none', stroke: 'var(--return)', 'stroke-width': 1.6 }],
-    ['path', { d: 'M38 36 C46 20, 58 20, 66 36', fill: 'none', stroke: 'var(--return)', 'stroke-width': 1.6 }],
-    ['path', { d: 'M14 36 H50 M66 36 H104', stroke: 'var(--segue)', 'stroke-width': 3 }],
-    ...[14, 38, 50, 66, 86, 104].map((cx) => ['circle', { cx, cy: 36, r: 3, fill: 'var(--text)' }]),
-  ]);
+  // The tile: the best-rated night with two or more reprises that fits the canvas, drawn as this view draws a
+  // night: the line runs unbroken while the band segues, and an arc joins a song to its reprise.
+  function art(ctx) {
+    const d = ctx.derived, fits = d.countable().filter((s) => s.votes >= 15 && s.tracks.length <= 22 && d.returns(s).length >= 2);
+    const show = fits.reduce((a, s) => (!a || s.cal > a.cal ? s : a), null);
+    if (!show) return HUB.tileArt([]);
+    const xs = [];
+    let x = 0;
+    show.tracks.forEach((t, k) => { if (k && t.set !== show.tracks[k - 1].set) x += 8; xs.push(x); x += 8.6; });
+    const shift = (120 - xs[xs.length - 1]) / 2;
+    const at = xs.map((v) => v + shift), base = 36;
+    return HUB.tileArt([
+      ['line', { x1: 4, y1: base, x2: 116, y2: base, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
+      ...show.tracks.flatMap((t, k) => (d.segueAt(show, k) ? [['line', { x1: at[k], y1: base, x2: at[k + 1], y2: base, stroke: 'var(--segue)', 'stroke-width': 3 }]] : [])),
+      ...d.returns(show).map(([a, b]) => { const h = (at[b] - at[a]) * 0.9;
+        return ['path', { d: `M${at[a]} ${base} C${at[a]} ${base - h}, ${at[b]} ${base - h}, ${at[b]} ${base}`, fill: 'none', stroke: 'var(--return)', 'stroke-width': 1.4 }]; }),
+      ...at.map((cx) => ['circle', { cx, cy: base, r: 2.3, fill: 'var(--text)' }]),
+    ]);
+  }
 
   HUB.register({ id: 'one-show', by: 'dommango', order: 4, group: 'shows', title: 'Inside one show', does: 'One night’s setlist, drawn. Play it through.',
     how: 'An arc joins a song to its reprise; the line runs unbroken while the band segues. Press play, or click a song.',
