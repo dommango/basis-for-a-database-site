@@ -369,7 +369,7 @@
     return HUB.tileArt([
       ['line', { x1: 4, y1: base, x2: 116, y2: base, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
       ...show.tracks.flatMap((t, k) => (d.segueAt(show, k) ? [['line', { x1: at[k], y1: base, x2: at[k + 1], y2: base, stroke: 'var(--segue)', 'stroke-width': 3 }]] : [])),
-      ...d.returns(show).map(([a, b]) => { const h = (at[b] - at[a]) * 0.9;
+      ...d.returns(show).map(([a, b]) => { const h = Math.min((at[b] - at[a]) * 0.9, (base - 2) / 0.75);
         return ['path', { d: `M${at[a]} ${base} C${at[a]} ${base - h}, ${at[b]} ${base - h}, ${at[b]} ${base}`, fill: 'none', stroke: 'var(--return)', 'stroke-width': 1.4 }]; }),
       ...at.map((cx) => ['circle', { cx, cy: base, r: 2.3, fill: 'var(--text)' }]),
     ]);

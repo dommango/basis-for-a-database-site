@@ -183,11 +183,14 @@
   function art(ctx) {
     const list = ctx.derived.setlists(), pos = new Map(list.map((s, p) => [s.i, p])), n = list.length, base = 41;
     const rows = ctx.derived.unfinished().map((u) => [pos.get(u.from.i), pos.get(u.to.i)]).filter(([a, b]) => a != null && b != null);
-    const most = Math.log(1 + Math.max(1, ...rows.map(([a, b]) => b - a)));
+    const span = ([a, b]) => Math.log(1 + Math.abs(b - a));
+    const most = Math.max(Math.log(2), ...rows.map(span));
+    // A cubic arc peaks three quarters of the way to its control points: the tallest stays inside the canvas.
+    const reach = (row) => Math.min(base - 2, (5 + (22 * span(row)) / most) * 1.33) / 0.75;
     return HUB.tileArt([
       ['line', { x1: 4, y1: base, x2: 116, y2: base, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
       ...rows.map(([a, b]) => {
-        const x1 = HUB.tileX(a, n), x2 = HUB.tileX(b, n), top = base - (5 + (22 * Math.log(1 + b - a)) / most) * 1.33;
+        const x1 = HUB.tileX(a, n), x2 = HUB.tileX(b, n), top = base - reach([a, b]);
         return ['path', { d: `M${x1} ${base} C${x1} ${top}, ${x2} ${top}, ${x2} ${base}`, fill: 'none', stroke: 'var(--return)', 'stroke-width': 0.35, opacity: 0.4 }];
       }),
     ]);
