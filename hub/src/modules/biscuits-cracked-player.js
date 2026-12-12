@@ -53,7 +53,8 @@
   // stage: the element the card sits in. o.make(i) -> a built card for story position i (with root and
   // draw), o.first the first card already on the stage, o.ids the story's cards, o.plate(id) the plate of
   // card id's set, o.changed(i) after every hand-off; optional o.handoff(i, j) at the tap that starts one
-  // and o.skipped() when a tap skips a stop, for the sound.
+  // and o.skipped() when a tap skips a stop, for the sound; o.wake() first at a tap on the card, true when the tap
+  // went to letting the sound play (the card stays).
   function player(stage, o) {
     const T = HUB.motion.T;
     let at = 0, card = o.first, busy = false, stale = false, skipStop = null, alive = true;
@@ -163,6 +164,7 @@
       if (wasHeld) { wasHeld = false; return; }
       if (swiped) { swiped = false; return; }
       if (e.target.closest('a, button')) return;
+      if (o.wake && o.wake()) return;
       const r = stage.getBoundingClientRect();
       go(at + ((e.clientX - r.left) / r.width < 0.3 ? -1 : 1));
     };
