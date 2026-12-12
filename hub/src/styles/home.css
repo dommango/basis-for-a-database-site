@@ -58,7 +58,7 @@
 .key-door{display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:center;padding:12px 14px;min-width:0;text-decoration:none;color:var(--text);
   box-shadow:inset 0 0 0 1px var(--return);transition:box-shadow var(--t-tick) var(--ease-out),transform var(--t-step) var(--ease-out)}
 .key-door:hover,.key-door:focus-visible{box-shadow:inset 0 0 0 2px var(--return);transform:translateY(-2px)}
-.key-pic .tile-art{display:block;width:100%;height:auto;aspect-ratio:120/46}
+.key-pic .tile-art{display:block;width:100%;height:auto;aspect-ratio:120/46;overflow:hidden}
 .key-text{display:grid;gap:4px;min-width:0}
 .key-name{color:var(--return)}
 .key-line{font-size:.9375rem;line-height:1.35}
@@ -84,8 +84,8 @@
 .tile-soon{background:transparent;box-shadow:none;border:1px dashed var(--ground);padding:15px 17px 17px;cursor:default}
 .tile-soon .tile-pic{opacity:.5}
 .tile-soon .tile-does{color:var(--now)}
-.tile-pic{display:block;margin-bottom:6px}
-.tile-art{display:block;width:100%;height:auto;aspect-ratio:120/46}
+.tile-pic{display:block;margin-bottom:6px;overflow:hidden}
+.tile-art{display:block;width:100%;height:auto;aspect-ratio:120/46;overflow:hidden}
 .tile-name{font-size:1.0625rem;line-height:1.2}
 .tile-does{color:var(--text-muted);font-size:.9375rem;line-height:1.4}
 @media (max-width:900px){
