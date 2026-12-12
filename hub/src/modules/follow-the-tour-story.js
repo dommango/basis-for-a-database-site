@@ -144,6 +144,17 @@
     return { totals, firsts };
   }
 
+  // Each place's outline, worked out once per archive: the home tile and the States lens both shade by it.
+  const outlineCache = new WeakMap();
+  HUB.tourOutlines = function tourOutlines(ctx) {
+    if (outlineCache.has(ctx.derived)) return outlineCache.get(ctx.derived);
+    const { towns } = gather(ctx);
+    const lit = shapes(towns), byPlace = new Map();
+    towns.forEach((t, n) => { if (lit[n] && !byPlace.has(t.place)) byPlace.set(t.place, lit[n]); });
+    outlineCache.set(ctx.derived, byPlace);
+    return byPlace;
+  };
+
   HUB.tourStory = function tourStory(ctx) {
     const { years, towns } = gather(ctx);
     const lit = shapes(towns);
