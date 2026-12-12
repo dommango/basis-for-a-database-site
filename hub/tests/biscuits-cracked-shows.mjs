@@ -284,7 +284,9 @@ await r.check('BS10', 'Crack it, with sound presses the story\'s sound button in
       assert(at.on && at.pressed === 'true', 'the story\'s sound is off after Crack it, with sound: ' + JSON.stringify(at));
       assert(at.acs.length === 1 && at.acs[0] === 'click:running', 'the audio did not start inside the press: ' + JSON.stringify(at.acs));
       assert(at.foot !== 'Tap to hear it' && at.foot !== '', `the tape line reads "${at.foot}"`);
-      assert(asked.length && asked[0] === 'https://api.relisten.net/api/v2/artists/disco-biscuits/shows/' + at.date, 'first asked ' + asked.slice(0, 2).join(', '));
+      // An archive with no tapes (the invented fixture) has nothing to ask for.
+      if (at.date) assert(asked.length && asked[0] === 'https://api.relisten.net/api/v2/artists/disco-biscuits/shows/' + at.date, 'first asked ' + asked.slice(0, 2).join(', '));
+      else assert(!asked.length, 'a story with no tape asked ' + asked.join(', '));
     } else {
       assert(!at.on && at.pressed === 'false' && !at.acs.length && at.foot === '', 'Crack it, without made sound: ' + JSON.stringify(at));
       assert(!asked.length, 'Crack it, without asked a tape host: ' + asked.join(', '));
