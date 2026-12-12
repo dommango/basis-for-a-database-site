@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-12
+- Bisco Cracked on a phone: back from another app with the sound stopped, tap the card to hear its song again. The shows you've picked are easier to take off with a thumb.
 - The home tiles now draw their own view in miniature from the archive, like the fall '99 tour's route on Follow the Tour. Shared links get a new card and the site has a proper icon on phones.
 - Bisco Cracked now plays a song under every card, with no silent gaps: the next card's tape is ready before it comes up. A night with no tape plays the song's best-known take.
 - Bisco Cracked is open to all: paste your shows in any format, even your whole Phantasy Tour list, or search for them, then press Crack it. Marking your shows now happens there.

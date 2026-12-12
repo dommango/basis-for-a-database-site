@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS15, on the sample fans.
+// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS16, on the sample fans.
 // Usage: node tests/biscuits-cracked-sound.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-sound
 //
@@ -488,6 +488,58 @@ await r.check('BS12', 'Sound on asks for the playback audio session (the iPhone 
   await upAt(page, keyOf(ms[0]));
   await page.waitForFunction(() => [...document.querySelectorAll('.ck-stage .ck-card')].pop().querySelector('.ck-foot').textContent.includes(' · '), null, { timeout: 2000 });
   assert((await story(page)).at === 0, 'the tap moved the story on');
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+});
+
+// An iPhone's AudioContext sent to the background: interrupted while the tab is hidden, and woken again only by a
+// resume() called inside a tap, never by one from the page's own way back.
+function interruptedContext() {
+  const AC = window.AudioContext, TAPS = ['click', 'pointerup', 'touchend', 'keydown'];
+  window.AudioContext = class extends AC {
+    constructor(...a) {
+      super(...a);
+      this.cut = false;
+      window.__ac = this;
+      document.addEventListener('visibilitychange', () => { if (document.hidden && !this.cut) { this.cut = true; this.dispatchEvent(new Event('statechange')); } });
+    }
+    get state() { return this.cut ? 'interrupted' : super.state; }
+    resume() {
+      const e = window.event;
+      if (this.cut && e && e.isTrusted && TAPS.includes(e.type)) { this.cut = false; this.dispatchEvent(new Event('statechange')); }
+      return super.resume();
+    }
+  };
+}
+
+await r.check('BS16', 'Back from the background with the audio interrupted (an iPhone), the line offers Tap to hear it; the first tap anywhere on the card wakes it and the card stays, naming its own tape; the next tap moves on', async () => {
+  const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, init: interruptedContext });
+  await mockTapes(page);
+  const ms = await moments(page);
+  await press(page);
+  await upAt(page, keyOf(ms[0]));
+  await fresh(page);
+  const hide = (h) => page.evaluate((x) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => x }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  await hide(true);
+  await sleep(450);
+  await hide(false);
+  await sleep(300);
+  const { at } = await story(page);
+  assert(await page.evaluate(() => window.__ac.state) === 'interrupted', 'the page woke the audio outside a tap');
+  const back = await foot(page);
+  assert(back === 'Tap to hear it', `back from the background the line reads "${back}"`);
+  await fresh(page);
+  const box = await page.locator('.ck-stage').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height / 2);
+  await page.waitForFunction(() => [...document.querySelectorAll('.ck-stage .ck-card')].pop().querySelector('.ck-foot').textContent.includes(' · '), null, { timeout: 2000 });
+  assert(await page.evaluate(() => window.__ac.state) === 'running', 'the tap on the card did not wake the audio');
+  assert((await story(page)).at === at, 'the tap that woke the audio also moved the story on');
+  const m = ms[at];
+  assert(m && (await foot(page)) === await wanted(page, m), 'the line does not name the card\'s own tape: ' + await foot(page));
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height / 2);
+  await sleep(30);
+  await page.waitForFunction(() => !window.HUB.hub.instance('biscuits-cracked')?.player.busy(), null, { timeout: 3000 });
+  assert((await story(page)).at === at + 1, 'the next tap did not move the story on');
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
 });

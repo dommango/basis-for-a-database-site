@@ -11,7 +11,9 @@
 // card that carries leaves the tape playing, and so does a card none of whose tapes would play. A paused or held
 // story, or a hidden tab, pauses the tape where it is. Reduced motion changes the picture only. The tape line under
 // the card names only a song that is really playing: "Finding the tape…" until it plays, and "Tap to hear it" while
-// the browser will not let it sound.
+// the browser will not let it sound. Back from the background an iPhone may leave the audio stopped, and waking it
+// is refused outside a tap: the line offers Tap to hear it, and the first tap anywhere on the card wakes it and
+// plays the card's own tape there rather than moving the story on (a second tap moves on, should it still not sound).
 (function () {
   const { t } = HUB.crackedParts;
   const IN = 1000, SEGUE = 1000, SET = 2000, SKIP = 250, AWAY = 250;
@@ -25,6 +27,7 @@
     let heard = null, wanted = null;      // the slot sounding, and the one the card on the stage asks for
     let ahead = null;                     // the next card's slot, primed while this card is up
     let playing = true;                   // the story's own state, as the clock last told it
+    let woke = false;                     // a tap on the card has tried to wake the audio since it last sounded
     const tapes = new Map(), slots = new Map();
 
     const momentOf = (i) => (v.F.cards[v.ids[i]] || {}).moment || null;
@@ -173,6 +176,7 @@
         mix.resume();
         if (owns(heard)) mix.fade(heard.voice, 'in', AWAY);
         bring(at, SEGUE);
+        redress();
         return;
       }
       for (const x of mix.live()) mix.fade(x, 'out', AWAY, { keep: true });
@@ -191,6 +195,16 @@
       const b = HUB.el('button', { type: 'button', class: 'ck-tape ck-hear', text: 'Tap to hear it' });
       b.addEventListener('click', (e) => { e.stopPropagation(); if (mix) mix.resume(); redress(); });
       return b;
+    }
+
+    // A tap on the card while the browser will not let the tape sound: inside the tap the audio is woken and the
+    // card stays, so its own tape plays. True when the tap went to that; once per stretch the audio cannot sound.
+    function wake() {
+      if (!on || !mix || mix.running() || woke) return false;
+      woke = true;
+      mix.resume();
+      redress();
+      return true;
     }
 
     // A slot whose tape is sounding (or fading), or is the one held where it stopped while the story is paused.
@@ -224,6 +238,8 @@
       foot.replaceChildren(...(on ? line(i) : []));
     }
 
+    function told() { if (mix && mix.running()) woke = false; redress(); }
+
     function redress() { if (alive) for (const c of v.stage.querySelectorAll('.ck-card')) dress(c, v.ids.indexOf(c.dataset.card)); }
 
     // The press: the mixer is made inside it, so iOS lets the tapes play; the audio session is set to playback
@@ -232,7 +248,7 @@
       on = !on;
       if (on) {
         if (navigator.audioSession) navigator.audioSession.type = 'playback';
-        if (!mix) mix = HUB.crackedMixer.mixer({ told: redress, freed: tend, failed: lost });
+        if (!mix) mix = HUB.crackedMixer.mixer({ told, freed: tend, failed: lost });
         mix.resume();
         at = i;
         bring(i, IN);
@@ -255,6 +271,7 @@
       handoff,
       skipped,
       played,
+      wake,
       on: () => on,
       state: () => (mix ? mix.state() : []),
       destroy() {
