@@ -132,7 +132,7 @@ hub/            The page itself
                  boards, on records-fixture.mjs; paste-dates.test.mjs: the show dates Bisco Cracked's
                  shows step reads out of a pasted list (12/31/99, Dec 31 1999, a copied Phantasy Tour list, other text
                  around them) from core/paste-dates.js; cracked-facts.test.mjs: Bisco Cracked's cards, each card's
-                 moment on tape, the video's tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
+                 moment on tape and its backup takes, the video's tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
                  on derived-harness.mjs; cracked-fans.test.mjs: the same cards for the five invented fans in
                  sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
