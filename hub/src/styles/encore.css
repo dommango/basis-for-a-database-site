@@ -199,7 +199,7 @@
   box-shadow:inset 0 0 0 1px var(--rule);font-size:.8rem;color:var(--text)}
 .ck-chip-x:hover{box-shadow:inset 0 0 0 1px var(--text-muted)}
 .ck-chip-x span:last-child{color:var(--text-muted)}
-.ck-chips-more{min-height:36px;font-size:.8rem}
+.ck-chips-more{min-height:44px;font-size:.8rem}
 .ck-go{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;
   padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);box-shadow:0 -1px 0 var(--rule)}
 .ck-count{margin:0;font-family:var(--mono);font-size:.85rem;color:var(--text-muted)}
