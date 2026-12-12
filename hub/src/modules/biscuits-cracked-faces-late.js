@@ -56,6 +56,12 @@
     return { size, lines: [name, fmt(q.n)] };
   }
 
+  // A drum's label counts up with the headline, so the leading drummer's label and the big figure agree on every frame.
+  function counted(label, n, p) {
+    const to = fmt(n);
+    return label.slice(0, label.length - to.length) + fmt(Math.round(n * ease(p, 0, 1)));
+  }
+
   function drums(k, c, F) {
     const x = c.drums, G = HUB.fingerprintGlyph, eras = [...x.eras].sort((a, b) => b.n - a.n), top = eras[0], rest = eras.slice(1);
     const heads = [...eras.map((e) => ({ n: e.n, name: e.who, colour: G.eraColour(k.P, e.k) })),
@@ -77,7 +83,7 @@
             if (i && hr[i] * s > 2) drumHead(g, slot * i + hr[i], headH - hr[i] * s, hr[i] * s, q.colour, q.hatched);
             g.globalAlpha = Math.min(1, s);
             g.fillStyle = k.P.textMuted; g.font = MONO(labels[i].size); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-            labels[i].lines.forEach((t, j) => g.fillText(t, slot * i, headH + 14 + j * 13));
+            labels[i].lines.forEach((t, j) => g.fillText(j === labels[i].lines.length - 1 ? counted(t, q.n, p) : t, slot * i, headH + 14 + j * 13));
             g.globalAlpha = 1;
           });
         }), piece('head0', 0, headH - hr[0] * 2, hr[0] * 2, hr[0] * 2, px, (g, _w, _h, p) => {
