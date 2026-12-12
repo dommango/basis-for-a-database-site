@@ -115,25 +115,44 @@ export const hex = (h) => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slic
 
 // The tape hosts, answered in the page: api.relisten.net with a recording built from the lengths this archive
 // baked for the night asked about (a filler track, then one tape track per setlist row with a length), and
-// archive.org with a silent clip. o.relisten: false answers every night with a 404; o.delay (ms) holds every
-// archive.org answer back that long, as a slow link would.
+// archive.org as it answers: a HEAD gives a tape track's size (an 8 kHz, one byte a sample wav of the track's
+// length), a byte range is answered 206 with that many bytes' worth of silent wav, and a whole file with a silent
+// clip. o.relisten: false answers every night with a 404; o.ranges: false answers a range with the whole file,
+// as a host that ignores ranges does; o.delay (ms) holds every archive.org answer back that long, as a slow link would.
 export const RELISTEN = /^https:\/\/api\.relisten\.net\//;
 export const ARCHIVE = /^https:\/\/(?:[a-z0-9-]+\.)*archive\.org\//;
 const CORS = { 'access-control-allow-origin': '*' };
+const WAV_RATE = 8000;
+// The [from, to] of a request's Range header, or null.
+export const rangeOf = (request) => {
+  const m = /^bytes=(\d+)-(\d+)$/.exec(request.headers().range || '');
+  return m ? [+m[1], +m[2]] : null;
+};
 export async function mockTapes(page, o = {}) {
   const nights = await page.evaluate(() => Object.fromEntries(window.__hub.ctx().data.shows.filter((s) => s.source)
     .map((s) => [s.date, { source: s.source, tape: s.tracks.map((t) => t.tapeSecs || 0) }])));
+  const lengths = new Map();
   await page.route(RELISTEN, (route) => {
     const date = route.request().url().split('/').pop(), n = o.relisten === false ? null : nights[date];
     if (!n) return route.fulfill({ status: 404, headers: CORS, body: '' });
     const tracks = [{ title: 'Crowd', duration: 41, mp3_url: `https://archive.org/download/${date}/filler.mp3` }];
     n.tape.forEach((secs, k) => { if (secs) tracks.push({ title: `Track ${k}`, duration: secs, mp3_url: `https://archive.org/download/${date}/t${k}.mp3` }); });
+    for (const t of tracks) lengths.set(t.mp3_url, t.duration);
     return route.fulfill({ status: 200, contentType: 'application/json', headers: CORS,
       body: JSON.stringify({ sources: [{ id: n.source, sets: [{ index: 1, tracks: tracks.map((x, i) => ({ ...x, track_position: i + 1 })) }] }] }) });
   });
   const clip = silentAudio(120);
+  // A slice the page has stopped waiting for (the sound turned off, the tape let go) is aborted: its answer goes nowhere.
+  const answer = (q) => {
+    const size = 44 + WAV_RATE * (lengths.get(q.url().split('#')[0]) || 120), range = rangeOf(q);
+    if (q.method() === 'HEAD') return { status: 200, contentType: 'audio/wav', headers: { ...CORS, 'content-length': String(size) }, body: '' };
+    if (!range || o.ranges === false) return { status: 200, contentType: 'audio/wav', headers: CORS, body: clip };
+    const to = Math.min(range[1], size - 1);
+    return { status: 206, contentType: 'audio/wav', headers: { ...CORS, 'content-range': `bytes ${range[0]}-${to}/${size}` },
+      body: silentAudio(Math.max(1, to + 1 - range[0] - 44) / WAV_RATE) };
+  };
   await page.route(ARCHIVE, async (route) => {
     if (o.delay) await new Promise((done) => setTimeout(done, o.delay));
-    return route.fulfill({ status: 200, contentType: 'audio/wav', headers: CORS, body: clip });
+    return route.fulfill(answer(route.request())).catch(() => {});
   });
 }
