@@ -5,7 +5,7 @@
 // Nothing here reaches the network. api.relisten.net is answered with a recording built from the
 // lengths in the page's own data.json, and archive.org with a silence as long as the jam, so the
 // jam can be played, paused, muted and seeked without a byte leaving the machine.
-import { serve, browser, reporter, assert, sleep } from './harness.mjs';
+import { serve, browser, reporter, assert, sleep, ICONS } from './harness.mjs';
 import { RELISTEN, ARCHIVE, JAM_MP3, jamPick, routeTape } from './jam-fixture.mjs';
 
 const { server, base } = await serve();
@@ -234,7 +234,7 @@ const playing = (page) => page.waitForFunction(() => {
       .map((q) => new URL(q.url).host))].sort();
     assert(String(hosts) === 'api.relisten.net,archive.org', 'tape hosts: ' + hosts.join(', '));
     const local = [...new Set(log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length)))];
-    assert(local.every((u) => u === '/' || u === '/data.json'), 'local: ' + local.join(', '));
+    assert(local.every((u) => u === '/' || u === '/data.json' || ICONS.includes(u)), 'local: ' + local.join(', '));
     return hosts.join(' and ');
   });
   await ctx.close();
