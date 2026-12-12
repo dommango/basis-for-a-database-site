@@ -360,8 +360,10 @@ tape primed at its cue and heard within 400 ms of the hand-off on a slow stubbed
 crossfades, set breaks with no silence, carries and fast taps; a tape that will not come
 giving way to the song's standard take, then its other takes; a fade held at 0 until its tape
 plays; on a link slower than a card, the first tape to arrive playing until the card on the
-stage has its own; a paused story pausing the tape; the playback audio session and Tap to hear it;
-back from the background with the audio interrupted, a first tap on the card waking it without moving on; with both
+stage has its own; a card whose tape has not sounded 2 s before the end of its dwell standing there for it,
+3 s at most (6 s for the card the sound was turned on at), so its last 2 s play under its tape; a paused story pausing the tape;
+the playback audio session and Tap to hear it; back from the background with the audio interrupted, a first tap on the card
+waking it without moving on; with both
 tape hosts stubbed), the Bisco Cracked play suite (`tests/biscuits-cracked-play.mjs`: the story
 playing itself to the Photograph for every sample fan, each card's dwell, its build and count-up,
 pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracked video suite
@@ -369,7 +371,8 @@ pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracke
 top night's tape and its credit, the step-down from an MP4 that is not H.264, the silent video where a
 browser will not record sound, sharing and saving it), the Bisco Cracked shows-step suite
 (`tests/biscuits-cracked-shows.mjs`: on a phone, a reader with no shows landing on the step, a
-copied Phantasy Tour list and a search each taking three taps into the story, chips, a returning fan's
+copied Phantasy Tour list and a search each taking three taps into the story, Crack it, with sound turning
+the story's sound on inside the same press and asking only the two tape hosts, Crack it, without asking none, chips, a returning fan's
 Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile) and the
 feedback-widget and footer-link suite (`tests/feedback.mjs`). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
@@ -382,7 +385,7 @@ no network access; acceptance test **A7** specifically asserts the page
 makes zero network requests outside an allowlist — one script (d3 from
 cdnjs), Google Fonts, `data.json`, the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
-the tape", plays Follow the Tour, presses Bisco Cracked's sound button or makes its video)
+the tape", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", or makes its video)
 `api.relisten.net` and `archive.org`.
 When `SENTRY_LOADER_KEY` is set, the Sentry loader script
 (`js.sentry-cdn.com`) and its report host are also allowed; the test

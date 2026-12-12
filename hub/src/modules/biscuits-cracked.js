@@ -3,7 +3,8 @@
 // sibling biscuits-cracked-*.js files. A reader with no marked shows, or one who asks to edit them, gets the shows
 // step first (biscuits-cracked-shows.js); the story itself reads the marked shows from this browser and stores
 // nothing. Its address is #biscuits-cracked and nothing more. It asks no host for anything until the reader
-// presses its sound button; then, like Hear the tape, only api.relisten.net and archive.org.
+// presses its sound button, or Crack it, with sound on the shows step; then, like Hear the tape, only
+// api.relisten.net and archive.org.
 (function () {
   const { el } = HUB;
   const CARD_W = 390;
@@ -118,7 +119,7 @@
     if (v.ramp) return HUB.crackedShows.mount(v, ctx);
     let alive = true, p = null;
     const told = (s) => { for (const c of v.stage.querySelectorAll('.ck-card')) dress(v, c); v.sound.played(s); };
-    const clock = HUB.crackedPlay.play({ go: (j) => p.go(j), at: () => p.at(), busy: () => p.busy(), told });
+    const clock = HUB.crackedPlay.play({ go: (j) => p.go(j), at: () => p.at(), busy: () => p.busy(), told, wait: () => (p ? v.sound.wait(p.at()) : 0) });
     v.run = clock;
     p = HUB.crackedPlayer.player(v.stage, { ids: v.ids, first: v.first, make: (i) => make(v, i), plate: (id) => plateOf(v, id), changed: (at) => changed(v, at),
       handoff: v.sound.handoff, skipped: v.sound.skipped, wake: v.sound.wake, entered: (c, key, keep) => { clock.entered(c, key, keep); v.sound.redress(); },

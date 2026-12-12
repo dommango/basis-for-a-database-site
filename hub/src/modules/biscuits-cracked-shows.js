@@ -1,8 +1,10 @@
 // Bisco Cracked's shows step, where a reader says which nights they were at without leaving the view: a box that
 // takes a pasted list in any shape (core/paste-dates.js), the way to copy that list out of Phantasy Tour, a search
-// for one show at a time, and one press, Crack it, into the story. Every change is saved as it is made, to the one
-// list Inside one show and Every show also mark (core/attended.js), so a reader who leaves half way loses nothing.
-// Phantasy Tour is a plain link the reader opens in a tab of their own: this page asks no host for anything.
+// for one show at a time, and one press into the story: Crack it, with sound, or beside it Crack it, without. Every
+// change is saved as it is made, to the one list Inside one show and Every show also mark (core/attended.js), so a
+// reader who leaves half way loses nothing. Phantasy Tour is a plain link the reader opens in a tab of their own: the
+// step asks no host for anything. With sound, the story's sound button is pressed inside the same press (its first
+// tape is asked of api.relisten.net and archive.org then), the one gesture a phone needs to let the tapes play.
 (function () {
   const { el, svg, fmt } = HUB;
   const PT_SHOWS = 'https://www.phantasytour.com/my/shows';
@@ -47,12 +49,13 @@
     v.unknown = el('p', { class: 'muted ck-unknown' });
     v.find = HUB.crackedFind.build(ctx);
     v.count = el('p', { class: 'ck-count', 'aria-live': 'polite' });
-    v.go = el('button', { type: 'button', class: 'btn ck-crack', text: 'Crack it' });
+    v.go = el('button', { type: 'button', class: 'btn ck-crack', text: 'Crack it, with sound' });
+    v.quiet = el('button', { type: 'button', class: 'btn ck-quiet', 'aria-label': 'Crack it, without sound', text: 'Crack it, without' });
     root.append(el('div', { class: 'ck-ramp' }, [
       el('h2', { class: 'ck-ramp-h', text: 'Your shows' }),
       el('label', { class: 'label', for: 'ck-paste', text: 'Paste your shows · any format' }), v.box, v.found, v.unknown,
       helper(), v.find.root,
-      el('div', { class: 'ck-go' }, [v.count, v.go])]));
+      el('div', { class: 'ck-go' }, [v.count, el('div', { class: 'ck-cracks' }, [v.go, v.quiet])])]));
     root.closest('.mod')?.classList.add('ck-ramp-on');
     render(v);
     return v;
@@ -70,6 +73,7 @@
     v.find.render(keys);
     v.count.textContent = real ? `${fmt(real)} show${real === 1 ? '' : 's'} marked` : 'No shows marked yet';
     v.go.disabled = !real;
+    v.quiet.disabled = !real;
   }
 
   // Every change goes into the saved list at once, beside the list's other answers.
@@ -93,18 +97,21 @@
     const byKey = v.ctx.derived.showByKey();
     const paste = () => { const { keys, unknown } = HUB.pasteDates(v.box.value, (k) => byKey.has(k)); update(v, { pasted: keys, unknown }); };
     const crack = () => HUB.hub.reopen();
+    const loud = () => { crack(); const story = HUB.hub.instance('biscuits-cracked'); if (story && story.sound) story.sound.start(); };
     // A chip taken off from the keyboard leaves focus on the search box rather than on nothing; a tap leaves a phone's keyboard shut.
     const unwire = v.find.wire({
       toggle: (key) => (marked(v.s).includes(key) ? remove(v, key) : add(v, key)),
       remove: (key, keyboard) => { remove(v, key); if (keyboard) v.find.box.focus({ preventScroll: true }); },
     });
     v.box.addEventListener('input', paste);
-    v.go.addEventListener('click', crack);
+    v.go.addEventListener('click', loud);
+    v.quiet.addEventListener('click', crack);
     return {
       destroy() {
         unwire();
         v.box.removeEventListener('input', paste);
-        v.go.removeEventListener('click', crack);
+        v.go.removeEventListener('click', loud);
+        v.quiet.removeEventListener('click', crack);
       },
     };
   }
