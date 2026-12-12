@@ -251,6 +251,10 @@
   font:500 calc(var(--u)*11)/1.2 var(--mono);color:var(--text-muted);white-space:nowrap;overflow:hidden}
 .ck-foot.on{box-shadow:inset 0 1px 0 var(--rule)}
 .ck-tape.on{color:var(--text);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* the browser would not let the tape sound: a tap here lets it */
+.ck-hear{min-height:calc(var(--u)*44);margin:calc(var(--u)*-12) 0;padding:0;border:0;background:none;font:inherit;color:var(--text);
+  text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
+.ck-hear:focus-visible{outline:2px solid var(--segue);outline-offset:2px}
 /* a short card keeps Conga Line's run to three lines, so the drawing keeps its room */
 .ck-card.short[data-card="segues"] .ck-chain{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 

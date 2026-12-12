@@ -115,7 +115,8 @@ export const hex = (h) => `rgb(${parseInt(h.slice(1, 3), 16)}, ${parseInt(h.slic
 
 // The tape hosts, answered in the page: api.relisten.net with a recording built from the lengths this archive
 // baked for the night asked about (a filler track, then one tape track per setlist row with a length), and
-// archive.org with a silent clip. o.relisten: false answers every night with a 404.
+// archive.org with a silent clip. o.relisten: false answers every night with a 404; o.delay (ms) holds every
+// archive.org answer back that long, as a slow link would.
 export const RELISTEN = /^https:\/\/api\.relisten\.net\//;
 export const ARCHIVE = /^https:\/\/(?:[a-z0-9-]+\.)*archive\.org\//;
 const CORS = { 'access-control-allow-origin': '*' };
@@ -131,5 +132,8 @@ export async function mockTapes(page, o = {}) {
       body: JSON.stringify({ sources: [{ id: n.source, sets: [{ index: 1, tracks: tracks.map((x, i) => ({ ...x, track_position: i + 1 })) }] }] }) });
   });
   const clip = silentAudio(120);
-  await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: CORS, body: clip }));
+  await page.route(ARCHIVE, async (route) => {
+    if (o.delay) await new Promise((done) => setTimeout(done, o.delay));
+    return route.fulfill({ status: 200, contentType: 'audio/wav', headers: CORS, body: clip });
+  });
 }

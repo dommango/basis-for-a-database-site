@@ -121,7 +121,8 @@
     const clock = HUB.crackedPlay.play({ go: (j) => p.go(j), at: () => p.at(), busy: () => p.busy(), told });
     v.run = clock;
     p = HUB.crackedPlayer.player(v.stage, { ids: v.ids, first: v.first, make: (i) => make(v, i), plate: (id) => plateOf(v, id), changed: (at) => changed(v, at),
-      handoff: v.sound.handoff, skipped: v.sound.skipped, entered: clock.entered, again: clock.again, hold: (on) => clock.hold('press', on), toggle: clock.toggle });
+      handoff: v.sound.handoff, skipped: v.sound.skipped, entered: (c, key, keep) => { clock.entered(c, key, keep); v.sound.redress(); },
+      again: clock.again, hold: (on) => clock.hold('press', on), toggle: clock.toggle });
     v.player = p;
     clock.entered(v.first, null);
     // Keyboard focus coming into the card from outside pauses the story, as it does a carousel: it plays again
