@@ -183,5 +183,5 @@
     return root;
   }
 
-  HUB.search = Object.freeze({ build });
+  HUB.search = Object.freeze({ build, fold });
 })();

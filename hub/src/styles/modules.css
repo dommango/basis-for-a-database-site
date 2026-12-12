@@ -29,7 +29,6 @@
 /* the night badge (core/night-badge.js): a night's fingerprint beside its date, at 56, 24 or 16 px */
 .night-badge{display:inline-block;vertical-align:middle;flex:none;color:var(--text)}
 .search-option .night-badge{margin:-4px 8px -2px 0}
-.diary-note .night-badge{display:inline-block;margin:0 2px 0 6px}  /* inline in the sentence, over .stage canvas{display:block} */
 .home-lede .night-badge{margin:-2px 8px 0 0}
 /* the song disc (core/song-disc.js): a song's plays by year around the mark, at 72 or 24 px */
 .song-disc{display:inline-block;vertical-align:middle;flex:none}

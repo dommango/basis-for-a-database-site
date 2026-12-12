@@ -27,11 +27,13 @@ with), every part of it a door, and lists twelve tiles under four headings, Foll
 the Tour and Song connections first. Each tile opens its own interactive view: every show as its
 fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, a tour map, segues year by
 year, the chains one song led into, the songs left open one night and
-finished on a later one, and more. Three
+finished on a later one, and more. Bisco Cracked plays the nights a reader
+was at back as a story, card by card; a reader with none marked yet starts on
+its shows step, pasting a list in any shape (a whole Phantasy Tour list
+included, with the steps to copy one) or finding shows one at a time. Three
 more views (a record book of all-time boards, the guests who sat in, and the
 songs teased inside other songs) are held back from the
-home screen until they're checked, and Bisco Cracked, still being
-finished, shows there only as an inert "Coming soon" tile; their addresses
+home screen until they're checked; their addresses
 still open them (see `PREVIEW_VIEWS` below).
 
 Follow the Tour plays the band's reach growing across a map of the world,
@@ -106,7 +108,8 @@ hub/            The page itself
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
                  biscuits-cracked-film.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
-                 smoke.mjs, which holds on any archive; jam-fixture.mjs answers the tape hosts)
+                 smoke.mjs and biscuits-cracked-shows.mjs, which hold on any archive; jam-fixture.mjs
+                 answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
                  beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
                  derived-harness.mjs on synthetic setlists; similar.test.mjs: Shows like this one
@@ -124,8 +127,9 @@ hub/            The page itself
                  places, the exact assignment and the clock from modules/every-show-solid.js; lengths.test.mjs: each track's length,
                  the source's own first and relisten's only in its place, from core/data.js; eras.test.mjs: the drummer-era bands
                  and the marked stretches from core/lineup.js and core/eras.js; records.test.mjs: the Record book's
-                 boards, on records-fixture.mjs; paste-dates.test.mjs: the show dates Your shows reads
-                 out of a pasted list (12/31/99, Dec 31 1999, other text around them) from core/paste-dates.js; cracked-facts.test.mjs: Bisco Cracked's cards, each card's
+                 boards, on records-fixture.mjs; paste-dates.test.mjs: the show dates Bisco Cracked's
+                 shows step reads out of a pasted list (12/31/99, Dec 31 1999, a copied Phantasy Tour list, other text
+                 around them) from core/paste-dates.js; cracked-facts.test.mjs: Bisco Cracked's cards, each card's
                  moment on tape, the video's tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
                  on derived-harness.mjs; cracked-fans.test.mjs: the same cards for the five invented fans in
                  sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
@@ -326,7 +330,7 @@ chains: Python unit tests for `export.py`, `gazetteer.py`,
 `sanitize_archive.py` and the fixture archive, a check that the archive file
 itself is sanitized (`test_archive_clean.py`), the build's jam check (`tests/build-jam.test.mjs`) and build-stamp check
 (`tests/build-version.test.mjs`), the Unfinished
-pairs' unit tests (`tests/unfinished.test.mjs`), Your shows' white-whale
+pairs' unit tests (`tests/unfinished.test.mjs`), the white-whale
 check (`tests/white-whale.test.mjs`), the drummer-era spans and the lineup table
 (`tests/eras.test.mjs`), the Record book's board checks
 (`tests/records.test.mjs`), the palette contrast check (`tests/contrast.test.mjs`:
@@ -355,7 +359,10 @@ playing itself to the Photograph for every sample fan, each card's dwell, its bu
 pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracked video suite
 (`tests/biscuits-cracked-film.mjs`: the reel's timeline and frames, a real recorded MP4 with the
 top night's tape and its credit, the step-down from an MP4 that is not H.264, the silent video where a
-browser will not record sound, sharing and saving it) and the
+browser will not record sound, sharing and saving it), the Bisco Cracked shows-step suite
+(`tests/biscuits-cracked-shows.mjs`: on a phone, a reader with no shows landing on the step, a
+copied Phantasy Tour list and a search each taking three taps into the story, chips, a returning fan's
+Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile) and the
 feedback-widget and footer-link suite (`tests/feedback.mjs`). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes and What's new pages at desktop and 390 px phone width, lays the phone
@@ -418,9 +425,9 @@ dates, and `build:fixture` points the export at that folder with
 `BISCO_ARCHIVE_DIR`, `BISCO_GAZETTEER` and `BISCO_UPCOMING`, so it reads nothing
 under `archive/`. `test:fixture` runs the Python tests for the fixture, the
 gazetteer and the tape facts, the `node:test` suites that run on synthetic
-data (the build checks, the changelog, the derived views, the tape, Your
-shows, the eras, the Record book and the colour contrast) and the Playwright
-smoke suite on the fixture-built page. `npm run test:server:fixture` runs the
+data (the build checks, the changelog, the derived views, the tape, the white
+whale, the eras, the Record book and the colour contrast) and the Playwright
+smoke and Bisco Cracked shows-step suites on the fixture-built page. `npm run test:server:fixture` runs the
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
@@ -785,7 +792,7 @@ commits:
 | `SITE_URL` | no | The site's absolute http(s) origin (e.g. `https://example.com`; any path is dropped). When set, the page's `og:image` and `twitter:image` tags point to `<origin>/og.png` (and the Bisco Cracked share landing, `/cracked`, to `<origin>/og-cracked.png`); unset, link previews carry no image. |
 | `SENTRY_LOADER_KEY` | no | Sentry's Loader Script public key. When set, the page emits the lazy loader and reports uncaught errors to Sentry (IP storage off, no tracing or replay); unset or empty, the page ships no error reporting at all. |
 | `RAILWAY_GIT_COMMIT_SHA` | no (set by Railway) | The deployed commit; used as the Sentry release tag when it is a hex SHA, otherwise ignored. The Dockerfile also passes it to `hub/build.mjs` as a build arg, which stamps the page footer with it (a local build asks git instead). |
-| `GOATCOUNTER_CODE` | no | A GoatCounter site code (lowercase letters, digits, hyphens only; not a secret). When set, the page counts a visit to each view, a press of a Try button, and a press of Hear the tape or Play the tour, through a vendored `count.js` (`hub/src/vendor/goatcounter-count.js`), never a show date, year, song or anything from Your shows. Unset or empty, the page carries no analytics tag and counts nothing. |
+| `GOATCOUNTER_CODE` | no | A GoatCounter site code (lowercase letters, digits, hyphens only; not a secret). When set, the page counts a visit to each view, a press of a Try button, and a press of Hear the tape or Play the tour, through a vendored `count.js` (`hub/src/vendor/goatcounter-count.js`), never a show date, year, song or any show a reader marked. Unset or empty, the page carries no analytics tag and counts nothing. |
 | `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. Views registered with `preview: true` (held back until they're ready; see `hub/src/core/registry.js`) get no home tile (unless registered with `teaser: true`, which leaves an inert "Coming soon" tile that opens nothing), no "Next:" link and no Look-alikes arrangement on Every show while `hidden`. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
 | `PREVIEW_KEY` | no | 16–128 letters, digits, `-` or `_`. When set, opening the site with `?preview=<key>` sets a 30-day cookie that shows the held-back views to that browser. Unset or empty, no key opens them. |
 | `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback is written there, into the `reader_feedback` table that `server/migrations/` creates on boot. Unset, a development server keeps notes in `FEEDBACK_DIR` instead and a production one refuses them (503), pointing readers to GitHub. A database that cannot be reached or migrated at boot only fails feedback calls until a later call migrates it, with no restart; the page still serves. |

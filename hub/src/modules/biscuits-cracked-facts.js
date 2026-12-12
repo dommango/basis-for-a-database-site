@@ -1,6 +1,6 @@
 // Bisco Cracked's facts: what a reader's own marked nights add up to, card by card, and the
-// moment on tape each card plays. The diary in Your Shows reads its figures from stats() here, so
-// the diary and the story count the same way. Nothing here draws, and nothing leaves the browser.
+// moment on tape each card plays. The cards read their counts from stats() here. Nothing here draws, and nothing
+// leaves the browser.
 //
 // HUB.crackedFacts(ctx, nights, { year, today }) returns { year, nights, stats, cards, tape }; today (the
 // reader's local date, YYYY-MM-DD, by default) is where the white whale's next chance is looked for. cards holds the
@@ -40,7 +40,7 @@
   const DRUMMERS = Object.freeze({ 'Sam Altman': 'Sammy', 'Allen Aucoin': 'Allen', 'Marlon Lewis': 'Marlon' });
   const archiveCache = new WeakMap();   // band-wide figures, once per archive
 
-  // ---- the diary's figures ----
+  // ---- the figures ----
 
   // The rarest segue in one show, compared against the best found so far.
   function rarestSegue(d, show, best) {
@@ -118,7 +118,7 @@
     return at;
   }
 
-  // Everything the diary says, derived from the shows the reader marked. Plays count shows, not
+  // What the shows the reader marked add up to. Plays count shows, not
   // setlist entries, as the rest of the page does.
   function stats(ctx, att) {
     const d = ctx.derived;

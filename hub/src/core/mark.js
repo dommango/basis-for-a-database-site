@@ -1,5 +1,5 @@
 // The mark: a disc a channel passes through, stepping sideways without stopping. It appears in the top bar,
-// as the favicon, and as the field Your shows packs its dots into. Always --text on --surface; the channel stays empty.
+// as the favicon, and as the field Bisco Cracked packs every show into. Always --text on --surface; the channel stays empty.
 // Geometry is the design canvas's redraw; swap in the original vector master when it is available.
 (function () {
   const { svg, el } = HUB;

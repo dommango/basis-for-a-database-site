@@ -13,7 +13,8 @@
 //   group   for every other view, the heading its tile sits under: 'shows', 'songs' or 'segues' (HUB.GROUPS)
 //   art     (ctx) => Node, the tile's picture
 //   tries   optional [{ label, run(view, ctx) }]; run moves the chart and may return a one-line answer
-//   poster  (root, ctx) => view, builds the page and draws it at rest
+//   poster  (root, ctx, at) => view, builds the page and draws it at rest; at.step names the step of the view an
+//           address or HUB.hub.reopen asked for (null for its start)
 //   mount   (view, ctx) => instance, wires the events; the instance may carry frame, update, resize, destroy
 //   preview optional true for a view held back until it is ready: no tile and no "Next:" link to it,
 //           unless the server marked the page as showing them (PREVIEW_VIEWS or PREVIEW_KEY

@@ -87,7 +87,9 @@ instead. Every test is offline — no live network.
   facts belong behind a Try button or in the reader's own clicking.
 - **Old addresses keep working**: `OLD_NAMES` in `hub/src/core/router.js`
   maps pre-rename hashes (`#inverted-1999-05-11`) to today's views. Renaming
-  a view means adding its old id there. `your-shows` still stores under the
+  a view means adding its old id there; a retired view's address goes in
+  `MOVED` there, to the view (and step) that took its job, as `#your-shows`
+  opens Bisco Cracked's shows step. Marked shows still store under the
   `long-segue:yours` localStorage key for the same reason.
 - **Config is read once, at the boundary**, in `server/config.js` via a
   `zod` schema; nothing else in `server/` reads `process.env` directly.

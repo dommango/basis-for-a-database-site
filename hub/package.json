@@ -25,8 +25,9 @@
     "test:biscuits-cracked-sound": "node tests/biscuits-cracked-sound.mjs",
     "test:biscuits-cracked-play": "node tests/biscuits-cracked-play.mjs",
     "test:biscuits-cracked-film": "node tests/biscuits-cracked-film.mjs",
-    "test:fixture": "python3 -m unittest test_fixture_archive test_gazetteer test_lma && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run test:smoke",
-    "test": "npm run test:archive && npm run test:export && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run build && npm run test:site-pages && npm run test:cracked-fans && npm run test:smoke && npm run test:acceptance && npm run test:follow-the-tour && npm run test:follow-the-tour-sound && npm run test:biscuits-cracked && npm run test:biscuits-cracked-sound && npm run test:biscuits-cracked-play && npm run test:biscuits-cracked-film && npm run test:feedback"
+    "test:biscuits-cracked-shows": "node tests/biscuits-cracked-shows.mjs",
+    "test:fixture": "python3 -m unittest test_fixture_archive test_gazetteer test_lma && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run test:smoke && npm run test:biscuits-cracked-shows",
+    "test": "npm run test:archive && npm run test:export && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run build && npm run test:site-pages && npm run test:cracked-fans && npm run test:smoke && npm run test:acceptance && npm run test:follow-the-tour && npm run test:follow-the-tour-sound && npm run test:biscuits-cracked && npm run test:biscuits-cracked-sound && npm run test:biscuits-cracked-play && npm run test:biscuits-cracked-film && npm run test:biscuits-cracked-shows && npm run test:feedback"
   },
   "description": "The Disco Biscuits archive, played as one show.",
   "devDependencies": {

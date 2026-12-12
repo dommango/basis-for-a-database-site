@@ -1004,7 +1004,7 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     assert(st.active === 'one-show' && st.date === '1999-05-11', JSON.stringify(st));
     for (const [old, now] of [['web', 'connections'], ['lifespans', 'timelines'], ['road', 'tour-map'], ['silence', 'bust-outs'],
       ['gaps', 'bust-outs'], ['rotation', 'top-songs'],
-      ['yours', 'your-shows'], ['climb', 'segues-by-year'], ['call', 'segue-chains'],
+      ['yours', 'biscuits-cracked'], ['your-shows', 'biscuits-cracked'], ['climb', 'segues-by-year'], ['call', 'segue-chains'],
       ['guess-trend', 'segues-by-year'], ['guess-song', 'segue-chains'], ['show-fingerprints', 'every-show']]) {
       await page.evaluate((h) => { location.hash = h; }, old);
       await sleep(250);
@@ -1646,32 +1646,6 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
 
 // ---------- Phase 3 ----------
 {
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
-  await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('storage blocked'); } }); });
-  const page = await ctx.newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(base + '/');
-  await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
-  r.setPage(page);
-  await r.check('P3-storage', 'Your Shows works with localStorage blocked', async () => {
-    await go(page, 'your-shows');
-    await sleep(500);
-    await page.selectOption('#yours-year', '2009');
-    await page.selectOption('#yours-state', 'CO');
-    await sleep(1000);
-    const copy = await page.locator('.yours-copy').innerText();
-    assert(/Since 2009 the band has played 855 shows/.test(copy), copy.slice(0, 120));
-    assert(/CO has hosted/.test(copy), 'state line missing');
-    const v = await page.evaluate(() => { const vv = window.__hub.view('your-shows'), c = vv.cv.getBoundingClientRect(), i = vv.ctx.data.shows.findIndex((s) => s.date === '2009-12-31');
-      return { inside: vv.field.inside(), i }; });
-    assert(v.inside > 1000, 'field drew only ' + v.inside + ' shows');
-    assert(!errors.length, errors.join(' | '));
-    return copy.split('\n')[0];
-  });
-  await ctx.close();
-}
-{
   const { page, ctx } = await open('/');
   await r.check('P3-chains', 'Segue chains opens on the most common opener and one click carries the chain on', async () => {
     await go(page, 'segue-chains');
@@ -1944,194 +1918,34 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
   });
   await ctx.close();
 }
-{
-  const NYE = ['1995-12-31', '1998-12-31', '1999-12-31', '2000-12-31', '2001-12-31', '2002-12-31', '2003-12-31', '2004-12-31',
-    '2005-12-31', '2006-12-31', '2007-12-31', '2008-12-31', '2009-12-31', '2010-12-31', '2011-12-31', '2012-12-31', '2013-12-31',
-    '2014-12-31', '2015-12-31', '2016-12-31', '2017-12-31', '2018-12-31', '2019-12-31', '2021-12-31', '2022-12-31', '2023-12-31',
-    '2024-12-31', '2025-12-31'];
-  const { page, ctx, log } = await open('/');
-  await r.check('P4-diary-empty', 'With nothing marked the diary shows only its note, and the stub carries no stray text', async () => {
-    await go(page, 'your-shows');
-    await sleep(500);
-    // The Artifact skeleton adds [hidden]{display:none!important}; take it away so the page's own CSS has to do the hiding.
-    const shown = await page.evaluate(() => {
-      const skeleton = [...document.head.querySelectorAll('style')];
-      skeleton.forEach((n) => n.remove());
-      const display = (q) => getComputedStyle(document.querySelector(q)).display;
-      const out = { chart: display('#your-shows .diary-chart-wrap'), cols: display('#your-shows .diary-cols'), note: display('#your-shows .diary > p.muted') };
-      skeleton.forEach((n) => document.head.append(n));
-      return out;
-    });
-    assert(shown.chart === 'none' && shown.cols === 'none', 'empty diary displays ' + JSON.stringify(shown));
-    assert(shown.note !== 'none', 'the empty note is hidden');
-    const stub = await page.locator('#your-shows .stub').innerText();
-    assert(!/null|undefined/.test(stub) && (await page.locator('#your-shows .stub-count').count()) === 0, 'stub reads ' + stub.replace(/\n/g, ' '));
-  });
-  await r.check('P4-diary', 'Your Shows takes a pasted date list and builds the diary from it', async () => {
-    await go(page, 'your-shows');
-    await sleep(500);
-    const wraps = await page.locator('#your-shows .diary-chart-wrap').all();
-    for (const w of wraps) assert(await w.isHidden(), 'a chart wrap showed with nothing marked');
-    await page.fill('#yours-dates', NYE.slice(0, 14).join('\n') + '\n' + NYE.slice(14).join(', ') + '\n1900-01-01');
-    await page.locator('#your-shows .yours-io-row .btn', { hasText: 'Add these dates' }).click();
-    await sleep(900);
-    const note = await page.locator('#your-shows .yours-io .diary-note').innerText();
-    assert(/Added 28 shows\./.test(note) && /1 not in the archive: 1900-01-01/.test(note), 'note: ' + note);
-    const counts = await page.evaluate(() => [...document.querySelectorAll('#your-shows .stub-count')]
-      .map((c) => c.firstChild.textContent + ' ' + c.lastChild.textContent).join(' · '));
-    assert(counts === '28 shows · 19 venues · 28 years · 188 songs', 'stub reads ' + counts);
-    assert(await page.locator('#your-shows .diary-chart-wrap canvas[role="img"]').isVisible(), 'no by-year chart');
-    const panels = await page.evaluate(() => [...document.querySelectorAll('#your-shows .diary-panel')].map((p) => ({
-      label: p.querySelector('.label').textContent,
-      first: p.querySelector('.diary-list li') ? p.querySelector('.diary-list li').textContent : '',
-      rows: [...p.querySelectorAll('.diary-list li')].map((li) => li.textContent) })));
-    const by = (label) => panels.find((p) => p.label === label);
-    assert(by('Most heard').first === 'Helicopters25 shows', 'most heard: ' + by('Most heard').first);
-    assert(by('Bust-outs you witnessed').rows.length === 8, 'bust-out rows: ' + by('Bust-outs you witnessed').rows.length);
-    assert(by('Runs you caught').rows.length > 0, 'no runs caught');
-    const witnessed = await page.evaluate(() => window.__hub.view('your-shows').figures.diary.busts.length);
-    assert(witnessed === 14, 'bust-outs witnessed: ' + witnessed);
-    // First show: the earliest marked night, with its `>` setlist.
-    const first = page.locator('#your-shows .diary-chart-wrap', { hasText: 'Your first show' });
-    const firstMeta = await first.locator('.diary-note').innerText();
-    assert(/1995-12-31/.test(firstMeta) && /Sam Adams. Brewhouse/.test(firstMeta), 'first show meta: ' + firstMeta);
-    const firstSetlist = await first.locator('.inv-setlist').innerText();
-    assert(/Texas Pussy \(debut\) > Nughuffer > Pygmy Twylyte > Radiator Jam/.test(firstSetlist), 'first setlist: ' + firstSetlist);
-    // White whale: a song never heard, with the most expected catches at these shows.
-    const whale = await page.locator('#your-shows .diary-panel', { hasText: 'White whale' }).locator('.diary-note').innerText();
-    assert(/^Lunar Pursuit: 1\.8 expected catch/.test(whale), 'whale: ' + whale);
-    // You vs the band: four comparisons, reader against the archive.
-    const vsBand = by('You vs the band').rows;
-    assert(JSON.stringify(vsBand) === JSON.stringify([
-      'Segue share54% vs 50% band-wide',
-      'Average show rating4.21 vs 4.04 band-wide',
-      'Songs per night19.0 vs 12.5 band-wide',
-      'Bust-outs per 100 shows50.0 vs 13.5 band-wide',
-    ]), 'you vs the band: ' + JSON.stringify(vsBand));
-    // Rarities you caught, read off the Record book's own boards. A song wrapped round twice in one
-    // chain is one sandwich here, where the Record book's board lists each return as a row.
-    const rarities = by('Rarities you caught').rows;
-    assert(JSON.stringify(rarities) === JSON.stringify([
-      'Debuts you witnessed33', 'One-offs you caught17', 'Unfinished pairs, both halves seen0', 'Sandwiches you were there for47',
-    ]), 'rarities: ' + JSON.stringify(rarities));
-    return counts;
-  });
-  await r.check('P4-copy-out', 'Copy my dates puts the same list back in the box, and nothing reaches the hash', async () => {
-    await page.locator('#your-shows .yours-io-row .btn', { hasText: 'Copy my dates' }).click();
-    await sleep(300);
-    const text = await page.inputValue('#yours-dates');
-    assert(text === NYE.join('\n'), 'box holds ' + JSON.stringify(text.slice(0, 80)));
-    const hash = await page.evaluate(() => location.hash);
-    assert(!/12-31/.test(hash), 'a marked date reached the hash: ' + hash);
-    assert(!log.errors.length, log.errors.join(' | '));
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('long-segue:yours')).attended.length);
-    assert(stored === 28, 'localStorage holds ' + stored + ' dates');
-    return `${text.split('\n').length} dates`;
-  });
-  await r.check('P4-no-new-loads', 'The new features load nothing from outside', async () => {
-    const other = log.requests.filter((q) => !q.url.startsWith(base)
-      && !/^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(q.url) && q.type !== 'script' && !q.url.startsWith('data:'));
-    assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
-    const local = log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
-    assert(local.every((u) => u === '/' || u === '/data.json'), 'local: ' + local.join(', '));
-  });
-  await ctx.close();
-}
-{
-  // The by-year chart centres a label on its bar; at 375 px the first bar is narrower than "1995" and it was cut off.
-  const { ctx, page, log } = await open('/', { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
-  await page.evaluate(() => localStorage.setItem('long-segue:yours', JSON.stringify({ year: 1999, state: 'NY', attended: ['1999-12-31'] })));
-  await page.addInitScript(() => {
-    window.__labels = [];
-    const fill = CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      window.__labels.push({ text: String(text), x, width: this.measureText(String(text)).width, align: this.textAlign, canvasW: this.canvas.width / dpr,
-        inChart: !!this.canvas.closest('.diary-chart-wrap') });
-      return fill.call(this, text, x, y);
-    };
-  });
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
-  await r.check('P4-chart-labels', 'Every year label on the diary chart stays inside the canvas at 375 px', async () => {
-    await go(page, 'your-shows');
-    await sleep(600);
-    const labels = (await page.evaluate(() => window.__labels)).filter((l) => l.inChart);
-    assert(labels.some((l) => l.text === '1995') && labels.some((l) => l.text === '2025'), 'labels drawn: ' + labels.map((l) => l.text).join(','));
-    const clipped = labels.filter((l) => l.align !== 'center' || l.x - l.width / 2 < -0.01 || l.x + l.width / 2 > l.canvasW + 0.01);
-    assert(!clipped.length, 'cut off: ' + clipped.map((l) => `${l.text} ${(l.x - l.width / 2).toFixed(1)}..${(l.x + l.width / 2).toFixed(1)} of ${l.canvasW}`).join('; '));
-    assert(!log.errors.length, log.errors.join(' | '));
-    return `${labels.length} labels inside ${labels[0].canvasW} px`;
-  });
-  await ctx.close();
-}
-{
-  // A list saved before the dedupe can hold the dead key 2025-10-31-2, and storage can hold anything at all.
-  const SAVED = ['1999-12-31', '2025-10-31-2', 'not-a-key', 42, null];
-  const { page, ctx } = await open('/');
-  await page.evaluate((attended) => localStorage.setItem('long-segue:yours', JSON.stringify({ year: 1999, state: 'NY', attended })), SAVED);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
-  await r.check('P4-copy-out-stale', 'Copy my dates gives only the shows the diary counts, and re-pastes cleanly', async () => {
-    await go(page, 'your-shows');
-    await sleep(500);
-    const marked = await page.locator('#your-shows .stub-row').innerText();
-    assert(/1 marked/.test(marked), 'stub reads ' + marked.replace(/\n/g, ' '));
-    await page.locator('#your-shows .yours-io-row .btn', { hasText: 'Copy my dates' }).click();
-    await sleep(300);
-    const text = await page.inputValue('#yours-dates');
-    assert(text === '1999-12-31', 'box holds ' + JSON.stringify(text));
-    const note = await page.locator('#your-shows .yours-io .diary-note').innerText();
-    assert(/^1 date in the box/.test(note), 'note: ' + note);
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('long-segue:yours')).attended);
-    assert(JSON.stringify(stored) === JSON.stringify(SAVED), 'saved list was rewritten: ' + JSON.stringify(stored));
-    await page.locator('#your-shows button.link', { hasText: 'Clear my marked shows' }).click();
-    await page.fill('#yours-dates', text);
-    await page.locator('#your-shows .yours-io-row .btn', { hasText: 'Add these dates' }).click();
-    const added = await page.locator('#your-shows .yours-io .diary-note').innerText();
-    assert(added === 'Added 1 show.', 'pasting it back: ' + added);
-  });
-  await ctx.close();
-}
 
 {
-  // Easier marking: the date shapes fans keep, "I was there" where a night is already on screen, and a year as a tick list.
+  // Marking: the date shapes fans keep and one search in Bisco Cracked's shows step, and "I was there" where a night
+  // is already on screen, all in the one saved list.
   const { page, ctx, log } = await open('/');
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('long-segue:yours') || '{"attended":[]}').attended);
-  await r.check('P4-paste-shapes', 'Pasting a mixed list finds the shows in every shape and names the date that is not a show', async () => {
-    await go(page, 'your-shows');
+  await r.check('P4-paste-shapes', 'Pasting a mixed list into Bisco Cracked finds the shows in every shape, saves them as it goes, and names the date that is not a show', async () => {
+    await go(page, 'biscuits-cracked');
     await sleep(500);
-    await page.fill('#yours-dates', 'My shows: 1999-12-31, 12/31/02, Dec 28 2009, 4/9/99, 2016-01-01, 1/1/2031 (that last one is a typo)');
-    await page.locator('#your-shows .yours-io-row .btn', { hasText: 'Add these dates' }).click();
-    const note = await page.locator('#your-shows .yours-io .diary-note').innerText();
-    assert(note === 'Added 5 shows. 1 not in the archive: 1/1/2031', 'note: ' + note);
+    await page.fill('#ck-paste', 'My shows: 1999-12-31, 12/31/02, Dec 28 2009, 4/9/99, 2016-01-01, 1/1/2031 (that last one is a typo)');
+    const found = await page.locator('#biscuits-cracked .ck-found').innerText(), unknown = await page.locator('#biscuits-cracked .ck-unknown').innerText();
+    assert(found === '5 shows found' && /: 1\/1\/2031\./.test(unknown), `reads ${found} / ${unknown}`);
     const got = await saved();
     assert(JSON.stringify(got) === JSON.stringify(['1999-12-31', '2002-12-31', '2009-12-28', '1999-04-09', '2016-01-01']), 'saved ' + JSON.stringify(got));
-    return note;
+    return found;
   });
-  await r.check('P4-ticks', 'A year of shows as a tick list marks and unmarks nights in the same saved list', async () => {
-    // Opened afresh, the list starts on the newest year with a marked show.
-    await go(page, 'every-show');
-    await go(page, 'your-shows');
-    await sleep(500);
-    const opened = await page.inputValue('#yours-tick-year');
-    assert(opened === '2016', 'the list opened on ' + opened);
-    await page.selectOption('#yours-tick-year', '1999');
-    const boxes = page.locator('#your-shows .yours-ticks input[type="checkbox"]');
-    const want = await page.evaluate(() => window.__hub.view('your-shows').ctx.data.shows.filter((s) => s.year === 1999).length);
-    assert((await boxes.count()) === want, `${await boxes.count()} boxes for ${want} shows in 1999`);
-    assert(await page.locator('#your-shows .yours-ticks input[data-key="1999-12-31"]').isChecked(), '1999-12-31 is not ticked');
-    const ticked = async () => +(await page.locator('#your-shows .yours-tick-head .muted').innerText()).split(' ')[0];
-    const before = await ticked();
-    const key = await page.locator('#your-shows .yours-ticks input:not(:checked)').first().getAttribute('data-key');
-    const first = page.locator(`#your-shows .yours-ticks input[data-key="${key}"]`);
-    await first.check();
+  await r.check('P4-find', 'Bisco Cracked\'s search finds a night by its date or year, marks it, and its chip takes it off again, in the same saved list', async () => {
+    await page.fill('#ck-find', '12/31/99');
+    assert((await page.locator('#biscuits-cracked .ck-hit[data-key="1999-12-31"]').getAttribute('aria-pressed')) === 'true', '1999-12-31 does not read as marked');
+    await page.fill('#ck-find', '2001');
+    const key = await page.locator('#biscuits-cracked .ck-hit[aria-pressed="false"]').first().getAttribute('data-key');
+    await page.locator(`#biscuits-cracked .ck-hit[data-key="${key}"]`).click();
     assert((await saved()).includes(key), key + ' was not saved');
-    assert((await ticked()) === before + 1, 'count did not follow');
-    assert(await first.evaluate((b) => b === document.activeElement), 'the ticked box lost focus');
-    await first.uncheck();
-    assert(!(await saved()).includes(key), key + ' stayed saved after unticking');
-    assert(/5 marked/.test(await page.locator('#your-shows .stub-row').innerText()), 'the stub did not follow the ticks');
+    const chip = page.locator(`#biscuits-cracked .ck-chip-x[data-key="${key}"]`);
+    assert((await chip.count()) === 1, 'no chip for ' + key);
+    await chip.click();
+    assert(!(await saved()).includes(key), key + ' stayed saved after its chip came off');
+    return key;
   });
   await r.check('P4-was-there', 'I was there marks a night from Every show\'s panel and from Inside one show', async () => {
     await go(page, 'every-show');
@@ -2163,6 +1977,17 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     assert((await saved()).includes(next), 'Inside one show did not mark ' + next);
     assert(!log.errors.length, log.errors.join(' | '));
     return next;
+  });
+  await r.check('P4-shared', 'A night marked in Inside one show is a chip in Bisco Cracked\'s shows step, which the old #your-shows address opens', async () => {
+    const keys = await saved();
+    await page.evaluate(() => { location.hash = 'your-shows'; });
+    await sleep(600);
+    const at = await page.evaluate(() => ({ hash: location.hash, active: window.__hub.active(),
+      chips: [...document.querySelectorAll('#biscuits-cracked .ck-chip-x')].map((b) => b.dataset.key) }));
+    assert(at.hash === '#biscuits-cracked' && at.active === 'biscuits-cracked', JSON.stringify({ hash: at.hash, active: at.active }));
+    assert(JSON.stringify([...at.chips].sort()) === JSON.stringify([...keys].sort()), `chips ${at.chips.join(', ')}; saved ${keys.join(', ')}`);
+    assert(!log.errors.length, log.errors.join(' | '));
+    return `${at.chips.length} chips`;
   });
   await ctx.close();
 }
@@ -4004,22 +3829,6 @@ const wholeTape = (page) => page.evaluate(() => {
     return `${moving} positions in 2 s; still under reduced motion`;
   });
 
-  await r.check('NB5', 'In the Your shows diary the 16 px badge sits inside the sentence, on the same line as the date and the place', async () => {
-    await page.evaluate(() => { const C = window.__hub.ctx(), S = C.data.shows;
-      const keys = ['1999-12-31', '2001-09-01'].map((d) => C.data.showKey[S.find((s) => s.date === d).i]);
-      localStorage.setItem('long-segue:yours', JSON.stringify({ year: 1999, state: 'NY', attended: keys })); });
-    await go(page, 'your-shows');
-    await page.waitForSelector('#your-shows .diary-note .night-badge');
-    const got = await page.evaluate(() => {
-      const b = document.querySelector('#your-shows .diary-note .night-badge'), line = b.parentElement;
-      const mid = (n) => { const q = document.createRange(); q.selectNode(n); const r = q.getBoundingClientRect(); return r.top + r.height / 2; };
-      return { width: b.getBoundingClientRect().width, mids: [...line.childNodes].map(mid), text: line.textContent };
-    });
-    await page.evaluate(() => localStorage.removeItem('long-segue:yours'));
-    assert(got.width === 16, 'the diary badge is ' + got.width + ' px');
-    assert(Math.max(...got.mids) - Math.min(...got.mids) < 8, 'the badge breaks the line: ' + JSON.stringify(got));
-    return got.text;
-  });
   await ctx.close();
 }
 
@@ -4073,8 +3882,12 @@ const wholeTape = (page) => page.evaluate(() => {
 
   const soon = await open('/');
   await r.check('HB4', 'A held-back view with a teaser has an inert Coming soon tile on the public page: under its own heading, nothing to press, and not a Next destination', async () => {
-    assert(TEASERS.length, 'no held-back view registers a teaser, so there is nothing for this check to read');
     const { page } = soon;
+    // No view is held back behind a teaser today: the public page then tiles none.
+    if (!TEASERS.length) {
+      assert(!(await page.locator('.tile-soon').count()), 'a Coming soon tile is on the page with no teaser registered');
+      return 'no teaser registered, and no Coming soon tile';
+    }
     const found = await page.evaluate(() => [...document.querySelectorAll('.tile-soon')].map((t) => ({ id: t.dataset.id, tag: t.tagName,
       name: t.querySelector('.tile-name').textContent, line: t.querySelector('.tile-does').textContent, art: !!t.querySelector('.tile-art'),
       under: t.closest('.tile-group').querySelector('h2').textContent, linked: !!t.closest('a') || !!t.querySelector('a'),
@@ -4346,24 +4159,6 @@ const wholeTape = (page) => page.evaluate(() => {
     const stillOn = await page.evaluate(() => document.getElementById('tip').classList.contains('on'));
     assert(stillOn, 'the tapped tooltip disappeared on its own');
     return 'tooltip shown and pinned after a tap';
-  });
-  await r.check('T3', 'Your shows: tapping a dot pins a tooltip that reads the state the tap just set', async () => {
-    await go(page, 'your-shows');
-    await sleep(300);
-    const at = await page.evaluate(() => {
-      const vv = window.__hub.view('your-shows'), b = vv.cv.getBoundingClientRect();
-      for (let y = 4; y < b.height; y += 3) for (let x = 4; x < b.width; x += 3) {
-        const i = vv.field.hit(x, y);
-        if (i >= 0 && !vv.st.attended.includes(vv.ctx.data.showKey[i])) return [b.left + x, b.top + y];
-      }
-      return null;
-    });
-    assert(at, 'no unmarked dot found on the field');
-    await page.touchscreen.tap(at[0], at[1]);
-    await page.waitForFunction(() => document.getElementById('tip').classList.contains('on'));
-    const shown = await page.evaluate(() => document.getElementById('tip').textContent);
-    assert(/marked: you were there/.test(shown), 'after marking, the pinned tooltip reads ' + JSON.stringify(shown));
-    return 'pinned tooltip matches the new mark';
   });
   await ctx.close();
 }

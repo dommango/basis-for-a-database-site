@@ -74,11 +74,20 @@ HUB.hash01 = function hash01(n, stream = 0) {
   return (h >>> 0) / 4294967296;
 };
 
-// localStorage is a per-viewer convenience only; it may be empty or throw.
-HUB.storage = {
-  get(key) { try { return localStorage.getItem('long-segue:' + key); } catch (e) { return null; } },
-  set(key, value) { try { localStorage.setItem('long-segue:' + key, value); } catch (e) { /* storage blocked */ } },
-};
+// localStorage is a per-viewer convenience only; it may be empty or throw. Where the browser refuses it, what the
+// reader saves is kept for this visit only, so Bisco Cracked can still play the shows just pasted.
+HUB.storage = (function () {
+  const visit = new Map();
+  return {
+    get(key) {
+      if (visit.has(key)) return visit.get(key);
+      try { return localStorage.getItem('long-segue:' + key); } catch (e) { return null; }
+    },
+    set(key, value) {
+      try { localStorage.setItem('long-segue:' + key, value); visit.delete(key); } catch (e) { visit.set(key, String(value)); }
+    },
+  };
+})();
 
 HUB.css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 

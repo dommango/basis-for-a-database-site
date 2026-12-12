@@ -1,0 +1,251 @@
+// Acceptance checks for Bisco Cracked's shows step, phone first: BS1 to BS9. The shows each check uses are read off
+// the page's own data, so the suite runs on the invented fixture archive as well as the real one.
+// Usage: node tests/biscuits-cracked-shows.mjs   (after a build)
+// On its own: npm --prefix hub run test:biscuits-cracked-shows
+//
+// A Phantasy Tour paste here is shaped the way that site prints a list of shows: each show's date tile puts its
+// month (moment's 'MMM'), day and year on lines of their own, then the band, the venue and the "i was there"
+// button, inside whatever else Select All picked up on the page.
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve, browser, reporter, assert, sleep } from './harness.mjs';
+import { wrapPage } from '../skeleton.mjs';
+import { PHONE, VIEW } from './cracked-story.mjs';
+
+const { server, base } = await serve();
+const r = reporter();
+const b = await browser();
+const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
+const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+const outside = (log) => log.requests.filter((u) => !u.startsWith(base) && !FONTS.test(u) && u !== D3 && !u.startsWith('data:'));
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const KEY = 'long-segue:yours';
+
+// A phone on Bisco Cracked. opts.saved seeds the saved list once; opts.path is the address to open; opts.init runs first.
+async function openCracked(opts = {}) {
+  const ctx = await b.newContext({ ...PHONE, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const log = { errors: [], requests: [] };
+  page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
+  page.on('request', (q) => log.requests.push(q.url()));
+  if (opts.init) await page.addInitScript(opts.init);
+  if (opts.saved) {
+    await page.addInitScript(([key, saved]) => {
+      if (!sessionStorage.getItem('bs-seeded')) { localStorage.setItem(key, JSON.stringify(saved)); sessionStorage.setItem('bs-seeded', '1'); }
+    }, [KEY, opts.saved]);
+  }
+  await page.goto(base + (opts.path || '/#' + VIEW), { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 20000 });
+  await sleep(300);
+  r.setPage(page);
+  return { ctx, page, log };
+}
+
+// Three nights, each the only show on its date, from the archive's first year, and the PT paste that names them.
+const nights = (page) => page.evaluate(() => {
+  const D = window.__hub.ctx().data, keys = new Set(D.showKey);
+  return D.shows.filter((s) => !keys.has(s.date + '-2') && !D.showKey[s.i].endsWith('-2')).slice(0, 3)
+    .map((s) => ({ key: D.showKey[s.i], date: s.date, venue: s.venue.name }));
+});
+function ptPaste(list) {
+  const tile = (n) => { const [y, m, d] = n.date.split('-').map(Number); return [MON[m - 1], String(d), String(y)]; };
+  return ['Phantasy Tour', 'My Shows', ...list.flatMap((n) => [...tile(n), 'The Disco Biscuits', n.venue, 'i was there']),
+    'Jul', '4', '2031', 'Phish', 'Somewhere Else', 'I WAS THERE', '© 1999-2026 Sounding Boards, LLC. All rights reserved.', 'v20261106.50'].join('\n');
+}
+const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEY);
+const playing = (page) => page.evaluate((id) => { const i = window.HUB.hub.instance(id); return !!(i && i.clock && i.player && i.clock.state().playing); }, VIEW);
+
+await r.check('BS1', 'A phone with no marked show lands on the shows step: the paste box first, Phantasy Tour in a new tab, a search, Crack it waiting, and nothing asked of another host', async () => {
+  const { ctx, page, log } = await openCracked();
+  const at = await page.evaluate(() => {
+    const root = document.querySelector('#biscuits-cracked .ck-ramp'), order = (q) => [...root.querySelectorAll('textarea, a, input, button')].findIndex((n) => n.matches(q));
+    const pt = root.querySelector('.ck-pt-go'), box = root.querySelector('#ck-paste');
+    return { ramp: !!root, cards: document.querySelectorAll('.ck-card').length, first: order('#ck-paste') === 0, label: root.querySelector('label[for="ck-paste"]').textContent,
+      pt: pt && { href: pt.href, target: pt.target, rel: pt.rel }, steps: root.querySelectorAll('.ck-pt-steps li').length, pics: root.querySelectorAll('.ck-pt-steps svg').length,
+      find: !!root.querySelector('#ck-find'), crack: root.querySelector('.ck-crack').disabled, how: getComputedStyle(document.querySelector('#biscuits-cracked .how')).display,
+      fontPx: parseFloat(getComputedStyle(box).fontSize), boxBottom: box.getBoundingClientRect().bottom, goBottom: root.querySelector('.ck-go').getBoundingClientRect().bottom,
+      screen: innerHeight };
+  });
+  assert(at.ramp && !at.cards && at.first && /Paste your shows/.test(at.label), JSON.stringify(at));
+  assert(at.pt && at.pt.href === 'https://www.phantasytour.com/my/shows' && at.pt.target === '_blank' && /noopener/.test(at.pt.rel), 'Phantasy Tour link ' + JSON.stringify(at.pt));
+  assert(at.steps === 3 && at.pics === 3 && at.find && at.crack === true && at.how === 'none', JSON.stringify(at));
+  assert(at.fontPx >= 16, 'the paste box text is ' + at.fontPx + ' px: a phone zooms in on it');
+  assert(at.boxBottom < at.screen && at.goBottom <= at.screen + 1, `paste box ends at ${at.boxBottom}, Crack it bar at ${at.goBottom} on a ${at.screen} px screen`);
+  assert((await page.evaluate(() => location.hash)) === '#' + VIEW, 'the address changed');
+  assert(!log.errors.length && !outside(log).length, [...log.errors, ...outside(log)].slice(0, 3).join('; '));
+  await ctx.close();
+});
+
+await r.check('BS2', 'Paste path: a Phantasy Tour list pasted in is counted live, the date with no show is named, the list is saved in Your shows\' shape, and Crack it plays the story: 3 taps', async () => {
+  const { ctx, page, log } = await openCracked();
+  const list = await nights(page);
+  let taps = 0;
+  await page.locator('#ck-paste').tap(); taps++;                         // press the box
+  await page.keyboard.insertText(ptPaste(list)); taps++;                 // Paste
+  const found = await page.locator('.ck-found').innerText(), unknown = await page.locator('.ck-unknown').innerText();
+  assert(found === '3 shows found', 'the count reads ' + found);
+  assert(/Jul\s+4\s+2031/.test(unknown) && !list.some((n) => unknown.includes(n.date)), 'unknown reads ' + unknown);
+  const st = await saved(page);
+  assert(st && st.year === 1999 && st.state === 'NY' && JSON.stringify(st.attended) === JSON.stringify(list.map((n) => n.key)), 'saved ' + JSON.stringify(st));
+  await page.locator('.ck-crack').tap(); taps++;
+  await page.waitForFunction((id) => !!document.querySelector(`#${id} .ck-card`), VIEW, { timeout: 5000 });
+  await sleep(300);
+  const v = await page.evaluate((id) => window.__hub.view(id).nights.map((s) => s.date), VIEW);
+  assert(await playing(page), 'the story is not playing');
+  assert(JSON.stringify(v) === JSON.stringify(list.map((n) => n.date)), 'the story plays ' + v.join(', '));
+  assert(taps === 3 && (await page.evaluate(() => location.hash)) === '#' + VIEW, `${taps} taps, address ${await page.evaluate(() => location.hash)}`);
+  assert(!log.errors.length && !outside(log).length, [...log.errors, ...outside(log)].slice(0, 3).join('; '));
+  await ctx.close();
+  return `${taps} taps from landing to the story playing, with the list already copied`;
+});
+
+await r.check('BS3', 'Search path: a date typed in the search finds its night, a tap marks it as a chip, and Crack it plays the story: 3 taps', async () => {
+  const { ctx, page, log } = await openCracked();
+  const [n] = await nights(page);
+  const [y, m, d] = n.date.split('-').map(Number);
+  let taps = 0;
+  await page.locator('#ck-find').tap(); taps++;
+  await page.keyboard.type(`${m}/${d}/${String(y).slice(2)}`);
+  const hit = page.locator(`.ck-hit[data-key="${n.key}"]`);
+  await hit.waitFor({ timeout: 3000 });
+  assert((await page.locator('.ck-hit').count()) === 1, 'a whole date lists ' + (await page.locator('.ck-hit').count()) + ' nights');
+  await hit.tap(); taps++;
+  assert((await hit.getAttribute('aria-pressed')) === 'true' && (await page.locator(`.ck-chip-x[data-key="${n.key}"]`).count()) === 1, 'no chip after the tap');
+  assert(JSON.stringify((await saved(page)).attended) === JSON.stringify([n.key]), 'saved ' + JSON.stringify(await saved(page)));
+  await page.locator('.ck-crack').tap(); taps++;
+  await page.waitForFunction((id) => !!document.querySelector(`#${id} .ck-card`), VIEW, { timeout: 5000 });
+  await sleep(300);
+  assert(await playing(page), 'the story is not playing');
+  assert(!log.errors.length && !outside(log).length, [...log.errors, ...outside(log)].slice(0, 3).join('; '));
+  await ctx.close();
+  return `${taps} taps and one typed date`;
+});
+
+await r.check('BS4', 'The search finds by venue, city and year, at most eight at a time, and a chip takes its night off again; a pasted night taken off stays off while the paste stands', async () => {
+  const { ctx, page } = await openCracked();
+  const list = await nights(page);
+  const venue = list[0].venue;
+  await page.fill('#ck-find', venue);
+  const byVenue = await page.locator('.ck-hit').allInnerTexts();
+  assert(byVenue.length && byVenue.every((t) => t.toLowerCase().includes(venue.toLowerCase())), `${venue}: ` + byVenue.join(' | '));
+  await page.fill('#ck-find', list[0].date.slice(0, 4));
+  const byYear = await page.locator('.ck-hit .num').allInnerTexts();
+  assert(byYear.length > 0 && byYear.length <= 8 && byYear.every((t) => t.startsWith(list[0].date.slice(0, 4))), 'by year: ' + byYear.join(', '));
+  // With the list open the step runs past the screen, and Crack it holds to the foot of it.
+  const bar = await page.evaluate(() => [document.querySelector('.ck-go').getBoundingClientRect().bottom, innerHeight, document.documentElement.scrollHeight]);
+  assert(bar[2] > bar[1] && Math.abs(bar[0] - bar[1]) < 2, `Crack it bar ends at ${bar[0]} of ${bar[1]}, page ${bar[2]} tall`);
+  await page.fill('#ck-find', 'zzzz no such place');
+  assert((await page.locator('.ck-find-said').innerText()) === 'No show matches that.', 'nothing found reads ' + (await page.locator('.ck-find-said').innerText()));
+  await page.fill('#ck-paste', ptPaste(list));
+  const chip = page.locator(`.ck-chip-x[data-key="${list[1].key}"]`);
+  assert((await page.locator('.ck-chip-x').count()) === 3, 'chips: ' + (await page.locator('.ck-chip-x').count()));
+  await chip.tap();
+  assert(!(await saved(page)).attended.includes(list[1].key) && (await page.locator('.ck-chip-x').count()) === 2, 'the chip did not take its night off');
+  await page.locator('#ck-paste').press('End');
+  await page.keyboard.insertText('\n');
+  assert(!(await saved(page)).attended.includes(list[1].key), 'editing the box brought back a night its chip took off');
+  assert((await page.locator('.ck-count').innerText()) === '2 shows marked', 'count reads ' + (await page.locator('.ck-count').innerText()));
+  await ctx.close();
+});
+
+await r.check('BS5', 'A returning fan goes straight into the story; Edit my shows opens the step at the same address with a chip for each saved night, and Crack it goes back', async () => {
+  const first = await openCracked();
+  const list = await nights(first.page);
+  await first.ctx.close();
+  const { ctx, page, log } = await openCracked({ saved: { year: 2004, state: 'CO', attended: list.map((n) => n.key) } });
+  assert(!(await page.locator('.ck-ramp').count()) && (await page.locator('.ck-card').count()), 'a fan with shows did not open on the story');
+  const edit = page.locator('.ck-edit');
+  assert(await edit.isVisible(), 'no Edit my shows under the story');
+  await edit.tap();
+  await page.waitForSelector('.ck-ramp');
+  const chips = await page.locator('.ck-chip-x').evaluateAll((bs) => bs.map((x) => x.dataset.key));
+  assert(JSON.stringify(chips) === JSON.stringify(list.map((n) => n.key)), 'chips ' + chips.join(', '));
+  assert((await page.evaluate(() => location.hash)) === '#' + VIEW, 'Edit moved the address');
+  assert(JSON.stringify(await saved(page)) === JSON.stringify({ year: 2004, state: 'CO', attended: list.map((n) => n.key) }), 'opening the step rewrote the list');
+  await page.locator(`.ck-chip-x[data-key="${list[0].key}"]`).tap();
+  const st = await saved(page);
+  assert(st.year === 2004 && st.state === 'CO' && JSON.stringify(st.attended) === JSON.stringify(list.slice(1).map((n) => n.key)), 'saved ' + JSON.stringify(st));
+  await page.locator('.ck-crack').tap();
+  await page.waitForSelector('.ck-card');
+  const v = await page.evaluate((id) => window.__hub.view(id).nights.length, VIEW);
+  assert(v === 2, 'the story plays ' + v + ' nights');
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+});
+
+await r.check('BS6', 'The old Your shows addresses open the shows step even for a fan with shows, and the bar then reads #biscuits-cracked', async () => {
+  const first = await openCracked();
+  const list = await nights(first.page);
+  await first.ctx.close();
+  const out = [];
+  for (const old of ['your-shows', 'yours']) {
+    const { ctx, page, log } = await openCracked({ path: '/#' + old, saved: { year: 1999, state: 'NY', attended: [list[0].key] } });
+    await page.waitForSelector('.ck-ramp');
+    const at = await page.evaluate(() => ({ hash: location.hash, active: window.__hub.active(), chips: document.querySelectorAll('.ck-chip-x').length }));
+    assert(at.hash === '#' + VIEW && at.active === VIEW && at.chips === 1, `#${old}: ` + JSON.stringify(at));
+    await page.evaluate(() => { location.hash = 'every-show'; });
+    await page.waitForFunction(() => window.__hub.active() === 'every-show');
+    await page.evaluate(() => { location.hash = 'your-shows'; });
+    await page.waitForFunction((id) => window.__hub.active() === id && !!document.querySelector('.ck-ramp'), VIEW);
+    assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+    out.push('#' + old);
+    await ctx.close();
+  }
+  return out.join(', ');
+});
+
+await r.check('BS7', 'The shared /cracked address lands a fan with none marked on the shows step, at the site\'s own address', async () => {
+  const built = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'the-long-segue.html'), 'utf8');
+  const landing = wrapPage(built, { landing: 'cracked' });
+  const ctx = await b.newContext({ ...PHONE, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  await page.route(base + '/cracked', (q) => q.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: landing }));
+  await page.goto(base + '/cracked', { waitUntil: 'load' });
+  await page.waitForFunction((id) => window.__hub && window.__hub.ready && window.__hub.active() === id, VIEW, { timeout: 20000 });
+  const at = await page.evaluate(() => ({ path: location.pathname, hash: location.hash, ramp: !!document.querySelector('#ck-paste') }));
+  assert(at.path === '/' && at.hash === '#' + VIEW && at.ramp, JSON.stringify(at));
+  await ctx.close();
+});
+
+await r.check('BS8', 'With this browser\'s storage refused, or only its writes refused, a pasted list still plays, and a saved list holding dead keys opens the step without rewriting it', async () => {
+  const blocked = await openCracked({ init: () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('storage blocked'); } }); } });
+  const list = await nights(blocked.page);
+  await blocked.page.fill('#ck-paste', ptPaste(list));
+  await blocked.page.locator('.ck-crack').tap();
+  await blocked.page.waitForSelector('.ck-card', { timeout: 5000 });
+  assert(!blocked.log.errors.length, blocked.log.errors.slice(0, 2).join('; '));
+  await blocked.ctx.close();
+  const full = await openCracked({ init: () => { Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); }; } });
+  await full.page.fill('#ck-paste', ptPaste(list));
+  await full.page.locator('.ck-crack').tap();
+  await full.page.waitForSelector('.ck-card', { timeout: 5000 });
+  assert(!full.log.errors.length, full.log.errors.slice(0, 2).join('; '));
+  await full.ctx.close();
+  const junk = { year: 1999, state: 'NY', attended: [list[0].key, '2025-10-31-2', 'not-a-key', 42, null] };
+  const { ctx, page, log } = await openCracked({ path: '/#your-shows', saved: junk });
+  await page.waitForSelector('.ck-ramp');
+  const chips = await page.locator('.ck-chip-x').evaluateAll((bs) => bs.map((x) => x.dataset.key));
+  assert(JSON.stringify(chips) === JSON.stringify([list[0].key]) && (await page.locator('.ck-count').innerText()) === '1 show marked', 'chips ' + chips.join(', '));
+  assert(JSON.stringify(await saved(page)) === JSON.stringify(junk), 'opening the step rewrote the list: ' + JSON.stringify(await saved(page)));
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+});
+
+await r.check('BS9', 'The home screen tiles Bisco Cracked as a live view under Shows, where Your shows was, with no Your shows tile and no Coming soon tile', async () => {
+  const { ctx, page } = await openCracked({ path: '/' });
+  const at = await page.evaluate(() => {
+    const t = document.querySelector('a.tile[data-id="biscuits-cracked"]');
+    return { live: !!t, under: t && t.closest('.tile-group').querySelector('h2').textContent, yours: !!document.querySelector('[data-id="your-shows"]'),
+      soon: document.querySelectorAll('.tile-soon').length };
+  });
+  assert(at.live && at.under === 'Shows' && !at.yours && !at.soon, JSON.stringify(at));
+  await page.locator('a.tile[data-id="biscuits-cracked"]').tap();
+  await page.waitForSelector('#ck-paste');
+  await ctx.close();
+});
+
+await b.close();
+server.close();
+process.exit(r.summary() ? 1 : 0);

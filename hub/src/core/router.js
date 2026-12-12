@@ -11,6 +11,9 @@
   const OLD_NAMES = Object.freeze({ inverted: 'one-show', web: 'connections', lifespans: 'timelines', road: 'tour-map', silence: 'bust-outs',
     gaps: 'bust-outs', rotation: 'top-songs', yours: 'your-shows', climb: 'segues-by-year', 'guess-trend': 'segues-by-year',
     call: 'segue-chains', 'guess-song': 'segue-chains', 'show-fingerprints': 'every-show' });
+  // Addresses of views that have gone, and the step of the view that does their job now: marking the shows you were
+  // at moved from Your shows into Bisco Cracked, whose address the bar then shows.
+  const MOVED = Object.freeze({ 'your-shows': Object.freeze({ id: 'biscuits-cracked', step: 'shows' }) });
   const HOME = Object.freeze({ page: 'home' });
   let ctx = null;
   let counted = null;
@@ -21,6 +24,7 @@
     if (name === 'whats-new') return { page: 'whats-new', notice: null };
     const m = RE.exec(name);
     const id = m && (OLD_NAMES[m[1]] || m[1]);
+    if (id && Object.hasOwn(MOVED, id)) return { page: 'view', ...MOVED[id], show: null, year: null, notice: null };
     if (!id || !HUB.registry.get(id)) {
       return { ...HOME, notice: name ? `"#${name}" is not an address here. Showing the home screen.` : null };
     }

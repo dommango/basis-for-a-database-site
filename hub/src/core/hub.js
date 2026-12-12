@@ -126,11 +126,11 @@ HUB.tooThin = function tooThin(root, why) {
     ]));
   }
 
-  function mountView(def) {
+  function mountView(def, target) {
     const made = build(def);
     nodes.main.append(made.section);
     try {
-      const view = def.poster(made.body, ctx);
+      const view = def.poster(made.body, ctx, Object.freeze({ step: target.step || null }));
       const inst = (!view.thin && def.mount(view, ctx)) || {};
       open = { ...made, view, inst };
       HUB.clock.setActive(def.id, inst);
@@ -158,9 +158,9 @@ HUB.tooThin = function tooThin(root, why) {
   }
 
   // Show a page. A view already on screen stays as it is, so a night loaded from the address bar
-  // does not rebuild the page around it.
+  // does not rebuild the page around it, unless the target names one of its steps or opts.fresh asks for it built again.
   function show(target, opts = {}) {
-    const same = target.page === 'view' && open && open.def.id === target.id;
+    const same = !opts.fresh && !target.step && target.page === 'view' && open && open.def.id === target.id;
     if (!same) {
       close();
       where = Object.freeze({ page: target.page, id: target.page === 'view' ? target.id : null });
@@ -169,7 +169,7 @@ HUB.tooThin = function tooThin(root, why) {
       nodes.whatsNew.hidden = where.page !== 'whats-new';
       nodes.main.hidden = where.page !== 'view';
       document.body.dataset.page = where.page;
-      if (where.page === 'view') mountView(HUB.registry.get(where.id));
+      if (where.page === 'view') mountView(HUB.registry.get(where.id), target);
       if (where.page === 'whats-new') HUB.changelog.markSeen();
       if (where.page === 'about') rings.draw();
       HUB.home.shown(where.page === 'home');
@@ -226,7 +226,7 @@ HUB.tooThin = function tooThin(root, why) {
         ...(reportsErrors ? ['Errors in the page are reported to Sentry, with IP storage turned off. No personal data is sent.'] : []),
         ...(countsVisits ? [
           'The page counts a visit to each view, a Try button and a press of Hear the tape or Play the tour. It counts no show date, year, song or anything you mark, and it sets no cookie.',
-          'Your marked shows (Your shows) still never leave this browser.',
+          'Your marked shows (Bisco Cracked) still never leave this browser.',
         ] : []),
       ]],
     ];
@@ -324,6 +324,11 @@ HUB.tooThin = function tooThin(root, why) {
         e.preventDefault();
         HUB.hub.open(id, { focus: true });
       };
+    },
+    // Build the view on screen again at the same address, on one of its steps or at its start: how a view that
+    // moves between steps (Bisco Cracked, from the reader's shows to the story and back) starts each one cleanly.
+    reopen(step = null) {
+      if (where.page === 'view') show({ page: 'view', id: where.id, step }, { fresh: true, focus: true });
     },
     clearTry,
     // Open one night in Inside one show, with the playhead on song `cursor`. A night with no setlist has nothing to draw.

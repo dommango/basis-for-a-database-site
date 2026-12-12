@@ -1,11 +1,11 @@
 // Bisco Cracked: the reader's own marked nights played back as a story, one card at a time. Every
 // fact comes from HUB.crackedFacts; the cards, their drawings and the hand-offs between them are in the
-// sibling biscuits-cracked-*.js files. It reads the marked shows from this browser, stores nothing, and
-// its address is #biscuits-cracked and nothing more. It asks no host for anything until the reader
+// sibling biscuits-cracked-*.js files. A reader with no marked shows, or one who asks to edit them, gets the shows
+// step first (biscuits-cracked-shows.js); the story itself reads the marked shows from this browser and stores
+// nothing. Its address is #biscuits-cracked and nothing more. It asks no host for anything until the reader
 // presses its sound button; then, like Hear the tape, only api.relisten.net and archive.org.
 (function () {
   const { el } = HUB;
-  const WHY = 'Crack yours: mark a show you were at in Your shows, and this page plays your nights back.';
   const CARD_W = 390;
 
   // The reader's marked nights that are shows in this archive, oldest first.
@@ -26,9 +26,9 @@
     return { u: width / CARD_W, width, height };
   }
 
-  function poster(root, ctx) {
+  function poster(root, ctx, at = {}) {
     const nights = markedNights(ctx);
-    if (!nights.length) return HUB.tooThin(root, WHY);
+    if (!nights.length || at.step === 'shows') return HUB.crackedShows.build(root, ctx);
     const F = HUB.crackedFacts(ctx, nights), C = HUB.crackedCards, ids = C.shown(F);
     const k = { D: ctx.data, d: ctx.derived, P: ctx.palette, T: (i) => ctx.data.songs[i].title };
     const you = C.colourOf(F, ctx.palette).colour;
@@ -38,8 +38,9 @@
     v.next = el('button', { type: 'button', class: 'icon-btn ck-step', 'aria-label': 'Next' }, HUB.icon('next', 22));
     v.said = el('p', { class: 'sr-only', 'aria-live': 'polite' });
     v.clock = el('a', { href: '#every-show', class: 'ck-clock', text: 'See your nights in Every show' });
-    v.after = el('p', { class: 'ck-after' }, [v.clock]);
-    v.after.hidden = true;
+    v.clock.hidden = true;
+    v.edit = el('button', { type: 'button', class: 'ck-edit', text: 'Edit my shows' });
+    v.after = el('p', { class: 'ck-after' }, [v.edit, v.clock]);
     root.append(el('div', { class: 'ck-play' }, [v.prev, v.stage, v.next]), v.after, v.said);
     root.closest('.mod')?.classList.add('ck-on');
     v.stage.style.setProperty('--you', you);
@@ -97,7 +98,7 @@
     v.prev.disabled = at === 0;
     v.next.disabled = at === v.ids.length - 1;
     // Once the story has reached its last card, the way out into the clock stays under it.
-    if (at === v.ids.length - 1) v.after.hidden = false;
+    if (at === v.ids.length - 1) v.clock.hidden = false;
     v.said.textContent = `${C.nameOf(id, v.F.cards)}. ${C.PLAIN[id]}. ${C.SETS[C.SET_OF[id]]}, ${at + 1} of ${v.ids.length}.`;
   }
 
@@ -113,7 +114,8 @@
     HUB.clock.wake();
   }
 
-  function mount(v) {
+  function mount(v, ctx) {
+    if (v.ramp) return HUB.crackedShows.mount(v, ctx);
     let alive = true, p = null;
     const told = (s) => { for (const c of v.stage.querySelectorAll('.ck-card')) dress(v, c); v.sound.played(s); };
     const clock = HUB.crackedPlay.play({ go: (j) => p.go(j), at: () => p.at(), busy: () => p.busy(), told });
@@ -131,6 +133,7 @@
     v.prev.addEventListener('click', () => p.go(p.at() - 1));
     v.next.addEventListener('click', () => p.go(p.at() + 1));
     v.clock.addEventListener('click', (e) => toClock(v, e));
+    v.edit.addEventListener('click', () => HUB.hub.reopen('shows'));
     // A drawing with words in it waits for the page's fonts.
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (alive) p.redraw(); });
     return {
@@ -159,8 +162,8 @@
     ['circle', { cx: 57, cy: 29, r: 7, fill: 'var(--return)' }],
   ]);
 
-  HUB.register({ id: 'biscuits-cracked', by: 'dommango', preview: true, teaser: true, order: 5.5, group: 'shows', title: 'Bisco Cracked',
-    does: 'Your marked nights, played back card by card.',
+  HUB.register({ id: 'biscuits-cracked', by: 'dommango', order: 5, group: 'shows', title: 'Bisco Cracked',
+    does: 'Paste your shows and watch them played back.',
     how: 'It plays itself. Hold the card to pause it; tap the right for the next card and the left for the one before.',
     art, poster, mount });
 })();
