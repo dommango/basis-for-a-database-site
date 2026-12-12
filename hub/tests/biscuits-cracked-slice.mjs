@@ -1,6 +1,6 @@
-// Acceptance checks for Bisco Cracked's tape slices, SL1 to SL4: a card's tape is fetched as a slice by byte range
+// Acceptance checks for Bisco Cracked's tape slices, SL1 to SL5: a card's tape is fetched as a slice by byte range
 // and plays from memory (a short first one when it is wanted at once), runs on into the next stretch, streams as
-// before where ranges are refused, and is let go with its tape.
+// before where ranges are refused (but not for a slice lost mid-read), and is let go with its tape.
 // Usage: node tests/biscuits-cracked-slice.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-slice
 //
@@ -183,6 +183,42 @@ await r.check('SL4', 'A slice is let go with its tape: turning the sound off abo
   assert(!errors.length, errors.slice(0, 2).join('; '));
   await two.ctx.close();
   return `slice aborted (${slice.failed}); a crossed-out slice freed`;
+});
+
+await r.check('SL5', 'Only a range refused before any answer ends slices: two slices whose bytes stop mid-read leave the next tape still asking for a byte range, while two ranges refused outright end slices for the session', async () => {
+  // In the page, a range GET is answered by `how` until it is put back: 'drop' answers 206 and fails mid-body,
+  // 'refuse' rejects with no answer, as a refused CORS preflight does. A HEAD, and a range once put back, go out.
+  const tried = async (how) => {
+    const { ctx, page } = await openStory(b, base, fan('b'));
+    r.setPage(page);
+    const asked = record(page);
+    await mockTapes(page);
+    const c0 = await cueOf(page, 0), c1 = await cueOf(page, 1);
+    const out = await page.evaluate(async ([kind, t0, t1]) => {
+      const real = window.fetch, slice = window.HUB.crackedSlice.slice;
+      window.fetch = (url, init = {}) => {
+        if (!(init.headers && init.headers.Range)) return real(url, init);
+        if (kind === 'refuse') return Promise.reject(new TypeError('Failed to fetch'));
+        const body = new ReadableStream({ start(c) { c.enqueue(new Uint8Array(64)); c.error(new TypeError('network error')); } });
+        return Promise.resolve(new Response(body, { status: 206, headers: { 'content-type': 'audio/wav' } }));
+      };
+      const lost = [await slice(t0, t0.at), await slice(t1, t1.at)];
+      window.fetch = real;
+      const after = await slice(t0, t0.at);
+      if (after) URL.revokeObjectURL(after.url);
+      return { lost: lost.filter(Boolean).length, after: !!after };
+    }, [how, c0, c1]);
+    const ranges = asked.filter((a) => a.range).length;
+    await ctx.close();
+    return { ...out, ranges };
+  };
+  const drop = await tried('drop');
+  assert(drop.lost === 0, `${drop.lost} slices came back from a body that failed mid-read`);
+  assert(drop.after && drop.ranges === 1, `after two dropped bodies the next tape ${drop.after ? 'got' : 'did not get'} a slice, ${drop.ranges} ranges asked`);
+  const refuse = await tried('refuse');
+  assert(refuse.lost === 0, `${refuse.lost} slices came back from refused ranges`);
+  assert(!refuse.after && refuse.ranges === 0, `after two refused ranges the next tape ${refuse.after ? 'got a slice' : 'got none'}, ${refuse.ranges} ranges asked`);
+  return 'dropped bodies: slices go on; refused ranges: slices end';
 });
 
 await b.close();

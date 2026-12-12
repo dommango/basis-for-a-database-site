@@ -6,8 +6,8 @@
 // their own header, so a slice that starts mid-frame plays from its first whole one.
 // Range needs no CORS preflight only in browsers from 2023 on, and archive.org's data nodes refuse a preflight;
 // where a slice cannot be had the caller streams the track as before. A host that answers a range with the whole
-// file ends slices for the session at once; GETS failures in a row after the size came (a browser that asks first)
-// end them too.
+// file ends slices for the session at once; GETS ranges in a row refused before any answer came (a browser that
+// asks first) end them too. A slice whose bytes stop coming after its answer is only that slice lost.
 (function () {
   const SECS = 12;
   const GETS = 2;
@@ -47,18 +47,20 @@
     if (!head || off || (o.signal && o.signal.aborted)) return null;
     const per = head.size / track.secs, secs = (o.secs && o.secs()) || SECS;
     const from = Math.min(Math.floor(per * at), head.size - 1), to = Math.min(head.size, Math.floor(per * (at + secs))) - 1;
+    let res;
     try {
-      const res = await fetch(head.src, { headers: { Range: `bytes=${from}-${to}` }, signal: o.signal });
-      if (res.status === 200) { off = true; res.body.cancel().catch(() => {}); return null; }
-      if (res.status !== 206) { res.body.cancel().catch(() => {}); return null; }
-      const parts = await read(res, o.arrived);
-      misses = 0;
-      const blob = new Blob(parts, { type: res.headers.get('content-type') || 'audio/mpeg' });
-      return { url: URL.createObjectURL(blob), at, secs: (to + 1 - from) / per, last: to + 1 >= head.size };
+      res = await fetch(head.src, { headers: { Range: `bytes=${from}-${to}` }, signal: o.signal });
     } catch (e) {
       if (!(o.signal && o.signal.aborted) && ++misses >= GETS) off = true;
       return null;
     }
+    misses = 0;
+    if (res.status === 200) { off = true; res.body.cancel().catch(() => {}); return null; }
+    if (res.status !== 206) { res.body.cancel().catch(() => {}); return null; }
+    const parts = await read(res, o.arrived).catch(() => null);
+    if (!parts) return null;
+    const blob = new Blob(parts, { type: res.headers.get('content-type') || 'audio/mpeg' });
+    return { url: URL.createObjectURL(blob), at, secs: (to + 1 - from) / per, last: to + 1 >= head.size };
   }
 
   HUB.crackedSlice = Object.freeze({ slice, SECS });
