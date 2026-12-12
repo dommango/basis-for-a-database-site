@@ -21,11 +21,13 @@
 // music, never in a track's first or last stretch: see HUB.tapeCue) or, for the segue card's transition,
 // 'tail' (the last TAIL_SECS seconds, running into the next song), other marks a night the reader was
 // not at, and moved a stand-in night of theirs when the one the card is about has no tape. CARRY
-// means the music carries on from the card before. canon marks the standard take of a song: played by the
-// one card about a song in general (songs), and by any other card whose own night or take has no tape, as the
-// standard take of that card's song (STAND_INS), so no card is quiet by design. A card is silent (null) only
-// when nothing in the archive is on tape. Every other moment is tied to one night or one take, played from the
-// reader's own tape where there is one. tape is the film's moment (biscuits-cracked-film.js): the strongest
+// means the music carries on from the card before. canon marks the standard take of a song, its top-rated take:
+// a card named for a Biscuits song (TUNES, the song on its ♪ line) plays that song's standard take, the same for
+// every reader, unless the card is about a take of its own (songs, bustOuts, versions, whale). The songs card
+// plays the standard take of the song it is about, and any card whose own night or take has no tape plays the
+// standard take of that card's song, so no card is quiet by design. A card is silent (null) only when nothing in
+// the archive is on tape. Every other moment is tied to one night or one take, played from the reader's own tape
+// where there is one: what a TUNES card plays when its song has no take on tape. tape is the film's moment (biscuits-cracked-film.js): the strongest
 // take of the reader's best rated night on tape, cue 'jam'; the Photograph plays it too. backups(d, nights, m)
 // is what plays when m's tape will not come: the standard take of m's song, then its other takes on tape.
 (function () {
@@ -41,6 +43,13 @@
   const CARDS = Object.freeze(['nights', 'first', 'hours', 'songs', 'segues', 'bustOuts', 'versions', 'drums', 'rarest',
     'where', 'whale', 'missed', 'card']);
   const DRUMMERS = Object.freeze({ 'Sam Altman': 'Sammy', 'Allen Aucoin': 'Allen', 'Marlon Lewis': 'Marlon' });
+  // The Biscuits song each card is named for: the card's ♪ line (biscuits-cracked-cards.js) and, on every card but the
+  // ones about a take of their own (OWN_TAKE), the song it plays, as that song's top-rated take. The songs card's
+  // song depends on the reader, so it has none here.
+  const TUNES = Object.freeze({ nights: 'Home Again', first: 'The Overture', hours: 'Basis for a Day',
+    segues: 'Little Shimmy in a Conga Line', bustOuts: 'Resurrection', versions: 'Jigsaw Earth', drums: 'Boom Shanker',
+    rarest: 'Spacebirdmatingcall', where: 'Magellan', whale: 'Above the Waves', missed: 'Mirrors', card: 'Photograph' });
+  const OWN_TAKE = Object.freeze(new Set(['songs', 'bustOuts', 'versions', 'whale']));
   const archiveCache = new WeakMap();   // band-wide figures, once per archive
 
   // ---- the figures ----
@@ -208,6 +217,21 @@
     if (own) return own;
     for (const song of songs) { const m = canonMoment(F, d, song); if (m) return m; }
     return anthem(F, d);
+  }
+
+  // A song's id in this archive, by its title; undefined when the archive has no such song.
+  const idsCache = new WeakMap();
+  function songIdOf(songs, title) {
+    if (!idsCache.has(songs)) idsCache.set(songs, new Map(songs.map((x) => [x.title, x.i])));
+    return idsCache.get(songs).get(title);
+  }
+
+  // A card named for a song plays that song's top-rated take, the same for every reader; a card about a take of its
+  // own keeps it. Where the song has no take on tape the card keeps what it found for itself.
+  function tuned(F, ctx, id, card) {
+    if (!card || OWN_TAKE.has(id) || !TUNES[id]) return card;
+    const m = canonMoment(F, ctx.derived, songIdOf(ctx.data.songs, TUNES[id]));
+    return m ? { ...card, moment: m } : card;
   }
 
   // What plays when moment m's tape will not come: the standard take of m's song, then its other takes on tape,
@@ -478,9 +502,10 @@
       segues: seguesCard(F, d), bustOuts: bustOutsCard(F, d), versions: versionsCard(F, d), drums: drumsCard(F),
       rarest: rarestCard(F, d), where: whereCard(F), whale: whaleCard(F, ctx, today), missed: missedCard(F, d),
     };
-    cards.card = cardCard(F, cards, d);
-    return Object.freeze({ year, nights: att, stats: st, cards: Object.freeze(cards), tape: filmMoment(F) });
+    const all = { ...cards, card: cardCard(F, cards, d) };
+    const out = Object.fromEntries(CARDS.map((id) => [id, tuned(F, ctx, id, all[id])]));
+    return Object.freeze({ year, nights: att, stats: st, cards: Object.freeze(out), tape: filmMoment(F) });
   }
 
-  HUB.crackedFacts = Object.freeze(Object.assign(crackedFacts, { stats, backups, CARDS, CARRY, TAIL_SECS, FOLLOW_MIN }));
+  HUB.crackedFacts = Object.freeze(Object.assign(crackedFacts, { stats, backups, CARDS, CARRY, TAIL_SECS, FOLLOW_MIN, TUNES }));
 })();

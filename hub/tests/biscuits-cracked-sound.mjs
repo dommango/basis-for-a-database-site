@@ -39,7 +39,7 @@ const moments = (page) => page.evaluate(() => {
 const wanted = (page, m) => page.evaluate((x) => {
   const v = window.__hub.view('biscuits-cracked'), s = v.ctx.data.shows[x.i], nx = s.tracks[x.k + 1];
   const name = v.k.T(s.tracks[x.k].song) + (x.cue === 'tail' && nx && v.k.d.segueAt(s, x.k) ? ' > ' + v.k.T(nx.song) : '');
-  const whose = x.carry ? 'The tape carries on.' : x.canon ? (x.other ? 'The standard take of this song.' : 'The standard take of this song, at one of your nights.')
+  const whose = x.carry ? 'The tape carries on.' : x.canon ? (x.other ? 'The top-rated take of this song.' : 'The top-rated take of this song. You were there.')
     : x.other ? 'Not one of your nights.' : x.moved ? 'No tape of that night. This is another of yours.' : 'Your night.';
   return `${name} · ${s.date}${whose}`;
 }, m);
