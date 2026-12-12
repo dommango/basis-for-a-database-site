@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS12, on the sample fans.
+// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS13, on the sample fans.
 // Usage: node tests/biscuits-cracked-sound.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-sound
 //
@@ -385,6 +385,34 @@ await r.check('BS11', 'A tape slow to arrive stays at gain 0 until it really pla
   assert(sounding(st).some((x) => x.key === keyOf(ms[0]) && x.gain > 0.85), 'the tape before fell silent while the next was found: ' + JSON.stringify(st));
   assert(line === FINDING, `the line reads "${line}" before the tape plays`);
   await upAt(page, keyOf(ms[1]), 8000);
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+});
+
+await r.check('BS13', 'On a link slower than a card, the first tape to arrive plays even after its card has gone, until the card on the stage has its own', async () => {
+  const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
+  await mockTapes(page);
+  const ms = await moments(page);
+  assert(ms[1].date !== ms[0].date, 'fan B’s first two cards play the same night');
+  // archive.org answers card 0's night after 1.5 s and card 1's after 4 s; the story moves to card 1 at once.
+  const slow = { [ms[0].date]: 1500, [ms[1].date]: 4000 };
+  await page.route(ARCHIVE, async (route) => {
+    const date = route.request().url().split('/download/')[1].split('/')[0];
+    if (slow[date]) await new Promise((r) => setTimeout(r, slow[date]));
+    return route.fallback();
+  });
+  await press(page);
+  await go(page, 1);
+  await fresh(page);
+  await upAt(page, keyOf(ms[0]), 3500);
+  assert((await story(page)).at === 1, 'the story did not stay on card 1');
+  const st = await mixState(page), inc = st.find((x) => x.key === keyOf(ms[1]));
+  assert(!inc || inc.gain < 0.001, 'card 1’s tape sounded before it played: ' + JSON.stringify(inc));
+  await fresh(page);
+  await upAt(page, keyOf(ms[1]), 6000);
+  await sleep(1500);
+  const after = sounding(await mixState(page)).map((x) => x.key);
+  assert(after.length === 1 && after[0] === keyOf(ms[1]), 'card 0’s tape did not give way to card 1’s: ' + JSON.stringify(after));
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
 });

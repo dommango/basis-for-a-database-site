@@ -359,7 +359,8 @@ sample fan plays a song and its tape line names only what is really playing; the
 tape primed at its cue and heard within 400 ms of the hand-off on a slow stubbed link; the
 crossfades, set breaks with no silence, carries and fast taps; a tape that will not come
 giving way to the song's standard take, then its other takes; a fade held at 0 until its tape
-plays; a paused story pausing the tape; the playback audio session and Tap to hear it; with both
+plays; on a link slower than a card, the first tape to arrive playing until the card on the
+stage has its own; a paused story pausing the tape; the playback audio session and Tap to hear it; with both
 tape hosts stubbed), the Bisco Cracked play suite (`tests/biscuits-cracked-play.mjs`: the story
 playing itself to the Photograph for every sample fan, each card's dwell, its build and count-up,
 pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracked video suite
