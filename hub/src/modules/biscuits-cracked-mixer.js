@@ -251,7 +251,7 @@
     function ahead(v) {
       if (!v.slice || !v.want || !v.tape || v.feeding || v.ahead || v.slice.secs - v.audio.currentTime > AHEAD) return;
       const n = after(v);
-      if (n) v.ahead = { ...n, p: HUB.crackedSlice.slice(v.tape.tracks[n.j], n.at, { signal: signal(v) }) };
+      if (n) v.ahead = { ...n, p: HUB.crackedSlice.slice(v.tape.tracks[n.j], n.at, { signal: signal(v), arrived: () => kick(v) }) };
     }
 
     // v's element ran out: the tape runs on into what comes after it.
