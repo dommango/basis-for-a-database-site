@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const resultsDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'test-results');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.png': 'image/png' };
 // The icons the page's skeleton links; build.mjs copies them into dist/.
-const ICONS = ['/favicon-32.png', '/apple-touch-icon.png'];
+export const ICONS = ['/favicon-32.png', '/apple-touch-icon.png'];
 
 // /       the real page and data
 // /nodata/ the page with data.json missing
