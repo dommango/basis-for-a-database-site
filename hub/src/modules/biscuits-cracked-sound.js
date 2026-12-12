@@ -10,9 +10,10 @@
 // incoming tape is really playing: SEGUE ms inside a set, SET ms across a set break, under the plate (SKIP when
 // the stop is skipped). Until then the outgoing tape plays on, so the story never falls silent between songs. A
 // card that carries leaves the tape playing, and so does a card none of whose tapes would play. A paused or held
-// story, or a hidden tab, pauses the tape where it is. A card whose own tape has not sounded by the end of its dwell
-// waits for it (wait): WAIT ms at most, FIRST ms for the card the sound was turned on at, whose tape nothing could
-// prime. Reduced motion changes the picture only. The tape line under
+// story, or a hidden tab, pauses the tape where it is. A card whose own tape has not sounded near the end of its dwell
+// stands there for it (wait, and HUB.crackedPlay's TAIL), so the last of the card plays under its tape: WAIT ms at
+// most, FIRST ms for the card the sound was turned on at, whose tape nothing could prime. Reduced motion changes the
+// picture only. The tape line under
 // the card names only a song that is really playing: "Finding the tape…" until it plays, and "Tap to hear it" while
 // the browser will not let it sound. Back from the background an iPhone may leave the audio stopped, and waking it
 // is refused outside a tap: the line offers Tap to hear it, and the first tap anywhere on the card wakes it and
@@ -157,8 +158,8 @@
       if (ahead && ahead.state === 'idle' && mix.spare(keep().filter((x) => x !== ahead.voice))) find(ahead);
     }
 
-    // How many ms past its dwell card i may stay for its own tape: none once that tape sounds, when it has none that
-    // will play, or while the browser will not let a tape sound.
+    // How many ms in all card i may stand for its own tape: none once that tape sounds, when it has none that will
+    // play, or while the browser will not let a tape sound.
     function wait(i) {
       if (!on || !mix || !mix.running()) return 0;
       const s = slotOf(i);

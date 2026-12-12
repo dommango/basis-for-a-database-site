@@ -544,25 +544,28 @@ await r.check('BS16', 'Back from the background with the audio interrupted (an i
   await ctx.close();
 });
 
-// Every go the clock makes, with the card's clock, its dwell and the tapes really playing at that moment.
+// Every go the clock makes, when, with the card's clock, its dwell, how long it stood for its tape and the tapes
+// really playing at that moment.
 function watchGo() {
   const inst = window.HUB.hub.instance('biscuits-cracked'), go = inst.player.go;
   window.__ckGo = [];
   inst.player.go = (j) => {
     const s = inst.clock.state();
-    window.__ckGo.push({ from: inst.player.at(), to: j, ct: s.ct, dwell: s.dwell, playing: inst.sound.state().filter((x) => x.state === 'playing').map((x) => x.key) });
+    window.__ckGo.push({ from: inst.player.at(), to: j, t: performance.now(), ct: s.ct, dwell: s.dwell, stood: s.stood,
+      playing: inst.sound.state().filter((x) => x.state === 'playing').map((x) => x.key) });
     return go(j);
   };
 }
-// Put the card on the stage ms before the end of its dwell, and let its clock run from there.
-const nearEnd = (page, ms) => page.evaluate((before) => {
+// Put the card on the stage ms before the point near the end of its dwell where it would stand for its tape, and let
+// its clock run from there.
+const nearStand = (page, ms) => page.evaluate((before) => {
   const c = window.HUB.hub.instance('biscuits-cracked').clock;
-  c.seek(c.state().dwell - before);
+  c.seek(c.state().stand - before);
   c.still();
 }, ms);
 const goneFrom = (page, i, ms) => page.waitForFunction((x) => (window.__ckGo || []).some((g) => g.from === x), i, { timeout: ms }).then(() => page.evaluate((x) => window.__ckGo.find((g) => g.from === x), i));
 
-await r.check('BS17', 'A card whose tape has not sounded when its dwell runs out stays for it, saying it is finding the tape, and moves on as soon as it sounds', async () => {
+await r.check('BS17', 'A card whose tape has not sounded 2 s before the end of its dwell stands there for it, saying it is finding the tape; once it sounds, the last 2 s of the card play under it', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('b'), PLAY);
   await mockTapes(page);
   const ms = await moments(page);
@@ -576,22 +579,24 @@ await r.check('BS17', 'A card whose tape has not sounded when its dwell runs out
   await upAt(page, keyOf(ms[0]));
   await go(page, 1);
   await page.evaluate(watchGo);
-  await nearEnd(page, 300);
+  await nearStand(page, 300);
   await sleep(1800);
-  const held = await page.evaluate(() => { const i = window.HUB.hub.instance('biscuits-cracked'); return { at: i.player.at(), over: i.clock.state().ct - i.clock.state().dwell }; });
-  assert(held.at === 1 && held.over > 1000, `the card did not stay for its tape: ${JSON.stringify(held)}`);
-  assert((await foot(page)) === FINDING, `the line reads "${await foot(page)}" while the card waits`);
+  const held = await page.evaluate(() => { const s = window.HUB.hub.instance('biscuits-cracked').clock.state(); return { at: window.HUB.hub.instance('biscuits-cracked').player.at(), ct: s.ct, stand: s.stand, stood: s.stood }; });
+  assert(held.at === 1 && held.ct === held.stand && held.stood > 1000, `the card did not stand for its tape: ${JSON.stringify(held)}`);
+  assert((await foot(page)) === FINDING, `the line reads "${await foot(page)}" while the card stands`);
+  await page.evaluate(() => { window.__open = performance.now(); });
   open();
-  const g = await goneFrom(page, 1, 3000);
-  const over = g.ct - g.dwell;
-  assert(over >= 1400 && over < 2800, `card 1 moved on ${Math.round(over)} ms past its dwell`);
-  assert(g.playing.includes(keyOf(ms[1])), 'card 1 moved on before its tape played: ' + JSON.stringify(g.playing));
+  const g = await goneFrom(page, 1, 5000);
+  const opened = await page.evaluate(() => window.__open);
+  assert(g.stood >= 1400 && g.stood < 3000, `card 1 stood ${Math.round(g.stood)} ms for its tape`);
+  assert(g.t - opened >= 2000 && g.t - opened < 3500, `card 1 moved on ${Math.round(g.t - opened)} ms after its tape was let through`);
+  assert(g.playing.includes(keyOf(ms[1])), 'card 1 moved on without its tape playing: ' + JSON.stringify(g.playing));
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
-  return `card 1 stayed ${Math.round(over)} ms past its dwell, until its tape sounded`;
+  return `card 1 stood ${Math.round(g.stood)} ms, then played ${Math.round(g.t - opened)} ms under its tape`;
 });
 
-await r.check('BS18', 'A card whose tape never sounds stays no longer than 3,000 ms past its dwell, and the card the sound was turned on at 6,000 ms; then the story moves on (reduced motion, on its timer)', async () => {
+await r.check('BS18', 'A card whose tape never sounds stands no longer than 3,000 ms, and the card the sound was turned on at 6,000 ms; then the rest of its dwell runs out and the story moves on (reduced motion, on its timer)', async () => {
   const out = [];
   for (const [card, cap] of [[0, 6000], [1, 3000]]) {
     const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
@@ -606,13 +611,15 @@ await r.check('BS18', 'A card whose tape never sounds stays no longer than 3,000
     await press(page);
     if (card) { await upAt(page, keyOf(ms[0])); await go(page, card); }
     await page.evaluate(watchGo);
-    await nearEnd(page, 200);
-    const g = await goneFrom(page, card, cap + 3000);
-    const over = g.ct - g.dwell;
-    assert(over >= cap - 100 && over < cap + 400, `card ${card} moved on ${Math.round(over)} ms past its dwell, not ${cap}`);
+    const from = await page.evaluate(() => performance.now());
+    await nearStand(page, 200);
+    const g = await goneFrom(page, card, cap + 5000);
+    const took = g.t - from, rest = g.dwell - g.stand;
+    assert(Math.abs(g.stood - cap) < 1 && g.ct - g.dwell < 150, `card ${card} stood ${Math.round(g.stood)} ms, not ${cap}, and left at ${Math.round(g.ct)} of ${g.dwell}`);
+    assert(took >= 200 + cap + rest - 100 && took < 200 + cap + rest + 500, `card ${card} left ${Math.round(took)} ms after the clock was put 200 ms short of its stand`);
     assert(!g.playing.includes(keyOf(ms[card])), `card ${card}'s tape played: ` + JSON.stringify(g.playing));
     assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
-    out.push(`card ${card} ${Math.round(over)} ms`);
+    out.push(`card ${card} stood ${Math.round(g.stood)} ms`);
     await ctx.close();
   }
   return out.join(', ');
