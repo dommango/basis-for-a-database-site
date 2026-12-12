@@ -792,6 +792,13 @@ commits:
 | `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes are kept, as one append-only `feedback.ndjson`, when `DATABASE_URL` is unset. Never served. |
 | `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback`. Never sent to the public page. Unset or empty, the triage page does not exist (404). |
 
+A bad `NODE_ENV` or `PORT` stops the boot with `Invalid environment: …`. A
+bad value in any of the optional feature variables (`SITE_URL`,
+`SENTRY_LOADER_KEY`, `GOATCOUNTER_CODE`, `PREVIEW_VIEWS`, `PREVIEW_KEY`,
+`FEEDBACK_ADMIN_TOKEN`) does not: the server logs one `[warn] invalid <NAME>`
+line naming the problem (never the value), treats that variable as unset, and
+serves the page with only that feature off.
+
 ## Feedback widget
 
 An in-page button (or Cmd/Ctrl+Shift+F) opens a "Send feedback" sheet. Its
