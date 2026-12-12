@@ -9,7 +9,9 @@ import { wrapPage } from '../skeleton.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const resultsDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'test-results');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.png': 'image/png' };
+// The icons the page's skeleton links; build.mjs copies them into dist/.
+const ICONS = ['/favicon-32.png', '/apple-touch-icon.png'];
 
 // /       the real page and data
 // /nodata/ the page with data.json missing
@@ -30,6 +32,7 @@ export function serve(opts = {}) {
     const show = [`${lastYear + 1}-01-15`, 0, 0, 0, 0, 0, []];
     return Buffer.from(JSON.stringify({ ...raw, shows: [...raw.shows, show], check: { ...raw.check, shows: raw.check.shows + 1 } }));
   })();
+  const icons = new Map(ICONS.map((name) => [name, readFileSync(join(root, name.slice(1)))]));
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0].split('#')[0];
     const variant = url.startsWith('/nodata/') ? 'nodata' : url.startsWith('/trunc/') ? 'trunc' : url.startsWith('/nextyear/') ? 'nextyear' : 'ok';
@@ -40,6 +43,7 @@ export function serve(opts = {}) {
       res.writeHead(200, { 'content-type': TYPES['.json'] });
       return res.end(variant === 'trunc' ? trunc : variant === 'nextyear' ? nextYear : data);
     }
+    if (icons.has(file)) { res.writeHead(200, { 'content-type': TYPES['.png'] }); return res.end(icons.get(file)); }
     res.writeHead(404); res.end();
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` })));
