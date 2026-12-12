@@ -544,14 +544,14 @@ await r.check('BS16', 'Back from the background with the audio interrupted (an i
   await ctx.close();
 });
 
-// Every go the clock makes, when, with the card's clock, its dwell, how long it stood for its tape and the tapes
-// really playing at that moment.
+// Every go the clock makes, when, with the card’s clock, its dwell, where and how long it stood for its tape and
+// the tapes really playing at that moment.
 function watchGo() {
   const inst = window.HUB.hub.instance('biscuits-cracked'), go = inst.player.go;
   window.__ckGo = [];
   inst.player.go = (j) => {
     const s = inst.clock.state();
-    window.__ckGo.push({ from: inst.player.at(), to: j, t: performance.now(), ct: s.ct, dwell: s.dwell, stood: s.stood,
+    window.__ckGo.push({ from: inst.player.at(), to: j, t: performance.now(), ct: s.ct, dwell: s.dwell, stand: s.stand, stood: s.stood,
       playing: inst.sound.state().filter((x) => x.state === 'playing').map((x) => x.key) });
     return go(j);
   };
