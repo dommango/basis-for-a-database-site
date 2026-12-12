@@ -29,6 +29,11 @@
     return [(mercX(lon) - x0) * K, (y1 - mercY(lat)) * K];
   }
 
+  // The longitude and latitude of a projected point: the home tile redraws states in plain degrees.
+  function lonLat(x, y) {
+    return [(x / K + x0) / RAD, (2 * Math.atan(Math.exp(y1 - y / K)) - Math.PI / 2) / RAD];
+  }
+
   // One arc, delta-decoded off its layer's grid and projected, as a flat [x, y, x, y, …].
   function arcPoints(flat, transform) {
     const { scale, translate } = transform;
@@ -123,5 +128,8 @@
   // Which shape of a layer a projected point is in, or -1 for open water.
   const shapeAt = (layer, x, y) => decoded()[layer].findIndex((shape) => holds(shape, x, y));
 
-  HUB.tourMapBase = Object.freeze({ W: WIDTH, H: HEIGHT, FRAME, project, outlines, shapePath, shapeAt, source: BASEMAP.source });
+  // One shape's rings of projected points, for a picture that draws it in its own frame.
+  const shapeRings = (layer, n) => decoded()[layer][n];
+
+  HUB.tourMapBase = Object.freeze({ W: WIDTH, H: HEIGHT, FRAME, project, lonLat, outlines, shapePath, shapeRings, shapeAt, source: BASEMAP.source });
 })();

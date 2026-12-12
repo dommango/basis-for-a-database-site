@@ -12,8 +12,10 @@
     gaps: 'bust-outs', rotation: 'top-songs', yours: 'your-shows', climb: 'segues-by-year', 'guess-trend': 'segues-by-year',
     call: 'segue-chains', 'guess-song': 'segue-chains', 'show-fingerprints': 'every-show' });
   // Addresses of views that have gone, and the step of the view that does their job now: marking the shows you were
-  // at moved from Your shows into Bisco Cracked, whose address the bar then shows.
-  const MOVED = Object.freeze({ 'your-shows': Object.freeze({ id: 'biscuits-cracked', step: 'shows' }) });
+  // at moved from Your shows into Bisco Cracked, and Tour map's states, tours and stands into Follow the Tour's
+  // States lens, whose address the bar then shows. #road still lands: its old name leads to tour-map, then here.
+  const MOVED = Object.freeze({ 'your-shows': Object.freeze({ id: 'biscuits-cracked', step: 'shows' }),
+    'tour-map': Object.freeze({ id: 'follow-the-tour', step: 'states' }) });
   const HOME = Object.freeze({ page: 'home' });
   let ctx = null;
   let counted = null;

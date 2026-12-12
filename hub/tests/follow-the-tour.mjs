@@ -1,9 +1,10 @@
-// Acceptance checks for the Follow the Tour map: T1 to T16.
+// Acceptance checks for the Follow the Tour map: T1 to T18.
 // Usage: node tests/follow-the-tour.mjs   (after python3 -I export.py && node build.mjs)
 //
 // This suite is the map: drawing a year, stepping years, what the map keeps from earlier years,
-// the camera, the totals and callouts laid over it, sharing a year, reduced motion, and the one boundary the map
-// shares with the jam — that nothing reaches the network until play. The jam itself has its own
+// the camera, the totals and callouts laid over it, sharing a year, reduced motion, one picked tour played on its own
+// stretch of the jam, the States lens, and the one boundary the map shares with the jam — that nothing reaches the
+// network until play. The jam itself has its own
 // suite, tests/follow-the-tour-sound.mjs.
 //
 // Nothing here reaches the network. The map ships inside the page, and this suite's harness sets
@@ -396,9 +397,9 @@ const jump = (page, year) => page.evaluate((y) => {
     await page.waitForFunction(() => location.hash === '#follow-the-tour-2002', null, { timeout: 5000 });
     assert(tape() === 0 && !outside(log).length, 'sharing reached the network');
     // Leaving the view takes the year out of the address with it.
-    await page.evaluate(() => window.__hub.open('tour-map'));
+    await page.evaluate(() => window.__hub.open('connections'));
     await sleep(600);
-    assert(await hash() === '#tour-map', 'the address after leaving is ' + await hash());
+    assert(await hash() === '#connections', 'the address after leaving is ' + await hash());
     // And coming back starts from the whole tour, not from the year that was on screen before.
     await page.evaluate(() => window.__hub.open('follow-the-tour'));
     await sleep(600);
@@ -463,6 +464,72 @@ const jump = (page, year) => page.evaluate((y) => {
     await pill.click();
     assert(!log.errors.length, log.errors.slice(0, 2).join(' | '));
     return `finished on ${end.year}, then started over`;
+  });
+  await ctx.close();
+}
+
+// ---------- T17: one tour, stop by stop, on its own stretch of the jam ----------
+{
+  const { ctx, page, log } = await open();
+  const pill = page.locator('#follow-the-tour .ftt-controls .pill');
+  await r.check('T17', 'A picked tour steps a stop at a time, and Play runs only its own stretch of the jam', async () => {
+    const tape = () => log.requests.filter((q) => TAPE.some((re) => re.test(q.url))).length;
+    await page.selectOption('#ftt-tour', '0');
+    const tour = await page.evaluate(() => { const t = window.__hub.view('follow-the-tour').tour; return { first: t.first, last: t.last, shows: t.shows.length, from: t.from, to: t.to }; });
+    assert(tour.shows === 49 && tour.from === '1999-01-18' && tour.to === '1999-03-27', 'the first tour offered is not the longest: ' + JSON.stringify(tour));
+    const held = await state(page);
+    assert(held.hops === 0 && /49 shows · \d+ states · 69 days/.test(held.card), 'a picked tour is not held whole and undrawn: ' + held.card);
+    await page.locator('#follow-the-tour [aria-label="Next stop"]').click();
+    await page.locator('#follow-the-tour [aria-label="Next stop"]').click();
+    const two = await state(page);
+    assert(/Tour · stop 2 of \d+/.test(two.card) && two.hops === 1 && two.tally[0] === '2', 'two steps in: ' + JSON.stringify({ card: two.card, hops: two.hops, tally: two.tally }));
+    assert(tape() === 0, 'stepping a tour reached the tape hosts');
+    // Three stops from the end of the tour, so it runs out while the check is watching.
+    await page.evaluate((g) => { window.__hub.view('follow-the-tour').i = g; }, tour.last - 3);
+    await pill.click();
+    await page.waitForFunction(() => !window.__hub.view('follow-the-tour').running, null, { timeout: 30000 });
+    const end = await page.evaluate(() => { const v = window.__hub.view('follow-the-tour'); return { i: v.i, tour: !!v.tour, card: v.count.textContent }; });
+    assert(end.tour && end.i === tour.last, 'the tour did not stop on its own last stop: ' + JSON.stringify(end));
+    assert(tape() > 0, 'Play on a tour did not reach the tape');
+    await page.selectOption('#ftt-tour', '-1');
+    const left = await page.evaluate(() => [!!window.__hub.view('follow-the-tour').tour, document.querySelector('#follow-the-tour .ftt-controls .icon-btn').getAttribute('aria-label')]);
+    assert(!left[0] && left[1] === 'Previous year', 'leaving the tour did not go back to years: ' + JSON.stringify(left));
+    assert(!log.errors.length, log.errors.slice(0, 2).join(' | '));
+    return `${tour.from} → ${tour.to}, ${tour.last - tour.first + 1} stops on the map; play stopped on the last`;
+  });
+  await ctx.close();
+}
+
+// ---------- T18: the States lens ----------
+{
+  const { ctx, page, log } = await open();
+  await r.check('T18', 'States shades every state by its shows over the span, and a state picked narrows the lists under the map', async () => {
+    await page.locator('#follow-the-tour [data-lens="states"]').click();
+    const read = () => page.evaluate(() => {
+      const v = window.__hub.view('follow-the-tour'), root = document.getElementById('follow-the-tour'), st = v.states.get();
+      return { lens: v.lens, year: v.yearOut.textContent, count: v.count.textContent, shaded: root.querySelectorAll('.ftt-shade.on').length,
+        places: st.counts.size, rows: root.querySelectorAll('.ftt-rank li').length, pick: st.pick, picked: !!root.querySelector('.ftt-picked').getAttribute('d'),
+        best: root.querySelectorAll('.ftt-best [data-i]').length, runHead: root.querySelector('.ftt-panels section:last-child .label').textContent,
+        route: getComputedStyle(root.querySelector('.ftt-route')).display, hash: location.hash, panels: !root.querySelector('.ftt-panels').hidden };
+    });
+    const all = await read();
+    assert(all.lens === 'states' && all.year === '1995–2026' && /^1,924 shows · \d+ states and provinces$/.test(all.count), 'States on open: ' + JSON.stringify(all));
+    assert(all.rows === all.places && all.shaded > 40 && all.route === 'none' && all.panels && all.hash === '#follow-the-tour', 'the lens: ' + JSON.stringify(all));
+    await page.locator('#follow-the-tour .ftt-rank [data-k="CO"]').click();
+    const co = await read();
+    assert(co.pick === 'CO' && co.picked && co.best > 0 && / in CO /.test(co.runHead), 'picking Colorado: ' + JSON.stringify(co));
+    // A state on the map is a button in this lens: Pennsylvania, pressed on its shading.
+    await page.evaluate(() => document.querySelector('#follow-the-tour .ftt-shade[data-k="PA"]').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    assert((await read()).pick === 'PA', 'a state pressed on the map was not picked');
+    await page.selectOption('#ftt-from', '2010');
+    const span = await read();
+    assert(span.year === '2010–2026' && span.pick === 'PA', 'a new span: ' + JSON.stringify(span));
+    await page.locator('#follow-the-tour [data-lens="route"]').click();
+    const back = await state(page);
+    assert(back.ghost && /Press play/.test(back.card), 'Route again is not the whole tour at rest: ' + back.card);
+    assert(!log.requests.some((q) => TAPE.some((re) => re.test(q.url))), 'the States lens reached the tape hosts');
+    assert(!log.errors.length, log.errors.slice(0, 2).join(' | '));
+    return `${all.places} places shaded; ${all.count}`;
   });
   await ctx.close();
 }
