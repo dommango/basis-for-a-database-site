@@ -1,5 +1,6 @@
 // Bisco Cracked's sound: every card plays a song, streamed from archive.org through api.relisten.net as Hear the
-// tape does; nothing is fetched until the sound button is pressed. A card plays its own moment (HUB.crackedFacts):
+// tape does; nothing is fetched until the reader asks for sound, with the sound button or with Crack it, with sound
+// on the shows step, whose press is this one's (start). A card plays its own moment (HUB.crackedFacts):
 // the reader's own tape where there is one, the standard take of the card's song where there is not. A tape that
 // will not come (relisten has no source for it, it errors, or nothing of it arrives for HUB.crackedMixer.WAIT ms) gives
 // way to the next: the standard take of that song, then its other takes on tape (HUB.crackedFacts.backups).
@@ -9,14 +10,16 @@
 // incoming tape is really playing: SEGUE ms inside a set, SET ms across a set break, under the plate (SKIP when
 // the stop is skipped). Until then the outgoing tape plays on, so the story never falls silent between songs. A
 // card that carries leaves the tape playing, and so does a card none of whose tapes would play. A paused or held
-// story, or a hidden tab, pauses the tape where it is. Reduced motion changes the picture only. The tape line under
+// story, or a hidden tab, pauses the tape where it is. A card whose own tape has not sounded by the end of its dwell
+// waits for it (wait): WAIT ms at most, FIRST ms for the card the sound was turned on at, whose tape nothing could
+// prime. Reduced motion changes the picture only. The tape line under
 // the card names only a song that is really playing: "Finding the tape…" until it plays, and "Tap to hear it" while
 // the browser will not let it sound. Back from the background an iPhone may leave the audio stopped, and waking it
 // is refused outside a tap: the line offers Tap to hear it, and the first tap anywhere on the card wakes it and
 // plays the card's own tape there rather than moving the story on (a second tap moves on, should it still not sound).
 (function () {
   const { t } = HUB.crackedParts;
-  const IN = 1000, SEGUE = 1000, SET = 2000, SKIP = 250, AWAY = 250;
+  const IN = 1000, SEGUE = 1000, SET = 2000, SKIP = 250, AWAY = 250, WAIT = 3000, FIRST = 6000;
 
   const keyOf = (m) => (m && !m.carry ? `${m.show.i}:${m.k}:${m.cue}` : null);
 
@@ -28,6 +31,7 @@
     let ahead = null;                     // the next card's slot, primed while this card is up
     let playing = true;                   // the story's own state, as the clock last told it
     let woke = false;                     // a tap on the card has tried to wake the audio since it last sounded
+    let first = -1;                       // the card the sound was turned on at, until the story leaves it
     const tapes = new Map(), slots = new Map();
 
     const momentOf = (i) => (v.F.cards[v.ids[i]] || {}).moment || null;
@@ -153,9 +157,19 @@
       if (ahead && ahead.state === 'idle' && mix.spare(keep().filter((x) => x !== ahead.voice))) find(ahead);
     }
 
+    // How many ms past its dwell card i may stay for its own tape: none once that tape sounds, when it has none that
+    // will play, or while the browser will not let a tape sound.
+    function wait(i) {
+      if (!on || !mix || !mix.running()) return 0;
+      const s = slotOf(i);
+      if (!s || s.state === 'failed' || (s === heard && audible())) return 0;
+      return i === first ? FIRST : WAIT;
+    }
+
     // Called at the start of the hand-off from card i to card j.
     function handoff(i, j) {
       at = j;
+      first = -1;
       if (!on || !mix) return;
       mix.resume();
       bring(j, C.SET_OF[v.ids[i]] === C.SET_OF[v.ids[j]] ? SEGUE : SET);
@@ -251,6 +265,7 @@
         if (!mix) mix = HUB.crackedMixer.mixer({ told, freed: tend, failed: lost });
         mix.resume();
         at = i;
+        first = i;
         bring(i, IN);
         tend();
       } else if (mix) {
@@ -272,6 +287,9 @@
       skipped,
       played,
       wake,
+      wait,
+      // Crack it, with sound: the sound button's press, made inside the press of Crack it.
+      start() { if (!on) toggle(at); },
       on: () => on,
       state: () => (mix ? mix.state() : []),
       destroy() {

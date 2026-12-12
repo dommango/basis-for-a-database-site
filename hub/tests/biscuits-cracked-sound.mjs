@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS16, on the sample fans.
+// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS18, on the sample fans.
 // Usage: node tests/biscuits-cracked-sound.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-sound
 //
@@ -542,6 +542,80 @@ await r.check('BS16', 'Back from the background with the audio interrupted (an i
   assert((await story(page)).at === at + 1, 'the next tap did not move the story on');
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
+});
+
+// Every go the clock makes, with the card's clock, its dwell and the tapes really playing at that moment.
+function watchGo() {
+  const inst = window.HUB.hub.instance('biscuits-cracked'), go = inst.player.go;
+  window.__ckGo = [];
+  inst.player.go = (j) => {
+    const s = inst.clock.state();
+    window.__ckGo.push({ from: inst.player.at(), to: j, ct: s.ct, dwell: s.dwell, playing: inst.sound.state().filter((x) => x.state === 'playing').map((x) => x.key) });
+    return go(j);
+  };
+}
+// Put the card on the stage ms before the end of its dwell, and let its clock run from there.
+const nearEnd = (page, ms) => page.evaluate((before) => {
+  const c = window.HUB.hub.instance('biscuits-cracked').clock;
+  c.seek(c.state().dwell - before);
+  c.still();
+}, ms);
+const goneFrom = (page, i, ms) => page.waitForFunction((x) => (window.__ckGo || []).some((g) => g.from === x), i, { timeout: ms }).then(() => page.evaluate((x) => window.__ckGo.find((g) => g.from === x), i));
+
+await r.check('BS17', 'A card whose tape has not sounded when its dwell runs out stays for it, saying it is finding the tape, and moves on as soon as it sounds', async () => {
+  const { ctx, page, log } = await openStory(b, base, fan('b'), PLAY);
+  await mockTapes(page);
+  const ms = await moments(page);
+  assert(ms[1].date !== ms[0].date, 'fan B’s first two cards play the same night');
+  // archive.org holds card 1's night until the check lets it go.
+  let open = null;
+  const gate = new Promise((done) => { open = done; });
+  const late = `https://archive.org/download/${ms[1].date}/`;
+  await page.route(ARCHIVE, async (route) => { if (route.request().url().startsWith(late)) await gate; return route.fallback().catch(() => {}); });
+  await press(page);
+  await upAt(page, keyOf(ms[0]));
+  await go(page, 1);
+  await page.evaluate(watchGo);
+  await nearEnd(page, 300);
+  await sleep(1800);
+  const held = await page.evaluate(() => { const i = window.HUB.hub.instance('biscuits-cracked'); return { at: i.player.at(), over: i.clock.state().ct - i.clock.state().dwell }; });
+  assert(held.at === 1 && held.over > 1000, `the card did not stay for its tape: ${JSON.stringify(held)}`);
+  assert((await foot(page)) === FINDING, `the line reads "${await foot(page)}" while the card waits`);
+  open();
+  const g = await goneFrom(page, 1, 3000);
+  const over = g.ct - g.dwell;
+  assert(over >= 1400 && over < 2800, `card 1 moved on ${Math.round(over)} ms past its dwell`);
+  assert(g.playing.includes(keyOf(ms[1])), 'card 1 moved on before its tape played: ' + JSON.stringify(g.playing));
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+  return `card 1 stayed ${Math.round(over)} ms past its dwell, until its tape sounded`;
+});
+
+await r.check('BS18', 'A card whose tape never sounds stays no longer than 3,000 ms past its dwell, and the card the sound was turned on at 6,000 ms; then the story moves on (reduced motion, on its timer)', async () => {
+  const out = [];
+  for (const [card, cap] of [[0, 6000], [1, 3000]]) {
+    const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
+    await mockTapes(page);
+    const ms = await moments(page);
+    // archive.org holds every tape back far longer than the check (card 0's comes when card 1 is the one checked).
+    const fast = card ? `https://archive.org/download/${ms[0].date}/` : null;
+    await page.route(ARCHIVE, async (route) => {
+      if (!fast || !route.request().url().startsWith(fast)) await sleep(20000);
+      return route.fallback().catch(() => {});
+    });
+    await press(page);
+    if (card) { await upAt(page, keyOf(ms[0])); await go(page, card); }
+    await page.evaluate(watchGo);
+    await nearEnd(page, 200);
+    const g = await goneFrom(page, card, cap + 3000);
+    const over = g.ct - g.dwell;
+    assert(over >= cap - 100 && over < cap + 400, `card ${card} moved on ${Math.round(over)} ms past its dwell, not ${cap}`);
+    assert(!g.playing.includes(keyOf(ms[card])), `card ${card}'s tape played: ` + JSON.stringify(g.playing));
+    assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+    out.push(`card ${card} ${Math.round(over)} ms`);
+    await ctx.close();
+  }
+  return out.join(', ');
 });
 
 await b.close();

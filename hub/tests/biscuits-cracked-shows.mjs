@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's shows step, phone first: BS1 to BS9. The shows each check uses are read off
+// Acceptance checks for Bisco Cracked's shows step, phone first: BS1 to BS10. The shows each check uses are read off
 // the page's own data, so the suite runs on the invented fixture archive as well as the real one.
 // Usage: node tests/biscuits-cracked-shows.mjs   (after a build)
 // On its own: npm --prefix hub run test:biscuits-cracked-shows
@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve, browser, reporter, assert, sleep } from './harness.mjs';
 import { wrapPage } from '../skeleton.mjs';
-import { PHONE, VIEW } from './cracked-story.mjs';
+import { PHONE, VIEW, mockTapes, RELISTEN, ARCHIVE } from './cracked-story.mjs';
 
 const { server, base } = await serve();
 const r = reporter();
@@ -19,6 +19,8 @@ const b = await browser();
 const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 const outside = (log) => log.requests.filter((u) => !u.startsWith(base) && !FONTS.test(u) && u !== D3 && !u.startsWith('data:'));
+const TAPE = [RELISTEN, ARCHIVE];
+const tapeAsked = (log) => log.requests.filter((u) => TAPE.some((re) => re.test(u)));
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const KEY = 'long-segue:yours';
 
@@ -57,20 +59,20 @@ function ptPaste(list) {
 const saved = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEY);
 const playing = (page) => page.evaluate((id) => { const i = window.HUB.hub.instance(id); return !!(i && i.clock && i.player && i.clock.state().playing); }, VIEW);
 
-await r.check('BS1', 'A phone with no marked show lands on the shows step: the paste box first, Phantasy Tour in a new tab, a search, Crack it waiting, and nothing asked of another host', async () => {
+await r.check('BS1', 'A phone with no marked show lands on the shows step: the paste box first, Phantasy Tour in a new tab, a search, Crack it with sound and without waiting, and nothing asked of another host', async () => {
   const { ctx, page, log } = await openCracked();
   const at = await page.evaluate(() => {
     const root = document.querySelector('#biscuits-cracked .ck-ramp'), order = (q) => [...root.querySelectorAll('textarea, a, input, button')].findIndex((n) => n.matches(q));
     const pt = root.querySelector('.ck-pt-go'), box = root.querySelector('#ck-paste');
     return { ramp: !!root, cards: document.querySelectorAll('.ck-card').length, first: order('#ck-paste') === 0, label: root.querySelector('label[for="ck-paste"]').textContent,
       pt: pt && { href: pt.href, target: pt.target, rel: pt.rel }, steps: root.querySelectorAll('.ck-pt-steps li').length, pics: root.querySelectorAll('.ck-pt-steps svg').length,
-      find: !!root.querySelector('#ck-find'), crack: root.querySelector('.ck-crack').disabled, how: getComputedStyle(document.querySelector('#biscuits-cracked .how')).display,
+      find: !!root.querySelector('#ck-find'), crack: [...root.querySelectorAll('.ck-go button')].map((x) => `${x.textContent}:${x.disabled}`).join(' | '), how: getComputedStyle(document.querySelector('#biscuits-cracked .how')).display,
       fontPx: parseFloat(getComputedStyle(box).fontSize), boxBottom: box.getBoundingClientRect().bottom, goBottom: root.querySelector('.ck-go').getBoundingClientRect().bottom,
       screen: innerHeight };
   });
   assert(at.ramp && !at.cards && at.first && /Paste your shows/.test(at.label), JSON.stringify(at));
   assert(at.pt && at.pt.href === 'https://www.phantasytour.com/my/shows' && at.pt.target === '_blank' && /noopener/.test(at.pt.rel), 'Phantasy Tour link ' + JSON.stringify(at.pt));
-  assert(at.steps === 3 && at.pics === 3 && at.find && at.crack === true && at.how === 'none', JSON.stringify(at));
+  assert(at.steps === 3 && at.pics === 3 && at.find && at.crack === 'Crack it, with sound:true | Crack it, without:true' && at.how === 'none', JSON.stringify(at));
   assert(at.fontPx >= 16, 'the paste box text is ' + at.fontPx + ' px: a phone zooms in on it');
   assert(at.boxBottom < at.screen && at.goBottom <= at.screen + 1, `paste box ends at ${at.boxBottom}, Crack it bar at ${at.goBottom} on a ${at.screen} px screen`);
   assert((await page.evaluate(() => location.hash)) === '#' + VIEW, 'the address changed');
@@ -78,8 +80,9 @@ await r.check('BS1', 'A phone with no marked show lands on the shows step: the p
   await ctx.close();
 });
 
-await r.check('BS2', 'Paste path: a Phantasy Tour list pasted in is counted live, the date with no show is named, the list is saved in Your shows\' shape, and Crack it plays the story: 3 taps', async () => {
+await r.check('BS2', 'Paste path: a Phantasy Tour list pasted in is counted live, the date with no show is named, the list is saved in Your shows\' shape, and Crack it, with sound plays the story: 3 taps', async () => {
   const { ctx, page, log } = await openCracked();
+  await mockTapes(page);
   const list = await nights(page);
   let taps = 0;
   await page.locator('#ck-paste').tap(); taps++;                         // press the box
@@ -89,6 +92,7 @@ await r.check('BS2', 'Paste path: a Phantasy Tour list pasted in is counted live
   assert(/Jul\s+4\s+2031/.test(unknown) && !list.some((n) => unknown.includes(n.date)), 'unknown reads ' + unknown);
   const st = await saved(page);
   assert(st && st.year === 1999 && st.state === 'NY' && JSON.stringify(st.attended) === JSON.stringify(list.map((n) => n.key)), 'saved ' + JSON.stringify(st));
+  assert(!tapeAsked(log).length, 'the step asked a tape host before the press: ' + tapeAsked(log).join(', '));
   await page.locator('.ck-crack').tap(); taps++;
   await page.waitForFunction((id) => !!document.querySelector(`#${id} .ck-card`), VIEW, { timeout: 5000 });
   await sleep(300);
@@ -96,12 +100,14 @@ await r.check('BS2', 'Paste path: a Phantasy Tour list pasted in is counted live
   assert(await playing(page), 'the story is not playing');
   assert(JSON.stringify(v) === JSON.stringify(list.map((n) => n.date)), 'the story plays ' + v.join(', '));
   assert(taps === 3 && (await page.evaluate(() => location.hash)) === '#' + VIEW, `${taps} taps, address ${await page.evaluate(() => location.hash)}`);
-  assert(!log.errors.length && !outside(log).length, [...log.errors, ...outside(log)].slice(0, 3).join('; '));
+  assert(await page.evaluate((id) => window.HUB.hub.instance(id).sound.on(), VIEW), 'the story plays without its sound');
+  const other = outside(log).filter((u) => !TAPE.some((re) => re.test(u)));
+  assert(!log.errors.length && !other.length, [...log.errors, ...other].slice(0, 3).join('; '));
   await ctx.close();
-  return `${taps} taps from landing to the story playing, with the list already copied`;
+  return `${taps} taps from landing to the story playing with its sound, with the list already copied`;
 });
 
-await r.check('BS3', 'Search path: a date typed in the search finds its night, a tap marks it as a chip, and Crack it plays the story: 3 taps', async () => {
+await r.check('BS3', 'Search path: a date typed in the search finds its night, a tap marks it as a chip, and Crack it, without plays the story with its sound off: 3 taps', async () => {
   const { ctx, page, log } = await openCracked();
   const [n] = await nights(page);
   const [y, m, d] = n.date.split('-').map(Number);
@@ -114,10 +120,11 @@ await r.check('BS3', 'Search path: a date typed in the search finds its night, a
   await hit.tap(); taps++;
   assert((await hit.getAttribute('aria-pressed')) === 'true' && (await page.locator(`.ck-chip-x[data-key="${n.key}"]`).count()) === 1, 'no chip after the tap');
   assert(JSON.stringify((await saved(page)).attended) === JSON.stringify([n.key]), 'saved ' + JSON.stringify(await saved(page)));
-  await page.locator('.ck-crack').tap(); taps++;
+  await page.locator('.ck-quiet').tap(); taps++;
   await page.waitForFunction((id) => !!document.querySelector(`#${id} .ck-card`), VIEW, { timeout: 5000 });
   await sleep(300);
   assert(await playing(page), 'the story is not playing');
+  assert(!(await page.evaluate((id) => window.HUB.hub.instance(id).sound.on(), VIEW)), 'the story plays with its sound on');
   assert(!log.errors.length && !outside(log).length, [...log.errors, ...outside(log)].slice(0, 3).join('; '));
   await ctx.close();
   return `${taps} taps and one typed date`;
@@ -167,7 +174,7 @@ await r.check('BS5', 'A returning fan goes straight into the story; Edit my show
   await page.locator(`.ck-chip-x[data-key="${list[0].key}"]`).tap();
   const st = await saved(page);
   assert(st.year === 2004 && st.state === 'CO' && JSON.stringify(st.attended) === JSON.stringify(list.slice(1).map((n) => n.key)), 'saved ' + JSON.stringify(st));
-  await page.locator('.ck-crack').tap();
+  await page.locator('.ck-quiet').tap();
   await page.waitForSelector('.ck-card');
   const v = await page.evaluate((id) => window.__hub.view(id).nights.length, VIEW);
   assert(v === 2, 'the story plays ' + v + ' nights');
@@ -213,13 +220,13 @@ await r.check('BS8', 'With this browser\'s storage refused, or only its writes r
   const blocked = await openCracked({ init: () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('storage blocked'); } }); } });
   const list = await nights(blocked.page);
   await blocked.page.fill('#ck-paste', ptPaste(list));
-  await blocked.page.locator('.ck-crack').tap();
+  await blocked.page.locator('.ck-quiet').tap();
   await blocked.page.waitForSelector('.ck-card', { timeout: 5000 });
   assert(!blocked.log.errors.length, blocked.log.errors.slice(0, 2).join('; '));
   await blocked.ctx.close();
   const full = await openCracked({ init: () => { Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); }; } });
   await full.page.fill('#ck-paste', ptPaste(list));
-  await full.page.locator('.ck-crack').tap();
+  await full.page.locator('.ck-quiet').tap();
   await full.page.waitForSelector('.ck-card', { timeout: 5000 });
   assert(!full.log.errors.length, full.log.errors.slice(0, 2).join('; '));
   await full.ctx.close();
@@ -244,6 +251,50 @@ await r.check('BS9', 'The home screen tiles Bisco Cracked as a live view under S
   await page.locator('a.tile[data-id="biscuits-cracked"]').tap();
   await page.waitForSelector('#ck-paste');
   await ctx.close();
+});
+
+// Every AudioContext the page makes, kept in window.__acs with the event being handled when it was made: this
+// headless browser starts audio without a gesture, so the event is what shows the audio was made inside the press.
+function recordContexts() {
+  const AC = window.AudioContext;
+  window.__acs = [];
+  window.AudioContext = class extends AC { constructor(...a) { super(...a); window.__acs.push({ ac: this, during: window.event ? window.event.type : null }); } };
+}
+
+await r.check('BS10', 'Crack it, with sound presses the story\'s sound button inside the same press: its audio starts there, and its first tape is asked of api.relisten.net, then archive.org, and no other host; Crack it, without asks no host and makes no audio', async () => {
+  const out = [];
+  for (const sound of [true, false]) {
+    const { ctx, page, log } = await openCracked({ init: recordContexts });
+    await mockTapes(page);
+    const list = await nights(page);
+    await page.fill('#ck-paste', list.map((n) => n.date).join('\n'));
+    await sleep(200);
+    assert(!tapeAsked(log).length && !(await page.evaluate(() => window.__acs.length)), 'the step asked for sound before the press');
+    await page.locator(sound ? '.ck-crack' : '.ck-quiet').tap();
+    await page.waitForFunction((id) => !!document.querySelector(`#${id} .ck-card`), VIEW, { timeout: 5000 });
+    await sleep(1500);
+    const at = await page.evaluate((id) => {
+      const inst = window.HUB.hub.instance(id), v = window.__hub.view(id), m = v.F.cards[v.ids[0]].moment;
+      const btn = document.querySelector('.ck-stage .ck-card:last-child .ck-snd');
+      return { on: inst.sound.on(), pressed: btn.getAttribute('aria-pressed'), at: inst.player.at(), date: m && m.show.date, acs: window.__acs.map((x) => `${x.during}:${x.ac.state}`),
+        foot: document.querySelector('.ck-stage .ck-card:last-child .ck-foot').textContent };
+    }, VIEW);
+    const asked = tapeAsked(log);
+    if (sound) {
+      assert(at.on && at.pressed === 'true', 'the story\'s sound is off after Crack it, with sound: ' + JSON.stringify(at));
+      assert(at.acs.length === 1 && at.acs[0] === 'click:running', 'the audio did not start inside the press: ' + JSON.stringify(at.acs));
+      assert(at.foot !== 'Tap to hear it' && at.foot !== '', `the tape line reads "${at.foot}"`);
+      assert(asked.length && asked[0] === 'https://api.relisten.net/api/v2/artists/disco-biscuits/shows/' + at.date, 'first asked ' + asked.slice(0, 2).join(', '));
+    } else {
+      assert(!at.on && at.pressed === 'false' && !at.acs.length && at.foot === '', 'Crack it, without made sound: ' + JSON.stringify(at));
+      assert(!asked.length, 'Crack it, without asked a tape host: ' + asked.join(', '));
+    }
+    const other = outside(log).filter((u) => !TAPE.some((re) => re.test(u)));
+    assert(!log.errors.length && !other.length, [...log.errors, ...other].slice(0, 3).join('; '));
+    out.push(`${sound ? 'with sound' : 'without'}: ${asked.length} tape requests`);
+    await ctx.close();
+  }
+  return out.join(', ');
 });
 
 await b.close();

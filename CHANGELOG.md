@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-12
+- Bisco Cracked offers sound at the start: press Crack it, with sound to hear a song from the first card, or Crack it, without. On a weak signal a card now waits a moment for its song.
 - On Bisco Cracked's drums card, the drummer's label now counts up with the big number, so the two agree while the card builds.
 - Bisco Cracked's cards now say what they show in plain words, like Who was on drums, with the Biscuits song each card is named for kept small underneath.
 - Bisco Cracked on a phone: back from another app with the sound stopped, tap the card to hear its song again. The shows you've picked are easier to take off with a thumb.

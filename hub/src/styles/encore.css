@@ -161,9 +161,9 @@
 .was-there[aria-pressed="true"]{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--now)}
 .was-there[aria-pressed="true"]::before{content:"✓"}
 
-/* Bisco Cracked's shows step: the paste box on top, Phantasy Tour's three steps, one search, and Crack it held at
-   the foot of the screen. The how line is about the story, so it waits for it. 16 px text in the boxes keeps a
-   phone from zooming in on them. */
+/* Bisco Cracked's shows step: the paste box on top, Phantasy Tour's three steps, one search, and Crack it (with
+   sound, and beside it without) held at the foot of the screen. The how line is about the story, so it waits for
+   it. 16 px text in the boxes keeps a phone from zooming in on them. */
 #biscuits-cracked.ck-ramp-on .how{display:none}
 .ck-ramp{display:grid;gap:10px;max-width:560px}
 .ck-ramp-h{margin:0;font:700 var(--fs-display-m)/1.1 var(--display)}
@@ -206,8 +206,14 @@
 .ck-crack{background:var(--return);color:var(--surface);font-weight:700;box-shadow:none;padding:0 28px}
 .ck-crack:hover{box-shadow:inset 0 0 0 2px var(--now)}
 .ck-crack[disabled]{background:var(--surface-raised);color:var(--text-muted);box-shadow:inset 0 0 0 1px var(--rule);cursor:default}
-/* the page's feedback button keeps clear of Crack it on a phone */
-@media (max-width:560px){.ck-go{padding-right:60px}}
+.ck-cracks{display:flex;gap:8px}
+.ck-quiet[disabled]{color:var(--text-muted);box-shadow:inset 0 0 0 1px var(--rule);cursor:default}
+/* On a phone the two presses take the bar's whole width, above the count, which keeps clear of the page's feedback button */
+@media (max-width:560px){
+  .ck-go{flex-direction:column-reverse;align-items:stretch;gap:8px}
+  .ck-count{min-height:44px;display:flex;align-items:center;padding-right:60px}
+  .ck-crack{flex:1 1 auto;justify-content:center;padding:0 16px}
+  .ck-quiet{justify-content:center;padding:0 14px}}
 
 /* Bisco Cracked: the story. Every size on a card is in u, one 390th of the card's width (--u, set per card). */
 
