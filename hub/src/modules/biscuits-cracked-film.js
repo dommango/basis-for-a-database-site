@@ -70,7 +70,7 @@
     const C = HUB.crackedCards, made = C.FACES[id](k, F.cards, F, you);
     const fig = made.figure, stats = fig ? [...fig.querySelectorAll('[data-n]')] : [];
     return Object.freeze({
-      id, made, set: C.SET_OF[id], at: ids.indexOf(id), name: C.nameOf(id, F.cards), plain: C.PLAIN[id],
+      id, made, set: C.SET_OF[id], at: ids.indexOf(id), name: C.nameOf(id, F.cards), plain: C.plainOf(id, F.cards),
       big: text(fig, '.ck-n, .ck-word'), nth: text(fig, '.ck-n sup'), word: !!(fig && fig.querySelector('.ck-word')),
       unit: text(fig, '.ck-unit'), sub: text(fig, '.ck-sub'),
       stats: stats.map((b) => ({ n: +b.dataset.n, lab: b.nextElementSibling ? b.nextElementSibling.textContent : '' })),

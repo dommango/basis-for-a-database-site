@@ -100,7 +100,7 @@ test('fan D, one year: 2026 under Marlon', () => {
   assert.equal(c.nights.drummer.who, 'Marlon');
 });
 
-test('fan E, the lifer: nights under all four line-ups, so Boom Shanker has four heads', () => {
+test('fan E, the lifer: nights under all four line-ups, so the drums card has four heads', () => {
   const { cards: c } = factsOf('e');
   assert.equal(c.nights.nights, 118);
   assert.deepEqual(c.drums.eras.map((e) => [e.who, e.n]), [['Sammy', 51], ['Allen', 67]]);

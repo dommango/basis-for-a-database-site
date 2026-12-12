@@ -1,7 +1,7 @@
 // Bisco Cracked's card frame: one skeleton for every card, six rows top to bottom (the strip, the
-// name and its plain term, the big figure, the drawing, the facts, the foot), all sized in u. The foot
-// row is kept empty until the sound ship puts the tape line there. The fan's colour, the cards' song-title
-// names and which cards the story holds live here too.
+// name and the song under it, the big figure, the drawing, the facts, the foot), all sized in u. The foot
+// row is kept empty until the sound ship puts the tape line there. The fan's colour, the cards' names
+// (plain words first, each card's song title kept small under them) and which cards the story holds live here too.
 (function () {
   const { el, fmt, clamp } = HUB;
   const { h, t, fitWords } = HUB.crackedParts;
@@ -17,20 +17,34 @@
   const SETS = Object.freeze(['Set I', 'Set II', 'Encore']);
   const SET_OF = Object.freeze({ nights: 0, first: 0, hours: 0, songs: 0, segues: 1, bustOuts: 1, versions: 1, drums: 1, rarest: 1,
     where: 2, whale: 2, missed: 2, card: 2 });
-  const PLAIN = Object.freeze({ nights: 'Your nights', first: 'Your first show', hours: 'Hours in the room', songs: 'Your songs', segues: 'Segues',
-    bustOuts: 'Bust-outs', versions: 'Inverted, dyslexic, unfinished', drums: 'Whose drums', rarest: 'Your rarest night',
-    where: 'Where you saw them', whale: 'Your white whale', missed: 'The night you missed', card: 'Your card' });
-  const NAMES = Object.freeze({ nights: 'Home Again', first: 'The Overture', segues: 'Conga Line', bustOuts: 'Resurrection', versions: 'Jigsaw Earth',
-    drums: 'Boom Shanker', rarest: 'Spacebirdmatingcall', where: 'Magellan', whale: 'Above the Waves', missed: 'Mirrors', card: 'Photograph' });
+  // What each card shows, in plain words: its headline. The songs card's depends on whether a song follows the fan.
+  const PLAIN = Object.freeze({ nights: 'Your nights', first: 'Your first show', hours: 'Hours in the room', segues: 'Segues you heard',
+    bustOuts: 'Songs brought back', versions: 'Songs turned around', drums: 'Who was on drums', rarest: 'Your rarest night',
+    where: 'Where you saw them', whale: 'Your white whale', missed: 'The night you missed' });
+  // The Biscuits song each card is named for, kept small under the headline for the fans who get it. The last card
+  // is the one whose song title says it best, so it keeps Photograph as its headline and its plain words go under.
+  const SONGS = Object.freeze({ nights: 'Home Again', first: 'The Overture', segues: 'Conga Line', bustOuts: 'Resurrection', versions: 'Jigsaw Earth',
+    drums: 'Boom Shanker', rarest: 'Spacebirdmatingcall', where: 'Magellan', whale: 'Above the Waves', missed: 'Mirrors' });
+  const NOTE = '\u266A ';
 
   // The cards this story tells, in order: the cards that exist for this fan, ending on the Photograph.
   const shown = (F) => HUB.crackedFacts.CARDS.filter((id) => F.cards[id] && FACES[id]);
 
-  function nameOf(id, c) {
+  function songOf(id, c) {
     if (id === 'hours') { const n = Math.round(c.hours.days); return n >= 2 ? `Basis for ${n} Days` : 'Basis for a Day'; }
     if (id === 'songs') return c.songs.follows ? 'Shadow' : 'Sound One';
-    return NAMES[id];
+    return SONGS[id];
   }
+
+  // A card's headline: what it shows, in plain words.
+  function nameOf(id, c) {
+    if (id === 'card') return 'Photograph';
+    if (id === 'songs') return c.songs.follows ? 'It follows you' : 'Your top song';
+    return PLAIN[id];
+  }
+
+  // The line under the headline: the card's song, marked as one.
+  const plainOf = (id, c) => (id === 'card' ? 'Your card' : NOTE + songOf(id, c));
 
   // The fan's colour: the drummer era most of their nights fall in (a tie goes to the later era),
   // in the colour every fingerprint already gives it. The guest drummers' grey gives way to amber.
@@ -55,7 +69,7 @@
     const art = h('div', 'ck-art');
     const root = el('article', { class: o.height / o.u < SHORT ? 'ck-card short' : 'ck-card', 'data-card': id, 'data-set': SET_OF[id] }, [
       h('header', 'ck-chrome', [strip(o.ids, id), h('div', 'ck-where', [t('span', '', `${SETS[SET_OF[id]]} · ${at + 1} of ${o.ids.length}`)])]),
-      h('div', 'ck-name', [t('h2', '', nameOf(id, c)), t('p', '', PLAIN[id])]),
+      h('div', 'ck-name', [t('h2', '', nameOf(id, c)), t('p', '', plainOf(id, c))]),
       made.figure, art, h('div', 'ck-lines', made.lines), h('footer', 'ck-foot')]);
     root.style.setProperty('--you', o.you);
     root.style.setProperty('--u', o.u + 'px');
@@ -101,7 +115,7 @@
     return Object.freeze({
       root,
       id,
-      // A drawing may set a fact line's words (Resurrection's "And N more"), which can move the rows: draw again once if so.
+      // A drawing may set a fact line's words (the bust-outs card's "And N more"), which can move the rows: draw again once if so.
       draw() {
         fitWords(root);
         for (let pass = 0, hh = -1; pass < 2 && Math.abs(art.clientHeight / o.u - hh) > 0.5; pass++) {
@@ -123,5 +137,5 @@
     });
   }
 
-  HUB.crackedCards = Object.freeze({ SETS, SET_OF, PLAIN, FACES, shown, nameOf, colourOf, build, strip });
+  HUB.crackedCards = Object.freeze({ SETS, SET_OF, FACES, shown, nameOf, plainOf, colourOf, build, strip });
 })();

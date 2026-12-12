@@ -89,7 +89,7 @@ export const measure = (page) => page.evaluate(() => {
     if (r.left < ar.left - 0.5 || r.right > ar.right + 0.5 || r.top < ar.top - 0.5 || r.bottom > ar.bottom + 0.5) say(`a part of the drawing (${el.dataset.carry || el.className}) leaves its box`);
   }
   const strip = [...card.querySelectorAll('.ck-strip i')].map((i) => i.className);
-  return { id, bad, u, name: card.querySelector('.ck-name h2').textContent, colour: getComputedStyle(card.querySelector('.ck-name h2')).color,
+  return { id, bad, u, name: card.querySelector('.ck-name h2').textContent, song: card.querySelector('.ck-name p').textContent, colour: getComputedStyle(card.querySelector('.ck-name h2')).color,
     you: card.style.getPropertyValue('--you'), strip, done: strip.includes('done') ? getComputedStyle(card.querySelector('.ck-strip i.done')).backgroundColor : null,
     counter: card.querySelector('.ck-where').textContent, art: ar.height / u };
 });

@@ -99,7 +99,7 @@
     v.next.disabled = at === v.ids.length - 1;
     // Once the story has reached its last card, the way out into the clock stays under it.
     if (at === v.ids.length - 1) v.clock.hidden = false;
-    v.said.textContent = `${C.nameOf(id, v.F.cards)}. ${C.PLAIN[id]}. ${C.SETS[C.SET_OF[id]]}, ${at + 1} of ${v.ids.length}.`;
+    v.said.textContent = `${C.nameOf(id, v.F.cards)}. ${C.plainOf(id, v.F.cards)}. ${C.SETS[C.SET_OF[id]]}, ${at + 1} of ${v.ids.length}.`;
   }
 
   // Every show opens on the clock with only the reader's nights lit, the way search lights a venue's

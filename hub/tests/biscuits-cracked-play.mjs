@@ -110,7 +110,7 @@ await r.check('BP3', 'Halfway through its build a counting card’s figure is be
       await showCard(page, i);
       const whole = await look(page);
       const B = await page.evaluate((v) => window.HUB.hub.instance(v).player.card().parts(null).build, VIEW);
-      // The lit nights come on over the second half of Home Again's build, so its count is read three quarters in.
+      // The lit nights come on over the second half of the nights card's build, so its count is read three quarters in.
       await clockDo(page, 'seek', 250 + B * (id === 'nights' ? 0.75 : 0.5));
       const mid = await look(page);
       const pairs = id === 'versions' ? whole.stats.map((s, k) => [num(mid.stats[k]), num(s)]) : [[num(mid.big), num(whole.big)]];
@@ -261,10 +261,10 @@ await r.check('BP8', 'When the hub stops drawing frames mid-card the card is put
   await ctx.close();
 });
 
-await r.check('BP9', 'A piece a segue carries is whole from the card’s first moment, and The Overture is 1,000 ms shorter when it arrives carried', async () => {
+await r.check('BP9', 'A piece a segue carries is whole from the card’s first moment, and the first-show card is 1,000 ms shorter when it arrives carried', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('a'), PLAY);
   const { ids } = await story(page);
-  assert(ids[1] === 'first', 'fan A’s second card is not The Overture');
+  assert(ids[1] === 'first', 'fan A’s second card is not the first show');
   await go(page, 1);
   const carried = await clockState(page), key = await clockDo(page, 'held');
   assert(key === 'glyph', `the segue carried ${key}`);
@@ -277,7 +277,7 @@ await r.check('BP9', 'A piece a segue carries is whole from the card’s first m
   assert(k >= 0 && start.canvases[k] === rest.canvases[k], 'the carried piece is not whole at the card’s first moment');
   await showCard(page, 1);
   const plain = await clockState(page);
-  assert(plain.dwell - carried.dwell === 1000, `The Overture's dwell: ${carried.dwell} carried, ${plain.dwell} not`);
+  assert(plain.dwell - carried.dwell === 1000, `The first show's dwell: ${carried.dwell} carried, ${plain.dwell} not`);
   // A carried piece among others: the rest still builds round it.
   const d = ids.indexOf('drums');
   await clockDo(page, 'resume');
@@ -290,11 +290,11 @@ await r.check('BP9', 'A piece a segue carries is whole from the card’s first m
   await clockDo(page, 'seek', null);
   const s1 = await look(page);
   const di = s0.carry.indexOf(dk);
-  assert(dk === 'head0' && s0.canvases[di] === s1.canvases[di], `Boom Shanker's carried ${dk} is not whole at its start`);
-  assert(s0.canvases.some((c, i) => i !== di && c !== s1.canvases[i]), 'nothing else on Boom Shanker builds');
+  assert(dk === 'head0' && s0.canvases[di] === s1.canvases[di], `The drums card's carried ${dk} is not whole at its start`);
+  assert(s0.canvases.some((c, i) => i !== di && c !== s1.canvases[i]), 'nothing else on the drums card builds');
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
-  return `Overture ${carried.dwell} carried, ${plain.dwell} not`;
+  return `First show ${carried.dwell} carried, ${plain.dwell} not`;
 });
 
 await r.check('BP10', 'On the Photograph the story has ended: nothing moves on for 10 s, and the button, Play it again, goes back to the first card and plays it, even after a pause', async () => {
