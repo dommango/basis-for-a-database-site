@@ -24,12 +24,11 @@
   }
 
   // `geo` is the map group the outlines are drawn in, so the shading rides the camera with them.
-  HUB.tourStates = function tourStates(ctx, story, geo, onChange) {
+  HUB.tourStates = function tourStates(ctx, geo, onChange) {
     const { TILES, placeKey } = HUB.dotLayouts;
     const BASE = HUB.tourMapBase;
     const { Y0, Y1 } = ctx.derived.range();
-    const firstShape = new Map();
-    for (const t of story.towns) if (t.shape && !firstShape.has(t.place)) firstShape.set(t.place, t.shape);
+    const firstShape = HUB.tourOutlines(ctx);
     const owners = new Map();
     for (const outline of firstShape.values()) owners.set(outline, (owners.get(outline) || 0) + 1);
     const shapeOf = new Map([...firstShape].filter(([, outline]) => owners.get(outline) === 1));

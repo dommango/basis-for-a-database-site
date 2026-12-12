@@ -73,7 +73,7 @@
     v.stageEl = el('div', { class: 'stage ftt-stage' }, [v.stage.root, v.hud.labels, v.card, v.hud.tally, v.hud.callout, v.stage.inset,
       el('div', { class: 'ftt-bar' }, [controls(v), v.hud.timeline])]);
     v.tours = HUB.tourLegs(ctx, story);
-    v.states = HUB.tourStates(ctx, story, v.stage.root.querySelector('#ftt-geo'), () => sayStates(v));
+    v.states = HUB.tourStates(ctx, v.stage.root.querySelector('#ftt-geo'), () => sayStates(v));
     v.states.panels.hidden = true;
     root.append(modes(v), v.stageEl, v.states.panels, el('div', { class: 'ftt-below' }, [v.jam.root, v.note]));
     picture(v, false);
