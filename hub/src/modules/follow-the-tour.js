@@ -357,11 +357,30 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ['path', { d: 'M6 30 C22 12 38 34 54 20 C70 8 86 28 112 14', fill: 'none', stroke: 'var(--segue)', 'stroke-width': 2 }],
-    ...[[6, 30], [30, 22], [54, 20], [78, 17], [112, 14]].map(([cx, cy]) => ['circle', { cx, cy, r: 3, fill: 'var(--now)' }]),
-    ['path', { d: 'M4 40 H116', stroke: 'var(--rule)', 'stroke-width': 2 }],
-  ]);
+  // The tile: every US city they played, faint, and the tour that crossed the most of the map as one route.
+  // A tour is a run of 12 or more nights with no gap over four days.
+  function art(ctx) {
+    const at = (s) => (s.venue.lon != null && s.venue.lon > -125 && s.venue.lon < -66 && s.venue.lat > 24 && s.venue.lat < 50
+      ? [60 + (s.venue.lon + 95.5) * 1.2, 23 - (s.venue.lat - 37.5) * 1.5] : null);
+    const shows = ctx.derived.countable(), cities = new Map(), runs = [];
+    const day = (s) => Date.parse(s.date + 'T00:00:00Z') / 864e5;
+    let run = [];
+    for (const s of shows) {
+      const p = at(s);
+      if (p) cities.set(p.join(), p);
+      if (run.length && day(s) - day(run[run.length - 1]) > 4) { runs.push(run); run = []; }
+      run.push(s);
+    }
+    runs.push(run);
+    const span = (r) => { const xs = r.map(at).filter(Boolean).map((p) => p[0]); return xs.length ? Math.max(...xs) - Math.min(...xs) : 0; };
+    const tour = runs.filter((r) => r.length >= 12).reduce((a, r) => (!a || span(r) > span(a) ? r : a), null);
+    const route = tour ? tour.map(at).filter(Boolean) : [];
+    return HUB.tileArt([
+      ...[...cities.values()].map(([cx, cy]) => ['circle', { cx, cy, r: 0.6, fill: 'var(--ground-fill)' }]),
+      ...(route.length > 1 ? [['path', { d: 'M' + route.map((p) => p.join(' ')).join(' L'), fill: 'none', stroke: 'var(--segue)', 'stroke-width': 0.9, 'stroke-linejoin': 'round' }]] : []),
+      ...route.map(([cx, cy], i) => ['circle', { cx, cy, r: i ? 1.1 : 1.8, fill: i ? 'var(--now)' : 'var(--return)' }]),
+    ]);
+  }
 
   HUB.register({ id: 'follow-the-tour', by: 'dommango', order: 1, key: true, title: 'Follow the Tour',
     does: 'Follow the band from one city to the world, show by show.',

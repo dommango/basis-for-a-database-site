@@ -351,11 +351,27 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ['path', { d: 'M20 12 L52 24 L88 10 M52 24 L40 40 M52 24 L78 36 L104 30 M88 10 L104 30 M20 12 L40 40', fill: 'none', stroke: 'var(--segue)', 'stroke-width': 1.1 }],
-    ...[[20, 12, 3], [88, 10, 3.5], [40, 40, 2.5], [78, 36, 3], [104, 30, 2.5]].map(([cx, cy, r]) => ['circle', { cx, cy, r, fill: 'var(--ground)' }]),
-    ['circle', { cx: 52, cy: 24, r: 5, fill: 'var(--now)' }],
-  ]);
+  // The tile: the song with the most segue partners, its nine most frequent, and where the first five went next.
+  function art(ctx) {
+    const { list } = ctx.derived.pairs(), from = new Map();
+    for (const p of list) { if (!from.has(p.a)) from.set(p.a, []); from.get(p.a).push(p); }
+    let hub = null;
+    for (const [song, out] of from) if (!hub || out.length > from.get(hub).length) hub = song;
+    if (hub == null) return HUB.tileArt([]);
+    const top = from.get(hub).slice(0, 9), max = top[0].c;
+    const nodes = top.map((p, i) => ({ song: p.b, c: p.c, x: 66 + (i % 2) * 6, y: 4 + (i * 38) / Math.max(1, top.length - 1) }));
+    const next = nodes.slice(0, 5).flatMap((n) => (from.get(n.song) || []).filter((p) => p.b !== hub).slice(0, 2)
+      .map((p, k) => ({ from: n, c: p.c, x: 104 + k * 8, y: n.y + (k ? 3 : -3) })));
+    const nextMax = Math.max(1, ...next.map((s) => s.c));
+    const curve = (ax, ay, bx, by) => `M${ax} ${ay} C${(ax + bx) / 2} ${ay}, ${(ax + bx) / 2} ${by}, ${bx} ${by}`;
+    return HUB.tileArt([
+      ...nodes.map((n) => ['path', { d: curve(22, 23, n.x, n.y), fill: 'none', stroke: 'var(--segue)', 'stroke-width': 0.4 + (1.6 * n.c) / max }]),
+      ...next.map((s) => ['path', { d: curve(s.from.x, s.from.y, s.x, s.y), fill: 'none', stroke: 'var(--ground)', 'stroke-width': 0.35 + (0.9 * s.c) / nextMax }]),
+      ...next.map((s) => ['circle', { cx: s.x, cy: s.y, r: 1.2, fill: 'var(--ground-fill)' }]),
+      ...nodes.map((n) => ['circle', { cx: n.x, cy: n.y, r: 1 + (1.6 * n.c) / max, fill: 'var(--ground)' }]),
+      ['circle', { cx: 22, cy: 23, r: 4.2, fill: 'var(--now)' }],
+    ]);
+  }
 
   HUB.register({ id: 'connections', by: 'dommango', order: 2, key: true, title: 'Song connections', does: 'Pick a song. See where it goes > next.',
     how: () => ['Each line is a ', HUB.term('segue'), ' from one song into another. Click a song to see where it goes.'],

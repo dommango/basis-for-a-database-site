@@ -133,7 +133,7 @@ const out = join(root, 'dist');
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'the-long-segue.html'), page);
 if (!existsSync(join(out, 'data.json'))) console.warn('dist/data.json is missing: run python3 -I export.py');
-// The social preview images, rendered once by og/render-og.mjs and committed; copied
+// The social preview images and the PNG icons, rendered once by og/render-og.mjs and committed; copied
 // here unchanged so server/static.js's readDist serves them like any other asset.
-for (const name of ['og.png', 'og-cracked.png']) copyFileSync(join(root, 'og', name), join(out, name));
+for (const name of ['og.png', 'og-cracked.png', 'apple-touch-icon.png', 'favicon-32.png']) copyFileSync(join(root, 'og', name), join(out, name));
 console.log(`dist/the-long-segue.html ${version.label}, ${page.length.toLocaleString()} bytes from ${CSS.length} stylesheets and ${JS.length} scripts`);

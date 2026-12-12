@@ -101,8 +101,10 @@ hub/            The page itself
                                      and the acceptance tests (CONTRIBUTING.md's "Add a view")
   make-basemap.mjs                  Rebuilds src/basemap.json from the us-atlas/world-atlas packages
   make-constellation.mjs            Works out Every show's Eras of look-alikes -> src/constellation.json
-  og/           Social preview cards: template.html and cracked.html, rendered once by
-                 render-og.mjs to the committed og.png and og-cracked.png, which build.mjs
+  og/           Social preview cards and PNG icons: template.html and cracked.html, plus the
+                 mark from skeleton.mjs, rendered once by render-og.mjs (node og/render-og.mjs
+                 [data.json], with network for the site's fonts) to the committed og.png,
+                 og-cracked.png, favicon-32.png and apple-touch-icon.png, which build.mjs
                  copies into hub/dist/
   tests/        Playwright acceptance tests (acceptance.mjs, follow-the-tour.mjs,
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,

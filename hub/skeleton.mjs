@@ -11,18 +11,21 @@
 // and unfurlers drop the fragment, so every shared link shows this one card, but
 // for a share landing (LANDINGS below), whose plain path gets its view's own.
 const TITLE = 'Basis for a Database';
-const DESCRIPTION = 'The Disco Biscuits - Setlist Data &amp; Analytics';
+const DESCRIPTION = 'The Disco Biscuits — Setlist Data &amp; Analytics';
 
 // The mark (hub/src/core/mark.js), redrawn here as a standalone favicon: a data:
 // URI so the browser's implicit /favicon.ico request never 404s, and so A7's
-// outside-host check (which already allows data: URLs) needs no change.
-const MARK_VIEW = '493 118 514 514';
-const MARK_PATHS = [
+// outside-host check (which already allows data: URLs) needs no change. The same
+// drawing, rendered by og/render-og.mjs, is the committed favicon-32.png and the
+// apple-touch-icon.png (iOS home screens, Safari favourites and compact link cards,
+// which take no SVG): same-origin files, so A7 is unaffected by them too.
+export const MARK_VIEW = '493 118 514 514';
+export const MARK_PATHS = [
   'M 0 0 H 665 V 375 A 85 85 0 0 0 750 460 V 760 H 0 Z',
   'M 722 0 H 1100 V 292 H 750 Q 722 292 722 300 Z',
   'M 829 347 H 1100 V 760 H 833 V 375 Q 833 355 829 347 Z',
 ];
-const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK_VIEW}">`
+export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK_VIEW}">`
   + '<rect x="493" y="118" width="514" height="514" fill="#130d0a"/>'
   + '<clipPath id="c"><circle cx="750" cy="375" r="255"/></clipPath>'
   + MARK_PATHS.map((d) => `<path d="${d}" fill="#f3eee6" clip-path="url(#c)"/>`).join('')
@@ -38,14 +41,17 @@ export const LANDINGS = Object.freeze({
     title: 'Bisco Cracked',
     description: 'Every Disco Biscuits show you were at, played back card by card. Crack yours.',
     image: 'og-cracked.png',
+    alt: 'A ticket stub card: Bisco Cracked, every Disco Biscuits show you were at, played back card by card.',
   }),
 });
-const SITE_CARD = Object.freeze({ title: TITLE, description: DESCRIPTION, image: 'og.png' });
+const SITE_CARD = Object.freeze({ title: TITLE, description: DESCRIPTION, image: 'og.png',
+  alt: 'The Basis for a Database mark, drawn as one dot for every Disco Biscuits show since 1995, coloured by fan rating.' });
 
 function socialTags(siteUrl, landing) {
   const card = LANDINGS[landing] || SITE_CARD;
   const tags = [
     `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="${TITLE}">`,
     `<meta property="og:title" content="${card.title}">`,
     `<meta property="og:description" content="${card.description}">`,
     `<meta name="twitter:card" content="summary_large_image">`,
@@ -60,7 +66,10 @@ function socialTags(siteUrl, landing) {
       `<meta property="og:image" content="${siteUrl}/${card.image}">`,
       `<meta property="og:image:width" content="1200">`,
       `<meta property="og:image:height" content="630">`,
+      `<meta property="og:image:type" content="image/png">`,
+      `<meta property="og:image:alt" content="${card.alt}">`,
       `<meta name="twitter:image" content="${siteUrl}/${card.image}">`,
+      `<meta name="twitter:image:alt" content="${card.alt}">`,
     );
   }
   return tags.join('');
@@ -114,6 +123,8 @@ function head({ siteUrl, analytics, sentryKey, release, preview, landing }, lift
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
     + `<link rel="icon" type="image/svg+xml" href="${FAVICON_HREF}">`
+    + '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">'
+    + '<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
     + '<meta name="theme-color" content="#130d0a">'
     + analyticsTag(analytics)
     + previewTag(preview)

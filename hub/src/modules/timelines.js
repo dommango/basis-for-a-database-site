@@ -273,10 +273,19 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ...[[6, 5, 88], [22, 14, 30], [70, 14, 44], [10, 23, 18], [44, 32, 70]].map(([x, y, width]) => ['rect', { x, y, width, height: 5, fill: 'var(--segue-fill)' }]),
-    ['rect', { x: 92, y: 23, width: 22, height: 5, fill: 'var(--return-fill)' }],
-  ]);
+  // The tile: the sixteen most-played songs, one row each in order of debut, one column a year, brighter for more plays.
+  function art(ctx) {
+    const { Y0, Y1 } = ctx.derived.range(), yearly = ctx.derived.songYearly(), cols = Y1 - Y0 + 1;
+    const total = (m) => [...m.values()].reduce((a, n) => a + n, 0);
+    const rows = [...yearly].sort((a, b) => total(b[1]) - total(a[1])).slice(0, 16)
+      .sort((a, b) => Math.min(...a[1].keys()) - Math.min(...b[1].keys()));
+    const w = 108 / cols, h = 38 / Math.max(1, rows.length);
+    return HUB.tileArt(rows.flatMap(([, m], r) => {
+      const max = Math.max(...m.values());
+      return [...m].map(([y, n]) => ['rect', { x: 6 + (y - Y0) * w, y: 4 + r * h, width: w - 0.3, height: h - 0.5,
+        fill: n / max > 0.85 ? 'var(--return-fill)' : 'var(--segue-fill)', opacity: 0.2 + (0.8 * n) / max }]);
+    }));
+  }
 
   HUB.register({ id: 'timelines', by: 'dommango', order: 9, group: 'songs', title: 'Song timelines', does: 'When each song was in and out of play.',
     how: 'Each row is a song, each column a year; brighter means more plays. Click a song to follow it.',

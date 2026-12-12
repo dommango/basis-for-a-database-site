@@ -90,6 +90,10 @@
     return svg('svg', { class: 'tile-art', viewBox: '0 0 120 46', 'aria-hidden': 'true', preserveAspectRatio: 'xMidYMid meet' },
       shapes.map(([tag, attrs]) => svg(tag, attrs)));
   };
+  // Shared by the tiles that draw their view in miniature from the archive: the i-th of n along the
+  // canvas, and a fraction (0 to 1) as a step of the rating ramp.
+  HUB.tileX = (i, n, x0 = 6, x1 = 114) => x0 + ((x1 - x0) * i) / Math.max(1, n - 1);
+  HUB.tileRamp = (f) => `var(--rating-${1 + Math.max(0, Math.min(5, Math.floor(f * 6)))})`;
 
   // A teaser's tile: the picture, the name and "Coming soon", and nothing to press. A plain block, not a link or a
   // control, so the keyboard and a screen reader pass over it as they would a caption. The view's own address still opens it.

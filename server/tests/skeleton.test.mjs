@@ -8,6 +8,10 @@ test('the page always carries a social preview card and a data: favicon', () => 
   assert.match(page, /<meta property="og:description" content="[^"]+">/);
   assert.match(page, /<meta name="twitter:card" content="summary_large_image">/);
   assert.match(page, /<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,/);
+  assert.match(page, /<meta property="og:site_name" content="Basis for a Database">/);
+  // iOS takes no SVG icon: the PNGs og/render-og.mjs renders, served from the site's own origin.
+  assert.match(page, /<link rel="icon" type="image\/png" sizes="32x32" href="\/favicon-32\.png">/);
+  assert.match(page, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png">/);
   // No SITE_URL: no image to point at, since a relative og:image would not resolve for an unfurler.
   assert.doesNotMatch(page, /property="og:image"/);
   // No GOATCOUNTER_CODE: no analytics tag, so hub/src/core/visits.js counts nothing.
@@ -29,6 +33,9 @@ test('a configured SITE_URL adds an absolute og:image and twitter:image', () => 
   assert.match(page, /<meta property="og:url" content="https:\/\/example\.org">/);
   assert.match(page, /<meta property="og:image" content="https:\/\/example\.org\/og\.png">/);
   assert.match(page, /<meta name="twitter:image" content="https:\/\/example\.org\/og\.png">/);
+  assert.match(page, /<meta property="og:image:type" content="image\/png">/);
+  assert.match(page, /<meta property="og:image:alt" content="[^"]+">/);
+  assert.match(page, /<meta name="twitter:image:alt" content="[^"]+">/);
 });
 
 test('the fragment\'s leading title/meta/link block lands in <head>, not <body>', () => {
@@ -55,7 +62,21 @@ test('the Bisco Cracked landing carries its own general preview card, with nothi
   assert.match(page, /<meta property="og:url" content="https:\/\/example\.org\/cracked">/);
   assert.match(page, /<meta property="og:image" content="https:\/\/example\.org\/og-cracked\.png">/);
   assert.match(page, /<meta name="twitter:image" content="https:\/\/example\.org\/og-cracked\.png">/);
+  assert.match(page, /<meta property="og:image:alt" content="A ticket stub card: Bisco Cracked[^"]*">/);
   // The site's own page keeps its own card.
   const site = wrapPage('<title>Basis for a Database</title>', { siteUrl: 'https://example.org' });
   assert.match(site, /<meta property="og:title" content="Basis for a Database">/);
+});
+
+test('every same-origin file the head links to, and each share card, is in the build', async () => {
+  const { readDist } = await import('../static.js');
+  const { assets } = readDist();
+  const page = wrapPage('<title>Basis for a Database</title>', { siteUrl: 'https://example.org' });
+  const linked = [...page.matchAll(/<link [^>]*href="(\/[^"]+)"/g)].map((m) => m[1]);
+  const cards = [...page.matchAll(/content="https:\/\/example\.org(\/[^"]+\.png)"/g)].map((m) => m[1]);
+  assert.ok(linked.length >= 2, 'no same-origin icons linked: ' + linked.join(', '));
+  for (const path of [...new Set([...linked, ...cards]), '/og-cracked.png']) {
+    assert.ok(assets.has(path), `${path} is linked from the page but missing from the build`);
+    assert.equal(assets.get(path).contentType, 'image/png', path);
+  }
 });

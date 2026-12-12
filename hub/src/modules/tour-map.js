@@ -271,11 +271,17 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ...[[60, 4], [70, 4], [30, 14], [40, 14], [50, 14], [60, 14], [20, 24], [30, 24], [40, 24], [60, 24], [50, 34], [60, 34]]
-      .map(([x, y]) => ['rect', { x, y, width: 8, height: 8, fill: 'var(--ground-fill)' }]),
-    ...[[80, 4, 6], [80, 14, 5], [70, 14, 4], [70, 24, 3], [50, 24, 2]].map(([x, y, step]) => ['rect', { x, y, width: 8, height: 8, fill: `var(--rating-${step})` }]),
-  ]);
+  // The tile: the view's own state grid, each square filled by how many shows the state hosted; unplayed ones dim.
+  function art(ctx) {
+    const { TILES, placeKey } = HUB.dotLayouts, counts = new Map();
+    for (const s of ctx.derived.countable()) { const k = placeKey(s); counts.set(k, (counts.get(k) || 0) + 1); }
+    const max = Math.max(1, ...Object.keys(TILES).map((k) => counts.get(k) || 0)), cell = 4.6, gx = 60 - 6 * cell;
+    return HUB.tileArt(Object.entries(TILES).map(([k, [x, y]]) => {
+      const n = counts.get(k) || 0, f = Math.log(n + 1) / Math.log(max + 1);
+      return ['rect', { x: gx + x * cell, y: 2.2 + (y + 1) * cell, width: cell - 0.7, height: cell - 0.7,
+        fill: n ? HUB.tileRamp(f * 0.999) : 'var(--rule)', opacity: n ? 1 : 0.6 }];
+    }));
+  }
 
   HUB.register({ id: 'tour-map', by: 'dommango', order: 6, group: 'shows', title: 'Tour map', does: 'Where they played, year by year.',
     how: 'One square per state, filled by how many shows it hosted. Click a square, drag the years, or play a tour.',

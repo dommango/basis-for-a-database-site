@@ -162,12 +162,17 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ['rect', { x: 6, y: 9, width: 90, height: 5, fill: 'var(--return-fill)' }],
-    ['rect', { x: 6, y: 20, width: 64, height: 5, fill: 'var(--segue-fill)' }],
-    ['rect', { x: 6, y: 31, width: 40, height: 5, fill: 'var(--ground-fill)' }],
-    ['line', { x1: 104, y1: 6, x2: 104, y2: 40, stroke: 'var(--rule)' }],
-  ]);
+  // The tile: the six best-rated nights with twenty votes or more, the record at the top.
+  function art(ctx) {
+    const top = ctx.derived.countable().filter((s) => s.votes >= 20).sort((a, b) => b.cal - a.cal).slice(0, 6);
+    if (!top.length) return HUB.tileArt([]);
+    const lo = top[top.length - 1].cal - 0.1, span = Math.max(0.1, top[0].cal - lo);
+    return HUB.tileArt([
+      ...top.map((s, i) => ['rect', { x: 8, y: 5 + i * 6.4, width: 8 + ((s.cal - lo) / span) * 96, height: 3.8,
+        fill: i ? `var(--rating-${5 - Math.min(3, i)})` : 'var(--return-fill)' }]),
+      ['line', { x1: 112, y1: 3, x2: 112, y2: 43, stroke: 'var(--rule)', 'stroke-width': 0.6 }],
+    ]);
+  }
 
   HUB.register({ id: 'record-book', by: 'dommango', preview: true, order: 16, group: 'segues', title: 'Record book', does: 'The all-time records, board by board.',
     how: 'Pick a board from the all-time records. Every row is a night: click one to open it.',

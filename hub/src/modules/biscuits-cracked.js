@@ -154,13 +154,24 @@
     };
   }
 
-  // The tile: the progress strip of a story in three sets over one lit card.
-  const art = () => HUB.tileArt([
-    ...[[10, 22], [34, 30], [66, 22]].flatMap(([x, w], s) => [0, 1, 2].map((n) =>
-      ['rect', { x: x + (n * w) / 3, y: 6, width: w / 3 - 1, height: 3, fill: s === 0 && n < 2 ? 'var(--return)' : s === 0 ? 'var(--now)' : 'var(--rule)' }])),
-    ['rect', { x: 44, y: 14, width: 26, height: 30, fill: 'none', stroke: 'var(--rule)' }],
-    ['circle', { cx: 57, cy: 29, r: 7, fill: 'var(--return)' }],
-  ]);
+  // The tile: a stack of ticket stubs, the front one with the mark printed on it and its perforation torn.
+  const STUB = 'M0 2 Q0 0 2 0 H50 A3 3 0 0 0 56 0 H70 Q72 0 72 2 V30 Q72 32 70 32 H56 A3 3 0 0 0 50 32 H2 Q0 32 0 30 Z';
+  function art() {
+    const stub = (x, y, fill, stroke) => ['path', { d: STUB, transform: `translate(${x} ${y})`, fill, stroke, 'stroke-width': 0.6 }];
+    const root = HUB.tileArt([
+      stub(30, 4, 'var(--surface-raised)', 'var(--rule)'), stub(26, 8, 'var(--surface-raised)', 'var(--ground)'), stub(22, 12, 'var(--now)', 'var(--now)'),
+      ['line', { x1: 75, y1: 13, x2: 75, y2: 43, stroke: 'var(--surface)', 'stroke-width': 0.7, 'stroke-dasharray': '1.4 1.4' }],
+      ['rect', { x: 58, y: 18, width: 12, height: 2, fill: 'var(--surface)' }], ['rect', { x: 58, y: 23, width: 9, height: 1.4, fill: 'var(--ground-fill)' }],
+      ['rect', { x: 58, y: 27, width: 11, height: 1.4, fill: 'var(--ground-fill)' }], ['rect', { x: 79, y: 20, width: 10, height: 2, fill: 'var(--return)' }],
+      ['rect', { x: 79, y: 25, width: 7, height: 1.4, fill: 'var(--ground-fill)' }],
+    ]);
+    const mark = HUB.mark.make(26, null).root;
+    mark.setAttribute('x', 29);
+    mark.setAttribute('y', 15);
+    mark.style.color = 'var(--surface)';
+    root.append(mark);
+    return root;
+  }
 
   HUB.register({ id: 'biscuits-cracked', by: 'dommango', order: 5, group: 'shows', title: 'Bisco Cracked',
     does: 'Paste your shows and watch them played back.',

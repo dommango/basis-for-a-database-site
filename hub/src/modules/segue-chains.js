@@ -189,12 +189,28 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ['rect', { x: 6, y: 14, width: 34, height: 18, fill: 'none', stroke: 'var(--segue)' }],
-    ['path', { d: 'M44 23 H56 M51 18 L56 23 L51 28', fill: 'none', stroke: 'var(--segue)', 'stroke-width': 1.6 }],
-    ['rect', { x: 60, y: 14, width: 34, height: 18, fill: 'none', stroke: 'var(--segue)' }],
-    ['path', { d: 'M98 23 H110 M105 18 L110 23 L105 28', fill: 'none', stroke: 'var(--ground)', 'stroke-width': 1.6 }],
-  ]);
+  // The tile: the longest unbroken segue on record, one block a song, in two rows that turn at the end, each
+  // song in its own colour so a chain that comes back through its songs shows it.
+  const PEAKS = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--peak-${i})`);
+  function art(ctx) {
+    const d = ctx.derived;
+    let best = [];
+    for (const s of d.setlists()) {
+      let run = [];
+      s.tracks.forEach((t, k) => {
+        run.push(t.song);
+        if (!d.segueAt(s, k)) { if (run.length > best.length) best = run; run = []; }
+      });
+    }
+    const songs = best.slice(0, 16), seen = [...new Set(songs)], per = Math.ceil(songs.length / 2) || 1;
+    const at = songs.map((_, i) => (i < per ? [12 + i * 13.4, 13] : [12 + (per - 1 - (i - per)) * 13.4, 34]));
+    const turn = at.length > per ? ` L${at[per - 1][0] + 6} 13 Q${at[per - 1][0] + 12} 23 ${at[per][0] + 6} 34` : '';
+    const path = 'M' + at.slice(0, per).map((p) => p.join(' ')).join(' L') + turn + (at.length > per ? ' L' + at.slice(per).map((p) => p.join(' ')).join(' L') : '');
+    return HUB.tileArt([
+      ['path', { d: path, fill: 'none', stroke: 'var(--segue)', 'stroke-width': 1.6 }],
+      ...songs.map((s, i) => ['rect', { x: at[i][0] - 4.6, y: at[i][1] - 3.4, width: 9.2, height: 6.8, rx: 1.2, fill: PEAKS[seen.indexOf(s) % PEAKS.length] }]),
+    ]);
+  }
 
   HUB.register({ id: 'segue-chains', by: 'dommango', order: 15, group: 'segues', title: 'Segue chains', does: 'Pick an opener, follow what came next.',
     how: 'Each song lists what the band played out of it, most often first. Click one to carry the chain on.',

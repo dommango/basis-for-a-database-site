@@ -111,10 +111,19 @@
     } },
   ];
 
-  const art = () => HUB.tileArt([
-    ['path', { d: 'M6 38 L30 30 L54 22 L78 12 L114 8', fill: 'none', stroke: 'var(--segue)', 'stroke-width': 2 }],
-    ['path', { d: 'M6 38 L40 34 L70 30 L114 26', fill: 'none', stroke: 'var(--ground)', 'stroke-width': 1.6, 'stroke-dasharray': '4 3' }],
-  ]);
+  // The tile: the share of songs that ran straight into the next, year by year, with the halfway line.
+  function art(ctx) {
+    const years = ctx.derived.yearly(), y = (share) => 42 - share * 40;
+    const pts = years.flatMap((r, k) => (r.share == null ? [] : [[HUB.tileX(k, years.length), y(r.share)]]));
+    if (pts.length < 2) return HUB.tileArt([]);
+    const line = 'M' + pts.map((p) => p.join(' ')).join(' L'), last = pts[pts.length - 1];
+    return HUB.tileArt([
+      ['path', { d: `${line} L${last[0]} 42 L${pts[0][0]} 42 Z`, fill: 'var(--segue-fill)', opacity: 0.35 }],
+      ['line', { x1: 6, y1: y(0.5), x2: 114, y2: y(0.5), stroke: 'var(--ground)', 'stroke-width': 0.5, 'stroke-dasharray': '1.5 2' }],
+      ['path', { d: line, fill: 'none', stroke: 'var(--segue)', 'stroke-width': 1.3, 'stroke-linejoin': 'round' }],
+      ['circle', { cx: last[0], cy: last[1], r: 1.8, fill: 'var(--now)' }],
+    ]);
+  }
 
   HUB.register({ id: 'segues-by-year', by: 'dommango', order: 14, group: 'segues', title: 'Segues by year', does: 'How much of a show runs without a stop.',
     how: 'Share of songs that run straight into the next, year by year. Switch the chart for chain length and fan ratings.',

@@ -159,10 +159,15 @@
   const rankHosts = (r) => [...r.list.reduce((m, t) => m.set(t.host, (m.get(t.host) || 0) + 1), new Map())]
     .sort((a, b) => b[1] - a[1] || a[0] - b[0]);
 
-  const art = () => HUB.tileArt([
-    ...[[8, 100], [18, 78], [28, 60], [38, 44], [48, 30]].map(([y, w], n) =>
-      ['line', { x1: 10, y1: y - 2, x2: 10 + w, y2: y - 2, stroke: n % 2 ? 'var(--segue)' : 'var(--return)', 'stroke-width': 4 }]),
-  ]);
+  // The tile: the six most-teased songs, each a bar with the quote set inside it.
+  function art(ctx) {
+    const top = ctx.derived.teases().teased.slice(0, 6), max = top.length ? top[0].count : 1;
+    return HUB.tileArt(top.flatMap((row, i) => {
+      const y = 6 + i * 6.6, w = 12 + (row.count / max) * 92;
+      return [['rect', { x: 8, y, width: w, height: 3.6, fill: 'var(--ground-fill)' }],
+        ['rect', { x: 8 + w * 0.42, y, width: w * 0.16, height: 3.6, fill: i % 2 ? 'var(--segue)' : 'var(--return)' }]];
+    }));
+  }
 
   HUB.register({ id: 'teases', by: 'dommango', preview: true, order: 13, group: 'songs', title: 'Teases', does: 'The songs quoted inside other songs.',
     how: 'Pick a chart, then a song, for every time it was quoted and where.',
