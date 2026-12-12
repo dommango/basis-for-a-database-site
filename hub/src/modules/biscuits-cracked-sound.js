@@ -84,7 +84,7 @@
       const token = ++s.token;
       for (; s.c < s.cands.length; s.c++) {
         const m = s.cands[s.c], tape = await tapeOf(m.show);
-        if (!alive || !mix || s.token !== token) return;
+        if (!alive || !mix || !on || s.token !== token) return;
         const cue = tape && HUB.tapeCue(m.show, tape, m.k, m.cue, facts.TAIL_SECS);
         if (!cue) continue;
         if (!owns(s)) s.voice = mix.take(keyOf(m), s, keep());
@@ -92,12 +92,22 @@
         const loaded = mix.load(s.voice, keyOf(m), tape, cue);
         if (s.want) bringIn(s);
         const ok = await loaded;
-        if (!alive || s.token !== token) return;
+        if (!alive || !on || s.token !== token) return;
         if (!owns(s)) { s.state = 'idle'; s.voice = null; return; }
         if (ok) { s.state = 'found'; if (s.want) bringIn(s); redress(); tend(); return; }
       }
       s.state = 'failed';
       redress();
+      tend();
+    }
+
+    // Slot s's tape failed after it came (a later tape track errors, or the stream drops): it moves on to its
+    // next tape, as a tape that would not load does.
+    function lost(s) {
+      if (!on || !s || s.state !== 'found' || !owns(s)) return;
+      s.state = 'idle';
+      s.c++;
+      if (s.want) find(s);
       tend();
     }
 
@@ -222,13 +232,14 @@
       on = !on;
       if (on) {
         if (navigator.audioSession) navigator.audioSession.type = 'playback';
-        if (!mix) mix = HUB.crackedMixer.mixer({ told: redress, freed: tend });
+        if (!mix) mix = HUB.crackedMixer.mixer({ told: redress, freed: tend, failed: lost });
         mix.resume();
         at = i;
         bring(i, IN);
         tend();
       } else if (mix) {
         mix.hush(AWAY);
+        for (const x of slots.values()) { x.token++; x.want = false; }
         slots.clear();
         heard = null;
         wanted = null;

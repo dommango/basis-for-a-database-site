@@ -35,7 +35,7 @@
   const cueUrl = (url, at) => (at > 0 ? `${url}#t=${at.toFixed(2)}` : url);
 
   // o.told(): a voice started playing, failed or went quiet (the tape line may change). o.freed(): a voice
-  // became free for another tape.
+  // became free for another tape. o.failed(owner): the tape on owner's voice failed.
   function mixer(o = {}) {
     const AC = window.AudioContext || window.webkitAudioContext;
     const ac = new AC();
@@ -124,6 +124,7 @@
       v.audio.removeAttribute('src');
       v.tape = null;
       settleLoad(v, false);
+      if (o.failed && v.owner) o.failed(v.owner);
       told();
     }
 

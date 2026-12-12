@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS13, on the sample fans.
+// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS15, on the sample fans.
 // Usage: node tests/biscuits-cracked-sound.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-sound
 //
@@ -415,6 +415,52 @@ await r.check('BS13', 'On a link slower than a card, the first tape to arrive pl
   assert(after.length === 1 && after[0] === keyOf(ms[1]), 'card 0’s tape did not give way to card 1’s: ' + JSON.stringify(after));
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
+});
+
+await r.check('BS14', 'Turning the sound off while a tape is still being found leaves nothing to play: the tape that arrives later is not played', async () => {
+  const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
+  await mockTapes(page);
+  // relisten answers 1.5 s after it is asked, so the sound goes off while the first card's tape is still being found.
+  await page.route(RELISTEN, async (route) => { await new Promise((done) => setTimeout(done, 1500)); return route.fallback(); });
+  await press(page);
+  await sleep(300);
+  await press(page);
+  await sleep(2500);
+  const st = await mixState(page);
+  assert(!sounding(st).length, 'a tape sounds with the sound off: ' + JSON.stringify(sounding(st)));
+  assert(!st.some((x) => x.src), 'a tape is being fetched with the sound off: ' + JSON.stringify(st));
+  assert((await foot(page)) === '', 'the tape line shows with the sound off');
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+});
+
+// Every <audio> the page makes, kept in window.__audios, so a check can break the stream under one.
+function recordAudio() {
+  const A = window.Audio;
+  window.__audios = [];
+  window.Audio = function (...a) { const x = new A(...a); window.__audios.push(x); return x; };
+}
+
+await r.check('BS15', 'A tape that fails after it has come (a stream that drops mid-play) gives way to the card’s next tape', async () => {
+  const { ctx, page, log } = await openStory(b, base, fan('a'), { ...PLAY, reducedMotion: 'reduce', init: recordAudio });
+  await mockTapes(page);
+  const m = (await moments(page))[0];
+  const next = await page.evaluate((k) => {
+    const v = window.__hub.view('biscuits-cracked');
+    const b = window.HUB.crackedFacts.backups(v.k.d, v.F.nights, v.F.cards[v.ids[0]].moment).find((x) => `${x.show.i}:${x.k}:${x.cue}` !== k);
+    return b && `${b.show.i}:${b.k}:${b.cue}`;
+  }, keyOf(m));
+  assert(next, 'the first card has no backup tape');
+  await press(page);
+  await upAt(page, keyOf(m));
+  await fresh(page);
+  const src = (await mixState(page)).find((x) => x.key === keyOf(m)).src;
+  await page.evaluate((s) => window.__audios.find((x) => x.getAttribute('src') === s).dispatchEvent(new Event('error')), src);
+  await upAt(page, next, 6000);
+  await page.waitForFunction(() => [...document.querySelectorAll('.ck-stage .ck-card')].pop().querySelector('.ck-foot').textContent.includes(' · '), null, { timeout: 2000 });
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+  return `${keyOf(m)} dropped, ${next} plays`;
 });
 
 // An AudioContext that stays suspended until window.__allow is set, as one a browser will not start without a tap.
