@@ -1,7 +1,8 @@
 // Bisco Cracked's sound: every card plays a song, streamed from archive.org through api.relisten.net as Hear the
 // tape does; nothing is fetched until the reader asks for sound, with the sound button or with Crack it, with sound
-// on the shows step, whose press is this one's (start). A card plays its own moment (HUB.crackedFacts):
-// the reader's own tape where there is one, the standard take of the card's song where there is not. A tape that
+// on the shows step, whose press is this one's (start). A card plays its own moment (HUB.crackedFacts): the
+// top-rated take of the song on its ♪ line, or for a card about a take of its own the reader's own tape where
+// there is one, the standard take of the card's song where there is not. A tape that
 // will not come (relisten has no source for it, it errors, or nothing of it arrives for HUB.crackedMixer.WAIT ms) gives
 // way to the next: the standard take of that song, then its other takes on tape (HUB.crackedFacts.backups).
 // While a card is up the next card's tape is found and primed at its cue, rolling silent at gain 0, so at the
@@ -202,7 +203,7 @@
       const a = v.k.T(m.show.tracks[m.k].song), nx = m.show.tracks[m.k + 1];
       return m.cue === 'tail' && nx && v.k.d.segueAt(m.show, m.k) ? `${a} > ${v.k.T(nx.song)}` : a;
     }
-    const whose = (m) => (m.canon ? (m.other ? 'The standard take of this song.' : 'The standard take of this song, at one of your nights.')
+    const whose = (m) => (m.canon ? (m.other ? 'The top-rated take of this song.' : 'The top-rated take of this song. You were there.')
       : m.other ? 'Not one of your nights.' : m.moved ? 'No tape of that night. This is another of yours.' : 'Your night.');
     const named = (m, w) => [t('span', 'ck-tape on', `${title(m)} · ${m.show.date}`), t('span', 'ck-tape', w)];
 

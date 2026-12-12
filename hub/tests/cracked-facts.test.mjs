@@ -310,6 +310,26 @@ test('a card whose own night has no tape plays the standard take of its song; th
   assert.deepEqual(at(c.card.moment), [day(2), 'A', 'jam', true, true], 'the Photograph falls back on their most heard song');
 });
 
+test('a card named for a song plays that song\'s top-rated take, the same for every reader; a card about a take of its own keeps it', () => {
+  const M = HUB.MARKS;
+  const spec = [
+    { date: day(0), tape: true, cal: 4, songs: [['Opener', 0, 1, 300], ['Home Again', 0, 0, 300], ['Jigsaw Earth', 0, 0, 300, false, M.inverted]] },
+    { date: day(1), tape: true, cal: 2, songs: [['Home Again', 0, 0, 600, true], ['Magellan', 0, 0, 400], ['Jigsaw Earth', 0, 0, 500, true]] },
+    { date: day(2), tape: true, cal: 3, songs: [['Little Shimmy in a Conga Line', 0, 0, 500], ['Magellan', 0, 0, 300]] },
+  ];
+  const at = (m) => [m.show.date, m.k, m.cue, m.canon, m.other];
+  const one = facts(spec, [day(0)]), two = facts(spec, [day(0), day(1)]);
+  assert.deepEqual(at(one.c.nights.moment), [day(1), 0, 'jam', true, true], 'Home Again\'s all-timer, at a night they were not at');
+  assert.deepEqual(at(two.c.nights.moment), [day(1), 0, 'jam', true, false], 'the same take for a reader who was there');
+  assert.deepEqual(at(one.c.where.moment), [day(2), 1, 'jam', true, true], 'Magellan\'s best rated take, where the card used to carry on');
+  assert.deepEqual(at(one.c.segues.moment), [day(0), 0, 'tail', false, false], 'the segues card keeps the transition they heard, not Conga Line\'s take');
+  assert.deepEqual(at(one.c.versions.moment), [day(0), 2, 'jam', false, false], 'the versions card keeps the inverted take they heard');
+  assert.equal(one.c.first.moment.canon, false, 'no Overture on tape: the card keeps its own night');
+  assert.equal(one.T(one.c.first.moment.show.tracks[one.c.first.moment.k].song), 'Opener');
+  assert.equal(facts(spec.slice(0, 1), [day(0)]).c.where.moment, crackedFacts.CARRY, 'no Magellan on tape: the card carries on');
+  assert.equal(crackedFacts.TUNES.where, 'Magellan', 'the song a card plays is the one its line names');
+});
+
 test('the Photograph plays the film\'s tape: the strongest take of their best rated night', () => {
   const spec = [
     { date: day(0), tape: true, cal: 2, songs: [['A', 0, 0, 300]] },

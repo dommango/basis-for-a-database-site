@@ -39,7 +39,7 @@ const moments = (page) => page.evaluate(() => {
 const wanted = (page, m) => page.evaluate((x) => {
   const v = window.__hub.view('biscuits-cracked'), s = v.ctx.data.shows[x.i], nx = s.tracks[x.k + 1];
   const name = v.k.T(s.tracks[x.k].song) + (x.cue === 'tail' && nx && v.k.d.segueAt(s, x.k) ? ' > ' + v.k.T(nx.song) : '');
-  const whose = x.carry ? 'The tape carries on.' : x.canon ? (x.other ? 'The standard take of this song.' : 'The standard take of this song, at one of your nights.')
+  const whose = x.carry ? 'The tape carries on.' : x.canon ? (x.other ? 'The top-rated take of this song.' : 'The top-rated take of this song. You were there.')
     : x.other ? 'Not one of your nights.' : x.moved ? 'No tape of that night. This is another of yours.' : 'Your night.';
   return `${name} · ${s.date}${whose}`;
 }, m);
@@ -108,6 +108,12 @@ await r.check('BS1', 'Each card’s tape line names the song really playing and 
 await r.check('BS2', 'On a link where archive.org takes 1.5 s, the next card’s tape is primed while a card is up, at its cue (a #t= fragment), rolling at gain 0, and is heard within 400 ms of the hand-off; the tapes cross over 1,000 ms; a carry leaves the tape playing', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('b'), PLAY);
   await mockTapes(page, { delay: 1500 });
+  // Every card's song is on tape in the real archive, so none carries: the drums card is made to, as it does where
+  // Boom Shanker has no take on tape.
+  await page.evaluate(() => {
+    const v = window.__hub.view('biscuits-cracked');
+    v.F = { ...v.F, cards: Object.freeze({ ...v.F.cards, drums: { ...v.F.cards.drums, moment: window.HUB.crackedFacts.CARRY } }) };
+  });
   const ms = await moments(page), { ids } = await story(page);
   await press(page);
   await upAt(page, keyOf(ms[0]), 6000);
@@ -316,12 +322,13 @@ await r.check('BS8', 'Pausing the story, or keeping a finger on the card, pauses
   await ctx.close();
 });
 
-await r.check('BS9', 'The Photograph plays the reader’s top night, crossed in from the last card; Play it again brings the first card’s tape back', async () => {
+await r.check('BS9', 'The Photograph plays the top-rated take of Photograph, crossed in from the last card; Play it again brings the first card’s tape back', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('a'), PLAY);
   await mockTapes(page);
   const ms = await moments(page), { ids } = await story(page), last = ids.length - 1;
-  const top = await page.evaluate(() => { const m = window.__hub.view('biscuits-cracked').F.tape; return `${m.show.i}:${m.k}:${m.cue}`; });
-  assert(keyOf(ms[last]) === top, `the Photograph plays ${keyOf(ms[last])}, not the top night's ${top}`);
+  const top = keyOf(ms[last]);
+  const song = await page.evaluate((m) => window.__hub.ctx().data.songs[window.__hub.ctx().data.shows[m.i].tracks[m.k].song].title, ms[last]);
+  assert(song === 'Photograph' && ms[last].canon, `the Photograph plays ${song} (${top}), not Photograph's top-rated take`);
   await press(page);
   await go(page, last - 1);
   await upAt(page, keyOf(ms[last - 1]), 4000);
@@ -338,24 +345,25 @@ await r.check('BS9', 'The Photograph plays the reader’s top night, crossed in 
   await ctx.close();
 });
 
-await r.check('BS10', 'A tape that will not come gives way: no relisten source falls back to the standard take of that song; a tape that errors on archive.org to the next', async () => {
+await r.check('BS10', 'A tape that will not come gives way: no relisten source falls back to the song\u2019s next best take; a tape that errors on archive.org to the next', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('a'), { ...PLAY, reducedMotion: 'reduce' });
   const ms = await moments(page);
   const m = ms[0];
   await mockTapes(page);
-  // relisten no longer knows the first card's night; archive.org refuses the standard take's own file.
+  // relisten no longer knows the night of the first card's take; archive.org refuses the next take's own file.
   await page.route(RELISTEN, (route) => (route.request().url().endsWith('/' + m.date) ? route.fulfill({ status: 404, body: '', headers: { 'access-control-allow-origin': '*' } }) : route.fallback()));
   const backups = await page.evaluate((x) => {
     const v = window.__hub.view('biscuits-cracked');
     return window.HUB.crackedFacts.backups(v.k.d, v.F.nights, v.F.cards[v.ids[0]].moment).map((b) => ({ date: b.show.date, i: b.show.i, k: b.k, cue: b.cue, other: b.other, moved: b.moved, canon: b.canon }));
   }, m);
-  assert(backups.length >= 2 && backups[0].canon, 'the first card has too few backups: ' + JSON.stringify(backups));
+  assert(m.canon, 'the first card does not play its song\u2019s top-rated take: ' + JSON.stringify(m));
+  assert(backups.length >= 2 && !backups.some((x) => x.canon), 'the first card has too few backups: ' + JSON.stringify(backups));
   await press(page);
   await upAt(page, keyOf(backups[0]), 8000);
   await page.waitForFunction(() => [...document.querySelectorAll('.ck-stage .ck-card')].pop().querySelector('.ck-foot').textContent.includes(' · '), null, { timeout: 2000 });
   const got = await foot(page), want = await wanted(page, backups[0]);
   assert(got === want, `the fallback reads "${got}", wanted "${want}"`);
-  // Off and on again, with archive.org failing the standard take's file: the next take plays.
+  // Off and on again, with archive.org failing that take's file: the next take plays.
   await press(page);
   await sleep(400);
   const bad = `https://archive.org/download/${backups[0].date}/`;
@@ -364,7 +372,7 @@ await r.check('BS10', 'A tape that will not come gives way: no relisten source f
   await upAt(page, keyOf(backups[1]), 8000);
   assert(!outside(log).length, 'unexpected: ' + outside(log).join(', '));
   await ctx.close();
-  return `own ${m.date} -> standard ${backups[0].date} -> ${backups[1].date}`;
+  return `top-rated ${m.date} -> ${backups[0].date} -> ${backups[1].date}`;
 });
 
 await r.check('BS11', 'A tape slow to arrive stays at gain 0 until it really plays; the tape before plays on meanwhile and the line says it is finding the tape', async () => {

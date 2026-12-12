@@ -21,19 +21,20 @@
   const PLAIN = Object.freeze({ nights: 'Your nights', first: 'Your first show', hours: 'Hours in the room', segues: 'Segues you heard',
     bustOuts: 'Songs brought back', versions: 'Songs turned around', drums: 'Who was on drums', rarest: 'Your rarest night',
     where: 'Where you saw them', whale: 'Your white whale', missed: 'The night you missed' });
-  // The Biscuits song each card is named for, kept small under the headline for the fans who get it. The last card
-  // is the one whose song title says it best, so it keeps Photograph as its headline and its plain words go under.
-  const SONGS = Object.freeze({ nights: 'Home Again', first: 'The Overture', segues: 'Conga Line', bustOuts: 'Resurrection', versions: 'Jigsaw Earth',
-    drums: 'Boom Shanker', rarest: 'Spacebirdmatingcall', where: 'Magellan', whale: 'Above the Waves', missed: 'Mirrors' });
+  // The Biscuits song each card is named for (HUB.crackedFacts.TUNES, which also says what the card plays) is kept
+  // small under the headline. The last card is the one whose song title says it best, so it keeps Photograph as its
+  // headline and its plain words go under. A song fans call by a shorter name goes by that name here.
+  const SAID = Object.freeze({ 'Little Shimmy in a Conga Line': 'Conga Line' });
   const NOTE = '\u266A ';
 
   // The cards this story tells, in order: the cards that exist for this fan, ending on the Photograph.
   const shown = (F) => HUB.crackedFacts.CARDS.filter((id) => F.cards[id] && FACES[id]);
 
   function songOf(id, c) {
-    if (id === 'hours') { const n = Math.round(c.hours.days); return n >= 2 ? `Basis for ${n} Days` : 'Basis for a Day'; }
+    if (id === 'hours' && Math.round(c.hours.days) >= 2) return `Basis for ${Math.round(c.hours.days)} Days`;
     if (id === 'songs') return c.songs.follows ? 'Shadow' : 'Sound One';
-    return SONGS[id];
+    const title = HUB.crackedFacts.TUNES[id];
+    return SAID[title] || title;
   }
 
   // A card's headline: what it shows, in plain words.
