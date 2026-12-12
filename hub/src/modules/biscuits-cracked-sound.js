@@ -5,8 +5,8 @@
 // there is one, the standard take of the card's song where there is not. A tape that
 // will not come (relisten has no source for it, it errors, or nothing of it arrives for HUB.crackedMixer.WAIT ms) gives
 // way to the next: the standard take of that song, then its other takes on tape (HUB.crackedFacts.backups).
-// While a card is up the next card's tape is found and primed at its cue, rolling silent at gain 0, so at the
-// hand-off it is already playing. While nothing sounds yet (a slow link), a tape an earlier card was still finding
+// While a card is up the next card's tape is found and primed at its cue, ready at gain 0 (HUB.crackedMixer), so at
+// the hand-off it plays at once. While nothing sounds yet (a slow link), a tape an earlier card was still finding
 // stays wanted, so the first to come plays rather than each being dropped at the next hand-off. Every hand-off is a crossfade on equal-power curves that starts once the
 // incoming tape is really playing: SEGUE ms inside a set, SET ms across a set break, under the plate (SKIP when
 // the stop is skipped). Until then the outgoing tape plays on, so the story never falls silent between songs. A

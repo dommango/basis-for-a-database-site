@@ -3,8 +3,9 @@
 // On its own: npm --prefix hub run test:biscuits-cracked-sound
 //
 // Nothing reaches the network: api.relisten.net answers with a recording built from the lengths this
-// archive baked for the night asked about, and archive.org with a silent clip. Autoplay is relaxed in
-// this browser so a tape primed after the relisten answer arrives really plays.
+// archive baked for the night asked about, and archive.org with silent clips, a byte range as a slice of the
+// size it asks for. Autoplay is relaxed in this browser so a tape primed after the relisten answer arrives
+// really plays.
 import { serve, browser, reporter, assert, sleep } from './harness.mjs';
 import { FANS, openStory, story, go, start, settle, mockTapes, ARCHIVE as ARCHIVE_HOST, RELISTEN as RELISTEN_HOST } from './cracked-story.mjs';
 
@@ -105,7 +106,7 @@ await r.check('BS1', 'Each card’s tape line names the song really playing and 
   return [...seen].join(', ');
 });
 
-await r.check('BS2', 'On a link where archive.org takes 1.5 s, the next card’s tape is primed while a card is up, at its cue (a #t= fragment), rolling at gain 0, and is heard within 400 ms of the hand-off; the tapes cross over 1,000 ms; a carry leaves the tape playing', async () => {
+await r.check('BS2', 'On a link where archive.org takes 1.5 s, the next card’s tape is primed while a card is up, at its cue (a slice of it, fetched by byte range), held at gain 0, and is heard within 400 ms of the hand-off; the tapes cross over 1,000 ms; a carry leaves the tape playing', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('b'), PLAY);
   await mockTapes(page, { delay: 1500 });
   // Every card's song is on tape in the real archive, so none carries: the drums card is made to, as it does where
@@ -119,14 +120,14 @@ await r.check('BS2', 'On a link where archive.org takes 1.5 s, the next card’s
   await upAt(page, keyOf(ms[0]), 6000);
   await fresh(page);
   const next = ms.findIndex((m, i) => i > 0 && m && keyOf(m) !== keyOf(ms[0]));
-  await page.waitForFunction((k) => window.HUB.hub.instance('biscuits-cracked').sound.state().some((x) => x.key === k && x.state === 'ready'), keyOf(ms[next]), { timeout: 4000 });
+  await page.waitForFunction((k) => window.HUB.hub.instance('biscuits-cracked').sound.state().some((x) => x.key === k && x.state === 'ready'), keyOf(ms[next]), { timeout: 6000 });
   const primed = (await mixState(page)).find((x) => x.key === keyOf(ms[next]));
-  assert(!primed.paused && primed.gain < 0.001, 'the primed tape is not rolling at 0: ' + JSON.stringify(primed));
+  assert(primed.slice && primed.src.startsWith('blob:') && primed.gain < 0.001, 'the primed tape is not a slice held at 0: ' + JSON.stringify(primed));
   const cue = await page.evaluate(async (m) => {
     const s = window.__hub.ctx().data.shows[m.i], tape = await window.HUB.fetchTape(s);
     return window.HUB.tapeCue(s, tape, m.k, m.cue, window.HUB.crackedFacts.TAIL_SECS);
   }, ms[next]);
-  assert(primed.src.endsWith('#t=' + cue.at.toFixed(2)), `the primed tape is not cued at ${cue.at}: ${primed.src}`);
+  assert(Math.abs(primed.pos - cue.at) < 0.5, `the primed tape is not cued at ${cue.at}: it stands at ${primed.pos}`);
   // Inside the set the two tapes cross: both sound part way through, then only the incoming one.
   const n = next;
   const heardIn = await page.evaluate(([j, k]) => new Promise((done) => {
@@ -380,9 +381,12 @@ await r.check('BS11', 'A tape slow to arrive stays at gain 0 until it really pla
   await mockTapes(page);
   const ms = await moments(page);
   assert(ms[1].date !== ms[0].date, 'fan B’s first two cards play the same night');
-  // archive.org takes 2.5 s to answer for card 1's night, so its tape cannot be primed before the hand-off.
+  // archive.org takes 2.5 s to send card 1's tape, so it cannot be primed before the hand-off.
   const slow = `https://archive.org/download/${ms[1].date}/`;
-  await page.route(ARCHIVE, async (route) => { if (route.request().url().startsWith(slow)) await new Promise((r) => setTimeout(r, 2500)); return route.fallback(); });
+  await page.route(ARCHIVE, async (route) => {
+    if (route.request().method() !== 'HEAD' && route.request().url().startsWith(slow)) await new Promise((r) => setTimeout(r, 2500));
+    return route.fallback();
+  });
   await press(page);
   await upAt(page, keyOf(ms[0]));
   await go(page, 1);
@@ -402,11 +406,11 @@ await r.check('BS13', 'On a link slower than a card, the first tape to arrive pl
   await mockTapes(page);
   const ms = await moments(page);
   assert(ms[1].date !== ms[0].date, 'fan B’s first two cards play the same night');
-  // archive.org answers card 0's night after 1.5 s and card 1's after 4 s; the story moves to card 1 at once.
+  // archive.org sends card 0's tape after 1.5 s and card 1's after 4 s; the story moves to card 1 at once.
   const slow = { [ms[0].date]: 1500, [ms[1].date]: 4000 };
   await page.route(ARCHIVE, async (route) => {
     const date = route.request().url().split('/download/')[1].split('/')[0];
-    if (slow[date]) await new Promise((r) => setTimeout(r, slow[date]));
+    if (slow[date] && route.request().method() !== 'HEAD') await new Promise((r) => setTimeout(r, slow[date]));
     return route.fallback();
   });
   await press(page);

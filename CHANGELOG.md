@@ -13,6 +13,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 ## 2026-12-12
 - Tour map is now part of Follow the Tour: switch to States to count where they played in any years or era, or pick one tour and follow it stop by stop. Old Tour map links still work.
 - Bisco Cracked's cards now play the top-rated take of the song under their name, like Magellan on Where you saw them. Cards about your own takes, like Songs brought back, still play yours.
+- Bisco Cracked's songs start sooner on a weak signal and use far less of your data: each card now fetches only the few seconds it plays, not the whole recording.
 - Bisco Cracked offers sound at the start: press Crack it, with sound to hear a song from the first card, or Crack it, without. On a weak signal a card now waits a moment for its song.
 - On Bisco Cracked's drums card, the drummer's label now counts up with the big number, so the two agree while the card builds.
 - Bisco Cracked's cards now say what they show in plain words, like Who was on drums, with the Biscuits song each card is named for kept small underneath.

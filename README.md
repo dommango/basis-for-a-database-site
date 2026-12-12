@@ -111,7 +111,7 @@ hub/            The page itself
                  copies into hub/dist/
   tests/        Playwright acceptance tests (acceptance.mjs, follow-the-tour.mjs,
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
-                 biscuits-cracked-film.mjs, feedback.mjs, which check the real
+                 biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
                  smoke.mjs and biscuits-cracked-shows.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
@@ -370,7 +370,10 @@ the playback audio session and Tap to hear it; back from the background with the
 waking it without moving on; with both
 tape hosts stubbed), the Bisco Cracked play suite (`tests/biscuits-cracked-play.mjs`: the story
 playing itself to the Photograph for every sample fan, each card's dwell, its build and count-up,
-pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracked video suite
+pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracked tape-slice suite
+(`tests/biscuits-cracked-slice.mjs`: a card's tape fetched as a 12 s slice by byte range from its cue and
+played from memory, the next stretch fetched before the slice runs out, the tape streaming as before where
+a range is refused, and a slice aborted or freed with its tape; with both tape hosts stubbed), the Bisco Cracked video suite
 (`tests/biscuits-cracked-film.mjs`: the reel's timeline and frames, a real recorded MP4 with the
 top night's tape and its credit, the step-down from an MP4 that is not H.264, the silent video where a
 browser will not record sound, sharing and saving it), the Bisco Cracked shows-step suite
@@ -446,7 +449,7 @@ smoke and Bisco Cracked shows-step suites on the fixture-built page. `npm run te
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
-`biscuits-cracked-play.mjs`, `biscuits-cracked-film.mjs`, `feedback.mjs`), need the
+`biscuits-cracked-play.mjs`, `biscuits-cracked-slice.mjs`, `biscuits-cracked-film.mjs`, `feedback.mjs`), need the
 real archive and run under `npm test`.
 
 A view the archive is too thin to draw (no tour of eight shows, no bust-out, no
