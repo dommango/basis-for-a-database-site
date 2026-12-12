@@ -125,16 +125,18 @@
       if (s.state === 'idle') find(s); else if (s.state === 'found') bringIn(s);
     }
 
-    // Keep the next tape ready: the card on the stage first; once its tape has come (or failed), the next card's
-    // own tape is found and primed, while a voice is free for it. A tape no card near the stage wants is let go,
-    // so it stops downloading.
+    // Keep the next tape ready: the card on the stage first; once its tape has come (or failed), or while another
+    // tape already sounds (a slow link, where waiting would leave every next card behind), the next card's own
+    // tape is found and primed, while a voice is free for it. A tape no card near the stage wants is let go, so it
+    // stops downloading.
     function tend() {
       if (!on || !mix || !alive) return;
       const s = fresh(slotOf(at));
       ahead = null;
       for (let j = at + 1; j < v.ids.length && !ahead; j++) { const n = fresh(slotOf(j)); if (n && n !== s) ahead = n; }
       for (const x of slots.values()) if (owns(x) && x !== heard && !x.want && x !== ahead && x !== s) mix.drop(x.voice);
-      if (s && s.state !== 'found' && s.state !== 'failed') { if (s.state === 'idle') find(s); return; }
+      if (s && s.state === 'idle') find(s);
+      if (s && s.state !== 'found' && s.state !== 'failed' && !audible()) return;
       if (ahead && ahead.state === 'idle' && mix.spare(keep().filter((x) => x !== ahead.voice))) find(ahead);
     }
 
