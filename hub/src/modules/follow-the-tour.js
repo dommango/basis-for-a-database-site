@@ -531,12 +531,12 @@
 
   // The states they played, each shaded by how many shows it hosted, as the States lens shades them.
   function tint(ctx) {
-    const BASE = HUB.tourMapBase, { TILES, placeKey } = HUB.dotLayouts, shape = new Map(), counts = new Map();
+    const BASE = HUB.tourMapBase, { placeKey } = HUB.dotLayouts, counts = new Map();
+    const shape = new Map(HUB.tourStory(ctx).towns.filter((t) => t.shape && t.shape.startsWith('states:') && !FAR.includes(t.place))
+      .map((t) => [t.place, +t.shape.split(':')[1]]));
     for (const s of ctx.derived.countable()) {
       const k = placeKey(s);
-      if (!TILES[k] || FAR.includes(k) || s.venue.lon == null) continue;
-      if (!shape.has(k)) shape.set(k, BASE.shapeAt('states', ...BASE.project(s.venue.lon, s.venue.lat)));
-      if (shape.get(k) >= 0) counts.set(k, (counts.get(k) || 0) + 1);
+      if (shape.has(k)) counts.set(k, (counts.get(k) || 0) + 1);
     }
     const max = Math.max(1, ...counts.values());
     const outline = (rings) => rings.map((ring) => {

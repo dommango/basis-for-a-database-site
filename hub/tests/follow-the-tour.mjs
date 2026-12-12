@@ -515,6 +515,18 @@ const jump = (page, year) => page.evaluate((y) => {
     const all = await read();
     assert(all.lens === 'states' && all.year === '1995–2026' && /^1,924 shows · \d+ states and provinces$/.test(all.count), 'States on open: ' + JSON.stringify(all));
     assert(all.rows === all.places && all.shaded > 40 && all.route === 'none' && all.panels && all.hash === '#follow-the-tour', 'the lens: ' + JSON.stringify(all));
+    // No outline is shaded for two places at once: BC and ON share Canada, so they are picked from the list only.
+    const outlines = await page.evaluate(() => {
+      const root = document.getElementById('follow-the-tour'), ds = [...root.querySelectorAll('.ftt-shade')].map((n) => n.getAttribute('d'));
+      return { shades: ds.length, distinct: new Set(ds).size, canada: ['BC', 'ON'].filter((k) => root.querySelector(`.ftt-rank [data-k="${k}"]`)),
+        mapped: ['BC', 'ON'].filter((k) => root.querySelector(`.ftt-shade[data-k="${k}"]`)) };
+    });
+    assert(outlines.shades === outlines.distinct && !outlines.mapped.length, 'an outline is shaded for two places: ' + JSON.stringify(outlines));
+    for (const k of outlines.canada) {
+      await page.locator(`#follow-the-tour .ftt-rank [data-k="${k}"]`).click();
+      const prov = await read();
+      assert(prov.pick === k && !prov.picked && prov.best >= 0, `picking ${k} from the list: ` + JSON.stringify(prov));
+    }
     await page.locator('#follow-the-tour .ftt-rank [data-k="CO"]').click();
     const co = await read();
     assert(co.pick === 'CO' && co.picked && co.best > 0 && / in CO /.test(co.runHead), 'picking Colorado: ' + JSON.stringify(co));

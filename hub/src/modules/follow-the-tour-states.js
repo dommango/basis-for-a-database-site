@@ -28,8 +28,11 @@
     const { TILES, placeKey } = HUB.dotLayouts;
     const BASE = HUB.tourMapBase;
     const { Y0, Y1 } = ctx.derived.range();
-    const shapeOf = new Map();
-    for (const t of story.towns) if (t.shape && !shapeOf.has(t.place)) shapeOf.set(t.place, t.shape);
+    const firstShape = new Map();
+    for (const t of story.towns) if (t.shape && !firstShape.has(t.place)) firstShape.set(t.place, t.shape);
+    const owners = new Map();
+    for (const outline of firstShape.values()) owners.set(outline, (owners.get(outline) || 0) + 1);
+    const shapeOf = new Map([...firstShape].filter(([, outline]) => owners.get(outline) === 1));
     const s = { a: `${Y0}-01-01`, b: `${Y1}-12-31`, pick: null, counts: new Map(), shows: [] };
 
     const shades = svg('g', { class: 'ftt-shades' });
