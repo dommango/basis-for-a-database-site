@@ -1,6 +1,6 @@
-// Acceptance checks for Bisco Cracked's tape slices, SL1 to SL4: a card's tape is fetched as a 12 s slice by
-// byte range and plays from memory, runs on into the next stretch, streams as before where ranges are refused,
-// and is let go with its tape.
+// Acceptance checks for Bisco Cracked's tape slices, SL1 to SL4: a card's tape is fetched as a slice by byte range
+// and plays from memory (a short first one when it is wanted at once), runs on into the next stretch, streams as
+// before where ranges are refused, and is let go with its tape.
 // Usage: node tests/biscuits-cracked-slice.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-slice
 //
@@ -39,32 +39,43 @@ const cueOf = (page, i) => page.evaluate(async (n) => {
   return { key: `${m.show.i}:${m.k}:${m.cue}`, url: tape.tracks[cue.j].url, secs: tape.tracks[cue.j].secs, at: cue.at };
 }, i);
 
-await r.check('SL1', 'A card’s tape is fetched as a 12 s slice: one HEAD for the file’s size, one byte range from its cue, and it plays from memory; no whole file is asked for', async () => {
+// The byte ranges asked for one tape track, once at least n have been asked (3 s at most), each with its length in seconds.
+async function rangesOf(asked, c, n) {
+  const per = (44 + WAV_RATE * c.secs) / c.secs;
+  for (let i = 0; i < 30 && asked.filter((a) => a.url === c.url && a.range).length < n; i++) await sleep(100);
+  return asked.filter((a) => a.url === c.url && a.range).map((a) => ({ from: a.range[0], to: a.range[1], secs: (a.range[1] + 1 - a.range[0]) / per, per }));
+}
+
+await r.check('SL1', 'A card’s tape is fetched as a slice: one HEAD for the file’s size, then a byte range from its cue (4 s for the tape asked for at the press, then the 12 s after it at once; 12 s for the next card’s, primed), and it plays from memory; no whole file is asked for', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('b'), PLAY);
   r.setPage(page);
   const asked = record(page);
   await mockTapes(page);
-  const c = await cueOf(page, 0);
+  const c = await cueOf(page, 0), c1 = await cueOf(page, 1);
+  assert(c.key !== c1.key, 'fan B’s first two cards play the same tape');
+  const { FIRST, SECS } = await page.evaluate(() => ({ FIRST: window.HUB.crackedMixer.FIRST, SECS: window.HUB.crackedSlice.SECS }));
   await press(page);
   await upAt(page, c.key);
   const st = (await mixState(page)).find((x) => x.key === c.key);
   assert(st.slice && st.src.startsWith('blob:'), 'the tape does not play from memory: ' + JSON.stringify(st));
   assert(st.pos >= c.at && st.pos < c.at + 2, `the tape plays at ${st.pos}, not from its cue ${c.at}`);
-  const mine = asked.filter((a) => a.url === c.url), heads = mine.filter((a) => a.method === 'HEAD'), gets = mine.filter((a) => a.method === 'GET');
+  const heads = asked.filter((a) => a.url === c.url && a.method === 'HEAD');
   assert(heads.length === 1, `${heads.length} HEADs for the tape track`);
-  const size = 44 + WAV_RATE * c.secs, per = size / c.secs, from = Math.floor(per * c.at);
-  assert(gets.length === 1 && gets[0].range && gets[0].range[0] === from, `the slice was asked as ${JSON.stringify(gets.map((a) => a.range))}, not from byte ${from}`);
-  const secs = (gets[0].range[1] + 1 - gets[0].range[0]) / per;
-  assert(Math.abs(secs - 12) < 0.01, `the slice holds ${secs.toFixed(2)} s`);
-  // The next card's tape, primed meanwhile, is a slice too.
-  await page.waitForFunction(() => window.HUB.hub.instance('biscuits-cracked').sound.state().some((x) => x.state === 'ready'), null, { timeout: 4000 });
-  const primed = (await mixState(page)).find((x) => x.state === 'ready');
+  const got = await rangesOf(asked, c, 2);
+  assert(got.length === 2 && got[0].from === Math.floor(got[0].per * c.at), `the slices were asked as ${JSON.stringify(got)}, not from byte ${Math.floor(got[0].per * c.at)}`);
+  assert(Math.abs(got[0].secs - FIRST) < 0.01 && Math.abs(got[1].secs - SECS) < 0.01 && got[1].from === got[0].to + 1,
+    `the first slice holds ${got[0].secs.toFixed(2)} s and the next ${got[1].secs.toFixed(2)} s from byte ${got[1].from}`);
+  // The next card's tape, primed meanwhile, is a whole slice, held paused at 0.
+  await page.waitForFunction((k) => window.HUB.hub.instance('biscuits-cracked').sound.state().some((x) => x.key === k && x.state === 'ready'), c1.key, { timeout: 4000 });
+  const primed = (await mixState(page)).find((x) => x.key === c1.key);
   assert(primed.slice && primed.paused && primed.gain < 0.001, 'the next card’s tape is not a slice held paused at 0: ' + JSON.stringify(primed));
+  const next = await rangesOf(asked, c1, 1);
+  assert(next.length === 1 && Math.abs(next[0].secs - SECS) < 0.01, `the primed tape was asked as ${JSON.stringify(next)}`);
   const whole = asked.filter((a) => a.method === 'GET' && !a.range);
   assert(!whole.length, 'a whole file was asked for: ' + whole.map((a) => a.url).join(', '));
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
-  return `HEAD, then bytes ${gets[0].range[0]}-${gets[0].range[1]}: ${secs.toFixed(1)} s from ${c.at.toFixed(1)} s`;
+  return `HEAD, then ${got[0].secs.toFixed(1)} s and ${got[1].secs.toFixed(1)} s from ${c.at.toFixed(1)} s; the primed tape ${next[0].secs.toFixed(1)} s`;
 });
 
 await r.check('SL2', 'A tape heard past its slice runs on: on a link where archive.org takes 1.5 s, the next stretch is asked for from the byte after the slice before it runs out, and plays on with no gap over 300 ms (the Photograph, which plays its tape on)', async () => {

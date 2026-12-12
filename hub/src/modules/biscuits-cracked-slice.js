@@ -38,14 +38,15 @@
   }
 
   // SECS seconds of track ({ url, secs }) from second `at`: { url: a blob: address to play, at, secs, last } (last:
-  // the slice reaches the end of the track), or null when it cannot be had. o.signal aborts it; o.arrived() is
-  // called as its bytes come in. The caller revokes the address once done with it.
+  // the slice reaches the end of the track), or null when it cannot be had. o.secs() may name a shorter length once
+  // the size is known; o.signal aborts it; o.arrived() is called as its bytes come in. The caller revokes the
+  // address once done with it.
   async function slice(track, at, o = {}) {
     if (off) return null;
     const head = await sizeOf(track.url);
     if (!head || off || (o.signal && o.signal.aborted)) return null;
-    const per = head.size / track.secs;
-    const from = Math.min(Math.floor(per * at), head.size - 1), to = Math.min(head.size, Math.floor(per * (at + SECS))) - 1;
+    const per = head.size / track.secs, secs = (o.secs && o.secs()) || SECS;
+    const from = Math.min(Math.floor(per * at), head.size - 1), to = Math.min(head.size, Math.floor(per * (at + secs))) - 1;
     try {
       const res = await fetch(head.src, { headers: { Range: `bytes=${from}-${to}` }, signal: o.signal });
       if (res.status === 200) { off = true; res.body.cancel().catch(() => {}); return null; }

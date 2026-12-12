@@ -15,12 +15,15 @@
 // starts at once: a paused stream is not sure to have its data. Its promise says whether it came: false on an
 // error, or when nothing of it has arrived for WAIT ms and it is not playing.
 // A slice that sounds fetches the stretch after it AHEAD seconds before it runs out, and the tape runs on into it.
+// A tape already wanted when its size comes (nothing primed it: the first card, or a link slower than a card) is cut
+// FIRST seconds long, so it sounds as soon as those few bytes are in; the stretch after it is asked for at once.
 // A tape let go stops downloading (a slice's fetch aborted; a stream's source removed and the element loaded empty).
 (function () {
   const FULL = 0.9;
   const POINTS = 32;
   const WAIT = 10000;   // ms a tape may go with nothing arriving and not playing before it is given up
   const AHEAD = 5;      // seconds before a sounding slice runs out that the stretch after it is fetched
+  const FIRST = 4;      // seconds in the first slice of a tape wanted before it came
   const LEAD = 0.005;   // seconds between holding a gain and the curve that starts from it
   // A 1 ms silent wave, played and paused in the press so each element may play later without a gesture.
   const SILENT = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
@@ -219,11 +222,12 @@
     // fetched ahead, `got`), else the stream from there. Once it is there it plays if v is being primed or is wanted.
     // A stretch the tape runs on into that does not come within WAIT ms fails the tape, as a stream that errors does.
     function put(v, j, at, got) {
-      const gen = ++v.feed, track = v.tape.tracks[j];
+      const gen = ++v.feed, track = v.tape.tracks[j], first = v.state === 'loading';
       v.j = j;
       v.feeding = true;
-      if (v.state !== 'loading') { clearTimeout(v.wait); v.wait = setTimeout(() => stalled(v), WAIT); }
-      (got || HUB.crackedSlice.slice(track, at, { signal: signal(v), arrived: () => kick(v) })).then((s) => {
+      if (!first) { clearTimeout(v.wait); v.wait = setTimeout(() => stalled(v), WAIT); }
+      const secs = () => (first && v.want ? FIRST : 0);
+      (got || HUB.crackedSlice.slice(track, at, { signal: signal(v), arrived: () => kick(v), secs })).then((s) => {
         if (v.feed !== gen) { if (s) URL.revokeObjectURL(s.url); return; }
         v.feeding = false;
         if (v.state !== 'loading') { clearTimeout(v.wait); v.wait = 0; }
@@ -383,5 +387,5 @@
     };
   }
 
-  HUB.crackedMixer = Object.freeze({ mixer, FULL, WAIT, curve, cueUrl, SILENT });
+  HUB.crackedMixer = Object.freeze({ mixer, FULL, WAIT, FIRST, curve, cueUrl, SILENT });
 })();
