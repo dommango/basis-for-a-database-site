@@ -209,7 +209,7 @@ await r.check('BS7', 'The shared /cracked address lands a fan with none marked o
   await ctx.close();
 });
 
-await r.check('BS8', 'With this browser\'s storage refused, a pasted list still plays, and a saved list holding dead keys opens the step without rewriting it', async () => {
+await r.check('BS8', 'With this browser\'s storage refused, or only its writes refused, a pasted list still plays, and a saved list holding dead keys opens the step without rewriting it', async () => {
   const blocked = await openCracked({ init: () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('storage blocked'); } }); } });
   const list = await nights(blocked.page);
   await blocked.page.fill('#ck-paste', ptPaste(list));
@@ -217,6 +217,12 @@ await r.check('BS8', 'With this browser\'s storage refused, a pasted list still 
   await blocked.page.waitForSelector('.ck-card', { timeout: 5000 });
   assert(!blocked.log.errors.length, blocked.log.errors.slice(0, 2).join('; '));
   await blocked.ctx.close();
+  const full = await openCracked({ init: () => { Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); }; } });
+  await full.page.fill('#ck-paste', ptPaste(list));
+  await full.page.locator('.ck-crack').tap();
+  await full.page.waitForSelector('.ck-card', { timeout: 5000 });
+  assert(!full.log.errors.length, full.log.errors.slice(0, 2).join('; '));
+  await full.ctx.close();
   const junk = { year: 1999, state: 'NY', attended: [list[0].key, '2025-10-31-2', 'not-a-key', 42, null] };
   const { ctx, page, log } = await openCracked({ path: '/#your-shows', saved: junk });
   await page.waitForSelector('.ck-ramp');

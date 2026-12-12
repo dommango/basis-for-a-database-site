@@ -79,8 +79,13 @@ HUB.hash01 = function hash01(n, stream = 0) {
 HUB.storage = (function () {
   const visit = new Map();
   return {
-    get(key) { try { return localStorage.getItem('long-segue:' + key); } catch (e) { return visit.has(key) ? visit.get(key) : null; } },
-    set(key, value) { try { localStorage.setItem('long-segue:' + key, value); } catch (e) { visit.set(key, String(value)); } },
+    get(key) {
+      if (visit.has(key)) return visit.get(key);
+      try { return localStorage.getItem('long-segue:' + key); } catch (e) { return null; }
+    },
+    set(key, value) {
+      try { localStorage.setItem('long-segue:' + key, value); visit.delete(key); } catch (e) { visit.set(key, String(value)); }
+    },
   };
 })();
 
