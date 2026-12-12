@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-12
+- On Bisco Cracked's drums card, the drummer's label now counts up with the big number, so the two agree while the card builds.
 - Bisco Cracked's cards now say what they show in plain words, like Who was on drums, with the Biscuits song each card is named for kept small underneath.
 - Bisco Cracked on a phone: back from another app with the sound stopped, tap the card to hear its song again. The shows you've picked are easier to take off with a thumb.
 - The home tiles now draw their own view in miniature from the archive, like the fall '99 tour's route on Follow the Tour. Shared links get a new card and the site has a proper icon on phones.

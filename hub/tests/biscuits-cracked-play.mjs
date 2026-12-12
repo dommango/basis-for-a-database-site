@@ -353,6 +353,36 @@ await r.check('BP11', 'A hidden tab stops the clock until it is back; a card bro
   await ctx.close();
 });
 
+await r.check('BP12', 'Halfway through the drums card’s build the leading drummer’s label shows the same count as the big figure, and both reach the value at rest', async () => {
+  const init = () => {
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    window.__drawn = [];
+    CanvasRenderingContext2D.prototype.fillText = function (t, ...rest) { window.__drawn.push(String(t)); return fill.call(this, t, ...rest); };
+  };
+  const { ctx, page } = await openStory(b, base, fan('a'), { phone: true, init });
+  const { ids } = await story(page);
+  const i = ids.indexOf('drums');
+  assert(i >= 0, 'fan A has no drums card: ' + ids.join(','));
+  await showCard(page, i);
+  const who = await page.evaluate(() => document.querySelector('.ck-stage .ck-card:last-child .ck-unit').textContent.match(/with (\S+) on drums/)[1].toUpperCase());
+  const B = await page.evaluate((v) => window.HUB.hub.instance(v).player.card().parts(null).build, VIEW);
+  const read = async (at) => {
+    await page.evaluate(() => { window.__drawn = []; });
+    await clockDo(page, 'seek', at);
+    return page.evaluate((name) => {
+      const d = window.__drawn, k = d.findIndex((t) => t === name || t.startsWith(name + ' '));
+      const label = k < 0 ? null : d[k] === name ? d[k + 1] : d[k].slice(name.length + 1);
+      return { big: document.querySelector('.ck-stage .ck-card:last-child .ck-n').textContent, label };
+    }, who);
+  };
+  const mid = await read(250 + B * 0.5), rest = await read(null);
+  assert(mid.label !== null && rest.label !== null, `no ${who} label drawn: ${JSON.stringify([mid, rest])}`);
+  assert(mid.big === mid.label, `halfway the figure says ${mid.big}, ${who}'s label ${mid.label}`);
+  assert(rest.big === rest.label && num(mid.big) < num(rest.big), `at rest the figure says ${rest.big}, ${who}'s label ${rest.label} (halfway ${mid.big})`);
+  await ctx.close();
+  return `${who} ${mid.big} halfway, ${rest.big} at rest`;
+});
+
 await b.close();
 server.close();
 process.exit(r.summary() ? 1 : 0);
