@@ -348,7 +348,8 @@ error, and A7 holds, on whatever archive was built), the Playwright
 acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button),
 the Follow the Tour map suite (`tests/follow-the-tour.mjs`: playing, stepping
 years, what the map keeps from earlier years, the camera, the totals and
-callouts, sharing a year, reduced motion), the Follow the Tour sound suite
+callouts, sharing a year, reduced motion, a picked tour stepped stop by stop, the
+States lens), the Follow the Tour sound suite
 (`tests/follow-the-tour-sound.mjs`), the Bisco Cracked story suite
 (`tests/biscuits-cracked.mjs`: every card for the five sample fans at phone, short-phone and
 desk width with motion on and off, the fans' colours, a thin list's short story,
