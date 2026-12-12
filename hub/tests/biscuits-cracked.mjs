@@ -272,11 +272,11 @@ await r.check('BC11', 'Under the last card, See your nights in Every show opens 
   return `${mine.length} nights lit`;
 });
 
-await r.check('BC8', 'With no marked night the page says how to start, and draws no card', async () => {
+await r.check('BC8', 'With no marked night the page opens on its shows step, Crack it waits for a show, and no card is drawn', async () => {
   const { ctx, page } = await openStory(b, base, null, {});
-  const said = await page.evaluate(() => ({ thin: document.querySelector('#biscuits-cracked .too-thin')?.textContent, cards: document.querySelectorAll('.ck-card').length,
-    how: getComputedStyle(document.querySelector('#biscuits-cracked .how')).display }));
-  assert(said.thin === 'Crack yours: mark a show you were at in Your shows, and this page plays your nights back.' && !said.cards && said.how !== 'none', JSON.stringify(said));
+  const said = await page.evaluate(() => ({ ramp: !!document.querySelector('#biscuits-cracked .ck-ramp #ck-paste'), cards: document.querySelectorAll('.ck-card').length,
+    crack: document.querySelector('#biscuits-cracked .ck-crack')?.disabled }));
+  assert(said.ramp && !said.cards && said.crack === true, JSON.stringify(said));
   await ctx.close();
 });
 
@@ -433,7 +433,7 @@ await r.check('BC14', 'Sharing is silent: Share hands the phone’s sheet one pi
   return 'story, square, saved, copied, saved';
 });
 
-await r.check('BC15', 'The shared address /cracked opens the story at the site’s own address, and the site’s own page opens home', async () => {
+await r.check('BC15', 'The shared address /cracked opens Bisco Cracked at the site’s own address, on its shows step for a reader with none marked, and the site’s own page opens home', async () => {
   const built = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'the-long-segue.html'), 'utf8');
   const landing = wrapPage(built, { landing: 'cracked' });
   const ctx = await b.newContext();
@@ -446,6 +446,7 @@ await r.check('BC15', 'The shared address /cracked opens the story at the site�
   const at = await page.evaluate(() => [location.pathname, location.hash]);
   assert(at[0] === '/' && at[1] === '#' + VIEW, 'the landing left the address at ' + at.join(''));
   assert(await page.locator('#' + VIEW).count(), 'the story is not on the page');
+  assert(await page.locator(`#${VIEW} .ck-ramp #ck-paste`).count(), 'a reader with no marked shows did not land on the shows step');
   await page.goto(base + '/', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 20000 });
   assert((await page.evaluate(() => location.hash)) === '' && (await page.evaluate(() => window.__hub.active())) !== VIEW, 'the site page opened the story');

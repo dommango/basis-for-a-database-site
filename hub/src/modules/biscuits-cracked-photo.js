@@ -1,4 +1,4 @@
-// Bisco Cracked's share picture, the Photograph: the page's ticket stub grown to a poster, light so it
+// Bisco Cracked's share picture, the Photograph: a ticket stub grown to a poster, light so it
 // stands out in a feed. One pure canvas drawing in u, laid out four ways: a story (1080 by 1920), a feed
 // post (1080 by 1350), a square post (1080 by 1080) and a link card (1200 by 630). Every shape carries the
 // data credit, the site's address and an invitation to crack your own; none carries anything that leaves

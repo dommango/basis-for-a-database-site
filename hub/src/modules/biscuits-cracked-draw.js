@@ -50,7 +50,7 @@
     return c;
   }
 
-  // Every show on the page's golden-angle spiral inside the mark (your-shows-field.js), as unit points.
+  // Every show on a golden-angle spiral inside the mark, as unit points.
   function field(D) {
     if (fieldCache.has(D)) return fieldCache.get(D);
     const pieces = HUB.mark.PIECES.map((p) => new Path2D(p.d)), CX = 750, CY = 375, R = 255, N = D.shows.length;

@@ -95,8 +95,8 @@ const linkHrefs = (page) => page.evaluate(() =>
     await page.keyboard.press('Escape');
     await waitOpen(page, false);
 
-    await page.evaluate(() => window.__hub.open('your-shows'));
-    await page.locator('#your-shows .yours-box').first().focus();
+    await page.evaluate(() => window.__hub.open('biscuits-cracked'));
+    await page.locator('#biscuits-cracked .yours-box').first().focus();
     await page.keyboard.press('Control+Shift+KeyF');
     await sleep(200);
     assert(await page.evaluate(() => !document.querySelector('dialog.fb-sheet').open), 'the shortcut fired while typing');

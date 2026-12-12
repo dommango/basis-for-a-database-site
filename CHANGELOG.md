@@ -10,6 +10,9 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - At most one example. No mechanics, thresholds or counts, beyond a single headline number.
 - The detail lives in the view itself, not here.
 
+## 2026-12-12
+- Bisco Cracked is open to all: paste your shows in any format, even your whole Phantasy Tour list, or search for them, then press Crack it. Marking your shows now happens there.
+
 ## 2026-12-11
 - The site's code is now public on GitHub: Project on GitHub in the footer, and the GitHub issue links in the feedback form, open it, so anyone can read the code or suggest a view.
 - You can now send feedback from the page with no GitHub account: press the note button, pick an idea, something broken, a data fix or just saying hi, and write. GitHub issues are still linked.
