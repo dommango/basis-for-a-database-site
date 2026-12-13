@@ -71,7 +71,7 @@ test('six parts: Home Again, the kind\'s first song, the reader\'s own best take
   assert.deepEqual(r.f.soundtrack.parts.map((p) => p.part), ['open', 'one', 'own', 'two', 'remember', 'close']);
   assert.deepEqual(titled(r), ['Home Again 2007-07-19', 'I-Man 2002-12-29', `Mine ${on(2010, 20)}`, 'Helicopters 2002-10-05',
     'I Remember When 2004-12-31', 'Magellan 2001-12-30']);
-  assert.equal(r.f.soundtrack.parts[2].moment, r.f.tape, 'the middle song is the film\'s tape');
+  assert.equal(r.f.soundtrack.parts[2].moment, r.f.tape, 'with no collision, the middle song is the film\'s tape');
   assert.equal(r.f.soundtrack.parts[1].moment.say, 'Your Hometown Regular soundtrack.');
   assert.equal(r.f.soundtrack.parts[0].moment.say, 'Every soundtrack opens on this take.');
 });
@@ -81,7 +81,7 @@ test('the reader\'s own song never repeats a bookend\'s take: the next-strongest
   const spec = [...plain(home), night, ...songs.filter((s) => s.date !== '2001-12-30')];
   const r = facts(spec, [...home, '2001-12-30']);
   assert.deepEqual(titled(r).slice(2), ['Other 2001-12-30', 'Helicopters 2002-10-05', 'I Remember When 2004-12-31', 'Magellan 2001-12-30']);
-  assert.equal(r.f.tape, r.f.soundtrack.parts[2].moment);
+  assert.equal(`${r.T(r.f.tape.show.tracks[r.f.tape.k].song)} ${r.f.tape.show.date}`, 'Magellan 2001-12-30', 'the film keeps the reader\'s true best take');
 });
 
 test('each song plays the take it is pinned to, even over a better rated one; where that take is not on tape, the song\'s own best', () => {
