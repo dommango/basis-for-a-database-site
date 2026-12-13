@@ -233,7 +233,7 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     assert(!thin.length, 'tiles without a picture or a short line: ' + thin.map((t) => t.id).join(', '));
     assert(!home.mounted.length && home.main, 'a view was mounted behind the home screen: ' + home.mounted.join(','));
     // A menu's words: twenty for the page around the tiles and ten a tile (160 when there were fourteen),
-    // plus eighty for the three doors, the four headings and the night's name, facts,
+    // plus eighty for the three doors, the five headings and the night's name, facts,
     // buttons and two key doors, thirty for the four year doors, and ten for the band's next
     // announced show. The night's song names are counted apart: they are its setlist,
     // and its length is the band's. A separator like "·" or ">" is not a word.
