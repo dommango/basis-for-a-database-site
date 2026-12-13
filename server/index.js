@@ -11,6 +11,7 @@ import { createPgFeedbackStore } from './feedback/store-pg.js';
 import { createFileFeedbackStore } from './feedback/store-file.js';
 import { createPgGameStore } from './game/store-pg.js';
 import { createFileGameStore } from './game/store-file.js';
+import { createSetlistSource } from './game/source.js';
 
 // The page keeps serving whatever happens here: a database that cannot be reached or
 // migrated at boot only fails each feedback or game call until a later call migrates it.
@@ -62,7 +63,8 @@ const stores = await openStores();
 const app = createApp({
   config, logger, page, previewPage, landings, assets,
   feedback: { store: stores.feedback, adminToken: config.FEEDBACK_ADMIN_TOKEN },
-  game: { store: stores.game, songs: songTitles(assets), adminToken: config.FEEDBACK_ADMIN_TOKEN },
+  game: { store: stores.game, songs: songTitles(assets), adminToken: config.FEEDBACK_ADMIN_TOKEN,
+    source: createSetlistSource({ key: config.DISCOBISCUITS_API_KEY }) },
 });
 
 const server = app.listen(config.PORT, () => {
@@ -72,6 +74,7 @@ const server = app.listen(config.PORT, () => {
     feedback: stores.feedback ? stores.feedback.kind : 'off',
     game: stores.game ? stores.game.kind : 'off',
     triage: Boolean(config.FEEDBACK_ADMIN_TOKEN),
+    setlistPrefill: Boolean(config.DISCOBISCUITS_API_KEY),
   });
 });
 

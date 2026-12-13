@@ -116,3 +116,14 @@ test('the warning for a bad optional variable names it and the problem, never it
 test('a bad optional variable does not soften a bad required one', () => {
   assert.throws(() => readConfig({ PORT: 'eight', FEEDBACK_ADMIN_TOKEN: 'short' }), /Invalid environment: PORT/);
 });
+
+test('DISCOBISCUITS_API_KEY is optional, never logged, and a key with spaces or too short turns pre-fill off', () => {
+  assert.equal(readConfig({}).DISCOBISCUITS_API_KEY, undefined);
+  assert.equal(readConfig({ DISCOBISCUITS_API_KEY: '' }).DISCOBISCUITS_API_KEY, undefined);
+  const key = 'dbk_live.0123456789abcdefABCDEF';
+  assert.equal(readConfig({ DISCOBISCUITS_API_KEY: key }).DISCOBISCUITS_API_KEY, key);
+  assertDisabled({ DISCOBISCUITS_API_KEY: 'has a space in it 0123' }, 'DISCOBISCUITS_API_KEY');
+  assertDisabled({ DISCOBISCUITS_API_KEY: 'short' }, 'DISCOBISCUITS_API_KEY');
+  const { warnings } = readWithWarnings({ DISCOBISCUITS_API_KEY: 'has a space in it 0123' });
+  assert.ok(!JSON.stringify(warnings).includes('has a space'), 'the warning carries the key');
+});

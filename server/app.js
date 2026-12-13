@@ -40,8 +40,8 @@ export function createApp({ config, logger, page, previewPage = page, landings, 
 
   if (game) {
     app.use(createGameRouter({ ...game, logger }));
-    const { store, adminToken, songs, run, now } = game;
-    app.use(createGameAdminRouter({ store, token: adminToken, songs, run, logger, now }));
+    const { store, adminToken, songs, run, source, now } = game;
+    app.use(createGameAdminRouter({ store, token: adminToken, songs, run, source, logger, now }));
   }
 
   app.use(createStaticRouter({ page, previewPage, landings, previewKey: config.PREVIEW_KEY, assets }));

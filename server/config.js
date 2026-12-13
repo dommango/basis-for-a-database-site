@@ -68,6 +68,13 @@ const optional = {
     feature: 'the feedback triage page',
     schema: z.preprocess(blank, z.string().regex(/^[A-Za-z0-9_-]{24,256}$/, 'must be 24 to 256 letters, digits, - or _').optional()),
   },
+  // A discobiscuits.net API key, the same kind the archive bot holds. Set, /admin/game pre-fills a
+  // started night's setlist from the source (server/game/source.js); it is sent only to
+  // discobiscuits.net, as a Bearer token. Unset or empty, setlists are pasted by hand.
+  DISCOBISCUITS_API_KEY: {
+    feature: 'setlist pre-fill on /admin/game',
+    schema: z.preprocess(blank, z.string().regex(/^[\x21-\x7e]{16,512}$/, 'must be 16 to 512 characters with no spaces').optional()),
+  },
 };
 
 // The value is never logged: some of these are secrets.
