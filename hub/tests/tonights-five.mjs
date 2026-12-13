@@ -195,7 +195,7 @@ const NIGHT_2 = night(N2, [[opener, T[40] || T[T.length - 1], also()]], [encore]
 await store.saveNight(SIXER.id, NIGHT_2);
 clock.at = START[1] + 2 * 3600_000;
 const C = await open('tonights-five');
-await r.check('TF6', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’s fives are scored and ranked with their calls, and the run so far adds them up', async () => {
+await r.check('TF6', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’s fives are scored and ranked with their calls, the run so far adds them up, and a player can share their scored five', async () => {
   assert((await five(C.page)).i === 2, 'the view did not open on Night 3, now open');
   await C.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
   const s = await five(C.page);
@@ -206,6 +206,22 @@ await r.check('TF6', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’s
   assert(/Called the opener/.test(s.board[0]) && /Called the encore/.test(s.board[0]), 'badges: ' + s.board[0]);
   const runBoard = await C.page.locator('#tonights-five section[aria-label="The run so far"] .sx-entry').allTextContents();
   assert(runBoard.length === 2 && runBoard[0].includes(`${want} points`) && /1 night · best night/.test(runBoard[0]), 'run: ' + runBoard.join(' | '));
+  const A3 = await open('tonights-five', A2.ctx);
+  await A3.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
+  assert((await five(A3.page)).shareShown, 'no Share for a five on a scored night');
+  await A3.page.evaluate(() => {
+    window.__shared = null;
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => {
+      const bmp = await createImageBitmap(d.files[0]);
+      window.__shared = { w: bmp.width, h: bmp.height };
+    } });
+  });
+  await A3.page.locator('#tonights-five .sx-share').click();
+  await A3.page.waitForFunction(() => window.__shared, null, { timeout: 5000 });
+  const drawn = await A3.page.evaluate(() => ({ ...window.__shared, score: JSON.parse(window.__hub.view('tonights-five').pictureOf).score }));
+  assert(drawn.w === 1080 && drawn.h === 1920 && drawn.score && drawn.score.points === want, JSON.stringify(drawn));
+  await A3.page.close();
   return `Tractorbeam ${want} points`;
 });
 

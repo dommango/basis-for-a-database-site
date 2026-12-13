@@ -52,13 +52,14 @@
     v.share = el('button', { type: 'button', class: 'btn sx-share', text: 'Share my five', hidden: true });
     v.status = el('p', { class: 'sx-status', role: 'status', 'aria-live': 'polite' });
     v.form = el('div', { class: 'sx-calls' }, [el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: 'Your name on the board' }), v.nameEl]),
-      v.trap, el('div', { class: 'sx-acts' }, [v.save, v.share]), v.status]);
+      v.trap, el('div', { class: 'sx-acts' }, [v.save])]);
+    v.shareRow = el('div', { class: 'sx-acts' }, [v.share, v.status]);
     v.pool = HUB.sixerPool.make({ heading: 'Songs not yet played this run, and their points', rows: prices.rows, window: prices.window,
       picked: () => (v.five ? v.five.picks : []), onPick: (t) => toggle(v, t) });
     v.entry = el('div', { class: 'sx-grid' }, [el('section', { class: 'sx-card', 'aria-label': 'Your five' }, [v.head, v.picksEl, v.form]), v.pool.el]);
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every five for the night' });
     v.runBoard = el('section', { class: 'sx-cards', 'aria-label': 'The run so far' });
-    root.append(v.lede, v.tabs, v.note, v.entry, v.board, v.runBoard, el('p', { class: 'sx-rules muted', text:
+    root.append(v.lede, v.tabs, v.note, v.shareRow, v.entry, v.board, v.runBoard, el('p', { class: 'sx-rules muted', text:
       `How it scores: each of your ${S.FIVE} songs earns its Sixer Card points if it is played that night. Tag one as the opener for ${HUB.sixerScore.OPENER_BONUS} more if it opens the night, `
       + `and one for the encore for ${HUB.sixerScore.ENCORE_BONUS} more if it is played in the encore. A song played earlier in the run can't be picked. `
       + 'Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.' }));
@@ -86,6 +87,7 @@
     v.note.textContent = noteFor(v, night);
     v.entry.hidden = !open;
     if (open) renderEntry(v);
+    else renderShare(v);
     HUB.fiveBoard.night(v.board, v, night);
     HUB.fiveBoard.run(v.runBoard, v);
   }
