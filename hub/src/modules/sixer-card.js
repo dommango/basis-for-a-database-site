@@ -282,11 +282,24 @@
     { label: 'The 12-point bust-outs', run: bustOuts },
   ];
 
-  // The tile: a card of twelve places, five filled in.
-  function art() {
-    const cells = Array.from({ length: 12 }, (_, i) => ['rect', { x: 15 + (i % 6) * 15.5, y: i < 6 ? 8 : 24, width: 12, height: 12,
-      fill: i < 5 ? 'var(--return)' : 'none', stroke: i < 5 ? 'none' : 'var(--rule)', 'stroke-width': 0.9 }]);
-    return HUB.tileArt(cells);
+  // The tile: the price list in miniature. Every song on offer is a dot, as far right as it is setlists since its last
+  // play and as high as its points, from the 1-point staples up to the 12-point bust-outs past the hairline; the
+  // twelve likeliest are lit, a card filled safe.
+  const LANE = Object.freeze({ staple: [37, 'var(--ground-fill)'], regular: [29, 'var(--segue-fill)'], rare: [20, 'var(--segue)'], bustout: [9, 'var(--return)'] });
+  function art(ctx) {
+    const S = HUB.sixer, { rows } = S.prices(ctx);
+    if (!rows.length) return HUB.tileArt([]);
+    const most = Math.log(2 + Math.max(S.BUSTOUT_GAP, ...rows.map((r) => r.gap)));
+    const x = (gap) => 6 + (108 * Math.log(1 + gap)) / most;
+    const likeliest = new Set([...rows].sort((a, b) => b.rate - a.rate).slice(0, S.PICKS));
+    const dot = (r, i) => ['circle', { cx: x(r.gap).toFixed(1), cy: LANE[r.tier][0] + ((i * 7) % 5) - 2, r: likeliest.has(r) ? 1.4 : 0.8,
+      fill: likeliest.has(r) ? 'var(--now)' : LANE[r.tier][1] }];
+    return HUB.tileArt([
+      ['line', { x1: 4, y1: 42, x2: 116, y2: 42, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
+      ['line', { x1: x(S.BUSTOUT_GAP), y1: 4, x2: x(S.BUSTOUT_GAP), y2: 42, stroke: 'var(--rule)', 'stroke-width': 0.6, 'stroke-dasharray': '1.4 1.4' }],
+      ...rows.map((r, i) => [r, i]).filter(([r]) => !likeliest.has(r)).map(([r, i]) => dot(r, i)),
+      ...rows.map((r, i) => [r, i]).filter(([r]) => likeliest.has(r)).map(([r, i]) => dot(r, i)),
+    ]);
   }
 
   HUB.register({ id: 'sixer-card', by: 'dommango', order: 2.5, group: 'shows', title: 'Sixer Card', does: 'Call the Ardmore run’s songs before Night 1.',
