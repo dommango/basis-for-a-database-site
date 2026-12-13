@@ -133,17 +133,19 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     if (isLocked(run, now())) return refuse(res, 423, 'cards are locked: the run has started');
     if (!store) return refuse(res, 503, 'the game is not running here right now');
     const { key, ...card } = parsed.data, keyHash = hashKey(key);
-    const release = cardCap.reserve(clientIp(req), run.id, keyHash);
-    if (!release) return refuse(res, 400, TOO_MANY_PLAYERS('Sixer Card'));
+    const ip = clientIp(req);
+    if (!cardCap.reserve(ip, run.id, keyHash)) return refuse(res, 400, TOO_MANY_PLAYERS('Sixer Card'));
+    let saved;
     try {
-      const saved = await store.save(run.id, { ...card, keyHash });
-      logger.info('sixer card saved', { run: run.id, changed: saved.createdAt !== saved.updatedAt });
-      return res.status(201).json({ success: true, data: saved });
+      saved = await store.save(run.id, { ...card, keyHash });
     } catch (error) {
-      release();
+      cardCap.release(ip, run.id, keyHash);
       if (error?.code === 'name-taken') return refuse(res, 409, 'name: someone else already plays as that name');
       throw error;
     }
+    cardCap.commit(ip, run.id, keyHash);
+    logger.info('sixer card saved', { run: run.id, changed: saved.createdAt !== saved.updatedAt });
+    return res.status(201).json({ success: true, data: saved });
   });
 
   router.post(`${GAME_PATH}/five`, limiter('five'), json, async (req, res) => {
@@ -164,17 +166,19 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     const again = five.picks.findIndex((t) => played.has(t));
     if (again >= 0) return refuse(res, 400, `picks.${again}: ${five.picks[again]} was already played this run`);
     const keyHash = hashKey(key), nightScope = `${run.id}\n${five.night}`;
-    const release = fiveCap.reserve(clientIp(req), nightScope, keyHash);
-    if (!release) return refuse(res, 400, TOO_MANY_PLAYERS('Tonight’s Five'));
+    const ip = clientIp(req);
+    if (!fiveCap.reserve(ip, nightScope, keyHash)) return refuse(res, 400, TOO_MANY_PLAYERS('Tonight’s Five'));
+    let saved;
     try {
-      const saved = await store.saveFive(run.id, { ...five, keyHash });
-      logger.info('tonight’s five saved', { run: run.id, night: five.night, changed: saved.createdAt !== saved.updatedAt });
-      return res.status(201).json({ success: true, data: saved });
+      saved = await store.saveFive(run.id, { ...five, keyHash });
     } catch (error) {
-      release();
+      fiveCap.release(ip, nightScope, keyHash);
       if (error?.code === 'name-taken') return refuse(res, 409, 'name: someone else already plays as that name');
       throw error;
     }
+    fiveCap.commit(ip, nightScope, keyHash);
+    logger.info('tonight’s five saved', { run: run.id, night: five.night, changed: saved.createdAt !== saved.updatedAt });
+    return res.status(201).json({ success: true, data: saved });
   });
 
   router.post(`${GAME_PATH}/mine`, limiter('mine'), json, async (req, res) => {

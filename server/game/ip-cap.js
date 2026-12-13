@@ -3,29 +3,50 @@
 // no accounts and nothing else stops one visitor from submitting many differently-named
 // entries. In-memory, same lifetime as the process, like `rate-limit.js`'s sliding window:
 // no new persisted data, no new PII.
-const NOTHING_TO_RELEASE = () => {};
-
 export function createIpPlayerCap({ max = 4 } = {}) {
-  const seen = new Map(); // `${ip}\n${scope}` -> Set of key hashes holding a slot there
+  // `${ip}\n${scope}` -> Map of key hash -> { pending, committed } for each key holding a slot
+  const seen = new Map();
 
   const groupKey = (ip, scope) => `${ip}\n${scope}`;
 
   return Object.freeze({
     // Claims a slot for `keyHash` in the same tick as the check, so parallel requests can't
-    // all pass it. Returns null when `keyHash` is a NEW player that would push the count
-    // past `max`; otherwise a `release` to call if the save then fails, so only successful
-    // saves keep their slot. An already-counted key (a resubmit or name change) is never
-    // refused, and releasing it is a no-op.
+    // all pass it. False when `keyHash` is a NEW player that would push the count past
+    // `max`; an already-holding key (a resubmit or name change) is never refused. Every
+    // true is followed by exactly one `commit` (the save worked) or `release` (it failed).
     reserve(ip, scope, keyHash) {
       const key = groupKey(ip, scope);
-      const players = seen.get(key) ?? new Set();
-      if (players.has(keyHash)) return NOTHING_TO_RELEASE;
-      if (players.size >= max) return null;
-      seen.set(key, players.add(keyHash));
-      return () => {
-        players.delete(keyHash);
-        if (!players.size && seen.get(key) === players) seen.delete(key);
-      };
+      const players = seen.get(key) ?? new Map();
+      const held = players.get(keyHash);
+      if (held) {
+        players.set(keyHash, { ...held, pending: held.pending + 1 });
+        return true;
+      }
+      if (players.size >= max) return false;
+      seen.set(key, players.set(keyHash, { pending: 1, committed: false }));
+      return true;
+    },
+
+    // A save for `keyHash` succeeded: it keeps its slot for good.
+    commit(ip, scope, keyHash) {
+      const players = seen.get(groupKey(ip, scope));
+      const held = players.get(keyHash);
+      players.set(keyHash, { pending: held.pending - 1, committed: true });
+    },
+
+    // A save for `keyHash` failed: it gives the slot back once no other request for it is in
+    // flight, unless a save for it has already succeeded.
+    release(ip, scope, keyHash) {
+      const key = groupKey(ip, scope);
+      const players = seen.get(key);
+      const held = players.get(keyHash);
+      const pending = held.pending - 1;
+      if (pending || held.committed) {
+        players.set(keyHash, { ...held, pending });
+        return;
+      }
+      players.delete(keyHash);
+      if (!players.size) seen.delete(key);
     },
   });
 }
