@@ -366,8 +366,11 @@
     const xs = [];
     let x = 0;
     show.tracks.forEach((t, k) => { if (k && t.set !== show.tracks[k - 1].set) x += 8; xs.push(x); x += 8.6; });
-    const shift = (120 - xs[xs.length - 1]) / 2;
-    const at = xs.map((v) => v + shift), base = 36;
+    // A long night's raw spacing can run past the 120-wide canvas; scale it down to fit rather than
+    // let it run off the edge (fix(hub): keep data-drawn tile art inside its own tile, #10).
+    const scale = Math.min(1, 108 / xs[xs.length - 1]);
+    const shift = (120 - xs[xs.length - 1] * scale) / 2;
+    const at = xs.map((v) => v * scale + shift), base = 36;
     return HUB.tileArt([
       ['line', { x1: 4, y1: base, x2: 116, y2: base, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
       ...show.tracks.flatMap((t, k) => (d.segueAt(show, k) ? [['line', { x1: at[k], y1: base, x2: at[k + 1], y2: base, stroke: 'var(--segue)', 'stroke-width': 3 }]] : [])),
