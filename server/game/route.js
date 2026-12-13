@@ -16,6 +16,7 @@ import express from 'express';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { slidingWindowLimiter } from '../feedback/rate-limit.js';
+import { createIpPlayerCap } from './ip-cap.js';
 import { FIVE, FIVE_FROM, PICKS, SIXER, isLocked, nightStarted } from './run.js';
 import { nightRows, songsOf } from './nights.js';
 
@@ -32,6 +33,12 @@ export const RATE_LIMITS = Object.freeze({
 // The form carries this field hidden from people; only a bot fills it in.
 export const HONEYPOT = 'website';
 export const SEGUES_MAX = 400;
+// Distinct players (device keys) one client address may have on Sixer Card for the run, or
+// on Tonight's Five for one night - no accounts, so this is the only thing stopping one
+// visitor from submitting many differently-named entries.
+export const MAX_PLAYERS_PER_IP = 4;
+const TOO_MANY_PLAYERS = (game) =>
+  `Too many players from this address for ${game} - if you're sharing Wi-Fi with friends, let us know in feedback.`;
 
 const KEY = /^[A-Za-z0-9_-]{32,128}$/;
 // Letters (any script), digits, spaces and . _ ' - : enough for a name or a handle, nothing to style a page with.
@@ -94,11 +101,16 @@ async function nightsState(store, run, at) {
   return { nights, fives };
 }
 
-export function createGameRouter({ store, logger, songs = null, run = SIXER, rateLimits = RATE_LIMITS, now = () => Date.now() }) {
+export function createGameRouter({ store, logger, songs = null, run = SIXER, rateLimits = RATE_LIMITS, now = () => Date.now(), maxPlayersPerIp = MAX_PLAYERS_PER_IP }) {
   const router = express.Router();
   const limits = { ...RATE_LIMITS, ...rateLimits };
   const limiter = (name) => slidingWindowLimiter({ ...limits[name], now });
   const json = express.json({ limit: BODY_LIMIT });
+  // Sixer Card is capped per IP for the whole run; Tonight's Five per IP per night, so the
+  // same address can still have up to the cap on a different night.
+  const cardCap = createIpPlayerCap({ max: maxPlayersPerIp });
+  const fiveCap = createIpPlayerCap({ max: maxPlayersPerIp });
+  const clientIp = (req) => req.ip || 'unknown';
 
   router.get(GAME_PATH, limiter('state'), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -120,15 +132,20 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     if (unknown) return refuse(res, 400, unknown);
     if (isLocked(run, now())) return refuse(res, 423, 'cards are locked: the run has started');
     if (!store) return refuse(res, 503, 'the game is not running here right now');
-    const { key, ...card } = parsed.data;
+    const { key, ...card } = parsed.data, keyHash = hashKey(key);
+    const ip = clientIp(req);
+    if (!cardCap.reserve(ip, run.id, keyHash)) return refuse(res, 400, TOO_MANY_PLAYERS('Sixer Card'));
+    let saved;
     try {
-      const saved = await store.save(run.id, { ...card, keyHash: hashKey(key) });
-      logger.info('sixer card saved', { run: run.id, changed: saved.createdAt !== saved.updatedAt });
-      return res.status(201).json({ success: true, data: saved });
+      saved = await store.save(run.id, { ...card, keyHash });
     } catch (error) {
+      cardCap.release(ip, run.id, keyHash);
       if (error?.code === 'name-taken') return refuse(res, 409, 'name: someone else already plays as that name');
       throw error;
     }
+    cardCap.commit(ip, run.id, keyHash);
+    logger.info('sixer card saved', { run: run.id, changed: saved.createdAt !== saved.updatedAt });
+    return res.status(201).json({ success: true, data: saved });
   });
 
   router.post(`${GAME_PATH}/five`, limiter('five'), json, async (req, res) => {
@@ -148,14 +165,20 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     const played = new Set(confirmed.filter((n) => n.night < five.night).flatMap(songsOf));
     const again = five.picks.findIndex((t) => played.has(t));
     if (again >= 0) return refuse(res, 400, `picks.${again}: ${five.picks[again]} was already played this run`);
+    const keyHash = hashKey(key), nightScope = `${run.id}\n${five.night}`;
+    const ip = clientIp(req);
+    if (!fiveCap.reserve(ip, nightScope, keyHash)) return refuse(res, 400, TOO_MANY_PLAYERS('Tonight’s Five'));
+    let saved;
     try {
-      const saved = await store.saveFive(run.id, { ...five, keyHash: hashKey(key) });
-      logger.info('tonight’s five saved', { run: run.id, night: five.night, changed: saved.createdAt !== saved.updatedAt });
-      return res.status(201).json({ success: true, data: saved });
+      saved = await store.saveFive(run.id, { ...five, keyHash });
     } catch (error) {
+      fiveCap.release(ip, nightScope, keyHash);
       if (error?.code === 'name-taken') return refuse(res, 409, 'name: someone else already plays as that name');
       throw error;
     }
+    fiveCap.commit(ip, nightScope, keyHash);
+    logger.info('tonight’s five saved', { run: run.id, night: five.night, changed: saved.createdAt !== saved.updatedAt });
+    return res.status(201).json({ success: true, data: saved });
   });
 
   router.post(`${GAME_PATH}/mine`, limiter('mine'), json, async (req, res) => {
