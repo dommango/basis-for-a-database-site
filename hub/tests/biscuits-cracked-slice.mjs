@@ -35,9 +35,15 @@ const cueOf = (page, i) => page.evaluate(async (n) => {
   const v = window.__hub.view('biscuits-cracked'), at = (x) => v.F.cards[v.ids[x]].moment;
   let x = n;
   while (at(x).carry) x--;
-  const m = at(x), tape = await window.HUB.fetchTape(m.show), cue = window.HUB.tapeCue(m.show, tape, m.k, m.cue, window.HUB.crackedFacts.TAIL_SECS);
+  const m = at(x), tape = await window.HUB.fetchTape(m.show), cue = window.HUB.tapeCue(m.show, tape, m.k, m.cue);
   return { key: `${m.show.i}:${m.k}:${m.cue}`, url: tape.tracks[cue.j].url, secs: tape.tracks[cue.j].secs, at: cue.at };
 }, i);
+
+// The first card after the first to bring a song of its own in: the soundtrack's first change of song.
+const turnOf = (page) => page.evaluate(() => {
+  const v = window.__hub.view('biscuits-cracked');
+  return v.ids.findIndex((id, i) => i > 0 && v.F.cards[id].moment && !v.F.cards[id].moment.carry);
+});
 
 // The byte ranges asked for one tape track, once at least n have been asked (3 s at most), each with its length in seconds.
 async function rangesOf(asked, c, n) {
@@ -51,8 +57,8 @@ await r.check('SL1', 'A card’s tape is fetched as a slice: one HEAD for the fi
   r.setPage(page);
   const asked = record(page);
   await mockTapes(page);
-  const c = await cueOf(page, 0), c1 = await cueOf(page, 1);
-  assert(c.key !== c1.key, 'fan B’s first two cards play the same tape');
+  const c = await cueOf(page, 0), c1 = await cueOf(page, await turnOf(page));
+  assert(c.key !== c1.key, 'fan B’s first two songs play the same tape');
   const { FIRST, SECS } = await page.evaluate(() => ({ FIRST: window.HUB.crackedMixer.FIRST, SECS: window.HUB.crackedSlice.SECS }));
   await press(page);
   await upAt(page, c.key);
@@ -120,14 +126,14 @@ await r.check('SL3', 'Where archive.org answers a range with the whole file, the
   r.setPage(page);
   const asked = record(page);
   await mockTapes(page, { ranges: false });
-  const c0 = await cueOf(page, 0), c1 = await cueOf(page, 1);
-  assert(c0.key !== c1.key, 'fan B’s first two cards play the same tape');
+  const t = await turnOf(page), c0 = await cueOf(page, 0), c1 = await cueOf(page, t);
+  assert(c0.key !== c1.key, 'fan B’s first two songs play the same tape');
   await press(page);
   await upAt(page, c0.key, 6000);
   const st = (await mixState(page)).find((x) => x.key === c0.key);
   assert(!st.slice && st.src === `${c0.url}#t=${c0.at.toFixed(2)}`, 'the tape does not stream from its cue: ' + JSON.stringify(st));
   await fresh(page);
-  await go(page, 1);
+  await go(page, t);
   await upAt(page, c1.key, 6000);
   const st1 = (await mixState(page)).find((x) => x.key === c1.key);
   assert(!st1.slice && st1.src === `${c1.url}#t=${c1.at.toFixed(2)}`, 'the next tape does not stream from its cue: ' + JSON.stringify(st1));
@@ -161,18 +167,18 @@ await r.check('SL4', 'A slice is let go with its tape: turning the sound off abo
   assert(slice && slice.failed, 'the slice on its way was not aborted: ' + JSON.stringify(slice && { range: slice.range, failed: slice.failed }));
   assert(!one.log.errors.length, one.log.errors.slice(0, 2).join('; '));
   await one.ctx.close();
-  // The first card's slice, once the story has crossed to the next card's tape, can no longer be read.
+  // The first song's slice, once the story has crossed to the next song's tape, can no longer be read.
   const two = await openStory(b, base, fan('b'), PLAY);
   r.setPage(two.page);
   await mockTapes(two.page);
-  const c0 = await cueOf(two.page, 0), c1 = await cueOf(two.page, 1);
+  const t = await turnOf(two.page), c0 = await cueOf(two.page, 0), c1 = await cueOf(two.page, t);
   await press(two.page);
   await upAt(two.page, c0.key);
   const was = (await mixState(two.page)).find((x) => x.key === c0.key).src;
   const readable = (u) => two.page.evaluate((x) => fetch(x).then((res) => res.ok, () => false), u);
   assert(await readable(was), 'a playing slice cannot be read');
   await fresh(two.page);
-  await start(two.page, 1);
+  await start(two.page, t);
   await settle(two.page);
   await upAt(two.page, c1.key, 6000);
   await sleep(1500);
@@ -193,7 +199,7 @@ await r.check('SL5', 'Only a range refused before any answer ends slices: two sl
     r.setPage(page);
     const asked = record(page);
     await mockTapes(page);
-    const c0 = await cueOf(page, 0), c1 = await cueOf(page, 1);
+    const c0 = await cueOf(page, 0), c1 = await cueOf(page, await turnOf(page));
     const out = await page.evaluate(async ([kind, t0, t1]) => {
       const real = window.fetch, slice = window.HUB.crackedSlice.slice;
       window.fetch = (url, init = {}) => {

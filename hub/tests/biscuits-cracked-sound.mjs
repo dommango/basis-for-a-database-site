@@ -1,4 +1,6 @@
-// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS18, on the sample fans.
+// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS18, on the sample fans. The story plays a
+// soundtrack of five songs, so most cards carry the song on: a check that needs a card with a song of its own uses
+// the first card that brings a new one in (turn).
 // Usage: node tests/biscuits-cracked-sound.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-sound
 //
@@ -33,16 +35,24 @@ const moments = (page) => page.evaluate(() => {
     let x = i;
     while (x >= 0 && at(x) && at(x).carry) x--;
     const m = x >= 0 ? at(x) : null;
-    return m ? { date: m.show.date, i: m.show.i, k: m.k, cue: m.cue, other: m.other, moved: m.moved, canon: m.canon, carry: x !== i, from: x } : null;
+    return m ? { date: m.show.date, i: m.show.i, k: m.k, cue: m.cue, other: m.other, moved: m.moved, canon: m.canon, say: m.say, carry: x !== i, from: x } : null;
   });
 });
-// What the tape line says for moment m, as the card's own or carried.
+// A part's backups, in the shape moments gives: what plays when card i's song will not come.
+const backupsOf = (page, i) => page.evaluate((j) => {
+  const v = window.__hub.view('biscuits-cracked'), m = v.F.cards[v.ids[j]].moment;
+  return v.F.soundtrack.parts.find((p) => p.moment === m).backups
+    .map((b) => ({ date: b.show.date, i: b.show.i, k: b.k, cue: b.cue, other: b.other, moved: b.moved, canon: b.canon, say: b.say }));
+}, i);
+// The first card after the first that brings a song of its own in: the soundtrack's first change of song.
+const turn = (ms) => ms.findIndex((m, i) => i > 0 && m && !m.carry);
+// What the tape line says for moment m, as the card's own or carried: the soundtrack's words for its part, or for a
+// backup what kind of take it is.
 const wanted = (page, m) => page.evaluate((x) => {
-  const v = window.__hub.view('biscuits-cracked'), s = v.ctx.data.shows[x.i], nx = s.tracks[x.k + 1];
-  const name = v.k.T(s.tracks[x.k].song) + (x.cue === 'tail' && nx && v.k.d.segueAt(s, x.k) ? ' > ' + v.k.T(nx.song) : '');
-  const whose = x.carry ? 'The tape carries on.' : x.canon ? (x.other ? 'The top-rated take of this song.' : 'The top-rated take of this song. You were there.')
-    : x.other ? 'Not one of your nights.' : x.moved ? 'No tape of that night. This is another of yours.' : 'Your night.';
-  return `${name} · ${s.date}${whose}`;
+  const v = window.__hub.view('biscuits-cracked'), s = v.ctx.data.shows[x.i];
+  const whose = x.carry ? 'The tape carries on.' : x.say || (x.canon ? (x.other ? 'The top-rated take of this song.' : 'The top-rated take of this song. You were there.')
+    : x.other ? 'Not one of your nights.' : x.moved ? 'No tape of that night. This is another of yours.' : 'Your night.');
+  return `${v.k.T(s.tracks[x.k].song)} · ${s.date}${whose}`;
 }, m);
 const keyOf = (m) => `${m.i}:${m.k}:${m.cue}`;
 async function upAt(page, key, ms = 4000) {
@@ -109,12 +119,6 @@ await r.check('BS1', 'Each card’s tape line names the song really playing and 
 await r.check('BS2', 'On a link where archive.org takes 1.5 s, the next card’s tape is primed while a card is up, at its cue (a slice of it, fetched by byte range), held at gain 0, and is heard within 400 ms of the hand-off; the tapes cross over 1,000 ms; a carry leaves the tape playing', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('b'), PLAY);
   await mockTapes(page, { delay: 1500 });
-  // Every card's song is on tape in the real archive, so none carries: the drums card is made to, as it does where
-  // Boom Shanker has no take on tape.
-  await page.evaluate(() => {
-    const v = window.__hub.view('biscuits-cracked');
-    v.F = { ...v.F, cards: Object.freeze({ ...v.F.cards, drums: { ...v.F.cards.drums, moment: window.HUB.crackedFacts.CARRY } }) };
-  });
   const ms = await moments(page), { ids } = await story(page);
   await press(page);
   await upAt(page, keyOf(ms[0]), 6000);
@@ -125,7 +129,7 @@ await r.check('BS2', 'On a link where archive.org takes 1.5 s, the next card’s
   assert(primed.slice && primed.src.startsWith('blob:') && primed.gain < 0.001, 'the primed tape is not a slice held at 0: ' + JSON.stringify(primed));
   const cue = await page.evaluate(async (m) => {
     const s = window.__hub.ctx().data.shows[m.i], tape = await window.HUB.fetchTape(s);
-    return window.HUB.tapeCue(s, tape, m.k, m.cue, window.HUB.crackedFacts.TAIL_SECS);
+    return window.HUB.tapeCue(s, tape, m.k, m.cue);
   }, ms[next]);
   assert(Math.abs(primed.pos - cue.at) < 0.5, `the primed tape is not cued at ${cue.at}: it stands at ${primed.pos}`);
   // Inside the set the two tapes cross: both sound part way through, then only the incoming one.
@@ -146,9 +150,9 @@ await r.check('BS2', 'On a link where archive.org takes 1.5 s, the next card’s
   await settle(page);
   await upAt(page, keyOf(ms[n]));
   await page.waitForFunction(() => window.HUB.hub.instance('biscuits-cracked').sound.state().filter((x) => !x.paused && x.gain > 0.01).length <= 1, null, { timeout: 1500 });
-  // The drums card carries: the tape on the card before plays on, untouched.
-  const d = ids.indexOf('drums');
-  assert(ms[d] && ms[d].carry, 'fan B’s drums card does not carry a tape');
+  // The card after carries: the tape on the card before plays on, untouched.
+  const d = n + 1;
+  assert(ids[d] === 'songs' && ms[d] && ms[d].carry, 'fan B’s songs card does not carry a tape');
   await go(page, d - 1);
   await upAt(page, keyOf(ms[d - 1]), 6000);
   await fresh(page);
@@ -198,15 +202,16 @@ await r.check('BS3', 'A set break never goes silent: the tapes cross over 2,000 
 await r.check('BS4', 'Reduced motion changes the picture only: the tapes still cross over 1,000 ms', async () => {
   const { ctx, page } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
   await mockTapes(page);
-  const ms = await moments(page);
+  const ms = await moments(page), t = turn(ms);
   await press(page);
   await upAt(page, keyOf(ms[0]));
-  await page.waitForFunction((k) => window.HUB.hub.instance('biscuits-cracked').sound.state().some((x) => x.key === k && x.state === 'ready'), keyOf(ms[1]), { timeout: 4000 });
-  await go(page, 1);
+  await go(page, t - 1);
+  await page.waitForFunction((k) => window.HUB.hub.instance('biscuits-cracked').sound.state().some((x) => x.key === k && x.state === 'ready'), keyOf(ms[t]), { timeout: 4000 });
+  await go(page, t);
   await sleep(500);
   const mid = sounding(await mixState(page));
   assert(mid.length === 2, `${mid.length} tapes sounding 500 ms after a calm hand-off`);
-  await upAt(page, keyOf(ms[1]));
+  await upAt(page, keyOf(ms[t]));
   await ctx.close();
 });
 
@@ -323,13 +328,15 @@ await r.check('BS8', 'Pausing the story, or keeping a finger on the card, pauses
   await ctx.close();
 });
 
-await r.check('BS9', 'The Photograph plays the top-rated take of Photograph, crossed in from the last card; Play it again brings the first card’s tape back', async () => {
+await r.check('BS9', 'The soundtrack closes on Magellan, brought in by Where you saw them and played on under the Photograph; Play it again brings Home Again back', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('a'), PLAY);
   await mockTapes(page);
   const ms = await moments(page), { ids } = await story(page), last = ids.length - 1;
   const top = keyOf(ms[last]);
-  const song = await page.evaluate((m) => window.__hub.ctx().data.songs[window.__hub.ctx().data.shows[m.i].tracks[m.k].song].title, ms[last]);
-  assert(song === 'Photograph' && ms[last].canon, `the Photograph plays ${song} (${top}), not Photograph's top-rated take`);
+  const title = (m) => page.evaluate((x) => window.__hub.ctx().data.songs[window.__hub.ctx().data.shows[x.i].tracks[x.k].song].title, m);
+  const song = await title(ms[last]);
+  assert(song === 'Magellan' && ms[last].carry && ids[ms[last].from] === 'where', `the Photograph plays ${song} (${top}), not Magellan carried from Where you saw them`);
+  assert(await title(ms[0]) === 'Home Again', 'the soundtrack does not open on Home Again');
   await press(page);
   await go(page, last - 1);
   await upAt(page, keyOf(ms[last - 1]), 4000);
@@ -353,10 +360,7 @@ await r.check('BS10', 'A tape that will not come gives way: no relisten source f
   await mockTapes(page);
   // relisten no longer knows the night of the first card's take; archive.org refuses the next take's own file.
   await page.route(RELISTEN, (route) => (route.request().url().endsWith('/' + m.date) ? route.fulfill({ status: 404, body: '', headers: { 'access-control-allow-origin': '*' } }) : route.fallback()));
-  const backups = await page.evaluate((x) => {
-    const v = window.__hub.view('biscuits-cracked');
-    return window.HUB.crackedFacts.backups(v.k.d, v.F.nights, v.F.cards[v.ids[0]].moment).map((b) => ({ date: b.show.date, i: b.show.i, k: b.k, cue: b.cue, other: b.other, moved: b.moved, canon: b.canon }));
-  }, m);
+  const backups = await backupsOf(page, 0);
   assert(m.canon, 'the first card does not play its song\u2019s top-rated take: ' + JSON.stringify(m));
   assert(backups.length >= 2 && !backups.some((x) => x.canon), 'the first card has too few backups: ' + JSON.stringify(backups));
   await press(page);
@@ -379,24 +383,24 @@ await r.check('BS10', 'A tape that will not come gives way: no relisten source f
 await r.check('BS11', 'A tape slow to arrive stays at gain 0 until it really plays; the tape before plays on meanwhile and the line says it is finding the tape', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
   await mockTapes(page);
-  const ms = await moments(page);
-  assert(ms[1].date !== ms[0].date, 'fan B’s first two cards play the same night');
-  // archive.org takes 2.5 s to send card 1's tape, so it cannot be primed before the hand-off.
-  const slow = `https://archive.org/download/${ms[1].date}/`;
+  const ms = await moments(page), t = turn(ms);
+  assert(ms[t].date !== ms[0].date, 'fan B’s first two songs play the same night');
+  // archive.org takes 2.5 s to send the second song's tape, so it cannot be primed before the hand-off.
+  const slow = `https://archive.org/download/${ms[t].date}/`;
   await page.route(ARCHIVE, async (route) => {
     if (route.request().method() !== 'HEAD' && route.request().url().startsWith(slow)) await new Promise((r) => setTimeout(r, 2500));
     return route.fallback();
   });
   await press(page);
   await upAt(page, keyOf(ms[0]));
-  await go(page, 1);
+  await go(page, t);
   await sleep(300);
-  const st = await mixState(page), inc = st.find((x) => x.key === keyOf(ms[1]));
+  const st = await mixState(page), inc = st.find((x) => x.key === keyOf(ms[t]));
   const line = await foot(page);
   assert(inc && inc.gain < 0.001, 'the incoming tape is not held at 0 before it plays: ' + JSON.stringify(inc));
   assert(sounding(st).some((x) => x.key === keyOf(ms[0]) && x.gain > 0.85), 'the tape before fell silent while the next was found: ' + JSON.stringify(st));
   assert(line === FINDING, `the line reads "${line}" before the tape plays`);
-  await upAt(page, keyOf(ms[1]), 8000);
+  await upAt(page, keyOf(ms[t]), 8000);
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
 });
@@ -404,27 +408,27 @@ await r.check('BS11', 'A tape slow to arrive stays at gain 0 until it really pla
 await r.check('BS13', 'On a link slower than a card, the first tape to arrive plays even after its card has gone, until the card on the stage has its own', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
   await mockTapes(page);
-  const ms = await moments(page);
-  assert(ms[1].date !== ms[0].date, 'fan B’s first two cards play the same night');
-  // archive.org sends card 0's tape after 1.5 s and card 1's after 4 s; the story moves to card 1 at once.
-  const slow = { [ms[0].date]: 1500, [ms[1].date]: 4000 };
+  const ms = await moments(page), t = turn(ms);
+  assert(ms[t].date !== ms[0].date, 'fan B’s first two songs play the same night');
+  // archive.org sends card 0's tape after 1.5 s and card t's after 4 s; the story moves to card t at once.
+  const slow = { [ms[0].date]: 1500, [ms[t].date]: 4000 };
   await page.route(ARCHIVE, async (route) => {
     const date = route.request().url().split('/download/')[1].split('/')[0];
     if (slow[date] && route.request().method() !== 'HEAD') await new Promise((r) => setTimeout(r, slow[date]));
     return route.fallback();
   });
   await press(page);
-  await go(page, 1);
+  await go(page, t);
   await fresh(page);
   await upAt(page, keyOf(ms[0]), 3500);
-  assert((await story(page)).at === 1, 'the story did not stay on card 1');
-  const st = await mixState(page), inc = st.find((x) => x.key === keyOf(ms[1]));
-  assert(!inc || inc.gain < 0.001, 'card 1’s tape sounded before it played: ' + JSON.stringify(inc));
+  assert((await story(page)).at === t, `the story did not stay on card ${t}`);
+  const st = await mixState(page), inc = st.find((x) => x.key === keyOf(ms[t]));
+  assert(!inc || inc.gain < 0.001, `card ${t}’s tape sounded before it played: ` + JSON.stringify(inc));
   await fresh(page);
-  await upAt(page, keyOf(ms[1]), 6000);
+  await upAt(page, keyOf(ms[t]), 6000);
   await sleep(1500);
   const after = sounding(await mixState(page)).map((x) => x.key);
-  assert(after.length === 1 && after[0] === keyOf(ms[1]), 'card 0’s tape did not give way to card 1’s: ' + JSON.stringify(after));
+  assert(after.length === 1 && after[0] === keyOf(ms[t]), `card 0’s tape did not give way to card ${t}’s: ` + JSON.stringify(after));
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
 });
@@ -457,11 +461,7 @@ await r.check('BS15', 'A tape that fails after it has come (a stream that drops 
   const { ctx, page, log } = await openStory(b, base, fan('a'), { ...PLAY, reducedMotion: 'reduce', init: recordAudio });
   await mockTapes(page);
   const m = (await moments(page))[0];
-  const next = await page.evaluate((k) => {
-    const v = window.__hub.view('biscuits-cracked');
-    const b = window.HUB.crackedFacts.backups(v.k.d, v.F.nights, v.F.cards[v.ids[0]].moment).find((x) => `${x.show.i}:${x.k}:${x.cue}` !== k);
-    return b && `${b.show.i}:${b.k}:${b.cue}`;
-  }, keyOf(m));
+  const b0 = (await backupsOf(page, 0)).find((x) => keyOf(x) !== keyOf(m)), next = b0 && keyOf(b0);
   assert(next, 'the first card has no backup tape');
   await press(page);
   await upAt(page, keyOf(m));
@@ -580,41 +580,41 @@ const goneFrom = (page, i, ms) => page.waitForFunction((x) => (window.__ckGo || 
 await r.check('BS17', 'A card whose tape has not sounded 2 s before the end of its dwell stands there for it, saying it is finding the tape; once it sounds, the last 2 s of the card play under it', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('b'), PLAY);
   await mockTapes(page);
-  const ms = await moments(page);
-  assert(ms[1].date !== ms[0].date, 'fan B’s first two cards play the same night');
-  // archive.org holds card 1's night until the check lets it go.
+  const ms = await moments(page), t = turn(ms);
+  assert(ms[t].date !== ms[0].date, 'fan B’s first two songs play the same night');
+  // archive.org holds card t's night until the check lets it go.
   let open = null;
   const gate = new Promise((done) => { open = done; });
-  const late = `https://archive.org/download/${ms[1].date}/`;
+  const late = `https://archive.org/download/${ms[t].date}/`;
   await page.route(ARCHIVE, async (route) => { if (route.request().url().startsWith(late)) await gate; return route.fallback().catch(() => {}); });
   await press(page);
   await upAt(page, keyOf(ms[0]));
-  await go(page, 1);
+  await go(page, t);
   await page.evaluate(watchGo);
   await nearStand(page, 300);
   await sleep(1800);
   const held = await page.evaluate(() => { const s = window.HUB.hub.instance('biscuits-cracked').clock.state(); return { at: window.HUB.hub.instance('biscuits-cracked').player.at(), ct: s.ct, stand: s.stand, stood: s.stood }; });
-  assert(held.at === 1 && held.ct === held.stand && held.stood > 1000, `the card did not stand for its tape: ${JSON.stringify(held)}`);
+  assert(held.at === t && held.ct === held.stand && held.stood > 1000, `the card did not stand for its tape: ${JSON.stringify(held)}`);
   assert((await foot(page)) === FINDING, `the line reads "${await foot(page)}" while the card stands`);
   await page.evaluate(() => { window.__open = performance.now(); });
   open();
-  const g = await goneFrom(page, 1, 5000);
+  const g = await goneFrom(page, t, 5000);
   const opened = await page.evaluate(() => window.__open);
-  assert(g.stood >= 1400 && g.stood < 3000, `card 1 stood ${Math.round(g.stood)} ms for its tape`);
-  assert(g.t - opened >= 2000 && g.t - opened < 3500, `card 1 moved on ${Math.round(g.t - opened)} ms after its tape was let through`);
-  assert(g.playing.includes(keyOf(ms[1])), 'card 1 moved on without its tape playing: ' + JSON.stringify(g.playing));
+  assert(g.stood >= 1400 && g.stood < 3000, `card ${t} stood ${Math.round(g.stood)} ms for its tape`);
+  assert(g.t - opened >= 2000 && g.t - opened < 3500, `card ${t} moved on ${Math.round(g.t - opened)} ms after its tape was let through`);
+  assert(g.playing.includes(keyOf(ms[t])), `card ${t} moved on without its tape playing: ` + JSON.stringify(g.playing));
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
-  return `card 1 stood ${Math.round(g.stood)} ms, then played ${Math.round(g.t - opened)} ms under its tape`;
+  return `card ${t} stood ${Math.round(g.stood)} ms, then played ${Math.round(g.t - opened)} ms under its tape`;
 });
 
-await r.check('BS18', 'A card whose tape never sounds stands no longer than 3,000 ms, and the card the sound was turned on at 6,000 ms; then the rest of its dwell runs out and the story moves on (reduced motion, on its timer)', async () => {
+await r.check('BS18', 'A card whose song never sounds stands no longer than 3,000 ms, and the card the sound was turned on at 6,000 ms; then the rest of its dwell runs out and the story moves on (reduced motion, on its timer)', async () => {
   const out = [];
-  for (const [card, cap] of [[0, 6000], [1, 3000]]) {
+  for (const [first, cap] of [[true, 6000], [false, 3000]]) {
     const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
     await mockTapes(page);
-    const ms = await moments(page);
-    // archive.org holds every tape back far longer than the check (card 0's comes when card 1 is the one checked).
+    const ms = await moments(page), card = first ? 0 : turn(ms);
+    // archive.org holds every tape back far longer than the check (card 0's comes when a later card is the one checked).
     const fast = card ? `https://archive.org/download/${ms[0].date}/` : null;
     await page.route(ARCHIVE, async (route) => {
       if (!fast || !route.request().url().startsWith(fast)) await sleep(20000);

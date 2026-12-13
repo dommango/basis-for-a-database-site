@@ -1,10 +1,11 @@
-// Bisco Cracked's sound: every card plays a song, streamed from archive.org through api.relisten.net as Hear the
-// tape does; nothing is fetched until the reader asks for sound, with the sound button or with Crack it, with sound
-// on the shows step, whose press is this one's (start). A card plays its own moment (HUB.crackedFacts): the
-// top-rated take of the song on its ♪ line, or for a card about a take of its own the reader's own tape where
-// there is one, the standard take of the card's song where there is not. A tape that
-// will not come (relisten has no source for it, it errors, or nothing of it arrives for HUB.crackedMixer.WAIT ms) gives
-// way to the next: the standard take of that song, then its other takes on tape (HUB.crackedFacts.backups).
+// Bisco Cracked's sound: the story's soundtrack, five songs across the cards (HUB.crackedSoundtrack), streamed
+// from archive.org through api.relisten.net as Hear the tape does; nothing is fetched until the reader asks for
+// sound, with the sound button or with Crack it, with sound on the shows step, whose press is this one's (start).
+// A card plays its moment (HUB.crackedFacts): the first card of each of the soundtrack's parts brings that part's
+// song in, and the cards after it carry it on, so the song changes only at a part's first card, not at every card.
+// A tape that will not come (relisten has no source for it, it errors, or nothing of it arrives for
+// HUB.crackedMixer.WAIT ms) gives way to the part's backups: a category song's spare, then the song's other takes
+// on tape.
 // While a card is up the next card's tape is found and primed at its cue, ready at gain 0 (HUB.crackedMixer), so at
 // the hand-off it plays at once. While nothing sounds yet (a slow link), a tape an earlier card was still finding
 // stays wanted, so the first to come plays rather than each being dropped at the next hand-off. Every hand-off is a crossfade on equal-power curves that starts once the
@@ -29,7 +30,7 @@
 
   // v: the story (F, ids, k, stage).
   function sound(v) {
-    const C = HUB.crackedCards, facts = HUB.crackedFacts;
+    const C = HUB.crackedCards;
     let on = false, mix = null, alive = true, at = 0;
     let heard = null, wanted = null;      // the slot sounding, and the one the card on the stage asks for
     let ahead = null;                     // the next card's slot, primed while this card is up
@@ -39,6 +40,11 @@
     const tapes = new Map(), slots = new Map();
 
     const momentOf = (i) => (v.F.cards[v.ids[i]] || {}).moment || null;
+    // What plays when m's tape will not come: its soundtrack part's backups, else the other takes of its song.
+    function backupsOf(m) {
+      const part = ((v.F.soundtrack || {}).parts || []).find((p) => p.moment === m);
+      return part ? part.backups : HUB.crackedSoundtrack.backups(v.k.d, v.F.nights, m);
+    }
     // The card whose moment card i plays: itself, or for a carry the nearest card before it; -1 when none.
     function sourceOf(i) {
       for (let x = i; x >= 0; x--) { const m = momentOf(x); if (!m) return -1; if (!m.carry) return x; }
@@ -53,7 +59,7 @@
       const m = momentOf(x), key = keyOf(m);
       if (!slots.has(key)) {
         const seen = new Set([key]), cands = [m];
-        for (const b of facts.backups(v.k.d, v.F.nights, m)) if (!seen.has(keyOf(b))) { seen.add(keyOf(b)); cands.push(b); }
+        for (const b of backupsOf(m)) if (!seen.has(keyOf(b))) { seen.add(keyOf(b)); cands.push(b); }
         slots.set(key, { key, cands, c: 0, m: null, voice: null, state: 'idle', token: 0, want: false, ms: IN });
       }
       return slots.get(key);
@@ -96,7 +102,7 @@
       for (; s.c < s.cands.length; s.c++) {
         const m = s.cands[s.c], tape = await tapeOf(m.show);
         if (!alive || !mix || !on || s.token !== token) return;
-        const cue = tape && HUB.tapeCue(m.show, tape, m.k, m.cue, facts.TAIL_SECS);
+        const cue = tape && HUB.tapeCue(m.show, tape, m.k, m.cue);
         if (!cue) continue;
         if (!owns(s)) s.voice = mix.take(keyOf(m), s, keep());
         s.m = m;
@@ -200,14 +206,11 @@
       for (const x of mix.live()) mix.fade(x, 'out', AWAY, { keep: true });
     }
 
-    // The tape line: what is really playing under card i, and whose it is.
-    function title(m) {
-      const a = v.k.T(m.show.tracks[m.k].song), nx = m.show.tracks[m.k + 1];
-      return m.cue === 'tail' && nx && v.k.d.segueAt(m.show, m.k) ? `${a} > ${v.k.T(nx.song)}` : a;
-    }
-    const whose = (m) => (m.canon ? (m.other ? 'The top-rated take of this song.' : 'The top-rated take of this song. You were there.')
+    // The tape line: what is really playing under card i, which need not be the song on the card's ♪ line, and
+    // whose it is: the soundtrack's own words for its part (say), or for a backup what kind of take it is.
+    const whose = (m) => m.say || (m.canon ? (m.other ? 'The top-rated take of this song.' : 'The top-rated take of this song. You were there.')
       : m.other ? 'Not one of your nights.' : m.moved ? 'No tape of that night. This is another of yours.' : 'Your night.');
-    const named = (m, w) => [t('span', 'ck-tape on', `${title(m)} · ${m.show.date}`), t('span', 'ck-tape', w)];
+    const named = (m, w) => [t('span', 'ck-tape on', `${v.k.T(m.show.tracks[m.k].song)} · ${m.show.date}`), t('span', 'ck-tape', w)];
 
     function hear() {
       const b = HUB.el('button', { type: 'button', class: 'ck-tape ck-hear', text: 'Tap to hear it' });
@@ -251,7 +254,7 @@
       btn.dataset.i = i;
       btn.replaceChildren(HUB.icon(on ? 'volume' : 'muted'));
       btn.setAttribute('aria-pressed', String(on));
-      btn.setAttribute('aria-label', on ? 'Sound on: every card plays a song on tape' : 'Sound off: press to hear a song on tape under every card');
+      btn.setAttribute('aria-label', on ? 'Sound on: your soundtrack, five songs on tape' : 'Sound off: press to hear your soundtrack, five songs on tape');
       foot.classList.toggle('on', on);
       foot.replaceChildren(...(on ? line(i) : []));
     }

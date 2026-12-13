@@ -1,5 +1,5 @@
 // Bisco Cracked's facts for the five invented sample fans (tests/sample-fans.json) on the real
-// archive: the figures the plan quotes, each thin case, and every card's moment on tape. Pins only
+// archive: the figures the plan quotes, each thin case, and each fan's soundtrack. Pins only
 // what a newer show cannot move (the fans' own nights, and the archive before them); a figure read
 // against the whole archive, such as a rank, is held to its shape instead.
 // Needs a built dist/data.json from the real archive. Usage: node --test tests/cracked-fans.test.mjs
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { loadHub } from './derived-harness.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const HUB = loadHub(['biscuits-cracked-facts.js']);
+const HUB = loadHub(['biscuits-cracked-soundtrack.js', 'biscuits-cracked-facts.js']);
 new Function('HUB', readFileSync(join(here, '..', 'src', 'core', 'data.js'), 'utf8'))(HUB); // eslint-disable-line no-new-func
 
 async function decoded() {
@@ -129,21 +129,37 @@ test('a ranked card is ranked among every night the archive scores', () => {
   }
 });
 
-test('every moment is a track on tape, cued inside the music: one of the fan\'s own nights unless the card says it is not', () => {
+test('each fan\'s soundtrack: Home Again, the kind of fan\'s two songs around their own best take, then Magellan', () => {
+  const T2 = (m) => `${T(m.show.tracks[m.k].song)} ${m.show.date}`;
+  const want = {
+    a: ['Hometown Regular', 'I-Man 2002-12-29', 'Loose Change 2017-04-29', 'Helicopters 2002-10-05'],
+    b: ['Old School', 'Mindless Dribble 2001-09-01', 'Basis for a Day 1999-04-09', 'Shem-Rah Boo 2002-10-05'],
+    c: ['First Run', 'Story of the World 2001-09-01', '7-11 2025-02-26', 'Hot Air Balloon 2002-10-05'],
+    d: ['Hometown Regular', 'I-Man 2002-12-29', 'House Dog Party Favor 2026-07-26', 'Helicopters 2002-10-05'],
+    // Basis for a Day is the lifer's own song, so the spare, Morph Dusseldorf, takes its place.
+    e: ['Lifer', 'Above the Waves 2001-09-01', 'Basis for a Day 1999-04-09', 'Morph Dusseldorf 2005-05-27'],
+  };
+  for (const [id, [kind, one, own, two]] of Object.entries(want)) {
+    const { soundtrack: st, tape } = factsOf(id);
+    assert.equal(st.kind.name, kind, id);
+    assert.deepEqual(st.parts.map((p) => T2(p.moment)), ['Home Again 2007-07-19', one, own, two, 'Magellan 2001-12-30'], id);
+    assert.equal(st.parts[2].moment, tape, `${id}: the middle song is the film's tape`);
+  }
+});
+
+test('every soundtrack song is on tape, cued inside the music, and comes in on the first card of its part', () => {
   for (const id of FANS.keys()) {
-    const f = factsOf(id), marked = new Set(f.nights.map((s) => s.i));
-    for (const card of HUB.crackedFacts.CARDS) {
-      const m = f.cards[card] && f.cards[card].moment;
-      if (!m || m.carry) continue;
+    const f = factsOf(id), marked = new Set(f.nights.map((s) => s.i)), byPart = new Map(f.soundtrack.parts.map((p) => [p.part, p.moment]));
+    const seen = new Set();
+    for (const card of shown(f)) {
+      const m = f.cards[card].moment, part = HUB.crackedSoundtrack.PARTS[card];
+      if (seen.has(part)) { assert.equal(m, HUB.crackedSoundtrack.CARRY, `${id} ${card} carries`); continue; }
+      seen.add(part);
+      assert.equal(m, byPart.get(part), `${id} ${card} brings in the ${part} song`);
       assert.ok(m.show.source && m.show.tracks[m.k].tapeSecs, `${id} ${card}: not on tape`);
       assert.equal(m.other, !marked.has(m.show.i), `${id} ${card}: other is ${m.other}`);
-      // Every clip starts inside the music; only the segue card's starts on its transition, in the song's last seconds.
-      assert.equal(m.cue, card === 'segues' ? 'tail' : 'jam', `${id} ${card}: cue ${m.cue}`);
-      // A card named for a song plays that song's top-rated take: every one of them is on tape in the archive.
-      const tune = HUB.crackedFacts.TUNES[card];
-      if (tune && !['hours', 'segues', 'bustOuts', 'versions', 'rarest', 'whale'].includes(card)) {
-        assert.deepEqual([T(m.show.tracks[m.k].song), m.canon], [tune, true], `${id} ${card}`);
-      }
+      assert.equal(m.cue, 'jam', `${id} ${card}: cue ${m.cue}`);
     }
+    assert.ok(seen.has('open') && seen.has('close'), `${id}: every story opens on Home Again and closes on Magellan`);
   }
 });
