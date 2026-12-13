@@ -1,4 +1,4 @@
-// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX9.
+// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX10.
 // Usage: node tests/sixer-card.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -56,7 +56,7 @@ const view = (page) => page.evaluate(() => {
   return { card: v.card, saved: v.saved, locked: v.locked, head: document.querySelector('.sx-card .sx-h').textContent,
     count: document.querySelector('.sx-count').textContent, status: document.querySelector('.sx-status').textContent,
     poolHidden: document.querySelector('.sx-pool').hidden, nameDisabled: document.querySelector('.sx-name').disabled,
-    saveHidden: document.querySelector('.sx-save').hidden, shareShown: !!document.querySelector('.sx-share').getClientRects().length,
+    saveHidden: !document.querySelector('.sx-save').getClientRects().length, shareShown: !!document.querySelector('.sx-share').getClientRects().length,
     lede: document.querySelector('.sx-lede').textContent };
 });
 // Fill a whole card the way a reader does: twelve taps on the list, both calls, a guess and a name.
@@ -174,6 +174,17 @@ const saveAndWait = async (page) => {
     assert(v.status === 'Too late: the run has started and cards are locked.', 'status: ' + v.status);
     assert(v.locked && v.saveHidden && v.nameDisabled && v.poolHidden, JSON.stringify(v));
     assert((await store.list(SIXER.id)).every((c) => c.segues === 37), 'a late save changed a card');
+  });
+  await r.check('SX10', 'After the lock, a fan with a change left unsaved comes back to the saved card, and can share it', async () => {
+    const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('long-segue:sixer-draft')));
+    assert(draft && draft.segues === 12, 'no unsaved change was kept: ' + JSON.stringify(draft));
+    const again = await open(ctx);
+    await again.page.waitForFunction(() => window.__hub.view('sixer-card').saved, null, { timeout: 5000 });
+    const v = await view(again.page);
+    assert(v.locked && v.card.segues === 37 && /saved$/.test(v.head), `${v.head} / ${JSON.stringify(v.card)}`);
+    assert(v.shareShown && v.saveHidden, JSON.stringify(v));
+    assert(!ours(again.log.errors).length, ours(again.log.errors).join(' | '));
+    await again.page.close();
   });
   await ctx.close();
 }

@@ -200,6 +200,7 @@
     if (v.gone) return undefined;
     if (r.status === 423) {
       v.locked = true;
+      showSaved(v);
       render(v);
       return say(v, 'Too late: the run has started and cards are locked.', 'error');
     }
@@ -215,14 +216,22 @@
       if (v.gone) return;
       v.server = r.ok ? r.data : null;
       if (r.ok) { v.locked = r.data.locked; v.cards = r.data.cards || []; }
+      if (v.locked) showSaved(v);
       render(v);
     });
     HUB.sixerApi.mine().then((r) => {
       if (v.gone || !r.ok || !r.data) return;
       v.saved = ownCard(r.data);
-      if (!v.drafted) { v.card = usable(ownCard(r.data), v.prices); fill(v); }
+      if (!v.drafted || v.locked) showSaved(v);
       render(v);
     });
+  }
+
+  // Once cards lock, the card on screen is the one the board holds, never a change left unsaved.
+  function showSaved(v) {
+    if (!v.saved) return;
+    v.card = usable(v.saved, v.prices);
+    fill(v);
   }
 
   function mount(v) {
