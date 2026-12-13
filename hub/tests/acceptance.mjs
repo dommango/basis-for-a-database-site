@@ -2649,10 +2649,10 @@ async function keepPlace(page) {
   await r.check('PB-night-ends', 'A night played to its end keeps no place, even when the reader then leaves the page', async () => {
     const tracks = tapeFixture(kept).sources[0].sets[0].tracks;
     const start = tracks.slice(0, -1).reduce((n, t) => n + t.duration, 0);
-    const lastJ = tracks.length - 1;
+    const lastUrl = tracks[tracks.length - 1].mp3_url;
+    await page.route(new RegExp('^' + lastUrl.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$'),
+      (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio(2) }));
     await page.evaluate((s) => window.HUB.player.seek(s), start);
-    await page.waitForFunction((n) => { const p = window.HUB.player.state(); return p.j === n && p.playing; }, lastJ, { timeout: 10000 });
-    await page.evaluate((s) => window.HUB.player.seek(s + 89.5), start);
     await page.waitForFunction(() => localStorage.getItem('long-segue:player') === '' && !window.HUB.player.state().playing, null, { timeout: 10000 });
     await page.evaluate(() => { dispatchEvent(new Event('pagehide')); });
     const kept2 = await page.evaluate(() => localStorage.getItem('long-segue:player'));
