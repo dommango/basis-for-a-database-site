@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-13
+- Sixer Card and Tonight's Five now limit entries per household/network so one visit can't claim the whole leaderboard.
 - Sixer Card's tile now shows a dealt hand of cards instead of a scatter of dots, and a new Full rules page spells out how to play and how a song's points come from the real archive.
 - Sixer Card, Tonight's Five and Name That Jam now have their own Live games shelf on the home screen, instead of sitting among the shows tiles.
 - The search box in the top bar no longer cuts off "venues"; What's new and About the data now match in case, and All views is now called Home.

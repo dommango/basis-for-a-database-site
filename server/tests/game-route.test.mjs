@@ -20,8 +20,12 @@ function clock(at) {
 }
 const send = (base, path, body, headers = { 'content-type': 'application/json' }) =>
   fetch(`${base}/api/game/sixer${path}`, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
+// `app.set('trust proxy', 1)` trusts exactly this one hop, so this header stands in for a
+// different client address the way Railway's edge would report one.
+const sendFrom = (base, path, body, ip) => send(base, path, body, { 'content-type': 'application/json', 'x-forwarded-for': ip });
 const state = async (base) => (await fetch(`${base}/api/game/sixer`)).json();
 const open = (extra = {}) => ({ songs: new Set(SONGS), rateLimits: ROOMY, now: clock(BEFORE).now, ...extra });
+const KEYS = Array.from({ length: 6 }, (_, i) => String.fromCharCode(97 + i).repeat(43));
 
 test('a card is saved before the reply, keeps only the key hash, and is the device’s own card', async () => {
   await withGameApp(open(), async ({ base, store }) => {
@@ -156,5 +160,28 @@ test('without a song list, titles are not checked but everything else is', async
 test('the state is never cached', async () => {
   await withGameApp(open(), async ({ base }) => {
     assert.equal((await fetch(`${base}/api/game/sixer`)).headers.get('cache-control'), 'no-store');
+  });
+});
+
+test('one address gets at most 4 distinct Sixer Card players; a 5th is refused, a different address still gets its own 4', async () => {
+  await withGameApp(open(), async ({ base }) => {
+    for (let i = 0; i < 4; i += 1) {
+      const res = await sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: `Name${i}` }, '9.9.9.9');
+      assert.equal(res.status, 201, `key ${i} from the capped address`);
+    }
+    const fifth = await sendFrom(base, '/card', { ...CARD, key: KEYS[4], name: 'Name4' }, '9.9.9.9');
+    assert.equal(fifth.status, 400);
+    assert.match((await fifth.json()).error, /Too many players from this address for Sixer Card/);
+    assert.equal((await state(base)).data.entries, 4);
+
+    // The same, already-counted key may still resubmit (a name change) past the cap.
+    const resubmit = await sendFrom(base, '/card', { ...CARD, key: KEYS[0], name: 'RenamedName0' }, '9.9.9.9');
+    assert.equal(resubmit.status, 201);
+    assert.equal((await state(base)).data.entries, 4);
+
+    // A different client address is not affected by the first address's count.
+    const other = await sendFrom(base, '/card', { ...CARD, key: KEYS[5], name: 'Name5' }, '8.8.8.8');
+    assert.equal(other.status, 201);
+    assert.equal((await state(base)).data.entries, 5);
   });
 });

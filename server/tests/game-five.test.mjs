@@ -10,15 +10,22 @@ const KEY_B = 'b'.repeat(43);
 const ROOMY = { card: { limit: 100, windowMs: 60_000 }, five: { limit: 100, windowMs: 60_000 }, mine: { limit: 100, windowMs: 60_000 }, state: { limit: 100, windowMs: 60_000 } };
 const [N1, N2, N3] = SIXER.nights;
 const NIGHT_1 = { night: N1, text: 'Set 1: Helicopters > Shelby Rose\nEncore: Crickets', sets: [['Helicopters', 'Shelby Rose']], encore: ['Crickets'], segues: 1 };
+// Confirmed to open Night 3 for fives; its own songs don't collide with FIVE_A's picks.
+const NIGHT_2 = { night: N2, text: 'Set 1: Spacebirdmatingcall > Mindless Dribble', sets: [['Spacebirdmatingcall', 'Mindless Dribble']], encore: [], segues: 1 };
 // Night 2, before it starts: Night 1 has been played.
 const DURING = Date.parse(SIXER.starts[1]) - 3600_000;
 const FIVE_A = { key: KEY_A, name: 'Sam', night: N2, picks: ['Basis for a Day', 'I-Man', 'Morph Dusseldorf', 'Aceetobee', 'Svenghali'], opener: 'I-Man', encore: 'Svenghali' };
+const KEYS = Array.from({ length: 6 }, (_, i) => String.fromCharCode(97 + i).repeat(43));
 
 function clock(at) {
   const c = { at, now: () => c.at };
   return c;
 }
-const send = (base, path, body) => fetch(`${base}/api/game/sixer${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const send = (base, path, body, headers = { 'content-type': 'application/json' }) =>
+  fetch(`${base}/api/game/sixer${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+// `app.set('trust proxy', 1)` trusts exactly this one hop, so this header stands in for a
+// different client address the way Railway's edge would report one.
+const sendFrom = (base, path, body, ip) => send(base, path, body, { 'content-type': 'application/json', 'x-forwarded-for': ip });
 const state = async (base) => (await (await fetch(`${base}/api/game/sixer`)).json()).data;
 const game = (c) => ({ songs: new Set(SONGS), rateLimits: ROOMY, now: c.now });
 
@@ -100,5 +107,24 @@ test('saving again changes the five in place; a bot filling the honeypot is answ
     const [mine] = await store.myFives(SIXER.id, (await import('../game/route.js')).hashKey(KEY_A));
     assert.deepEqual([mine.opener, mine.encore], ['', 'Basis for a Day']);
     assert.equal((await state(base)).nights[2].date, N3);
+  });
+});
+
+test('Tonight’s Five caps 4 distinct players per address per night, not per run', async () => {
+  await withGameApp(game(clock(DURING)), async ({ base, store }) => {
+    await store.saveNight(SIXER.id, NIGHT_1);
+    for (let i = 0; i < 4; i += 1) {
+      const res = await sendFrom(base, '/five', { ...FIVE_A, key: KEYS[i], name: `Name${i}` }, '9.9.9.9');
+      assert.equal(res.status, 201, `key ${i} on ${N2}`);
+    }
+    const fifth = await sendFrom(base, '/five', { ...FIVE_A, key: KEYS[4], name: 'Name4' }, '9.9.9.9');
+    assert.equal(fifth.status, 400);
+    assert.match((await fifth.json()).error, /Too many players from this address for Tonight’s Five/);
+
+    // The same address's 5th key for a DIFFERENT night still succeeds: the cap is per night.
+    await store.saveNight(SIXER.id, NIGHT_2);
+    const nextNight = await sendFrom(base, '/five', { ...FIVE_A, key: KEYS[4], name: 'Name4', night: N3 }, '9.9.9.9');
+    assert.equal(nextNight.status, 201);
+    assert.deepEqual(await store.fiveCounts(SIXER.id), { [N2]: 4, [N3]: 1 });
   });
 });
