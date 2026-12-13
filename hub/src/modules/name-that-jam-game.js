@@ -59,14 +59,24 @@
     return Object.freeze({ loved: Object.freeze(loved), marlon: Object.freeze(marlon) });
   }
 
-  const ranked = (list, day) => list.map((t) => [HUB.hash01(keyHash(t.key), day), t]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const poolFor = (p, day) => (day % MARLON_EVERY === 0 && p.marlon.length ? p.marlon : p.loved.length ? p.loved : p.marlon);
-  const first = (p, day) => ranked(poolFor(p, day), day)[0] || null;
 
-  // The day's take: its pool's first by hash, passing over yesterday's song.
+  // A day's take given the take played the day before: its pool's lowest by hash whose song is not `before`'s.
+  function choose(p, day, before) {
+    let top = null, topAt = Infinity, ok = null, okAt = Infinity;
+    for (const t of poolFor(p, day)) {
+      const h = HUB.hash01(keyHash(t.key), day);
+      if (h < topAt) { top = t; topAt = h; }
+      if (h < okAt && (!before || t.song !== before.song)) { ok = t; okAt = h; }
+    }
+    return ok || top;
+  }
+
+  // The day's take, walked forward from #1 so each day passes over the song really played the day before.
   function pick(p, day) {
-    const before = first(p, day - 1), list = ranked(poolFor(p, day), day);
-    return list.find((t) => !before || t.song !== before.song) || list[0] || null;
+    let take = null;
+    for (let d = Math.min(1, day); d <= day; d++) take = choose(p, d, take);
+    return take;
   }
 
   // Where the clip starts in the take, in seconds from its top.

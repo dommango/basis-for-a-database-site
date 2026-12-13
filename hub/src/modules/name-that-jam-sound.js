@@ -24,7 +24,7 @@
 
   // The take (show, k) starting `at` seconds in. Call open() inside a press.
   function jamSound(show, k, at) {
-    let ac = null, audio = null, gain = null, ready = null, src = null, from = 0, timer = 0, token = 0, closed = false;
+    let ac = null, audio = null, gain = null, ready = null, src = null, from = 0, timer = 0, wake = () => {}, token = 0, closed = false;
 
     function open() {
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -66,6 +66,7 @@
     function stop() {
       token++;
       clearTimeout(timer);
+      wake();
       if (!gain) return;
       gain.gain.cancelScheduledValues(ac.currentTime);
       gain.gain.value = 0;
@@ -92,7 +93,7 @@
       p.setValueAtTime(FULL, now + secs - OUT / 1000);
       p.linearRampToValueAtTime(0, now + secs);
       if (o.started) o.started();
-      await new Promise((done) => { timer = setTimeout(done, secs * 1000 + 30); });
+      await new Promise((done) => { wake = done; timer = setTimeout(done, secs * 1000 + 30); });
       if (mine !== token) return 'stopped';
       audio.pause();
       HUB.player.release(NAME);

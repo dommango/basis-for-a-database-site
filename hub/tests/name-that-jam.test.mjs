@@ -58,6 +58,13 @@ test('a day picks the same take every time, days vary, and no song comes two day
   for (let d = 1; d < picks.length; d++) assert.notEqual(picks[d].song, picks[d - 1].song, `day ${d + 1} repeats day ${d}`);
 });
 
+test('a day passes over the song really played the day before, even when that day gave way itself', () => {
+  const few = Array.from({ length: 24 }, (_, i) => ({ date: `${2001 + (i % 20)}-0${1 + (i % 9)}-1${i % 10}`, songs: [[`Song ${i % 3}`]] }));
+  const p = pools(archive(few));
+  const picks = Array.from({ length: 400 }, (_, d) => G.pick(p, d + 1));
+  for (let d = 1; d < picks.length; d++) assert.notEqual(picks[d].song, picks[d - 1].song, `day ${d + 1} repeats day ${d}`);
+});
+
 test('every third day comes from the Marlon era; the rest from the jam chart’s all-timers', () => {
   const p = pools(archive([...many(30), ...many(30, 2025).map((s) => ({ ...s, date: '2026' + s.date.slice(4) }))]));
   for (let d = 1; d <= 30; d++) assert.equal(G.pick(p, d).show.date >= MARLON, d % G.MARLON_EVERY === 0, `day ${d}`);

@@ -90,6 +90,7 @@
   async function listen(v, secs) {
     if (!v.sound) v.sound = HUB.jamSound(v.p.take.show, v.p.take.k, HUB.jamGame.startAt(v.p.take.show, v.p.take.k));
     v.sound.open();
+    const mine = v.listens = (v.listens || 0) + 1;
     v.status = `Finding the tape for ${secs} s…`;
     render(v);
     const out = await v.sound.play(secs, { started() {
@@ -97,7 +98,7 @@
       save(v, HUB.jamGame.heard(v.record, v.p.day, secs));
       render(v);
     } });
-    if (out === 'stopped') return;
+    if (mine !== v.listens) return;
     v.status = out === 'failed' ? 'The tape would not come from relisten.net. Press a length to try again.' : '';
     render(v);
     if (out === 'played' && !v.ask.hidden) v.box.focus();
