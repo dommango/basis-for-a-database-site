@@ -190,8 +190,9 @@
   ];
 
   // The tile: the longest unbroken segue on record, one block a song, in two rows that turn at the end, each
-  // song in its own colour so a chain that comes back through its songs shows it.
-  const PEAKS = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--peak-${i})`);
+  // song in its own colour so a chain that comes back through its songs shows it. The path stroke is
+  // --segue, so the node shades skip it and cycle the site's other muted tokens instead.
+  const SHADES = ['var(--return)', 'var(--now)', 'var(--segue-fill)', 'var(--ground)', 'var(--return-fill)', 'var(--now-fill)', 'var(--ground-fill)'];
   function art(ctx) {
     const d = ctx.derived;
     let best = [];
@@ -208,7 +209,7 @@
     const path = 'M' + at.slice(0, per).map((p) => p.join(' ')).join(' L') + turn + (at.length > per ? ' L' + at.slice(per).map((p) => p.join(' ')).join(' L') : '');
     return HUB.tileArt([
       ['path', { d: path, fill: 'none', stroke: 'var(--segue)', 'stroke-width': 1.6 }],
-      ...songs.map((s, i) => ['rect', { x: at[i][0] - 4.6, y: at[i][1] - 3.4, width: 9.2, height: 6.8, rx: 1.2, fill: PEAKS[seen.indexOf(s) % PEAKS.length] }]),
+      ...songs.map((s, i) => ['rect', { x: at[i][0] - 4.6, y: at[i][1] - 3.4, width: 9.2, height: 6.8, rx: 1.2, fill: SHADES[seen.indexOf(s) % SHADES.length] }]),
     ]);
   }
 
