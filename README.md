@@ -850,7 +850,7 @@ commits:
 A bad `NODE_ENV` or `PORT` stops the boot with `Invalid environment: …`. A
 bad value in any of the optional feature variables (`SITE_URL`,
 `SENTRY_LOADER_KEY`, `GOATCOUNTER_CODE`, `PREVIEW_VIEWS`, `PREVIEW_KEY`,
-`FEEDBACK_ADMIN_TOKEN`) does not: the server logs one `[warn] invalid <NAME>`
+`FEEDBACK_ADMIN_TOKEN`, `DISCOBISCUITS_API_KEY`) does not: the server logs one `[warn] invalid <NAME>`
 line naming the problem (never the value), treats that variable as unset, and
 serves the page with only that feature off.
 
