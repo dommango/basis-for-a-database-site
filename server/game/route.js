@@ -161,7 +161,7 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     if (nightStarted(run, i, now())) return refuse(res, 423, 'that night has started: its fives are locked');
     if (!store) return refuse(res, 503, 'the game is not running here right now');
     const confirmed = await store.nights(run.id);
-    if (!confirmed.some((n) => n.night === run.nights[i - 1])) return refuse(res, 425, 'that night opens once the night before has its setlist');
+    if (i !== FIVE_FROM && !confirmed.some((n) => n.night === run.nights[i - 1])) return refuse(res, 425, 'that night opens once the night before has its setlist');
     const played = new Set(confirmed.filter((n) => n.night < five.night).flatMap(songsOf));
     const again = five.picks.findIndex((t) => played.has(t));
     if (again >= 0) return refuse(res, 400, `picks.${again}: ${five.picks[again]} was already played this run`);

@@ -14,6 +14,9 @@ const NIGHT_1 = { night: N1, text: 'Set 1: Helicopters > Shelby Rose\nEncore: Cr
 const NIGHT_2 = { night: N2, text: 'Set 1: Spacebirdmatingcall > Mindless Dribble', sets: [['Spacebirdmatingcall', 'Mindless Dribble']], encore: [], segues: 1 };
 // Night 2, before it starts: Night 1 has been played.
 const DURING = Date.parse(SIXER.starts[1]) - 3600_000;
+// Night 1, before it starts: nothing has been played yet.
+const BEFORE_N1 = Date.parse(SIXER.starts[0]) - 3600_000;
+const FIVE_N1 = { key: KEY_A, name: 'Sam', night: N1, picks: ['Basis for a Day', 'I-Man', 'Morph Dusseldorf', 'Aceetobee', 'Svenghali'], opener: 'I-Man', encore: 'Svenghali' };
 const FIVE_A = { key: KEY_A, name: 'Sam', night: N2, picks: ['Basis for a Day', 'I-Man', 'Morph Dusseldorf', 'Aceetobee', 'Svenghali'], opener: 'I-Man', encore: 'Svenghali' };
 const KEYS = Array.from({ length: 6 }, (_, i) => String.fromCharCode(97 + i).repeat(43));
 
@@ -29,26 +32,29 @@ const sendFrom = (base, path, body, ip) => send(base, path, body, { 'content-typ
 const state = async (base) => (await (await fetch(`${base}/api/game/sixer`)).json()).data;
 const game = (c) => ({ songs: new Set(SONGS), rateLimits: ROOMY, now: c.now });
 
-test('a night opens for fives once the night before is confirmed, and its fives stay private until it starts', async () => {
-  const c = clock(DURING);
+test('Night 1 is open for fives immediately with the full archive pool; later nights still wait for the night before, and stay private until they start', async () => {
+  const c = clock(BEFORE_N1);
   await withGameApp(game(c), async ({ base, store }) => {
+    assert.deepEqual((await state(base)).nights.map((n) => n.five), ['open', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting']);
+    const n1 = await send(base, '/five', FIVE_N1);
+    assert.equal(n1.status, 201);
     const early = await send(base, '/five', FIVE_A);
     assert.equal(early.status, 425);
-    assert.deepEqual((await state(base)).nights.map((n) => n.five), ['none', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting']);
     await store.saveNight(SIXER.id, NIGHT_1);
+    c.at = DURING;
     const res = await send(base, '/five', FIVE_A);
     assert.equal(res.status, 201);
     const { data } = await res.json();
     assert.deepEqual([data.night, data.name, data.picks, data.opener, data.encore], [N2, 'Sam', FIVE_A.picks, 'I-Man', 'Svenghali']);
     assert.equal('keyHash' in data || 'key' in data, false);
     const s = await state(base);
-    assert.deepEqual(s.nights.map((n) => n.five), ['none', 'open', 'waiting', 'waiting', 'waiting', 'waiting']);
-    assert.deepEqual([s.nights[0].setlist.sets, s.nights[1].fives, s.fives], [NIGHT_1.sets, 1, []]);
-    assert.deepEqual([s.run.five, s.run.fiveFrom, s.run.starts], [FIVE, 1, [...SIXER.starts]]);
+    assert.deepEqual(s.nights.map((n) => n.five), ['started', 'open', 'waiting', 'waiting', 'waiting', 'waiting']);
+    assert.deepEqual([s.nights[0].fives, s.nights[0].setlist.sets, s.nights[1].fives, s.fives.map((f) => f.night)], [1, NIGHT_1.sets, 1, [N1]]);
+    assert.deepEqual([s.run.five, s.run.fiveFrom, s.run.starts], [FIVE, 0, [...SIXER.starts]]);
   });
 });
 
-test('a song already played this run, a tag on a song not in the five, or Night 1 is refused', async () => {
+test('a song already played this run, a tag on a song not in the five, or a night outside the run is refused', async () => {
   await withGameApp(game(clock(DURING)), async ({ base, store }) => {
     await store.saveNight(SIXER.id, NIGHT_1);
     const again = await send(base, '/five', { ...FIVE_A, picks: ['Crickets', ...FIVE_A.picks.slice(1)], opener: '' });
@@ -57,9 +63,9 @@ test('a song already played this run, a tag on a song not in the five, or Night 
     assert.equal((await send(base, '/five', { ...FIVE_A, opener: 'Helicopters' })).status, 400);
     assert.equal((await send(base, '/five', { ...FIVE_A, encore: 'I-Man' })).status, 400);
     assert.equal((await send(base, '/five', { ...FIVE_A, picks: FIVE_A.picks.slice(0, 4) })).status, 400);
-    const n1 = await send(base, '/five', { ...FIVE_A, night: N1 });
-    assert.equal(n1.status, 400);
-    assert.match((await n1.json()).error, /not played that night/);
+    const bogus = await send(base, '/five', { ...FIVE_A, night: '2099-01-01' });
+    assert.equal(bogus.status, 400);
+    assert.match((await bogus.json()).error, /not played that night/);
     assert.equal((await send(base, '/five', { ...FIVE_A, picks: [...FIVE_A.picks.slice(0, 4), 'Not A Song'], encore: '' })).status, 400);
     assert.deepEqual(await store.fives(SIXER.id), []);
   });

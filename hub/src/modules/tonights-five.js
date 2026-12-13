@@ -1,8 +1,8 @@
 // Tonight's Five: five songs for one Ardmore night, from the songs the run hasn't played yet, one of
-// them tagged for the night's opener and one for its encore. A night opens once the night before it
-// has a confirmed setlist, changes freely until the server's clock reaches its start, and every five
-// for it is shown then, and scored once its own setlist is in (sixer-score.js). Songs are worth what
-// they are on the Sixer Card.
+// them tagged for the night's opener and one for its encore. Night 1 is open from the start; every
+// later night opens once the night before it has a confirmed setlist. A five changes freely until the
+// server's clock reaches its start, every five for it is shown then, and it is scored once its own
+// setlist is in (sixer-score.js). Songs are worth what they are on the Sixer Card.
 (function () {
   const { el, fmt } = HUB;
   const SHARED = Object.freeze({ copied: 'Picture copied: paste it into a post.', saved: 'Picture saved.' });
@@ -83,7 +83,7 @@
 
   function render(v) {
     const S = HUB.sixer, night = v.nights[v.i], open = night.five === 'open';
-    v.lede.replaceChildren(el('b', { text: S.RUN.title }), `: five songs for one Ardmore night, from Night ${S.FIVE_FROM + 1} on. Each night locks when it starts, at 7:00 pm Eastern.`);
+    v.lede.replaceChildren(el('b', { text: S.RUN.title }), `: five songs for one Ardmore night, every night of the run from Night ${S.FIVE_FROM + 1}. Each night locks when it starts, at 7:00 pm Eastern.`);
     v.tabs.replaceChildren(...v.nights.slice(S.FIVE_FROM).map((n, k) => el('button', { type: 'button', 'data-i': String(k + S.FIVE_FROM),
       'aria-pressed': String(k + S.FIVE_FROM === v.i), text: `${nightName(k + S.FIVE_FROM)} · ${S.dayWords(k + S.FIVE_FROM)}` })));
     v.note.textContent = noteFor(v, night);
@@ -101,6 +101,7 @@
     const S = HUB.sixer, i = v.i, ins = `${fmt(night.fives)} five${night.fives === 1 ? '' : 's'}`;
     if (v.server === null) return 'This copy of the page can’t reach the game, so fives can only be picked on the site itself.';
     if (night.five === 'open') return `${nightName(i)}: ${ins} in so far. Picks lock at ${S.startWords(i)}.`;
+    if (night.five === 'waiting' && i === S.FIVE_FROM) return `${nightName(i)} is open for picks until ${S.startWords(i)}.`;
     if (night.five === 'waiting') return `${nightName(i)} opens for picks once ${nightName(i - 1)}’s setlist is in.`;
     return night.setlist ? `${nightName(i)}’s setlist is in: ${ins} scored.` : `${nightName(i)} has started: ${ins} locked in, scored once its setlist is in.`;
   }
@@ -278,8 +279,8 @@
     return HUB.tileArt(cells);
   }
 
-  HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', badge: 'Ardmore run', badgeTone: 'accent',
+  HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', badge: 'Every night of the run', badgeTone: 'accent',
     does: 'Pick five songs for the next Ardmore night.',
-    how: 'Pick five unplayed songs for one Ardmore night from Night 2 and tag the opener and encore. Each night locks when it starts, 7:00 pm Eastern.',
+    how: 'Pick five unplayed songs for one Ardmore night, every night of the run from Night 1, and tag the opener and encore. Each night locks when it starts, 7:00 pm Eastern.',
     art, tries, poster, mount });
 })();

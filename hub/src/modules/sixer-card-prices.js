@@ -22,7 +22,7 @@
   });
   const PICKS = 12;
   const FIVE = 5;        // Tonight's Five: songs a night
-  const FIVE_FROM = 1;   // the first night it is played on (Night 2)
+  const FIVE_FROM = 0;   // the first night it is played on (Night 1)
   const CALL_POINTS = 10;   // calling the run's first song, and its last
   const WINDOW = 60;
   const BUSTOUT_GAP = 50;
