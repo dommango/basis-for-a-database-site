@@ -33,9 +33,7 @@
 .strip-cv{display:block;width:100%;height:172px;touch-action:pan-y;cursor:crosshair}
 .strip-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .strip-stage:has(.strip-range:focus-visible){outline:2px solid var(--now);outline-offset:4px}
-.strip-foot{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;gap:12px;min-height:56px;margin-top:calc(-1 * clamp(8px,2vw,20px))}
-.strip-play{align-self:center;white-space:nowrap}
-.strip-play[hidden]{display:none}
+.strip-foot{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:12px;min-height:56px;margin-top:calc(-1 * clamp(8px,2vw,20px))}
 .night-years{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-width:0}
 .year-door{display:grid;gap:2px;align-content:center;padding:8px 12px;min-width:0;text-decoration:none;color:var(--text);font-size:.875rem;line-height:1.3;
   box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--t-tick) var(--ease-out)}
@@ -95,12 +93,11 @@
   .tile-group{grid-template-columns:1fr}
   .night-years{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-/* A phone keeps the disc in the middle and drags the strip through it; Play and the year doors wait under the night. */
+/* A phone keeps the disc in the middle and drags the strip through it; the year doors wait under the night. */
 @media (max-width:760px){
   .strip,.strip-stage,.strip-cv{min-height:0;height:114px}
   .strip-cv{cursor:grab}
-  .strip-foot{grid-template-columns:1fr;margin-top:0;min-height:187px}
-  .strip-play{justify-self:start}
+  .strip-foot{margin-top:0;min-height:131px}
 }
 @media (max-width:560px){
   #top{padding-block:24px 56px;min-height:3600px}

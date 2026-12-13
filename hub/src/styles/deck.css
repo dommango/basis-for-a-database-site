@@ -14,14 +14,13 @@
 .deck-here{font:13px var(--mono);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .deck-right{display:flex;align-items:center;gap:14px;flex:none}
 .motion-btn{min-height:44px;padding:0 6px;font:12px var(--mono);color:var(--text-muted);letter-spacing:.04em}
-.motion-btn[aria-pressed="false"]{text-decoration:line-through}
 .motion-btn:hover{color:var(--text)}
 /* Tighter bars shed the wordmark's words (the mark stays as the way home), then the name of the page. */
-@media (max-width:760px){.deck .wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-@media (max-width:520px){.deck-here{display:none}}
+@media (max-width:960px){.deck .wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media (max-width:520px){.deck-here{display:none}.deck-left{gap:10px}.motion-btn{padding:0 2px;font-size:11px;letter-spacing:0}}
 /* At phone width What's new keeps only its unread dot (its words stay for screen readers), and leaves
-   the bar when there is nothing new; the footer link still reaches it. Otherwise it covers "← All views". */
-@media (max-width:520px){
+   the bar when there is nothing new; the footer link still reaches it. Otherwise it covers "← Home". */
+@media (max-width:700px){
   .deck-whats-new .wn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .deck-whats-new{min-width:24px;justify-content:center}
   .deck-whats-new:has(.dot[hidden]){display:none}
@@ -34,9 +33,10 @@
 .search{position:relative;flex:none}
 .search-toggle{display:none;min-height:44px;min-width:44px;align-items:center;justify-content:center;color:var(--text-muted);background:none;border:0;padding:0}
 .search-toggle:hover{color:var(--text)}
-.search-input{width:252px;min-height:36px;padding:0 10px;font:13px var(--mono);color:var(--text);background:var(--surface-raised);
+.search-input{width:200px;min-height:36px;padding:0 10px;font:13px var(--mono);color:var(--text);background:var(--surface-raised);
   border:1px solid var(--rule);border-radius:4px}
 .search-input::placeholder{color:var(--text-muted)}
+@media (min-width:761px){.search-input{width:252px}}
 .search-toggle:disabled,.search-input:disabled{opacity:.45;cursor:not-allowed}
 .search-listbox{position:absolute;top:calc(100% + 6px);right:0;width:320px;max-width:calc(100vw - 32px);max-height:60vh;overflow-y:auto;
   margin:0;padding:6px 0;list-style:none;background:var(--surface-raised);border:1px solid var(--rule);border-radius:6px;
@@ -45,7 +45,7 @@
 .search-option{padding:7px 12px;font-size:14px;color:var(--text);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .search-option[aria-selected="true"]{background:var(--segue-fill);color:var(--text)}
 .search-empty{padding:7px 12px;font-size:14px;color:var(--text-muted)}
-@media (max-width:520px){
+@media (max-width:700px){
   .search-toggle{display:inline-flex}
   .search-field{position:absolute;top:0;right:0;display:none}
   .search.open .search-field{display:block}

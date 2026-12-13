@@ -13,7 +13,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 ## 2026-12-13
 - The search box in the top bar no longer cuts off "venues"; What's new and About the data now match in case, and All views is now called Home.
 - The Motion switch now says Motion: on or Motion: off in words, not just a strikethrough.
-- The home screen drops its repeated shows, songs and segues totals line, and the night count that flashed under the disc while scrubbing.
+- The home screen drops its repeated shows, songs and segues totals line, the night count under the disc, and Play through the years.
 - Made by Dom Mango now sits in small print by the Home and Next links, instead of its own line on every view.
 - A small Beta badge now sits by the home page's title: the page is still a work in progress.
 - New: Tonight's Five. From Night 2, pick five songs the Ardmore run hasn't played yet for the next night and tag the opener and encore. Each night locks at 7 pm Eastern.

@@ -234,7 +234,7 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     assert(!home.mounted.length && home.main, 'a view was mounted behind the home screen: ' + home.mounted.join(','));
     // A menu's words: twenty for the page around the tiles and ten a tile (160 when there were fourteen),
     // plus eighty for the totals, the three doors, the four headings and the night's name, facts,
-    // buttons and two key doors, thirty for Play through the years and the four year doors, and ten for the band's next
+    // buttons and two key doors, thirty for the four year doors, and ten for the band's next
     // announced show. The night's song names are counted apart: they are its setlist,
     // and its length is the band's. A separator like "·" or ">" is not a word.
     const count = (t) => t.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
@@ -599,20 +599,15 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     const c1 = await hub(page, () => window.__hub.state().cursor);
     assert(c1 === c0 + 1, `arrow stepped ${c0} -> ${c1}`);
   });
-  await r.check('A9', 'One view at a time: after visiting every view only the last is mounted, and home runs no loop but a pressed Play, which stops on leaving', async () => {
-    await go(page, 'home');
-    await page.locator('.strip-play').click();
-    await sleep(600);
-    const pressed = await page.evaluate(() => [window.__hub.loops(), window.__hub.strip().playing(), document.querySelector('.strip-play').textContent]);
-    assert(pressed[0] === 1 && pressed[1] && pressed[2] === 'Stop', 'Play through the years did not run: ' + JSON.stringify(pressed));
+  await r.check('A9', 'One view at a time: after visiting every view only the last is mounted, and home runs no loop', async () => {
     for (const id of VIEWS) { await go(page, id); await sleep(150); }
     await sleep(300);
     const [m, l, n] = await page.evaluate(() => [window.__hub.mounted(), window.__hub.loops(), document.querySelectorAll('section.mod').length]);
     assert(m.length === 1 && m[0] === VIEWS[VIEWS.length - 1] && l <= 1 && n === 1, `mounted ${m.join(',')} loops ${l} sections ${n}`);
     await go(page, 'home');
     await sleep(2500);
-    const [m2, l2, p2] = await page.evaluate(() => [window.__hub.mounted(), window.__hub.loops(), window.__hub.strip().playing()]);
-    assert(m2.length === 0 && l2 === 0 && !p2, `on the home screen: mounted ${m2.join(',')} loops ${l2} playing ${p2}`);
+    const [m2, l2] = await page.evaluate(() => [window.__hub.mounted(), window.__hub.loops()]);
+    assert(m2.length === 0 && l2 === 0, `on the home screen: mounted ${m2.join(',')} loops ${l2}`);
     return `mounted ${m.length}, loops ${l}; home ${m2.length}, ${l2}`;
   });
   await r.check('S1', 'Search: a show query opens that night', async () => {
@@ -1279,9 +1274,9 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
         links: [...document.querySelectorAll('#home-night .night-setlist a')].map((a) => a.textContent),
         dashed: [...document.querySelectorAll('#home-night path.arc')].filter((p) => p.style.strokeDasharray).length,
         deal: document.querySelector('.night-deal').tagName, loops: window.__hub.loops(),
-        play: document.querySelector('.strip-play').hidden, strip: !!document.querySelector('#home-strip canvas') };
+        strip: !!document.querySelector('#home-strip canvas') };
     });
-    assert(at.play && at.strip, 'reduced motion still offers Play through the years, or has no strip: ' + JSON.stringify(at));
+    assert(at.strip, 'reduced motion has no strip: ' + JSON.stringify(at));
     assert(JSON.stringify(at.links) === JSON.stringify(at.titles), 'setlist links out of order: ' + at.links.join(', '));
     assert(at.dashed === 0, at.dashed + ' arcs are waiting to draw in');
     assert(at.deal === 'BUTTON' && at.loops === 0, JSON.stringify(at));
@@ -1339,49 +1334,6 @@ const STEPS = 30; // the night the checks aim for: this many nights after the on
     assert(back.year < pointed.year && last.date === newest, `Page Down went to ${back.date}, End to ${last.date} (newest ${newest})`);
     return `${start.date} -> ${want.date} by keys and by pointer; Page Down ${back.date}; End ${last.date}`;
   });
-  await r.check('SC2', 'Play through the years steps the disc a night a tick and stops at the first touch', async () => {
-    await page.locator('#home-strip input[type="range"]').focus();
-    await page.keyboard.press('Home');
-    await page.locator('.strip-play').click();
-    await sleep(1000);
-    const moved = await discAt(page);
-    await page.mouse.click(5, 300);
-    const stopped = await discAt(page);
-    await sleep(500);
-    const after = await discAt(page);
-    const state = await page.evaluate(() => [window.__hub.strip().playing(), document.querySelector('.strip-play').textContent]);
-    assert(moved.date > '1995-02-11' && stopped.i === after.i && !state[0] && state[1] === 'Play through the years',
-      `played to ${moved.date}, stopped at ${stopped.date}, then ${after.date}; ${JSON.stringify(state)}`);
-    await page.locator('.strip-play').click();
-    await sleep(400);
-    await page.evaluate(() => document.activeElement.blur());
-    await page.keyboard.press('Shift');
-    const keyStop = await page.evaluate(() => window.__hub.strip().playing());
-    assert(!keyStop, 'a key press did not stop Play');
-    assert(!log.errors.length, log.errors.join(' | '));
-    return `played to ${moved.date} in one second, then stopped at a click and at a key`;
-  });
-  await r.check('SC5', 'Play through the years keeps one animation loop, however many nights it steps', async () => {
-    await page.evaluate(() => {
-      const raf = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window);
-      const pending = new Set();
-      window.__rafPending = pending;
-      window.__rafRestore = () => { window.requestAnimationFrame = raf; window.cancelAnimationFrame = cancel; };
-      window.requestAnimationFrame = (cb) => { const id = raf((t) => { pending.delete(id); cb(t); }); pending.add(id); return id; };
-      window.cancelAnimationFrame = (id) => { pending.delete(id); cancel(id); };
-    });
-    await page.locator('#home-strip input[type="range"]').focus();
-    await page.keyboard.press('Home');
-    await page.locator('.strip-play').click();
-    let most = 0;
-    for (let k = 0; k < 12; k++) { await sleep(100); most = Math.max(most, await page.evaluate(() => window.__rafPending.size)); }
-    const moved = await discAt(page);
-    await page.mouse.click(5, 300);
-    await page.evaluate(() => window.__rafRestore());
-    assert(moved.year === 1995 && moved.date > '1995-02-11', 'Play did not step: ' + moved.date);
-    assert(most <= 2, `${most} animation frames were queued at once during Play`);
-    return `at most ${most} frame(s) queued while Play stepped to ${moved.date}`;
-  });
   await r.check('SC4', 'The year doors answer for the disc’s year and open their views on it', async () => {
     await page.locator('#home-strip input[type="range"]').focus();
     await page.keyboard.press('Home');
@@ -1428,30 +1380,13 @@ const STEPS = 30; // the night the checks aim for: this many nights after the on
 }
 {
   const { ctx, page, log } = await openOn('2026-12-08');
-  await r.check('SC6', 'When the clock stops drawing frames, the entrance finishes, the night is drawn and Play stops and hides', async () => {
+  await r.check('SC6', 'When the clock stops drawing frames, the entrance finishes and the night is drawn', async () => {
     await page.evaluate(() => window.HUB.clock.degrade(3));
     await sleep(100);
-    const entered = await page.evaluate(() => [!!document.querySelector('#home-night .night-stage.waiting'), document.querySelector('.strip-play').hidden]);
-    assert(!entered[0] && entered[1], 'after the clock gave up mid-entrance: ' + JSON.stringify({ waiting: entered[0], playHidden: entered[1] }));
+    const waiting = await page.evaluate(() => !!document.querySelector('#home-night .night-stage.waiting'));
+    assert(!waiting, 'the night is still waiting after the clock gave up mid-entrance');
     assert(!log.errors.length, log.errors.join(' | '));
-    return 'the night landed at once and Play left the page';
-  });
-  await ctx.close();
-}
-{
-  const { ctx, page, log } = await openOn('2026-12-08');
-  await page.waitForFunction(() => !document.querySelector('#home-night .night-stage.waiting'), null, { timeout: 5000 });
-  await r.check('SC7', 'Play through the years stops when the clock stops drawing frames', async () => {
-    await page.locator('.strip-play').click();
-    await sleep(400);
-    await page.evaluate(() => window.HUB.clock.degrade(3));
-    const was = await discAt(page);
-    await sleep(500);
-    const after = await discAt(page);
-    const state = await page.evaluate(() => [window.__hub.strip().playing(), document.querySelector('.strip-play').hidden]);
-    assert(!state[0] && state[1] && was.i === after.i, `playing ${state[0]}, button hidden ${state[1]}, ${was.date} -> ${after.date}`);
-    assert(!log.errors.length, log.errors.join(' | '));
-    return `stopped on ${after.date}`;
+    return 'the night landed at once';
   });
   await ctx.close();
 }
@@ -2953,7 +2888,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await ctx.close();
 }
 {
-  const widths = [375, 520, 761, 1001, 1181, 1440, 1680];
+  const widths = [375, 520, 600, 701, 761, 961, 1001, 1181, 1440, 1680];
   await r.check('W6', 'At every width the top bar fits on one line and the page does not scroll sideways', async () => {
     const bad = [];
     for (const width of widths) {
@@ -2961,7 +2896,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       const at = await page.evaluate(() => {
         const rc = (q) => document.querySelector(q).getBoundingClientRect();
         const kids = [...document.querySelectorAll('.deck-left > *, .deck-right > *')].filter((k) => k.getClientRects().length).map((k) => k.getBoundingClientRect());
-        return { left: rc('.deck-left').right, right: rc('.deck-right').left, end: Math.max(...kids.map((k) => k.right)),
+        const lefts = [...document.querySelectorAll('.deck-left > *')].filter((k) => k.getClientRects().length).map((k) => k.getBoundingClientRect().right);
+        return { left: Math.max(rc('.deck-left').right, ...lefts), right: rc('.deck-right').left, end: Math.max(...kids.map((k) => k.right)),
           rows: new Set(kids.map((k) => Math.round(k.top + k.height / 2))).size, tall: rc('.deck').height,
           scroll: document.documentElement.scrollWidth, inner: innerWidth };
       });
