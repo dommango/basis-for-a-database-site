@@ -132,7 +132,7 @@
     const ok = !!saved && (night.five !== 'open' || same(v.five, own(saved)));
     v.share.hidden = !ok;
     if (!ok) return;
-    const F = HUB.fiveShare.facts(saved, v.i, night.setlist, v.prices);
+    const F = HUB.fiveShare.facts(saved, v.i, night.started, night.setlist, v.prices);
     const key = JSON.stringify(F);
     if (key === v.pictureOf) return;
     v.pictureOf = key;

@@ -6,13 +6,14 @@
   const FILE = 'tonights-five.png';
   const GAP = 30; // the five sit wider apart than a card's twelve
 
-  // five: the saved five; i: its night's place in the run; setlist: that night's, or null.
-  function facts(five, i, setlist, prices) {
+  // five: the saved five; i: its night's place in the run; started: whether that night has begun;
+  // setlist: that night's, or null.
+  function facts(five, i, started, setlist, prices) {
     const { OPENER_BONUS, ENCORE_BONUS, fiveScore } = HUB.sixerScore;
     const score = fiveScore(five, setlist, prices);
     const most = five.picks.reduce((a, t) => a + (prices.byTitle.get(t)?.points || 0), 0) + (five.opener ? OPENER_BONUS : 0) + (five.encore ? ENCORE_BONUS : 0);
     return { name: five.name.trim(), night: i, picks: five.picks.map((title) => ({ title, points: prices.byTitle.get(title)?.points || 0 })),
-      opener: five.opener, encore: five.encore, most, window: prices.window,
+      opener: five.opener, encore: five.encore, most, window: prices.window, started,
       score: score && { points: score.points, hits: score.hits, opener: score.opener, encore: score.encore } };
   }
 
@@ -35,8 +36,8 @@
     foot(g, {
       big: F.score ? `${F.score.points} point${F.score.points === 1 ? '' : 's'} on Night ${F.night + 1}` : `Up to ${F.most} points`,
       credit: `Points from the last ${F.window} setlists, via discobiscuits.net`,
-      cta: 'Pick yours',
-      when: F.score ? 'Scored from the night’s setlist' : `Picks lock at ${startWords(F.night)}`,
+      cta: F.started ? 'Follow the run' : 'Pick yours',
+      when: F.score ? 'Scored from the night’s setlist' : F.started ? `Picks locked at ${startWords(F.night)}` : `Picks lock at ${startWords(F.night)}`,
       link: LINK,
     });
   }

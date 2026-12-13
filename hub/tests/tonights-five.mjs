@@ -60,6 +60,15 @@ const five = (page) => page.evaluate(() => {
     listed: [...document.querySelectorAll('#tonights-five .sx-song')].map((x) => x.dataset.title),
     board: [...document.querySelectorAll('#tonights-five .sx-cards .sx-entry')].map((x) => x.textContent) };
 });
+// What a share picture draws, from the real draw functions on a context that only records: its text and
+// how many outlined (missed) chips it has.
+const drawn = (page, which, F) => page.evaluate(([which, F]) => {
+  const out = { text: [], outlined: 0 };
+  const g = new Proxy({}, { get: (t, k) => k in t ? t[k] : k === 'measureText' ? () => ({ width: 0 }) : k === 'fillText' ? (x) => out.text.push(x)
+    : k === 'strokeRect' ? () => { out.outlined++; } : () => {}, set: (t, k, val) => { t[k] = val; return true; } });
+  window.HUB[which].draw(g, F);
+  return out;
+}, [which, F]);
 const titles = (page) => page.evaluate(() => window.__hub.view('tonights-five').prices.rows.map((x) => x.title));
 const night = (date, sets, encore, segues = 1) => ({ night: date, text: '', sets, encore, segues, source: '' });
 const saveAndWait = async (page) => {
@@ -187,6 +196,9 @@ await r.check('TF5', 'A save after Night 2 starts is refused as locked; the page
   assert(s.entryHidden && /^Night 2 has started: 2 fives locked in, scored once its setlist is in\.$/.test(s.note), JSON.stringify(s));
   assert(s.board.length === 2 && s.board.every((t) => !/points/.test(t)), 'board: ' + s.board.join(' | '));
   assert((await store.fives(SIXER.id)).find((f) => f.name === 'Lunar Pursuit').opener === '', 'a late save changed a five');
+  const pic = await drawn(B.page, 'fiveShare', JSON.parse(await B.page.evaluate(() => window.__hub.view('tonights-five').pictureOf)));
+  assert(pic.text.includes('Follow the run') && pic.text.some((t) => /^Picks locked at 7:00 pm Eastern on Tuesday 15 December$/.test(t)), 'picture: ' + pic.text.join(' | '));
+  assert(!pic.text.includes('Pick yours'), 'a started night\'s picture still invites picks');
 });
 
 // ---------- TF6: Night 2 confirmed, so it scores ----------
@@ -249,6 +261,11 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
     const played = new Set([...NIGHT_1.sets.flat(), ...NIGHT_1.encore, ...NIGHT_2.sets.flat(), ...NIGHT_2.encore]);
     const want = T.slice(0, 12).filter((t) => played.has(t)).reduce((a, t) => a + rows.find((x) => x.title === t).points, 0) + 10;
     assert(entry.startsWith(`1Tractorbeam${want} points`) && /First: .* \(called\)/.test(entry) && /Called the opener/.test(entry), `want ${want}: ${entry}`);
+    const card = (closer) => ({ name: 'Tractorbeam', picks: T.slice(0, 12).map((title) => ({ title, points: 1 })), opener: T[0], closer: T[1], segues: 3, most: 50,
+      window: 60, locked: true, score: { points: 7, hits: [T[0]], opener: true, closer }, after: closer == null ? 2 : 6 });
+    const early = await drawn(page, 'sixerShare', card(null)), done = await drawn(page, 'sixerShare', card(false));
+    assert(early.outlined === 0, `${early.outlined} picks drawn as missed with nights still to come`);
+    assert(done.outlined === 11, `${done.outlined} picks drawn as missed after the last night, wanted 11`);
     await page.locator('#sixer-card .sx-late a[href="#tonights-five"]').click();
     await page.waitForFunction(() => window.__hub.active() === 'tonights-five', null, { timeout: 5000 });
     assert(!ours(log.errors).length, ours(log.errors).join(' | '));

@@ -92,9 +92,9 @@
   const callWord = (right) => (right == null ? '' : right ? ' · CALLED' : ' · MISSED');
 
   function draw(g, F) {
-    const { RUN, CALL_POINTS } = HUB.sixer, hits = new Set(F.score ? F.score.hits : []);
+    const { RUN, CALL_POINTS } = HUB.sixer, hits = new Set(F.score ? F.score.hits : []), over = !!F.score && F.score.closer != null;
     frame(g, 'SIXER CARD', RUN.title.toUpperCase(), F.name, `${RUN.venue} · 14 to 20 December`);
-    F.picks.forEach((p, i) => row(g, Y.pick + i * Y.step, p.points, p.title, F.score && !hits.has(p.title) ? 'missed' : 'counts', F.score && hits.has(p.title) ? 'PLAYED' : ''));
+    F.picks.forEach((p, i) => row(g, Y.pick + i * Y.step, p.points, p.title, over && !hits.has(p.title) ? 'missed' : 'counts', F.score && hits.has(p.title) ? 'PLAYED' : ''));
     [[`FIRST SONG · ${CALL_POINTS}${callWord(F.score && F.score.opener)}`, F.opener], [`LAST SONG · ${CALL_POINTS}${callWord(F.score && F.score.closer)}`, F.closer]].forEach(([label, title], i) => {
       const x = X + i * (WIDE / 2);
       g.fillStyle = SOFT; g.font = MONO(9.5); g.fillText(label, x, Y.callLabel);
