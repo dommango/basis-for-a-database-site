@@ -70,7 +70,7 @@ const drawn = (page, which, F) => page.evaluate(([which, F]) => {
   return out;
 }, [which, F]);
 const titles = (page) => page.evaluate(() => window.__hub.view('tonights-five').prices.rows.map((x) => x.title));
-const night = (date, sets, encore, segues = 1) => ({ night: date, text: '', sets, encore, segues, source: '' });
+const night = (date, sets, encore, segues = 1) => ({ night: date, text: '', sets, encore, segues });
 const saveAndWait = async (page) => {
   await page.locator('#tonights-five .sx-save').click();
   await page.waitForFunction(() => !/Saving/.test(document.querySelector('#tonights-five .sx-status').textContent), null, { timeout: 5000 });

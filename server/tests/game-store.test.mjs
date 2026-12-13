@@ -38,7 +38,7 @@ async function contract(store) {
   assert.ok(!Number.isNaN(Date.parse((await store.mine('run-2', hash('c'))).createdAt)));
 }
 
-const NIGHT = { night: '2026-12-14', text: 'Set 1: Helicopters > Crickets', sets: [['Helicopters', 'Crickets']], encore: [], segues: 1, source: '' };
+const NIGHT = { night: '2026-12-14', text: 'Set 1: Helicopters > Crickets', sets: [['Helicopters', 'Crickets']], encore: [], segues: 1 };
 const five = (over = {}) => ({ keyHash: hash('a'), name: 'Sam', night: '2026-12-15', picks: ['Shelby Rose', 'I-Man'], opener: 'I-Man', encore: '', ...over });
 
 // Confirmed nights (saved, corrected in place) and Tonight's Five entries (saved, changed in place,

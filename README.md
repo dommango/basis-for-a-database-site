@@ -890,7 +890,7 @@ Cards go to the page's own server (`server/game/`): `GET /api/game/sixer` (the r
 it is locked, how many cards are in, every card once locked, the confirmed nights, and each
 started night's fives), `POST /api/game/sixer/card` (save this device's card) and `POST
 /api/game/sixer/mine` (read back this device's card and fives). There are no accounts: a player is a public name plus a random key their device
-keeps, stored only as its SHA-256 hash. A name belongs to one card per run. Every route is
+keeps, stored only as its SHA-256 hash. A name belongs to one device across the run, cards and Tonight's Five alike. Every route is
 rate-limited per address, a card is validated against the archive's song titles, a hidden
 honeypot field drops bots, and the lock is the server's clock against the run's published
 start (`server/game/run.js`), never the page's. Entry is free and the prizes are bragging

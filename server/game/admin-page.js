@@ -31,12 +31,10 @@ function setsList(s) {
 function nightForm(n, i, draft) {
   const mine = draft && draft.night === n.date;
   const text = mine ? draft.setlist : n.setlist ? n.setlist.text : '';
-  const source = mine ? draft.source : n.setlist ? n.setlist.source : '';
   return `<form method="post" action="${GAME_ADMIN_PATH}/night" class="night">
   <input type="hidden" name="night" value="${esc(n.date)}">
   <label>Setlist as discobiscuits.net shows it: one set to a line, "Set 1:", "Set 2:", "Encore:"
     <textarea name="setlist" rows="6" required>${esc(text)}</textarea></label>
-  <label>Its page on discobiscuits.net<input type="url" name="source" value="${esc(source)}" placeholder="https://discobiscuits.net/"></label>
   <button class="primary" type="submit">${n.setlist ? 'Correct' : 'Confirm'} Night ${i + 1}</button>
 </form>`;
 }

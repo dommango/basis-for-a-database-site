@@ -12,7 +12,6 @@ CREATE TABLE IF NOT EXISTS game_nights (
   sets jsonb NOT NULL CHECK (jsonb_typeof(sets) = 'array'),
   encore jsonb NOT NULL CHECK (jsonb_typeof(encore) = 'array'),
   segues integer NOT NULL CHECK (segues >= 0),
-  source text NOT NULL DEFAULT '',
   confirmed_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (run, night)
 );

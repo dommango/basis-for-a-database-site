@@ -21,7 +21,6 @@ const COOKIE_OPTS = Object.freeze({ ...SESSION_COOKIE_OPTS, path: GAME_ADMIN_PAT
 const nightSchema = z.object({
   night: z.string().max(10),
   setlist: z.string().max(SETLIST_MAX, `the setlist is over ${SETLIST_MAX} characters`),
-  source: z.string().trim().max(300, 'the address is too long').refine((s) => !s || /^https?:\/\/\S+$/.test(s), 'the source must be a web address').default(''),
 });
 
 export function createGameAdminRouter({ store, token, songs = null, run = SIXER, logger, rateLimit = ADMIN_RATE_LIMIT, loginLimit = LOGIN_RATE_LIMIT, now = () => Date.now() }) {
@@ -64,13 +63,13 @@ export function createGameAdminRouter({ store, token, songs = null, run = SIXER,
     if (!store) return noStore(res);
     const parsed = nightSchema.safeParse(req.body || {});
     if (!parsed.success) return page(res, { error: parsed.error.issues[0].message }, 400);
-    const { night, setlist, source } = parsed.data, i = run.nights.indexOf(night);
+    const { night, setlist } = parsed.data, i = run.nights.indexOf(night);
     if (i < 0) return page(res, { error: 'There is no such night in the run.' }, 400);
-    const draft = { night, setlist, source };
+    const draft = { night, setlist };
     if (!nightStarted(run, i, now())) return page(res, { error: `Night ${i + 1} hasn't started yet.`, draft }, 400);
     const read = parseSetlist(setlist, songs);
     if (!read.ok) return page(res, { error: `Night ${i + 1} was not saved: ${read.error}.`, draft }, 400);
-    const saved = await store.saveNight(run.id, { night, text: setlist.trim(), sets: read.sets, encore: read.encore, segues: read.segues, source });
+    const saved = await store.saveNight(run.id, { night, text: setlist.trim(), sets: read.sets, encore: read.encore, segues: read.segues });
     const count = saved.sets.flat().length + saved.encore.length;
     logger.info('sixer night confirmed', { run: run.id, night, songs: count, segues: saved.segues, unknown: read.unknown.length });
     return page(res, { message: `Night ${i + 1} confirmed: ${count} songs, ${saved.segues} segue${saved.segues === 1 ? '' : 's'}.`, warn: read.unknown });

@@ -49,15 +49,15 @@ test('the nights page asks for the token, refuses a wrong one, and opens with th
 test('a night is confirmed from a paste once it has started, with titles to check named', async () => {
   await withGameApp({ songs: SONGS, adminToken: TOKEN, now: clock(AFTER_N1).now }, async ({ base, store, logger }) => {
     const cookie = await signIn(base);
-    const res = await post(base, '/night', { night: N1, setlist: 'Set 1: helicopters > Shelby Rose, Big New Song\nEncore: Crickets', source: 'https://discobiscuits.net/' }, cookie);
+    const res = await post(base, '/night', { night: N1, setlist: 'Set 1: helicopters > Shelby Rose, Big New Song\nEncore: Crickets' }, cookie);
     assert.equal(res.status, 200);
     const page = await res.text();
     assert.match(page, /Night 1 confirmed: 4 songs, 1 segue\./);
     assert.match(page, /check the spelling \(a debut is fine\): Big New Song/);
     const [night] = await store.nights(SIXER.id);
-    assert.deepEqual([night.night, night.sets, night.encore, night.segues, night.source], [N1, [['Helicopters', 'Shelby Rose', 'Big New Song']], ['Crickets'], 1, 'https://discobiscuits.net/']);
+    assert.deepEqual([night.night, night.sets, night.encore, night.segues], [N1, [['Helicopters', 'Shelby Rose', 'Big New Song']], ['Crickets'], 1]);
     assert.ok(logger.lines.some((l) => l.level === 'info' && l.message === 'sixer night confirmed'));
-    await post(base, '/night', { night: N1, setlist: 'Set 1: Helicopters, Crickets', source: '' }, cookie);
+    await post(base, '/night', { night: N1, setlist: 'Set 1: Helicopters, Crickets' }, cookie);
     assert.deepEqual((await store.nights(SIXER.id)).map((n) => n.sets), [[['Helicopters', 'Crickets']]]);
   });
 });
@@ -65,16 +65,15 @@ test('a night is confirmed from a paste once it has started, with titles to chec
 test('a night not yet started, a paste that cannot be read, or no session is refused and nothing is kept', async () => {
   await withGameApp({ songs: SONGS, adminToken: TOKEN, now: clock(AFTER_N1).now }, async ({ base, store }) => {
     const cookie = await signIn(base);
-    const early = await post(base, '/night', { night: N2, setlist: 'Set 1: Crickets', source: '' }, cookie);
+    const early = await post(base, '/night', { night: N2, setlist: 'Set 1: Crickets' }, cookie);
     assert.equal(early.status, 400);
     assert.match(await early.text(), /Night 2 hasn&#39;t started yet\./);
-    const bad = await post(base, '/night', { night: N1, setlist: 'Helicopters, Crickets', source: '' }, cookie);
+    const bad = await post(base, '/night', { night: N1, setlist: 'Helicopters, Crickets' }, cookie);
     assert.equal(bad.status, 400);
     const text = await bad.text();
     assert.match(text, /Night 1 was not saved: line 1: start each set with its label/);
     assert.match(text, />Helicopters, Crickets<\/textarea>/);
-    assert.equal((await post(base, '/night', { night: N1, setlist: 'Set 1: Crickets', source: 'not a url' }, cookie)).status, 400);
-    assert.equal((await post(base, '/night', { night: N1, setlist: 'Set 1: Crickets', source: '' })).status, 401);
+    assert.equal((await post(base, '/night', { night: N1, setlist: 'Set 1: Crickets' })).status, 401);
     assert.deepEqual(await store.nights(SIXER.id), []);
   });
 });

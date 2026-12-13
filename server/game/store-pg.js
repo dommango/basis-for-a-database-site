@@ -4,7 +4,7 @@ import { NameTakenError } from './store-errors.js';
 import { playerOf } from './player.js';
 
 const CARD = `name, picks, opener, closer, segues, created_at AS "createdAt", updated_at AS "updatedAt"`;
-const NIGHT = `night, text, sets, encore, segues, source, confirmed_at AS "confirmedAt"`;
+const NIGHT = `night, text, sets, encore, segues, confirmed_at AS "confirmedAt"`;
 const FIVE = `night, name, picks, opener, encore, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NAME_INDEXES = new Set(['idx_game_cards_run_name', 'idx_game_fives_run_night_name']);
 const UNIQUE_VIOLATION = '23505';
@@ -81,11 +81,11 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
     // A night's confirmed setlist, entered again to correct it.
     async saveNight(run, fields) {
       const rows = await query(
-        `INSERT INTO game_nights (run, night, text, sets, encore, segues, source) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7)
+        `INSERT INTO game_nights (run, night, text, sets, encore, segues) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6)
          ON CONFLICT (run, night) DO UPDATE SET text = EXCLUDED.text, sets = EXCLUDED.sets, encore = EXCLUDED.encore,
-           segues = EXCLUDED.segues, source = EXCLUDED.source, confirmed_at = now()
+           segues = EXCLUDED.segues, confirmed_at = now()
          RETURNING ${NIGHT}`,
-        [run, fields.night, fields.text, JSON.stringify(fields.sets), JSON.stringify(fields.encore), fields.segues, fields.source],
+        [run, fields.night, fields.text, JSON.stringify(fields.sets), JSON.stringify(fields.encore), fields.segues],
       );
       return night(rows[0]);
     },

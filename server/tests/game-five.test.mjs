@@ -9,7 +9,7 @@ const KEY_A = 'a'.repeat(43);
 const KEY_B = 'b'.repeat(43);
 const ROOMY = { card: { limit: 100, windowMs: 60_000 }, five: { limit: 100, windowMs: 60_000 }, mine: { limit: 100, windowMs: 60_000 }, state: { limit: 100, windowMs: 60_000 } };
 const [N1, N2, N3] = SIXER.nights;
-const NIGHT_1 = { night: N1, text: 'Set 1: Helicopters > Shelby Rose\nEncore: Crickets', sets: [['Helicopters', 'Shelby Rose']], encore: ['Crickets'], segues: 1, source: '' };
+const NIGHT_1 = { night: N1, text: 'Set 1: Helicopters > Shelby Rose\nEncore: Crickets', sets: [['Helicopters', 'Shelby Rose']], encore: ['Crickets'], segues: 1 };
 // Night 2, before it starts: Night 1 has been played.
 const DURING = Date.parse(SIXER.starts[1]) - 3600_000;
 const FIVE_A = { key: KEY_A, name: 'Sam', night: N2, picks: ['Basis for a Day', 'I-Man', 'Morph Dusseldorf', 'Aceetobee', 'Svenghali'], opener: 'I-Man', encore: 'Svenghali' };
