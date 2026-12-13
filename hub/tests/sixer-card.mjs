@@ -1,4 +1,4 @@
-// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX8.
+// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX9.
 // Usage: node tests/sixer-card.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -18,6 +18,7 @@ const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 const LOCK = Date.parse(SIXER.locksAt);
+const SIXER_TITLE = SIXER.title;
 // A 4xx answer the suite asks for (a taken name, a late save) is logged by the browser as a failed load.
 const ours = (errors) => errors.filter((m) => !/Failed to load resource: the server responded with a status of (409|423)/.test(m));
 
@@ -55,7 +56,8 @@ const view = (page) => page.evaluate(() => {
   return { card: v.card, saved: v.saved, locked: v.locked, head: document.querySelector('.sx-card .sx-h').textContent,
     count: document.querySelector('.sx-count').textContent, status: document.querySelector('.sx-status').textContent,
     poolHidden: document.querySelector('.sx-pool').hidden, nameDisabled: document.querySelector('.sx-name').disabled,
-    saveHidden: document.querySelector('.sx-save').hidden, lede: document.querySelector('.sx-lede').textContent };
+    saveHidden: document.querySelector('.sx-save').hidden, shareShown: !!document.querySelector('.sx-share').getClientRects().length,
+    lede: document.querySelector('.sx-lede').textContent };
 });
 // Fill a whole card the way a reader does: twelve taps on the list, both calls, a guess and a name.
 async function fillCard(page, name, from = 0) {
@@ -122,6 +124,28 @@ const saveAndWait = async (page) => {
     assert(again.log.requests.some((u) => u === base + '/api/game/sixer/mine'), 'the card was not read back from the server');
     assert(!ours([...log.errors, ...again.log.errors]).length, ours([...log.errors, ...again.log.errors]).join(' | '));
     await again.page.close();
+  });
+  await r.check('SX9', 'A saved card offers Share: a story-sized picture made in the page, withdrawn while a change is unsaved', async () => {
+    assert((await view(page)).shareShown, 'no Share button for a saved card');
+    await page.evaluate(() => {
+      window.__shared = null;
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => {
+        const f = d.files[0], bmp = await createImageBitmap(f);
+        window.__shared = { name: f.name, type: f.type, size: f.size, w: bmp.width, h: bmp.height, title: d.title, text: d.text };
+      } });
+    });
+    const before = log.requests.length;
+    await page.locator('#sixer-card .sx-share').click();
+    await page.waitForFunction(() => window.__shared, null, { timeout: 5000 });
+    const s = await page.evaluate(() => window.__shared);
+    assert(s.name === 'sixer-card.png' && s.type === 'image/png' && s.w === 1080 && s.h === 1920, JSON.stringify(s));
+    assert(s.title === SIXER_TITLE && s.text.endsWith('/#sixer-card'), `${s.title} / ${s.text}`);
+    const asked = log.requests.slice(before).filter((u) => !/^(blob|data):/.test(u));
+    assert(!asked.length, 'sharing asked for: ' + asked.join(', '));
+    await page.locator('#sixer-card .sx-drop').first().click();
+    assert(!(await view(page)).shareShown, 'Share is offered for a card with changes not saved');
+    return `${s.w} by ${s.h}, ${Math.round(s.size / 1024)} kB`;
   });
   await ctx.close();
 }

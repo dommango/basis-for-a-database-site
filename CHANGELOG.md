@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-13
+- Share your Sixer Card: once it's saved, Share my card makes a picture of your twelve songs and calls, sized for a story.
 - New: Sixer Card. Call the Ardmore run before Night 1: pick twelve songs, the rarer the more points, plus the run’s first and last song. Cards lock at 7 pm Eastern on Monday 14 December.
 
 ## 2026-12-12

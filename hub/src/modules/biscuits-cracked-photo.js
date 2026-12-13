@@ -7,7 +7,7 @@
   const { fmt } = HUB;
   const { drawField } = HUB.crackedDraw;
   const INK = '#130d0a', SOFT = 'rgba(19,13,10,.66)';
-  const SITE = 'basis-for-a-database.up.railway.app';
+  const { SITE } = HUB.sharePicture;
   const LINK = '/cracked';
   const CREDIT = Object.freeze(['Setlist data from the Biscuits Internet Project', '(discobiscuits.net)']);
   const MONO = (px) => `500 ${px}px "IBM Plex Mono", monospace`;
