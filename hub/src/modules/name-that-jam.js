@@ -161,10 +161,23 @@
     } },
   ];
 
-  // The tile: the five lengths as bars, doubling, the one it was named at lit.
-  function art() {
-    return HUB.tileArt(HUB.jamGame.LADDER.map((secs, i) => ['rect', { x: 30, y: 4 + i * 8, width: 4 + secs * 3.6, height: 6, rx: 1.5,
-      fill: i === 2 ? 'var(--peak-4)' : i < 2 ? 'var(--return)' : 'var(--rule)' }]));
+  // The tile: today's take as a line to scale, with the stretch the clip plays lit where it starts; under it that
+  // stretch drawn wide, and the five lengths on it to the same scale, the shortest (worth most) warmest on the rating ramp.
+  function art(ctx) {
+    const G = HUB.jamGame, p = puzzle(ctx, G.dayNumber(new Date()));
+    if (!p) return HUB.tileArt([]);
+    const t = p.take.show.tracks[p.take.k], secs = t.tapeSecs || t.secs, top = 8, x0 = 30, x1 = 114;
+    const max = G.LADDER[G.LADDER.length - 1], from = 6 + 108 * G.START, to = from + Math.max(1, (108 * max) / secs);
+    const at = (s) => x0 + ((x1 - x0) * s) / max;
+    return HUB.tileArt([
+      ['line', { x1: 6, y1: top, x2: 114, y2: top, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
+      ['line', { x1: from, y1: top + 1.5, x2: x0, y2: 17, stroke: 'var(--rule)', 'stroke-width': 0.6 }],
+      ['line', { x1: to, y1: top + 1.5, x2: x1, y2: 17, stroke: 'var(--rule)', 'stroke-width': 0.6 }],
+      ['line', { x1: from, y1: top, x2: to, y2: top, stroke: 'var(--return)', 'stroke-width': 2 }],
+      ['circle', { cx: from, cy: top, r: 1.8, fill: 'var(--return)' }],
+      ['line', { x1: x0, y1: 19, x2: x1, y2: 19, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
+      ...G.LADDER.map((s, i) => ['rect', { x: x0, y: 22 + i * 4.6, width: at(s) - x0, height: 2.6, fill: HUB.tileRamp(1 - i / G.LADDER.length) }]),
+    ]);
   }
 
   HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'shows', title: 'Name That Jam',
