@@ -57,7 +57,7 @@
     const v = { ctx, story, years: story.years, line: story.line, yi: 0, at: -1, i: 0, running: false, timer: 0, ghost: true, last: 0,
       lens: 'route', tour: null };
     v.sched = HUB.tourSchedule(v.line.length);
-    v.jam = HUB.tourJam(ctx);
+    v.jam = HUB.tourJam(ctx, () => halt(v));
     v.stage = HUB.tourStage(story);
     v.hud = HUB.tourHud(story);
     v.share = HUB.tourShare();

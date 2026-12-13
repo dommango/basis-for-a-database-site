@@ -53,7 +53,8 @@ instead. Every test is offline — no live network.
   `data.json`, the GoatCounter beacon host when `GOATCOUNTER_CODE` is set
   (`server/config.js`), and — only after a reader presses "Hear the tape",
   plays Follow the Tour, presses Bisco Cracked's sound button or its
-  "Crack it, with sound", or makes its video — exactly
+  "Crack it, with sound", makes its video, or presses Continue (or Play on
+  a tape that failed) on the player bar — exactly
   `api.relisten.net` and `archive.org`.
   When `SENTRY_LOADER_KEY` is configured (`server/config.js`), the Sentry
   loader script (`js.sentry-cdn.com`) and its report host are also allowed.

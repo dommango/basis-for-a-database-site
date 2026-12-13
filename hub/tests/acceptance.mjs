@@ -2241,6 +2241,17 @@ const wholeTape = (page) => page.evaluate(() => {
   });
   await ctx.close();
 }
+// The player bar (core/player-bar.js) as a reader meets it: what the player holds and what the bar says.
+const bar = (page) => page.evaluate(() => {
+  const p = window.HUB.player.state(), pb = document.querySelector('.pb'), note = pb.querySelector('.pb-note');
+  return { shown: !pb.hidden, state: p.state, playing: p.playing, i: p.show ? p.show.i : -1, j: p.j, k: p.k, src: window.HUB.player.src(),
+    song: pb.querySelector('.pb-song').textContent, clock: pb.querySelector('.pb-clock').textContent,
+    toggle: pb.querySelector('.pb-toggle').getAttribute('aria-label'), note: note.hidden ? '' : note.textContent };
+});
+const barReady = (page) => page.waitForFunction(() => window.HUB.player.state().state === 'ready' && !document.querySelector('.pb').hidden,
+  null, { timeout: 10000 });
+// The pages a reader can walk to: every view, the notes on the data, What's new and the home screen.
+const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
 {
   // Autoplay is relaxed in this one browser so the archive.org request really happens: the
   // page calls play() after an await, which a strict autoplay policy would refuse.
@@ -2256,9 +2267,10 @@ const wholeTape = (page) => page.evaluate(() => {
       body: JSON.stringify(tapeFixture(show)) }));
     await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio() }));
     assert(!log.requests.some((q) => TAPE.some((re) => re.test(q.url))), 'the tape loaded before the click');
+    assert(!(await bar(page)).shown, 'the player bar shows before anything was played');
     await page.locator('#one-show .aud-start').click();
-    await page.waitForSelector('#one-show .aud-bar:not([hidden])', { timeout: 10000 });
-    const src = await page.evaluate(() => document.querySelector('#one-show .aud audio').getAttribute('src'));
+    await barReady(page);
+    const { src } = await bar(page);
     assert(src === 'https://archive.org/download/test/t3.mp3', 'started on ' + src + ', wanted the song at the playhead');
     const asked = log.requests.filter((q) => RELISTEN.test(q.url)).map((q) => q.url);
     assert(asked.length === 1 && asked[0] === 'https://api.relisten.net/api/v2/artists/disco-biscuits/shows/' + show.date,
@@ -2268,29 +2280,51 @@ const wholeTape = (page) => page.evaluate(() => {
     assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
     return `${asked.length} relisten call, ${log.requests.filter((q) => ARCHIVE.test(q.url)).length} archive.org`;
   });
-  await r.check('P5-play-seek', 'With the tape open a song on the arcs plays it and moves the playhead', async () => {
+  await r.check('P5-play-seek', 'With the tape open a song on the arcs plays it, moves the playhead, and the bar names it', async () => {
     await page.locator('#one-show .arc-svg circle.node[data-k="6"]').dispatchEvent('click');
     await sleep(600);
-    const got = await page.evaluate(() => ({ src: document.querySelector('#one-show .aud audio').getAttribute('src'),
-      title: document.querySelector('#one-show .aud-title').textContent, cursor: window.__hub.state().cursor }));
+    const got = await page.evaluate(() => {
+      const s = window.__hub.view('one-show').show;
+      return { src: window.HUB.player.src(), song: document.querySelector('.pb-song').textContent, cursor: window.__hub.state().cursor,
+        want: window.__hub.ctx().data.songs[s.tracks[6].song].title };
+    });
     assert(got.src === 'https://archive.org/download/test/t6.mp3', 'playing ' + got.src);
-    assert(got.title === 'Tape track 6', 'the bar names ' + JSON.stringify(got.title));
+    assert(got.song === got.want, `the bar names ${JSON.stringify(got.song)}, wanted ${JSON.stringify(got.want)}`);
     assert(got.cursor === 6, 'the playhead sits at ' + got.cursor);
-    return got.title;
+    return got.song;
   });
-  await r.check('P5-play-advance', 'When a track ends the tape rolls on and the playhead follows', async () => {
+  await r.check('P5-play-advance', 'When a track ends the tape rolls on, the playhead follows, and the bar names the song', async () => {
     // A clip that ends at once, so the end of a track arrives inside the check. Playwright
-    // matches the newest route first, so this replaces the long clip for the rest of the block.
+    // matches the newest route first, so this replaces the long clip until the next one.
     await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio(0.05) }));
     await page.locator('#one-show .arc-svg circle.node[data-k="4"]').dispatchEvent('click');
     await page.waitForFunction(() => window.__hub.state().cursor > 4, null, { timeout: 10000 });
-    const got = await page.evaluate(() => ({ src: document.querySelector('#one-show .aud audio').getAttribute('src'),
-      title: document.querySelector('#one-show .aud-title').textContent, cursor: window.__hub.state().cursor }));
+    const got = await page.evaluate(() => {
+      const s = window.__hub.view('one-show').show, cursor = window.__hub.state().cursor;
+      return { src: window.HUB.player.src(), song: document.querySelector('.pb-song').textContent, cursor,
+        want: window.__hub.ctx().data.songs[s.tracks[cursor].song].title };
+    });
     assert(/\/t\d+\.mp3$/.test(got.src), 'rolled on to ' + got.src);
-    assert(got.title === `Tape track ${got.cursor}`, `the bar says ${JSON.stringify(got.title)} at track ${got.cursor}`);
-    return `walked from track 4 to ${got.cursor}`;
+    assert(got.song === got.want, `the bar says ${JSON.stringify(got.song)} at song ${got.cursor}, ${JSON.stringify(got.want)}`);
+    return `walked from song 4 to ${got.cursor}`;
   });
-  await r.check('P5-play-errors', 'Playing the tape raises nothing in the console', async () => {
+  await r.check('PB-walk', 'Walk every page while the tape plays: it plays on, the bar stays, and nothing but the tape is asked for', async () => {
+    await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio() }));
+    await page.locator('#one-show .arc-svg circle.node[data-k="2"]').dispatchEvent('click');
+    await page.waitForFunction(() => window.HUB.player.state().playing, null, { timeout: 10000 });
+    const night = (await bar(page)).i, stopped = [];
+    for (const id of PAGES()) {
+      await go(page, id);
+      await sleep(250);
+      const got = await bar(page);
+      if (!got.shown || !got.playing || got.i !== night) stopped.push(`${id}: ${JSON.stringify({ shown: got.shown, playing: got.playing, i: got.i })}`);
+    }
+    assert(!stopped.length, 'the tape stopped or the bar went: ' + stopped.slice(0, 3).join('; '));
+    const other = outside(log, base, TAPE);
+    assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
+    return `${PAGES().length} pages, the tape playing on every one`;
+  });
+  await r.check('P5-play-errors', 'Playing the tape, and walking the pages with it, raises nothing in the console', async () => {
     const msgs = [...log.errors, ...log.warnings];
     assert(!msgs.length, msgs.slice(0, 3).join(' | '));
   });
@@ -2312,7 +2346,9 @@ const wholeTape = (page) => page.evaluate(() => {
     assert(await away.isVisible(), 'no way out to relisten.net');
     const href = await away.getAttribute('href');
     assert(href === 'https://relisten.net/disco-biscuits/' + show.date.replace(/-/g, '/'), 'link points at ' + href);
-    assert(await page.locator('#one-show .aud-bar').isHidden(), 'the transport opened with no tape behind it');
+    const got = await bar(page);
+    assert(got.state === 'failed' && !got.playing && got.src === null, 'the player went on with no tape behind it: ' + JSON.stringify(got));
+    assert(/^Audio unavailable/.test(got.note), 'the bar does not say so: ' + JSON.stringify(got.note));
     assert(await page.locator('#one-show .aud-start').isVisible(), 'Hear the tape is gone, so it cannot be retried');
     // The page still works: the arcs still step.
     await page.locator('#one-show .arc-svg circle.node[data-k="2"]').dispatchEvent('click');
@@ -2327,8 +2363,8 @@ const wholeTape = (page) => page.evaluate(() => {
   await ctx.close();
 }
 {
-  // How the tape behaves around the module's own lifecycle. The recording and the mp3s are
-  // mocked, and autoplay is relaxed so play() after an await is allowed to run.
+  // How the tape behaves around the view's own lifecycle, now that it plays in the frame. The recording and the
+  // mp3s are mocked, and autoplay is relaxed so play() after an await is allowed to run.
   const ab = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
   async function tapeNight(delayed, reply = tapeFixture, pick = wholeTape) {
     const t = await open('/', { browser: ab });
@@ -2345,88 +2381,94 @@ const wholeTape = (page) => page.evaluate(() => {
     await t.page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio() }));
     return { ...t, show, release };
   }
+  // Hear the tape's line in the view, and what the player in the frame holds.
   const transport = (page) => page.evaluate(() => {
-    const root = document.querySelector('#one-show .aud');
-    const audio = root.querySelector('audio');
-    const start = root.querySelector('.aud-start');
-    return { bar: !root.querySelector('.aud-bar').hidden, start: !start.hidden, enabled: !start.disabled,
-      label: start.textContent, src: audio ? audio.getAttribute('src') : null,
-      status: root.querySelector('.aud-status').textContent };
+    const root = document.querySelector('#one-show .aud'), start = root.querySelector('.aud-start'), p = window.HUB.player.state();
+    return { bar: !document.querySelector('.pb').hidden, state: p.state, playing: p.playing, i: p.show ? p.show.i : -1, k: p.k,
+      start: !start.hidden, enabled: !start.disabled, label: start.textContent, src: window.HUB.player.src(),
+      status: root.querySelector('.aud-status').textContent, cursor: window.__hub.state().cursor };
   });
-  const tapeCalls = (log) => log.requests.filter((q) => TAPE.some((re) => re.test(q.url))).length;
+  const relistenCalls = (log) => log.requests.filter((q) => RELISTEN.test(q.url)).length;
   const scrollAway = (page) => go(page, 'segue-chains');
+  const next = (page) => page.evaluate(() => document.querySelector('.pb button[aria-label="Next track"]').click());
+  // The view's line offers Hear the tape for its own night, whatever the bar is playing.
   const assertIdle = (got, where) => {
-    assert(!got.bar, `the transport is open ${where}`);
     assert(got.start && got.enabled && got.label === 'Hear the tape', `Hear the tape is not offered ${where}: ${JSON.stringify(got)}`);
-    assert(got.src === null, `the player still holds ${got.src} ${where}`);
     assert(got.status.includes('Nothing loads until you press it'), `status reads ${JSON.stringify(got.status)} ${where}`);
   };
 
-  await r.check('P5-late-reply-moved-on', 'A reply that lands after the reader picked another night attaches no tape to it', async () => {
+  await r.check('P5-late-reply-moved-on', 'A reply that lands after the reader picked another night plays the night asked for in the bar, and attaches nothing to the new one', async () => {
     const t = await tapeNight(true);
     try {
+      const asked = await t.page.evaluate(() => window.__hub.view('one-show').show.i);
       await t.page.locator('#one-show .aud-start').click();
       await t.page.waitForFunction(() => /^Asking api\.relisten\.net/.test(document.querySelector('#one-show .aud-status').textContent));
       const other = await t.page.evaluate((a) => {
         const s = window.__hub.ctx().derived.setlists().find((x) => x.i !== a && x.source);
         window.HUB.store.set({ show: s.i, playing: false, cursor: 0 }, 'test');
         return s.i;
-      }, await t.page.evaluate(() => window.__hub.view('one-show').show.i));
+      }, asked);
       await t.page.waitForFunction((i) => window.__hub.view('one-show').show.i === i, other);
       const replied = t.page.waitForResponse(RELISTEN);
       t.release();
       await replied;
-      await sleep(400);
-      assertIdle(await transport(t.page), 'after a reply meant for the night before');
-      assert(!t.log.requests.some((q) => ARCHIVE.test(q.url)), 'the night before was played under the new one');
-      return 'late reply dropped';
+      await barReady(t.page);
+      const got = await transport(t.page);
+      assertIdle(got, 'on the night picked after the press');
+      assert(got.bar && got.i === asked, `the bar holds night ${got.i}, not ${asked}, the night asked for`);
+      return 'the night asked for plays in the bar; the new night is untouched';
     } finally { await t.ctx.close(); }
   });
-  await r.check('P5-late-reply-scrolled-off', 'A reply that lands after the reader left the view starts nothing', async () => {
+  await r.check('P5-late-reply-scrolled-off', 'A reply that lands after the reader left the view plays in the bar, and the view follows it on return', async () => {
     const t = await tapeNight(true);
     try {
       await t.page.locator('#one-show .aud-start').click();
       await t.page.waitForFunction(() => /^Asking api\.relisten\.net/.test(document.querySelector('#one-show .aud-status').textContent));
+      assert((await bar(t.page)).shown, 'the bar does not show the night being found');
       await scrollAway(t.page);
       const replied = t.page.waitForResponse(RELISTEN);
       t.release();
       await replied;
-      await sleep(400);
-      assert(!t.log.requests.some((q) => ARCHIVE.test(q.url)), 'audio started with no controls on screen');
+      await t.page.waitForFunction(() => window.HUB.player.state().playing, null, { timeout: 10000 });
+      const away = await bar(t.page);
+      assert(away.shown && away.src && away.src.startsWith('https://archive.org/'), 'the tape did not play in the bar: ' + JSON.stringify(away));
       await mountArcs(t.page);
-      assertIdle(await transport(t.page), 'on coming back');
-      return 'late reply dropped';
+      const back = await transport(t.page);
+      assert(!back.start && /^Streaming from archive\.org/.test(back.status), 'the view does not follow the tape on return: ' + JSON.stringify(back));
+      return 'played in the bar, followed on return';
     } finally { await t.ctx.close(); }
   });
-  await r.check('P5-remount-idle', 'After leaving the view and coming back the transport is idle and loads nothing until pressed', async () => {
+  await r.check('P5-remount-playing', 'After leaving the view and coming back the tape plays on in the bar, the playhead is on its song, and nothing is asked for again', async () => {
     const t = await tapeNight(false);
     try {
       await t.page.locator('#one-show .aud-start').click();
-      await t.page.waitForSelector('#one-show .aud-bar:not([hidden])', { timeout: 10000 });
-      const before = tapeCalls(t.log);
+      await barReady(t.page);
+      await t.page.locator('#one-show .arc-svg circle.node[data-k="5"]').dispatchEvent('click');
+      await t.page.waitForFunction(() => window.HUB.player.state().k === 5, null, { timeout: 10000 });
+      const before = relistenCalls(t.log);
       await scrollAway(t.page);
       await mountArcs(t.page);
-      assertIdle(await transport(t.page), 'after coming back');
-      assert(tapeCalls(t.log) === before, 'coming back touched the network without a press');
-      await t.page.locator('#one-show .aud-start').click();
-      await t.page.waitForSelector('#one-show .aud-bar:not([hidden])', { timeout: 10000 });
-      const again = await transport(t.page);
-      assert(again.src && again.src.startsWith('https://archive.org/'), 'pressing it again did not start the tape: ' + again.src);
-      return `${before} tape requests before, none on return`;
+      const back = await transport(t.page);
+      assert(back.playing && back.bar, 'the tape stopped while the reader was away: ' + JSON.stringify(back));
+      assert(!back.start && /^Streaming from archive\.org/.test(back.status), 'the view does not follow the tape: ' + JSON.stringify(back));
+      assert(back.cursor === back.k && back.k === 5, `the playhead is on song ${back.cursor}, the tape on ${back.k}`);
+      assert(relistenCalls(t.log) === before, 'coming back asked api.relisten.net again');
+      return `still on song ${back.k}, ${before} relisten call`;
     } finally { await t.ctx.close(); }
   });
   await r.check('P5-rapid-skips', 'Skipping tracks quickly raises no false "would not start" notice', async () => {
     const t = await tapeNight(false);
     try {
       await t.page.locator('#one-show .aud-start').click();
-      await t.page.waitForSelector('#one-show .aud-bar:not([hidden])', { timeout: 10000 });
+      await barReady(t.page);
       await t.page.evaluate(() => {
-        const next = document.querySelector('#one-show .aud button[aria-label="Next track"]');
-        next.click(); next.click(); next.click();
+        const n = document.querySelector('.pb button[aria-label="Next track"]');
+        n.click(); n.click(); n.click();
       });
       await sleep(600);
       const got = await transport(t.page);
       assert(!/would not start/.test(got.status), 'status reads ' + JSON.stringify(got.status));
+      assert(!/would not start/.test((await bar(t.page)).note), 'the bar says it would not start');
       assert(got.src === 'https://archive.org/download/test/t3.mp3', 'ended on ' + got.src);
       return 'three quick skips, no notice';
     } finally { await t.ctx.close(); }
@@ -2437,26 +2479,28 @@ const wholeTape = (page) => page.evaluate(() => {
       await t.page.route('https://archive.org/download/test/t0.mp3', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' }));
       await t.page.locator('#one-show .aud-start').click();
       await t.page.waitForFunction(() => /would not (load|start)/.test(document.querySelector('#one-show .aud-status').textContent), null, { timeout: 10000 });
-      await t.page.evaluate(() => document.querySelector('#one-show .aud button[aria-label="Next track"]').click());
+      assert(/would not (load|start)/.test((await bar(t.page)).note), 'the bar does not report it');
+      await next(t.page);
       await t.page.waitForFunction(() => /^Streaming from archive\.org/.test(document.querySelector('#one-show .aud-status').textContent), null, { timeout: 10000 });
       const got = await transport(t.page);
       assert(got.src === 'https://archive.org/download/test/t1.mp3', 'playing ' + got.src);
+      assert(!(await bar(t.page)).note, 'the bar still reports it');
       return 'notice cleared on the next track';
     } finally { await t.ctx.close(); }
   });
-  await r.check('P5-toggle-label', 'The play/pause control is named for what it will do', async () => {
+  await r.check('P5-toggle-label', 'The bar’s play/pause control is named for what it will do', async () => {
     const t = await tapeNight(false);
     try {
-      const label = (want) => t.page.waitForFunction((w) => document.querySelector('#one-show .aud-toggle').getAttribute('aria-label') === w, want, { timeout: 5000 });
-      assert((await t.page.locator('#one-show .aud-toggle').getAttribute('aria-label')) === 'Play', 'a player that has not started is not named Pause');
+      const label = (want) => t.page.waitForFunction((w) => document.querySelector('.pb-toggle').getAttribute('aria-label') === w, want, { timeout: 5000 });
+      assert(!(await bar(t.page)).shown, 'the bar shows before anything was played');
       await t.page.locator('#one-show .aud-start').click();
-      await t.page.waitForSelector('#one-show .aud-bar:not([hidden])', { timeout: 10000 });
+      await barReady(t.page);
       await label('Pause');
-      await t.page.locator('#one-show .aud-toggle').click();
+      await t.page.locator('.pb-toggle').click();
       await label('Play');
-      await t.page.locator('#one-show .aud-toggle').click();
+      await t.page.locator('.pb-toggle').click();
       await label('Pause');
-      return 'Play, Pause, Play, Pause';
+      return 'Pause, Play, Pause';
     } finally { await t.ctx.close(); }
   });
   const otherTape = (show) => ({ id: show.source + 1, sets: [{ index: 1, tracks: [
@@ -2467,7 +2511,7 @@ const wholeTape = (page) => page.evaluate(() => {
       await t.page.locator('#one-show .aud-start').click();
       await t.page.waitForFunction(() => /^Audio unavailable/.test(document.querySelector('#one-show .aud-status').textContent), null, { timeout: 10000 });
       const got = await transport(t.page);
-      assert(!got.bar, 'the transport opened on another tape');
+      assert(got.state === 'failed' && !got.playing, 'the player went on with another tape: ' + JSON.stringify(got));
       assert(got.start && got.enabled, 'Hear the tape is gone, so it cannot be retried');
       assert(got.src === null, 'the player holds ' + got.src);
       const away = t.page.locator('#one-show .aud a.link');
@@ -2481,7 +2525,7 @@ const wholeTape = (page) => page.evaluate(() => {
     const t = await tapeNight(false, (show) => ({ sources: [otherTape(show), ...tapeFixture(show).sources] }));
     try {
       await t.page.locator('#one-show .aud-start').click();
-      await t.page.waitForSelector('#one-show .aud-bar:not([hidden])', { timeout: 10000 });
+      await barReady(t.page);
       const got = await transport(t.page);
       assert(got.src === 'https://archive.org/download/test/t0.mp3', 'playing ' + got.src);
       assert(/^Streaming from archive\.org/.test(got.status), 'status reads ' + JSON.stringify(got.status));
@@ -2513,18 +2557,19 @@ const wholeTape = (page) => page.evaluate(() => {
       await sleep(300);
       const tip = await t.page.locator('#tip').textContent();
       assert(tip.includes('on tape') === t.show.secs[2] > 0 && !/\b0:00\b/.test(tip), 'the tooltip and the song\'s length disagree: ' + JSON.stringify(tip));
-      assert(tapeCalls(t.log) === 0, 'the tape was asked for before the press');
+      assert(t.log.requests.filter((q) => TAPE.some((re) => re.test(q.url))).length === 0, 'the tape was asked for before the press');
       await t.page.locator('#one-show .aud-start').click();
-      await t.page.waitForSelector('#one-show .aud-bar:not([hidden])', { timeout: 10000 });
+      await barReady(t.page);
       const open = await transport(t.page);
       assert(open.src === 'https://archive.org/download/test/m1.mp3', 'started on ' + open.src);
       assert(/in order/.test(open.status) && /no track lengths/.test(open.status), 'status reads ' + JSON.stringify(open.status));
-      const clock = () => t.page.locator('#one-show .aud-clock').innerText();
+      const clock = () => t.page.locator('.pb-clock').innerText();
       assert((await clock()).endsWith('/ 25:00'), 'the clock reads ' + (await clock()));
+      assert((await bar(t.page)).song === 'Set one', 'the bar names ' + JSON.stringify((await bar(t.page)).song) + ', not the tape\'s own track');
       await t.page.locator('#one-show .arc-svg circle.node[data-k="4"]').dispatchEvent('click');
       await sleep(400);
       assert((await transport(t.page)).src === open.src, 'a song on the arcs moved a tape that has no map to it');
-      await t.page.evaluate(() => document.querySelector('#one-show .aud button[aria-label="Next track"]').click());
+      await next(t.page);
       await sleep(400);
       assert((await transport(t.page)).src === 'https://archive.org/download/test/m2.mp3', 'Next did not advance the tape');
       const texts = [await clock(), await t.page.locator('#one-show .aud-status').innerText()];
@@ -2539,7 +2584,7 @@ const wholeTape = (page) => page.evaluate(() => {
     try {
       assert(t.show.timed > 0, 'the night under test has no lengths');
       await t.page.locator('#one-show .aud-start').click();
-      await t.page.waitForSelector('#one-show .aud-bar:not([hidden])', { timeout: 10000 });
+      await barReady(t.page);
       const open = await transport(t.page);
       assert(open.src === 'https://archive.org/download/test/whole.mp3', 'started on ' + open.src);
       assert(/^Streaming from archive\.org, in order\./.test(open.status) && /does not match the lengths/.test(open.status),
@@ -2554,6 +2599,78 @@ const wholeTape = (page) => page.evaluate(() => {
     } finally { await t.ctx.close(); }
   });
   await ab.close();
+}
+// ---------- The player bar: a kept place, Continue, and the foot of every page ----------
+// A place an earlier visit kept: song 4 of a night with every song on tape, 40 seconds in. tapeFixture puts a filler
+// track first, so song k is tape track k + 1.
+async function keepPlace(page) {
+  const i = await wholeTape(page);
+  const kept = await page.evaluate((ix) => {
+    const D = window.__hub.ctx().data, s = D.shows[ix];
+    localStorage.setItem('long-segue:player', JSON.stringify({ key: D.showKey[ix], source: s.source, j: 5, at: 40, k: 4, queue: [] }));
+    return { i: ix, date: s.date, source: s.source, tape: s.tracks.map((t) => t.tapeSecs), song: D.songs[s.tracks[4].song].title };
+  }, i);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+  return kept;
+}
+{
+  const ab = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const { page, ctx, log } = await open('/', { browser: ab });
+  const kept = await keepPlace(page);
+  await r.check('PB-reload', 'Reload starts nothing: a kept place is a Continue button, and walking every page asks the tape hosts for nothing', async () => {
+    const got = await bar(page);
+    assert(got.shown && got.state === 'saved' && !got.playing, 'the kept place is not offered as it should be: ' + JSON.stringify(got));
+    assert(got.song === kept.song && got.clock === '0:40 in', `the bar reads ${JSON.stringify(got.song)} ${JSON.stringify(got.clock)}`);
+    assert((await page.locator('.pb-toggle').innerText()).trim() === 'Continue' && got.toggle.startsWith('Continue'), 'the button is not Continue: ' + got.toggle);
+    for (const id of PAGES()) { await go(page, id); await sleep(150); }
+    const early = log.requests.filter((q) => TAPE.some((re) => re.test(q.url)));
+    assert(!early.length, 'the tape was asked for before Continue: ' + early.map((q) => q.url).join(', '));
+    const still = await bar(page);
+    assert(still.state === 'saved' && !still.playing, 'the player moved by itself: ' + JSON.stringify(still));
+    return `Continue ${kept.song}, 0:40 in; nothing asked for across ${PAGES().length} pages`;
+  });
+  await r.check('A7-bar', 'The bar’s Continue reaches exactly api.relisten.net and archive.org, after the press and not before, from where it stopped', async () => {
+    await page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(kept)) }));
+    await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio(90) }));
+    assert(!log.requests.some((q) => TAPE.some((re) => re.test(q.url))), 'the tape loaded before the press');
+    await page.locator('.pb-toggle').click();
+    await barReady(page);
+    const got = await bar(page);
+    assert(got.j === 5 && got.k === 4 && got.src === 'https://archive.org/download/test/t4.mp3#t=40.00', 'continued at ' + JSON.stringify(got));
+    const asked = log.requests.filter((q) => RELISTEN.test(q.url)).map((q) => q.url);
+    assert(asked.length === 1 && asked[0] === 'https://api.relisten.net/api/v2/artists/disco-biscuits/shows/' + kept.date, 'asked relisten for ' + asked.join(', '));
+    assert(log.requests.some((q) => q.url === 'https://archive.org/download/test/t4.mp3'), 'the kept song was never requested');
+    const other = outside(log, base, TAPE);
+    assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
+    assert(!log.errors.length, log.errors.slice(0, 2).join(' | '));
+    return `${got.song} from 0:40, ${asked.length} relisten call`;
+  });
+  await ctx.close();
+  await ab.close();
+}
+for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }]]) {
+  const { page, ctx } = await open('/', opts);
+  await keepPlace(page);
+  await r.check('PB-credit ' + label, `At ${label} width the bar never covers the data credit or the feedback button, at the foot of any page`, async () => {
+    const covered = [];
+    for (const id of PAGES()) {
+      await go(page, id);
+      await sleep(200);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await sleep(150);
+      const got = await page.evaluate(() => {
+        const box = (q) => { const n = document.querySelector(q); return n ? n.getBoundingClientRect().toJSON() : null; };
+        return { bar: box('.pb'), credit: box('.site-foot .data-credit'), fb: box('.fb-open'), vh: innerHeight };
+      });
+      if (!got.bar || !got.bar.height) { covered.push(`${id}: no bar`); continue; }
+      if (got.credit.bottom > got.bar.top + 0.5 || got.credit.top < 0) covered.push(`${id}: credit ${Math.round(got.credit.top)}–${Math.round(got.credit.bottom)}, bar from ${Math.round(got.bar.top)}`);
+      if (got.fb && got.fb.bottom > got.bar.top + 0.5) covered.push(`${id}: feedback button to ${Math.round(got.fb.bottom)}, bar from ${Math.round(got.bar.top)}`);
+    }
+    assert(!covered.length, covered.slice(0, 4).join('; '));
+    return `${PAGES().length} pages`;
+  });
+  await ctx.close();
 }
 
 // ---------- Record book: every board ranks, says what it ranks, and opens the night ----------
@@ -2737,7 +2854,7 @@ const wholeTape = (page) => page.evaluate(() => {
         alone: document.getElementById('top').hidden && document.getElementById('main').hidden, hash: location.hash };
     });
     assert(at.groups.length === 5, 'groups: ' + at.groups.join(', '));
-    assert(at.notes === 21, at.notes + ' notes, expected 21');
+    assert(at.notes === 22, at.notes + ' notes, expected 22');
     assert(!at.groups.includes('Visits and errors'), 'the notes claim visits or error reporting with neither configured: ' + at.groups.join(', '));
     assert(at.clear, 'the heading is hidden under the top bar or below the fold');
     assert(at.focus, 'focus did not land on the heading');

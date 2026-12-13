@@ -1,0 +1,43 @@
+/* The player bar (core/player-bar.js): fixed to the foot of the window while there is a tape to play or one to
+   continue. --player is its height while it shows, so the page keeps that much clear at its foot. */
+:root{--player:0px}
+/* Whatever the page scrolls into view, or a key moves the focus to, comes to rest above the bar. */
+html{scroll-padding-bottom:var(--player)}
+.pb{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface-raised);box-shadow:inset 0 1px 0 var(--rule);
+  padding:0 max(12px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(12px,env(safe-area-inset-left,0px))}
+.pb[hidden]{display:none}
+/* The night's tape, each tape track as wide as it runs: what has played is lit, and the track playing is brighter. */
+.pb-tape{position:relative;height:16px;max-width:var(--wide);margin:0 auto}
+.pb-segs{position:absolute;left:0;right:0;top:6px;height:4px;display:flex;gap:1px}
+.pb-segs i{flex:1 1 0;min-width:1px;background:var(--ground)}
+.pb-segs i.on{background:var(--text-muted)}
+.pb-done{position:absolute;left:0;top:6px;height:4px;width:0;background:var(--now);opacity:.55;pointer-events:none}
+.pb-head{position:absolute;top:3px;width:2px;height:10px;margin-left:-1px;background:var(--now);pointer-events:none}
+.pb-head[hidden]{display:none}
+.pb-seek{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pb-seek:disabled{cursor:default}
+.pb-tape:has(.pb-seek:focus-visible){outline:2px solid var(--now);outline-offset:1px}
+.pb-in{max-width:var(--wide);margin:0 auto;height:52px;display:flex;align-items:center;gap:12px}
+.pb-night{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:44px;color:var(--text);text-decoration:none}
+.pb-disc{flex:none;display:flex}
+.pb-text{display:grid;min-width:0}
+.pb-song{font-family:var(--mono);font-size:.875rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb-where{font-size:.75rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb-night:hover .pb-where{color:var(--segue)}
+.pb-clock{flex:none;font-size:.75rem;color:var(--text-muted);white-space:nowrap}
+.pb-tr{flex:none;display:flex;align-items:center}
+.pb-tr .icon-btn:disabled{opacity:.4;cursor:default}
+.pb-tr .icon-btn:disabled:hover{color:var(--text)}
+.pb-go{width:auto;gap:6px;padding:0 14px 0 10px;border-radius:22px;background:var(--now);color:var(--surface);font-weight:600;font-size:.875rem}
+.pb-go:hover{color:var(--surface)}
+.pb-note{max-width:var(--wide);margin:0 auto;padding:0 0 8px;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.8rem;color:var(--text-muted)}
+.pb-note[hidden]{display:none}
+/* Kept clear while the bar shows: the footer's last line (the data credit) and the feedback button sit above it. */
+body.has-player .site-foot{padding-bottom:calc(76px + var(--player))}
+body.has-player .fb-open{bottom:calc(16px + var(--player))}
+@media (max-width:640px){
+  .pb-clock{display:none}
+  .pb-in{gap:6px}
+  .pb-tr .icon-btn{width:40px}
+  .pb-go{padding:0 12px 0 8px}
+}

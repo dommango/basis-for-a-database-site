@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-12
+- Hear the tape now plays on as you move around the site, in a player at the foot of every page, with lock-screen controls on a phone. Next visit, press Continue to pick up where you stopped.
 - Tour map is now part of Follow the Tour: switch to States to count where they played in any years or era, or pick one tour and follow it stop by stop. Old Tour map links still work.
 - Bisco Cracked's cards now play the top-rated take of the song under their name, like Magellan on Where you saw them. Cards about your own takes, like Songs brought back, still play yours.
 - Bisco Cracked's songs start sooner on a weak signal and use far less of your data: each card now fetches only the few seconds it plays, not the whole recording.

@@ -220,7 +220,8 @@ HUB.tooThin = function tooThin(root, why) {
         'The Listen links open relisten.net or archive.org in a new tab.',
         `The track lengths are the archive's own: discobiscuits.net lists how long most songs ran, and the page takes those first. Where it lists no length for a song, the page uses the length of that song on the night's recording on relisten.net, and says so next to the length: ${HUB.fmt(timed.relisten)} songs have a length from relisten.net. We read the relisten.net lengths one time, when we made this file, and we matched each track to the setlist by its title. ${HUB.fmt(timed.tracks)} of ${HUB.fmt(t.tracks)} songs, on ${HUB.fmt(timed.shows)} shows, have a length. The other songs show no length, because the page does not guess. You can still play the recording of any night relisten.net has.`,
         'Inside one show says whether the tapes of a night on the Live Music Archive (archive.org) are soundboard, audience or a matrix of both, and who taped them. We read this one time, when we made this file, from the source each taper lists. A tape is a soundboard only if its chain starts at the board: audience mics that sat next to the board still make an audience tape. The notes of the tapers and the reviews stay on archive.org, one link away.',
-        'The page does not get data from relisten.net or archive.org until you click Hear the tape. Then it gets the recording for that show from api.relisten.net and plays the mp3 file from archive.org. If it cannot connect to one of these sites, it tells you and gives you a link to the show on relisten.net.',
+        'The page does not get data from relisten.net or archive.org until you click Hear the tape, or Play or Continue on the player at the foot of the page. Then it gets the recording for that show from api.relisten.net and plays the mp3 file from archive.org. If it cannot connect to one of these sites, it tells you and gives you a link to the show on relisten.net.',
+        'The player keeps playing while you look at other pages. It remembers where you stopped in this browser only, so your next visit can offer Continue. It never starts by itself, and what you play is not sent anywhere.',
       ]],
       ['Visits and errors', [
         ...(reportsErrors ? ['Errors in the page are reported to Sentry, with IP storage turned off. No personal data is sent.'] : []),
@@ -284,6 +285,8 @@ HUB.tooThin = function tooThin(root, why) {
     HUB.store.set({ show: defaultShow(derived).i }, 'init');
     HUB.feedback.setContext(ctx);
     HUB.deck.build(ctx);
+    HUB.player.init(ctx);
+    HUB.playerBar.build(ctx);
     HUB.home.fill(nodes.home, ctx);
     rings = HUB.treeRings.figure(ctx);
     nodes.about = about(D, derived);

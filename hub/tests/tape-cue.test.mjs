@@ -1,5 +1,6 @@
 // HUB.tapeCue(): where one setlist row of a night starts on its tape, from the top, a third of the way
-// in, in its jam, or its last seconds, across a row the tape split in two. Bisco Cracked plays each card from it.
+// in, in its jam, its last seconds or a number of seconds in, across a row the tape split in two. Bisco Cracked plays
+// each card from it, and the player (core/player.js) every Play.
 // Usage: node --test tests/tape-cue.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const file = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'modules', 'one-show-audio.js');
+const file = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'player.js');
 const HUB = { el: () => null, mmss: String };
 // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
 new Function('HUB', readFileSync(file, 'utf8'))(HUB);
@@ -47,4 +48,18 @@ test('in the jam: a short song starts at its middle, one of 8 minutes or more 55
     const { at } = HUB.tapeCue(one, { tracks: t, map: HUB.tapeMap(one, t) }, 0, 'jam');
     assert.ok(at >= secs * 0.15 && at <= secs * 0.85, `${secs} s starts at ${at}`);
   }
+});
+
+test('a number of seconds into a row lands on its tape track, across a split, and never past the row', () => {
+  assert.deepEqual({ ...HUB.tapeCue(show, tape, 0, 0) }, { j: 1, at: 0 });
+  assert.deepEqual({ ...HUB.tapeCue(show, tape, 0, 120) }, { j: 1, at: 120 });
+  // 250 s into the 600 s row is 50 s into its second piece.
+  assert.deepEqual({ ...HUB.tapeCue(show, tape, 1, 250) }, { j: 3, at: 50 });
+  assert.deepEqual({ ...HUB.tapeCue(show, tape, 1, -5) }, { j: 2, at: 0 });
+  assert.deepEqual({ ...HUB.tapeCue(show, tape, 1, 9999) }, { j: 3, at: 400 });
+});
+
+test('each tape track names the setlist row it is part of: a filler none, both pieces of a split row the row', () => {
+  assert.deepEqual(HUB.tapeRows(show, tape), [-1, 0, 1, 1]);
+  assert.deepEqual(HUB.tapeRows(show, { tracks, map: null }), [-1, -1, -1, -1]);
 });

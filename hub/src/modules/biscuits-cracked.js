@@ -15,10 +15,10 @@
     return HUB.attended.load().attended.map((k) => by.get(k)).filter((i) => i != null).map((i) => ctx.data.shows[i]).sort((a, b) => a.i - b.i);
   }
 
-  // The card's size on this screen. A phone card is the full width of the screen, under the top bar;
-  // wider screens get a 9:16 card between 600 and 860 px tall, centred.
+  // The card's size on this screen. A phone card is the full width of the screen, between the top bar and the player
+  // bar while that shows; wider screens get a 9:16 card between 600 and 860 px tall, centred.
   function sizeOf() {
-    const deck = parseFloat(HUB.css('--deck-h')) || 48;
+    const deck = (parseFloat(HUB.css('--deck-h')) || 48) + (parseFloat(HUB.css('--player')) || 0);
     if (HUB.env.phone) {
       const width = document.documentElement.clientWidth, u = width / CARD_W;
       return { u, width, height: Math.max(600 * u, innerHeight - deck) };
