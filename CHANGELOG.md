@@ -17,7 +17,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The Motion switch now says Motion: on or Motion: off in words, not just a strikethrough.
 - The home screen drops its repeated shows, songs and segues totals line, the night count under the disc, and Play through the years.
 - Made by Dom Mango now sits in small print by the Home and Next links, instead of its own line on every view.
-- A small Beta badge now sits by the home page's title: the page is still a work in progress.
+- The Beta badge has moved off the home page's title and onto the Bisco Cracked tile, the one still a work in progress.
+- Sixer Card and Tonight's Five now carry an Ardmore run tag on their tiles, and the Live games shelf counts down to Night 1; Name That Jam keeps its own New game each day tag.
 - New: Tonight's Five. From Night 2, pick five songs the Ardmore run hasn't played yet for the next night and tag the opener and encore. Each night locks at 7 pm Eastern.
 - Sixer Cards now score as each night's setlist comes in, with badges for called songs and bust-outs.
 - The Sixer Card and Name That Jam tiles now draw their game in miniature from the archive, like the other home tiles: the songs on offer by points, and today's clip on its take.

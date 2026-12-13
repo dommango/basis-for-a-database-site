@@ -52,10 +52,9 @@
   function shell(root) {
     const h1 = title();
     wave(h1);
-    const badge = el('span', { class: 'beta-badge' }, 'Beta — work in progress');
     const lede = el('p', { class: 'home-lede mono', id: 'home-lede', role: 'status' });
     root.replaceChildren(el('div', { class: 'home wrap' }, [
-      el('div', { class: 'home-head' }, [el('div', { class: 'home-title-row' }, [h1, badge]), el('div', { class: 'home-sub' }, [lede])]),
+      el('div', { class: 'home-head' }, [el('div', { class: 'home-title-row' }, [h1]), el('div', { class: 'home-sub' }, [lede])]),
       el('div', { class: 'doors', id: 'home-doors' }),
       el('div', { class: 'strip', id: 'home-strip', role: 'group', 'aria-label': 'Every night' }),
       el('div', { class: 'strip-foot', id: 'home-strip-foot' }),
@@ -108,21 +107,56 @@
 
   function tile(def, ctx) {
     if (HUB.registry.teased(def)) return soonTile(def, ctx);
+    const name = def.badge ? el('span', { class: 'tile-name-row' }, [
+      el('h3', { class: 'tile-name', text: def.title }),
+      el('span', { class: 'tile-badge' + (def.id === 'biscuits-cracked' ? '' : ' tile-badge-accent') }, def.badge),
+    ]) : el('h3', { class: 'tile-name', text: def.title });
     return el('li', { class: def.key ? 'key' : null }, el('a', { class: 'tile', href: '#' + def.id, 'data-id': def.id,
       onclick: HUB.hub.go(def.id) }, [
       el('span', { class: 'tile-pic' }, def.art(ctx)),
-      el('h3', { class: 'tile-name', text: def.title }),
+      name,
       el('p', { class: 'tile-does', text: typeof def.does === 'function' ? def.does(ctx) : def.does }),
     ]));
   }
 
+  // Night 1 of the Ardmore run, as a short line next to the Live games heading: how long until Sixer Card
+  // locks and Tonight's Five opens its first night. Ticks once a minute while the home screen is shown;
+  // HUB.sixer may not be loaded yet when this runs, so it is written defensively.
+  let countdownEl = null, countdownTimer = null;
+  function countdownWords() {
+    const run = HUB.sixer && HUB.sixer.RUN;
+    if (!run) return null;
+    const ms = Date.parse(run.locksAt) - Date.now();
+    if (ms <= 0) return 'Night 1 of the Ardmore run is underway.';
+    const mins = Math.max(1, Math.round(ms / 60000));
+    const days = Math.floor(mins / 1440), hours = Math.floor((mins % 1440) / 60), rest = mins % 60;
+    const parts = [days ? `${days} day${days === 1 ? '' : 's'}` : null, days || hours ? `${hours} hr` : null, `${rest} min`].filter(Boolean);
+    return `Night 1 of the Ardmore run in ${parts.join(', ')}.`;
+  }
+  function updateCountdown() {
+    if (!countdownEl) return;
+    const words = countdownWords();
+    if (words) countdownEl.textContent = words;
+  }
+  function gamesCountdown() {
+    const words = countdownWords();
+    if (!words) return null;
+    countdownEl = el('p', { class: 'games-countdown mono', role: 'status' }, words);
+    return countdownEl;
+  }
+
   // One row per shelf: key views under Start here, then each view's own group, in tile order, then the
-  // Workshop's held-back views where the page shows them.
+  // Workshop's held-back views where the page shows them. The Live games shelf also gets a countdown to
+  // Night 1, next to its heading.
   function groups(ctx) {
-    return HUB.registry.shelves().map(({ id, name, views }) => el('section', { class: 'tile-group', 'aria-labelledby': 'group-' + id }, [
-      el('h2', { class: 'label tile-group-h', id: 'group-' + id, text: name }),
-      el('ul', { class: 'tiles' + (id === 'key' ? ' tiles-key' : '') }, views.map((def) => tile(def, ctx))),
-    ]));
+    return HUB.registry.shelves().map(({ id, name, views }) => {
+      const h2 = el('h2', { class: 'label tile-group-h', id: 'group-' + id, text: name });
+      const countdown = id === 'games' ? gamesCountdown() : null;
+      return el('section', { class: 'tile-group', 'aria-labelledby': 'group-' + id }, [
+        countdown ? el('div', { class: 'tile-group-head' }, [h2, countdown]) : h2,
+        el('ul', { class: 'tiles' + (id === 'key' ? ' tiles-key' : '') }, views.map((def) => tile(def, ctx))),
+      ]);
+    });
   }
 
   let night = null, strip = null, home = null;
@@ -147,8 +181,15 @@
   HUB.home = Object.freeze({
     shell, fill, failure,
     resize() { if (home) placeFoot(home); if (night) night.resize(); if (strip) strip.resize(); },
-    // The home screen came on or went off: the disc takes the clock while it is on.
-    shown(on) { if (on && home) placeFoot(home); if (strip) strip.show(on); if (on && night) night.resize(); },
+    // The home screen came on or went off: the disc takes the clock while it is on, and the Ardmore
+    // countdown ticks only while it is on screen to read.
+    shown(on) {
+      if (on && home) placeFoot(home);
+      if (strip) strip.show(on);
+      if (on && night) night.resize();
+      if (on) { updateCountdown(); if (!countdownTimer) countdownTimer = setInterval(updateCountdown, 30000); }
+      else if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    },
     motionChanged() { if (strip) strip.motionChanged(); },
     strip: () => strip,
   });
