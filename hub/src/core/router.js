@@ -1,7 +1,7 @@
 // Addresses. No hash is the home screen; #about is the notes on the data; #connections is a view;
 // #one-show-1999-05-11(-2) is a view with a night loaded; #follow-the-tour-2001 is a view on one
-// year. Opening a page adds a history entry, so the browser's Back button returns to where the
-// reader was.
+// year; #sixer-card-rules is the Sixer Card's own rules page, address-only like About and What's new.
+// Opening a page adds a history entry, so the browser's Back button returns to where the reader was.
 (function () {
   const { el } = HUB;
   const RE = /^([a-z]+(?:-[a-z]+)*?)(?:-(\d{4}-\d{2}-\d{2})(?:-([12]))?|-(\d{4}))?$/;
@@ -24,6 +24,7 @@
     const name = hash.replace(/^#/, '');
     if (name === 'about') return { page: 'about', notice: null };
     if (name === 'whats-new') return { page: 'whats-new', notice: null };
+    if (name === 'sixer-card-rules') return { page: 'sixer-card-rules', notice: null };
     const m = RE.exec(name);
     const id = m && (OLD_NAMES[m[1]] || m[1]);
     if (id && Object.hasOwn(MOVED, id)) return { page: 'view', ...MOVED[id], show: null, year: null, notice: null };
@@ -52,6 +53,7 @@
   function nameOf(target) {
     if (target.page === 'about') return 'about';
     if (target.page === 'whats-new') return 'whats-new';
+    if (target.page === 'sixer-card-rules') return 'sixer-card-rules';
     if (target.page !== 'view') return '';
     const { show, year } = HUB.store.get();
     if (YEAR_VIEWS.has(target.id)) return year == null ? target.id : target.id + '-' + year;
@@ -77,6 +79,7 @@
   function pathFor(target) {
     if (target.page === 'about') return '/about';
     if (target.page === 'whats-new') return '/whats-new';
+    if (target.page === 'sixer-card-rules') return '/sixer-card-rules';
     if (target.page !== 'view') return '/';
     return '/' + target.id;
   }

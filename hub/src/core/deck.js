@@ -55,7 +55,8 @@
   // Called by the hub whenever the page changes.
   function setPage(where, def) {
     back.hidden = where.page === 'home';
-    here.textContent = def ? def.title : where.page === 'about' ? 'About the data' : where.page === 'whats-new' ? "What's new" : '';
+    here.textContent = def ? def.title : where.page === 'about' ? 'About the data' : where.page === 'whats-new' ? "What's new"
+      : where.page === 'sixer-card-rules' ? 'Sixer Card rules' : '';
     whatsNewDot.hidden = !HUB.changelog.hasUnseen();
   }
 
