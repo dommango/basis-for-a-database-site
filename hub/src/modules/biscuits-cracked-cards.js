@@ -21,9 +21,10 @@
   const PLAIN = Object.freeze({ nights: 'Your nights', first: 'Your first show', hours: 'Hours in the room', segues: 'Segues you heard',
     bustOuts: 'Songs brought back', versions: 'Songs turned around', drums: 'Who was on drums', rarest: 'Your rarest night',
     where: 'Where you saw them', whale: 'Your white whale', missed: 'The night you missed' });
-  // The Biscuits song each card is named for (HUB.crackedFacts.TUNES, which also says what the card plays) is kept
-  // small under the headline. The last card is the one whose song title says it best, so it keeps Photograph as its
-  // headline and its plain words go under. A song fans call by a shorter name goes by that name here.
+  // The Biscuits song each card is named for (HUB.crackedFacts.TUNES) is kept small under the headline. It names
+  // the card, not what plays under it: the soundtrack does that, and the tape line in the foot says which song.
+  // The last card is the one whose song title says it best, so it keeps Photograph as its headline and its plain
+  // words go under. A song fans call by a shorter name goes by that name here.
   const SAID = Object.freeze({ 'Little Shimmy in a Conga Line': 'Conga Line' });
   const NOTE = '\u266A ';
 

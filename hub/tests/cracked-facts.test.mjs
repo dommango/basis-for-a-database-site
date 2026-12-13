@@ -1,12 +1,12 @@
-// HUB.crackedFacts(): Bisco Cracked's thirteen cards from a reader's own nights, each card's
-// moment on tape, and the rule that leaves a card out when the list is too thin to fill it. Pinned on
+// HUB.crackedFacts(): Bisco Cracked's thirteen cards from a reader's own nights, the film's tape,
+// and the rule that leaves a card out when the list is too thin to fill it. Pinned on
 // invented archives, never a real reader's.
 // Usage: node --test tests/cracked-facts.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadHub, fixture } from './derived-harness.mjs';
 
-const HUB = loadHub(['biscuits-cracked-facts.js']);
+const HUB = loadHub(['biscuits-cracked-soundtrack.js', 'biscuits-cracked-facts.js']);
 const { crackedFacts } = HUB;
 
 // The archive, the facts for the nights on the given dates, and a title lookup.
@@ -72,13 +72,6 @@ test('hours: every length summed, the longest take a song and never a jam vehicl
   assert.equal(c.hours.take.secs, 900);
   assert.equal(c.hours.typical, 900, 'the middle length of the songs that have one');
   assert.deepEqual([c.hours.timed, c.hours.tracks], [3, 4]);
-});
-
-test('hours: the moment plays the longest take itself, even when the song came back that night', () => {
-  const spec = [{ date: '2001-01-01', tape: true, songs: [['Song A', 0, 1, 300], ['Song B', 0, 1, 200], ['Song A', 0, 0, 900]] }];
-  const { c } = facts(spec, ['2001-01-01']);
-  assert.equal(c.hours.take.k, 2);
-  assert.deepEqual([c.hours.moment.k, c.hours.moment.cue, c.hours.moment.moved], [2, 'jam', false]);
 });
 
 test('hours is left out when no night has a length', () => {
@@ -256,24 +249,6 @@ test('the card carries the share picture\'s figures', () => {
   assert.equal(c.card.moment, null, 'nothing in the archive is on tape, so the picture is silent');
 });
 
-test('each card\'s moment on tape: the right night, the right song and where to start', () => {
-  const spec = [
-    { date: day(0), songs: [['Opener', 0, 0, 300], ['Long', 0, 0, 1200]] },
-    { date: day(1), tape: true, cal: 3, songs: [['Start', 0, 1, 300], ['Next', 0, 1, 300], ['Long', 0, 0, 400]] },
-    { date: day(2), tape: true, cal: 4.5, songs: [['Best', 0, 0, 300], ['Long', 0, 0, 500]] },
-    // The night they missed: a look-alike needs five songs or more to be offered as one.
-    { date: day(3), tape: true, songs: [['Start', 0, 1, 300], ['Next', 0, 0, 300], ['Long', 0, 0, 300], ['Best', 0, 0, 300], ['Opener', 0, 0, 300]] },
-  ];
-  const { c, T } = facts(spec, [day(0), day(1), day(2)]);
-  const at = (m) => [m.show.date, T(m.show.tracks[m.k].song), m.cue, m.other, m.moved];
-  assert.deepEqual(at(c.nights.moment), [day(2), 'Best', 'jam', false, false], 'the opener of their best-rated night on tape');
-  assert.deepEqual(at(c.first.moment), [day(1), 'Start', 'jam', false, true], 'no tape of the first night: their earliest that has one');
-  assert.deepEqual(at(c.hours.moment), [day(2), 'Long', 'jam', false, true], 'the longest take, from their best-rated night with it on tape');
-  assert.deepEqual(at(c.segues.moment), [day(1), 'Start', 'tail', false, false], 'the first segue of the longest run');
-  assert.deepEqual(at(c.missed.moment), [day(3), 'Start', 'jam', true, false], 'a night they were not at says so');
-  assert.equal(c.where.moment, crackedFacts.CARRY);
-});
-
 test('the film\'s tape: the strongest take of their best rated night on tape, an all-timer before a longer one', () => {
   const spec = [
     { date: day(0), cal: 5, songs: [['Huge', 0, 0, 1500]] },
@@ -287,74 +262,6 @@ test('the film\'s tape: the strongest take of their best rated night on tape, an
   assert.equal(plain.T(plain.f.tape.show.tracks[plain.f.tape.k].song), 'Long', 'no all-timer: the longest take');
   assert.equal(facts(spec, [day(0)]).f.tape, null, 'no night on tape: the film is silent');
   assert.equal(facts(spec, []).f.tape, null);
-});
-
-test('a card is silent only when nothing in the archive is on tape', () => {
-  const { c } = facts([{ date: day(0), songs: [['A', 0, 1, 300], ['B', 0, 0, 300]] }], [day(0)]);
-  for (const id of ['nights', 'first', 'hours', 'segues', 'card']) assert.equal(c[id].moment, null, id);
-});
-
-test('a card whose own night has no tape plays the standard take of its song; the segue card the same segue elsewhere', () => {
-  const spec = [
-    { date: day(0), cal: 4, songs: [['A', 0, 1, 300], ['B', 0, 0, 300], ['C', 0, 0, 900]] },
-    { date: day(1), tape: true, cal: 2, songs: [['A', 0, 1, 300], ['B', 0, 0, 300], ['C', 0, 0, 400]] },
-    { date: day(2), tape: true, cal: 3, songs: [['C', 0, 0, 500], ['A', 0, 0, 300]] },
-  ];
-  const { c, f, T } = facts(spec, [day(0)]);
-  const at = (m) => [m.show.date, T(m.show.tracks[m.k].song), m.cue, m.canon, m.other];
-  assert.deepEqual(at(c.nights.moment), [day(2), 'A', 'jam', true, true], 'the opener of their best night, as the standard take');
-  assert.deepEqual(at(c.first.moment), [day(2), 'A', 'jam', true, true]);
-  assert.deepEqual(at(c.hours.moment), [day(2), 'C', 'jam', true, true], 'their longest take\'s song, as the standard take');
-  assert.deepEqual(at(c.segues.moment), [day(1), 'A', 'tail', false, true], 'the same segue, A into B, where it is on tape');
-  assert.equal(f.tape, null, 'none of their nights is on tape, so the film has no tape of theirs');
-  assert.deepEqual(at(c.card.moment), [day(2), 'A', 'jam', true, true], 'the Photograph falls back on their most heard song');
-});
-
-test('a card named for a song plays that song\'s top-rated take, the same for every reader; a card about a take of its own keeps it', () => {
-  const M = HUB.MARKS;
-  const spec = [
-    { date: day(0), tape: true, cal: 4, songs: [['Opener', 0, 1, 300], ['Home Again', 0, 0, 300], ['Jigsaw Earth', 0, 0, 300, false, M.inverted]] },
-    { date: day(1), tape: true, cal: 2, songs: [['Home Again', 0, 0, 600, true], ['Magellan', 0, 0, 400], ['Jigsaw Earth', 0, 0, 500, true]] },
-    { date: day(2), tape: true, cal: 3, songs: [['Little Shimmy in a Conga Line', 0, 0, 500], ['Magellan', 0, 0, 300]] },
-  ];
-  const at = (m) => [m.show.date, m.k, m.cue, m.canon, m.other];
-  const one = facts(spec, [day(0)]), two = facts(spec, [day(0), day(1)]);
-  assert.deepEqual(at(one.c.nights.moment), [day(1), 0, 'jam', true, true], 'Home Again\'s all-timer, at a night they were not at');
-  assert.deepEqual(at(two.c.nights.moment), [day(1), 0, 'jam', true, false], 'the same take for a reader who was there');
-  assert.deepEqual(at(one.c.where.moment), [day(2), 1, 'jam', true, true], 'Magellan\'s best rated take, where the card used to carry on');
-  assert.deepEqual(at(one.c.segues.moment), [day(0), 0, 'tail', false, false], 'the segues card keeps the transition they heard, not Conga Line\'s take');
-  assert.deepEqual(at(one.c.versions.moment), [day(0), 2, 'jam', false, false], 'the versions card keeps the inverted take they heard');
-  assert.equal(one.c.first.moment.canon, false, 'no Overture on tape: the card keeps its own night');
-  assert.equal(one.T(one.c.first.moment.show.tracks[one.c.first.moment.k].song), 'Opener');
-  assert.equal(facts(spec.slice(0, 1), [day(0)]).c.where.moment, crackedFacts.CARRY, 'no Magellan on tape: the card carries on');
-  assert.equal(crackedFacts.TUNES.where, 'Magellan', 'the song a card plays is the one its line names');
-});
-
-test('the Photograph plays the film\'s tape: the strongest take of their best rated night', () => {
-  const spec = [
-    { date: day(0), tape: true, cal: 2, songs: [['A', 0, 0, 300]] },
-    { date: day(1), tape: true, cal: 4, songs: [['B', 0, 0, 300], ['C', 0, 0, 700]] },
-  ];
-  const { c, f } = facts(spec, [day(0), day(1)]);
-  assert.deepEqual([c.card.moment.show.date, c.card.moment.k], [f.tape.show.date, f.tape.k]);
-  assert.deepEqual([c.card.moment.show.date, c.card.moment.k], [day(1), 1]);
-});
-
-test('backups: the standard take of the song, then its other takes on tape, best rated first, never the moment itself', () => {
-  const spec = [
-    { date: day(0), tape: true, cal: 1, songs: [['S', 0, 0, 300]] },
-    { date: day(1), tape: true, cal: 3, songs: [['S', 0, 0, 300]] },
-    { date: day(2), tape: true, cal: 2, songs: [['X', 0, 0, 300], ['S', 0, 0, 300, true]] },
-    { date: day(3), cal: 5, songs: [['S', 0, 0, 300]] },
-    { date: day(4), tape: true, cal: 4, songs: [['S', 0, 0, 300]] },
-  ];
-  const { c, d, f } = facts(spec, [day(0), day(1)]);
-  const own = c.first.moment;
-  assert.equal(own.show.date, day(0));
-  const list = crackedFacts.backups(d, f.nights, own).map((m) => [m.show.date, m.k, m.canon, m.other, m.moved]);
-  assert.deepEqual(list, [[day(2), 1, true, true, false], [day(4), 0, false, true, false], [day(1), 0, false, false, true]],
-    'the all-timer first, then by rating; a night of theirs is another of theirs; no tape, no take');
-  assert.deepEqual(crackedFacts.backups(d, f.nights, crackedFacts.CARRY), []);
 });
 
 test('a song wrapped round twice in one chain is one sandwich; a sandwich inside one is its own', () => {
@@ -374,20 +281,3 @@ test('the band-wide figures are worked out per archive, never carried over from 
   assert.deepEqual([one, two], [0.5, 0]);
 });
 
-test('The songs card plays the standard take of its song, the same for every reader: an all-timer first, then the best rated night', () => {
-  const spec = [
-    { date: day(0), songs: [['Song', 0, 0, 300], ['A', 0, 0, 300]] },
-    { date: day(1), tape: true, cal: 3, songs: [['Song', 0, 0, 300], ['B', 0, 0, 300]] },
-    { date: day(2), tape: true, cal: 4.5, songs: [['Song', 0, 0, 300], ['C', 0, 0, 300]] },
-    { date: day(3), tape: true, cal: 1, songs: [['D', 0, 0, 300], ['Song', 0, 0, 600, true]] },
-    { date: day(4), songs: [['Song', 0, 0, 300], ['E', 0, 0, 300]] },
-  ];
-  const at = (m) => [m.show.date, m.k, m.canon, m.other];
-  const one = facts(spec, [day(0), day(1), day(2)]), two = facts(spec, [day(1), day(3), day(4)]);
-  assert.equal(one.T(one.c.songs.moment.show.tracks[one.c.songs.moment.k].song), 'Song');
-  assert.deepEqual(at(one.c.songs.moment), [day(3), 1, true, true], 'the all-timer, at a night they were not at');
-  assert.deepEqual(at(two.c.songs.moment), [day(3), 1, true, false], 'the same take for another reader, who was there');
-  const plain = spec.map((s) => ({ ...s, songs: s.songs.map(([t, a, b, c]) => [t, a, b, c]) }));
-  assert.deepEqual(at(facts(plain, [day(0), day(1), day(4)]).c.songs.moment), [day(2), 0, true, true], 'no all-timer: the best rated night with it on tape');
-  for (const id of ['nights', 'first', 'hours', 'segues']) if (one.c[id] && one.c[id].moment) assert.equal(one.c[id].moment.canon, false, id);
-});
