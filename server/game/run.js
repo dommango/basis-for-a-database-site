@@ -15,10 +15,11 @@ export const SIXER = Object.freeze({
 
 // A card holds this many songs, plus a call on the run's first and last song.
 export const PICKS = 12;
-// Tonight's Five: this many songs for one night, from Night FIVE_FROM + 1 on, once the night
-// before it has a confirmed setlist to say what has been played.
+// Tonight's Five: this many songs for one night, every night of the run - Night FIVE_FROM + 1 on.
+// Night FIVE_FROM itself has no night before it, so it opens with every archive song; each night
+// after it opens once the night before has a confirmed setlist to say what has been played.
 export const FIVE = 5;
-export const FIVE_FROM = 1;
+export const FIVE_FROM = 0;
 
 export const isLocked = (run, at) => at >= Date.parse(run.locksAt);
 export const nightStarted = (run, i, at) => at >= Date.parse(run.starts[i]);

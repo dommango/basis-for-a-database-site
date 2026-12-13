@@ -63,7 +63,8 @@ function nightCard(n, i, cards, draft, fill, sourceOn) {
   const s = n.setlist;
   const status = s ? `Confirmed ${when(s.confirmedAt)}: ${plural(s.sets.flat().length + s.encore.length, 'song')}, ${plural(s.segues, 'segue')}`
     : n.started ? 'Started; no setlist confirmed yet' : `Starts ${when(n.startsAt)}`;
-  const entries = i >= FIVE_FROM ? `Tonight’s Five: ${n.fives} in, ${FIVE_WORDS[n.five]}` : `Sixer Cards: ${cards} in`;
+  const fiveLine = `Tonight’s Five: ${n.fives} in, ${FIVE_WORDS[n.five]}`;
+  const entries = i === FIVE_FROM ? `Sixer Cards: ${cards} in · ${fiveLine}` : fiveLine;
   return `<section class="note" id="night-${esc(n.date)}">
 <h2>Night ${i + 1} · ${esc(day(n.date))}</h2>
 <p class="meta"><span>${esc(status)}</span><span>${esc(entries)}</span></p>

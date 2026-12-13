@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five, and the Sixer Card's board once nights are confirmed, played end
-// to end against the real game server: TF1 to TF9.
+// to end against the real game server: TF1 to TF13.
 // Usage: node tests/tonights-five.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -58,7 +58,7 @@ const five = (page) => page.evaluate(() => {
     entryHidden: q('.sx-grid').hidden, shareShown: !!q('.sx-share').getClientRects().length, statusInCard: !!q('.sx-card .sx-status'), statusShown: !!q('.sx-status').getClientRects().length,
     tabs: [...document.querySelectorAll('#tonights-five .sx-nights button')].map((x) => [x.textContent, x.getAttribute('aria-pressed')]),
     listed: [...document.querySelectorAll('#tonights-five .sx-song')].map((x) => x.dataset.title),
-    board: [...document.querySelectorAll('#tonights-five .sx-cards .sx-entry')].map((x) => x.textContent) };
+    board: [...document.querySelectorAll('#tonights-five section[aria-label="Every five for the night"] .sx-entry')].map((x) => x.textContent) };
 });
 // What a share picture draws, from the real draw functions on a context that only records: its text and
 // how many outlined (missed) chips it has.
@@ -97,14 +97,79 @@ const T = rows.map((x) => x.title);
 // Night 1 opens with the most played song on offer and has three more of the first dozen.
 const NIGHT_1 = night(N1, [[T[0], T[3]], [T[5]]], [T[7]], 2);
 
-// ---------- TF1: Night 1 played, its setlist not in yet ----------
+// ---------- TF1–TF4: Night 1 itself - open immediately, no night before it to wait on ----------
+const P = await open('tonights-five');
+await r.check('TF1', 'Night 1 opens for picks before it even starts, with the whole archive on offer since nothing has been played yet', async () => {
+  const s = await five(P.page);
+  assert(s.i === 0 && !s.entryHidden, JSON.stringify(s));
+  assert(/^Night 1: 0 fives in so far\. Picks lock at 7:00 pm Eastern on Monday 14 December\.$/.test(s.note), 'note: ' + s.note);
+  assert(s.tabs.length === 6 && s.tabs[0][1] === 'true', 'tabs: ' + JSON.stringify(s.tabs));
+  assert(T.every((t) => s.listed.includes(t)), 'Night 1 does not offer the whole archive before anything has been played');
+  const outside = P.log.requests.filter((u) => !u.startsWith(base) && u !== D3 && !FONTS.test(u));
+  assert(!outside.length, 'outside: ' + outside.join(', '));
+});
+let picks1 = [], opener1 = '', encore1 = '';
+await r.check('TF2', 'A whole five for Night 1 saves under a name; a tag moves rather than doubles, and a saved five offers Share', async () => {
+  const list = P.page.locator('#tonights-five .sx-song');
+  for (let k = 0; k < 5; k++) await list.nth(k).click();
+  picks1 = (await five(P.page)).five.picks;
+  [opener1, encore1] = [picks1[0], picks1[4]];
+  await P.page.locator(`#tonights-five .sx-tag[data-tag="opener"][data-title="${opener1}"]`).click();
+  await P.page.locator(`#tonights-five .sx-tag[data-tag="encore"][data-title="${encore1}"]`).click();
+  await P.page.locator('#tonights-five .sx-name').fill('Night Owl');
+  await saveAndWait(P.page);
+  const after = await five(P.page);
+  assert(/^Saved\. You can change it until 7:00 pm Eastern on Monday 14 December\.$/.test(after.status), 'status: ' + after.status);
+  assert(/^Your five for Night 1 · 5 of 5 songs · up to \d+ points · saved$/.test(after.head), 'head: ' + after.head);
+  const kept = await store.fives(SIXER.id);
+  assert(kept.length === 1 && kept[0].night === N1 && kept[0].name === 'Night Owl' && kept[0].opener === opener1 && kept[0].encore === encore1, JSON.stringify(kept));
+  await P.page.locator(`#tonights-five .sx-tag[data-tag="encore"][data-title="${opener1}"]`).click();
+  const f = (await five(P.page)).five;
+  assert(f.encore === opener1 && f.opener === '', 'tags: ' + JSON.stringify(f));
+  assert(!(await five(P.page)).shareShown, 'Share offered for a five with changes not saved');
+  await P.page.locator(`#tonights-five .sx-tag[data-tag="opener"][data-title="${opener1}"]`).click();
+  await P.page.locator(`#tonights-five .sx-tag[data-tag="encore"][data-title="${encore1}"]`).click();
+  await saveAndWait(P.page);
+  assert((await five(P.page)).shareShown, 'no Share for a saved five');
+  return picks1.join(', ');
+});
+const Q = await open('tonights-five');
+await r.check('TF3', 'A second device can’t take a name the first holds on Night 1, and saves under its own', async () => {
+  const list = Q.page.locator('#tonights-five .sx-song');
+  for (let k = 5; k < 10; k++) await list.nth(k).click();
+  await Q.page.locator('#tonights-five .sx-name').fill('NIGHT OWL');
+  await saveAndWait(Q.page);
+  assert((await five(Q.page)).status === 'Someone else already plays under that name. Pick another.', 'status: ' + (await five(Q.page)).status);
+  await Q.page.locator('#tonights-five .sx-name').fill('Early Bird');
+  await saveAndWait(Q.page);
+  assert(/^Saved\./.test((await five(Q.page)).status), 'status: ' + (await five(Q.page)).status);
+  assert(!ours(Q.log.errors).length, ours(Q.log.errors).join(' | '));
+});
+await r.check('TF4', 'A save after Night 1 starts is refused as locked, and the page then shows every five for it, unscored', async () => {
+  clock.at = START[0];
+  await Q.page.locator('#tonights-five .sx-tag[data-tag="opener"]').first().click();
+  await saveAndWait(Q.page);
+  await Q.page.waitForFunction(() => window.__hub.view('tonights-five').nights[0].five === 'started', null, { timeout: 5000 });
+  const s = await five(Q.page);
+  assert(s.status === 'Too late: Night 1 has started and its fives are locked.' && s.statusShown && !s.statusInCard, 'status: ' + JSON.stringify(s));
+  assert(s.entryHidden && /^Night 1 has started: 2 fives locked in, scored once its setlist is in\.$/.test(s.note), JSON.stringify(s));
+  assert(s.board.length === 2 && s.board.every((t) => !/points/.test(t)), 'board: ' + s.board.join(' | '));
+  assert((await store.fives(SIXER.id)).find((f) => f.name === 'Early Bird').opener === '', 'a late save changed a five');
+});
+await Promise.all([P.ctx.close(), Q.ctx.close()]);
+
+// ---------- TF5: Night 1 started, unconfirmed; Night 2 still waits for its setlist ----------
 clock.at = START[0] + 3600_000;
 const A = await open('tonights-five', phone);
-await r.check('TF1', 'Before Night 1’s setlist is in, Night 2 is shown waiting for it, with nothing to fill, asking only the page’s own server', async () => {
+await r.check('TF5', 'Night 1 defaults the view once it has started, locked and unscored; Night 2 still waits for its setlist, with nothing to fill', async () => {
   const s = await five(A.page);
-  assert(s.i === 1 && s.entryHidden, JSON.stringify(s));
-  assert(s.note === 'Night 2 opens for picks once Night 1’s setlist is in.', 'note: ' + s.note);
-  assert(s.tabs.length === 5 && s.tabs[0][1] === 'true', 'tabs: ' + JSON.stringify(s.tabs));
+  assert(s.i === 0 && s.entryHidden, JSON.stringify(s));
+  assert(/^Night 1 has started: 2 fives locked in, scored once its setlist is in\.$/.test(s.note), 'note: ' + s.note);
+  assert(s.tabs.length === 6 && s.tabs[0][1] === 'true', 'tabs: ' + JSON.stringify(s.tabs));
+  await A.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
+  const s2 = await five(A.page);
+  assert(s2.i === 1 && s2.entryHidden, JSON.stringify(s2));
+  assert(s2.note === 'Night 2 opens for picks once Night 1’s setlist is in.', 'note: ' + s2.note);
   const outside = A.log.requests.filter((u) => !u.startsWith(base) && u !== D3 && !FONTS.test(u));
   assert(!outside.length, 'outside: ' + outside.join(', '));
   const local = [...new Set(A.log.requests.filter((u) => u.startsWith(base)).map((u) => u.slice(base.length)))];
@@ -113,12 +178,12 @@ await r.check('TF1', 'Before Night 1’s setlist is in, Night 2 is shown waiting
   assert(sw <= iw, `scrollWidth ${sw} > ${iw} at 375 px`);
 });
 
-// ---------- TF2–TF4: Night 1 confirmed; one device picks, tags, saves and shares ----------
+// ---------- TF6–TF8: Night 1 confirmed; one device picks, tags, saves and shares for Night 2 ----------
 await store.saveNight(SIXER.id, NIGHT_1);
 const A2 = await open('tonights-five', A.ctx);
 await A.page.close();
 let picks = [], opener = '', encore = '';
-await r.check('TF2', 'Once Night 1 is confirmed, Night 2 opens with only the songs not yet played; a whole five saves under a name', async () => {
+await r.check('TF6', 'Once Night 1 is confirmed, Night 2 opens with only the songs not yet played; a whole five saves under a name', async () => {
   const s = await five(A2.page);
   assert(s.i === 1 && !s.entryHidden, JSON.stringify({ i: s.i, hidden: s.entryHidden }));
   assert(/^Night 2: 0 fives in so far\. Picks lock at 7:00 pm Eastern on Tuesday 15 December\.$/.test(s.note), 'note: ' + s.note);
@@ -139,11 +204,11 @@ await r.check('TF2', 'Once Night 1 is confirmed, Night 2 opens with only the son
   assert(/^Saved\. You can change it until 7:00 pm Eastern on Tuesday 15 December\.$/.test(after.status), 'status: ' + after.status);
   assert(after.statusInCard, 'the status line is not beside Save while the night is open');
   assert(/^Your five for Night 2 · 5 of 5 songs · up to \d+ points · saved$/.test(after.head), 'head: ' + after.head);
-  const kept = await store.fives(SIXER.id);
+  const kept = (await store.fives(SIXER.id)).filter((f) => f.night === N2);
   assert(kept.length === 1 && kept[0].name === 'Tractorbeam' && kept[0].opener === opener && kept[0].encore === encore, JSON.stringify(kept));
   return picks.join(', ');
 });
-await r.check('TF3', 'A tag moves rather than doubles, and taking a tagged song off takes its tag; saved again, Share makes a story picture', async () => {
+await r.check('TF7', 'A tag moves rather than doubles, and taking a tagged song off takes its tag; saved again, Share makes a story picture', async () => {
   await A2.page.locator(`#tonights-five .sx-tag[data-tag="encore"][data-title="${opener}"]`).click();
   let f = (await five(A2.page)).five;
   assert(f.encore === opener && f.opener === '', 'tags: ' + JSON.stringify(f));
@@ -171,9 +236,9 @@ await r.check('TF3', 'A tag moves rather than doubles, and taking a tagged song 
   assert((await store.fiveCounts(SIXER.id))[N2] === 1, 'saving again made a second five');
 });
 
-// ---------- TF4: a second device ----------
+// ---------- TF8: a second device ----------
 const B = await open('tonights-five');
-await r.check('TF4', 'A second device can’t take a name the first holds anywhere in the run, and saves under its own', async () => {
+await r.check('TF8', 'A second device can’t take a name the first holds anywhere in the run, and saves under its own', async () => {
   const list = B.page.locator('#tonights-five .sx-song');
   for (let k = 5; k < 10; k++) await list.nth(k).click();
   await B.page.locator('#tonights-five .sx-name').fill('TRACTORBEAM');
@@ -185,8 +250,8 @@ await r.check('TF4', 'A second device can’t take a name the first holds anywhe
   assert(!ours(B.log.errors).length, ours(B.log.errors).join(' | '));
 });
 
-// ---------- TF5: the night starts ----------
-await r.check('TF5', 'A save after Night 2 starts is refused as locked; the page then shows every five, waiting for the setlist', async () => {
+// ---------- TF9: the night starts ----------
+await r.check('TF9', 'A save after Night 2 starts is refused as locked; the page then shows every five, waiting for the setlist', async () => {
   clock.at = START[1];
   await B.page.locator('#tonights-five .sx-tag[data-tag="opener"]').first().click();
   await saveAndWait(B.page);
@@ -201,14 +266,14 @@ await r.check('TF5', 'A save after Night 2 starts is refused as locked; the page
   assert(!pic.text.includes('Pick yours'), 'a started night\'s picture still invites picks');
 });
 
-// ---------- TF6: Night 2 confirmed, so it scores ----------
+// ---------- TF10: Night 2 confirmed, so it scores ----------
 // Night 2 opens with the first device's opener pick, plays one more of its five, and has its encore pick in the encore.
 const also = () => picks.find((t) => t !== opener && t !== encore);
 const NIGHT_2 = night(N2, [[opener, T[40] || T[T.length - 1], also()]], [encore], 1);
 await store.saveNight(SIXER.id, NIGHT_2);
 clock.at = START[1] + 2 * 3600_000;
 const C = await open('tonights-five');
-await r.check('TF6', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’s fives are scored and ranked with their calls, the run so far adds them up, and a player can share their scored five', async () => {
+await r.check('TF10', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’s fives are scored and ranked with their calls, the run so far adds them up, and a player can share their scored five', async () => {
   assert((await five(C.page)).i === 2, 'the view did not open on Night 3, now open');
   await C.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
   const s = await five(C.page);
@@ -218,7 +283,7 @@ await r.check('TF6', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’s
   assert(s.board[0].startsWith(`1Tractorbeam${want} points`), 'top: ' + s.board[0]);
   assert(/Called the opener/.test(s.board[0]) && /Called the encore/.test(s.board[0]), 'badges: ' + s.board[0]);
   const runBoard = await C.page.locator('#tonights-five section[aria-label="The run so far"] .sx-entry').allTextContents();
-  assert(runBoard.length === 2 && runBoard[0].includes(`${want} points`) && /1 night · best night/.test(runBoard[0]), 'run: ' + runBoard.join(' | '));
+  assert(runBoard.length === 4 && runBoard[0].includes(`${want} points`) && /1 night · best night/.test(runBoard[0]), 'run: ' + runBoard.join(' | '));
   const A3 = await open('tonights-five', A2.ctx);
   await A3.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
   assert((await five(A3.page)).shareShown, 'no Share for a five on a scored night');
@@ -238,8 +303,8 @@ await r.check('TF6', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’s
   return `Tractorbeam ${want} points`;
 });
 
-// ---------- TF7: Night 3 opens after Night 2's setlist ----------
-await r.check('TF7', 'Night 3 is then the open night, and it no longer offers what Night 1 or Night 2 played', async () => {
+// ---------- TF11: Night 3 opens after Night 2's setlist ----------
+await r.check('TF11', 'Night 3 is then the open night, and it no longer offers what Night 1 or Night 2 played', async () => {
   const tab = C.page.locator('#tonights-five .sx-nights button[data-i="2"]');
   await tab.click();
   const s = await five(C.page);
@@ -249,10 +314,10 @@ await r.check('TF7', 'Night 3 is then the open night, and it no longer offers wh
 });
 await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
 
-// ---------- TF8: the Sixer Card after the lock ----------
+// ---------- TF12: the Sixer Card after the lock ----------
 {
   const { ctx, page, log } = await open('sixer-card');
-  await r.check('TF8', 'After the lock, the Sixer Card points late fans to Tonight’s Five and scores every card from the nights confirmed', async () => {
+  await r.check('TF12', 'After the lock, the Sixer Card points late fans to Tonight’s Five and scores every card from the nights confirmed', async () => {
     const late = await page.locator('#sixer-card .sx-late').textContent();
     assert(/^Missed the lock\? Pick five songs for each night from Night 2 in Tonight’s Five/.test(late), 'late: ' + late);
     const head = await page.locator('#sixer-card .sx-cards .sx-h').textContent();
@@ -274,10 +339,10 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
   await ctx.close();
 }
 
-// ---------- TF9: a copy of the page with no game behind it ----------
+// ---------- TF13: a copy of the page with no game behind it ----------
 {
   const { ctx, page } = await open('tonights-five', null, { offline: true });
-  await r.check('TF9', 'With no game server to reach, Tonight’s Five says it can only be played on the site itself', async () => {
+  await r.check('TF13', 'With no game server to reach, Tonight’s Five says it can only be played on the site itself', async () => {
     const s = await five(page);
     assert(/can’t reach the game/.test(s.note) && s.entryHidden, JSON.stringify(s));
   });

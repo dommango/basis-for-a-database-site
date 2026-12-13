@@ -4,10 +4,12 @@
 import { FIVE_FROM, nightStarted } from './run.js';
 
 // Night i's Tonight's Five: none (before FIVE_FROM), waiting (for the night before's setlist),
-// open, or started (locked, and every five shown).
+// open, or started (locked, and every five shown). Night FIVE_FROM has no night before it to
+// wait on, so it is open as soon as the run begins.
 export function fiveState(run, i, confirmed, at) {
   if (i < FIVE_FROM) return 'none';
   if (nightStarted(run, i, at)) return 'started';
+  if (i === FIVE_FROM) return 'open';
   return confirmed.has(run.nights[i - 1]) ? 'open' : 'waiting';
 }
 
