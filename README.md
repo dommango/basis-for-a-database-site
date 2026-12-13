@@ -887,9 +887,9 @@ to break a tie. The prices are worked out in the page from `data.json`
 later archive prices every song as it stood at the lock and `data.json` grows by nothing.
 
 Cards go to the page's own server (`server/game/`): `GET /api/game/sixer` (the run, whether
-it is locked, how many cards are in, and every card once locked), `POST
-/api/game/sixer/card` (save this device's card) and `POST /api/game/sixer/mine` (read it
-back). There are no accounts: a player is a public name plus a random key their device
+it is locked, how many cards are in, every card once locked, the confirmed nights, and each
+started night's fives), `POST /api/game/sixer/card` (save this device's card) and `POST
+/api/game/sixer/mine` (read back this device's card and fives). There are no accounts: a player is a public name plus a random key their device
 keeps, stored only as its SHA-256 hash. A name belongs to one card per run. Every route is
 rate-limited per address, a card is validated against the archive's song titles, a hidden
 honeypot field drops bots, and the lock is the server's clock against the run's published
@@ -921,7 +921,7 @@ so the run's board can add a player's nights together. A saved five shares as a 
 too, scored once its night is in (`hub/src/modules/tonights-five-share.js`).
 
 A saved card can be shared as a picture: a story-sized PNG (1080 by 1920) of the name, the
-twelve songs and their points, both calls and the segue guess, drawn in the page
+twelve songs and their points, both calls and the segue guess (and its score once nights are in), drawn in the page
 (`hub/src/modules/sixer-card-share.js`) and handed to the phone's share sheet, or copied or
 saved where a browser can't share files (`hub/src/core/share-picture.js`, which Bisco
 Cracked's picture uses too). Nothing is uploaded; the picture carries only the live site's

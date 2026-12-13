@@ -63,4 +63,3 @@ export function parseSetlist(text, songs = null) {
   if (all > SONGS_MAX) return { ok: false, error: `more than ${SONGS_MAX} songs` };
   return { ok: true, sets: sets.filter((s) => s.length), encore, segues, unknown };
 }
-
