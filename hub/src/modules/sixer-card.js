@@ -65,6 +65,8 @@
       el('section', { class: 'sx-card', 'aria-label': 'Your card' }, [v.cardHead, v.picksEl, v.calls]), v.pool.el]), v.board,
     el('p', { class: 'sx-rules muted', text: `How it scores: each of your ${S.PICKS} songs earns its points if it is played on any of the six nights. `
       + `The first song of Night 1 and the last song of Night 6 are worth ${S.CALL_POINTS} points each. The closest guess at the run’s segues breaks a tie. `
+      + `A song’s points aren’t fixed: they come from how often the band has actually played it lately, in the last ${prices.window} setlists before Night 1 — `
+      + 'one it plays almost every night is worth 1 point, one it hasn’t played in ages can be worth 12. Since the archive keeps growing, the odds can shift night to night. '
       + 'Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.' }));
     fill(v);
     render(v);
@@ -273,23 +275,22 @@
     { label: 'The 12-point bust-outs', run: bustOuts },
   ];
 
-  // The tile: the price list in miniature. Every song on offer is a dot, as far right as it is setlists since its last
-  // play and as high as its points, from the 1-point staples up to the 12-point bust-outs past the hairline; the
-  // twelve likeliest are lit, a card filled safe.
-  const LANE = Object.freeze({ staple: [37, 'var(--ground-fill)'], regular: [29, 'var(--segue-fill)'], rare: [20, 'var(--segue)'], bustout: [9, 'var(--return)'] });
+  // A tier's colour, shared with the price list elsewhere on the view.
+  const LANE = Object.freeze({ staple: 'var(--ground-fill)', regular: 'var(--segue-fill)', rare: 'var(--segue)', bustout: 'var(--return)' });
+  // The tile: a dealt hand of cards, fanned, the front one showing six pips. rows run from the cheapest
+  // staples to the priciest bust-outs, so six evenly spread across it colour the pips from one end to
+  // the other: a hand that reads the full spread of the archive's own prices, not just one tier.
+  const CARD = (x, y, fill, stroke) => ['rect', { x, y, width: 40, height: 34, rx: 4, fill, stroke, 'stroke-width': 0.8 }];
+  const PIPS = [[52, 18], [72, 18], [52, 27], [72, 27], [52, 36], [72, 36]];
   function art(ctx) {
     const S = HUB.sixer, { rows } = S.prices(ctx);
     if (!rows.length) return HUB.tileArt([]);
-    const most = Math.log(2 + Math.max(S.BUSTOUT_GAP, ...rows.map((r) => r.gap)));
-    const x = (gap) => 6 + (108 * Math.log(1 + gap)) / most;
-    const likeliest = new Set([...rows].sort((a, b) => b.rate - a.rate).slice(0, S.PICKS));
-    const dot = (r, i) => ['circle', { cx: x(r.gap).toFixed(1), cy: LANE[r.tier][0] + ((i * 7) % 5) - 2, r: likeliest.has(r) ? 1.4 : 0.8,
-      fill: likeliest.has(r) ? 'var(--now)' : LANE[r.tier][1] }];
+    const spread = PIPS.map((_, i) => rows[Math.round((i * (rows.length - 1)) / (PIPS.length - 1))]);
     return HUB.tileArt([
-      ['line', { x1: 4, y1: 42, x2: 116, y2: 42, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
-      ['line', { x1: x(S.BUSTOUT_GAP), y1: 4, x2: x(S.BUSTOUT_GAP), y2: 42, stroke: 'var(--rule)', 'stroke-width': 0.6, 'stroke-dasharray': '1.4 1.4' }],
-      ...rows.map((r, i) => [r, i]).filter(([r]) => !likeliest.has(r)).map(([r, i]) => dot(r, i)),
-      ...rows.map((r, i) => [r, i]).filter(([r]) => likeliest.has(r)).map(([r, i]) => dot(r, i)),
+      CARD(58, 2, 'var(--surface-raised)', 'var(--rule)'),
+      CARD(50, 6, 'var(--surface-raised)', 'var(--rule)'),
+      CARD(42, 10, 'var(--surface-raised)', 'var(--ground)'),
+      ...PIPS.map(([cx, cy], i) => ['circle', { cx, cy, r: 2.3, fill: LANE[spread[i].tier] }]),
     ]);
   }
 
