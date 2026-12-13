@@ -339,8 +339,9 @@
     if (state !== 'ready' || !ctx) return;
     const t = Date.now();
     if (!now && t - saved < SAVE) return;
-    saved = t;
     const a = sounding();
+    if (a.ended && j === last() && !queue.length) return;
+    saved = t;
     HUB.storage.set(KEY, JSON.stringify({ key: ctx.data.showKey[show.i], source: show.source, j, at: Math.floor(a.currentTime || 0),
       k: rows[j], queue: queue.map((s) => ctx.data.showKey[s.i]) }));
   }
