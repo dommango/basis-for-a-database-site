@@ -78,8 +78,8 @@ HUB.tooThin = function tooThin(root, why) {
       ]),
       tryRow(def, answer),
       body,
+      el('nav', { class: 'mod-more', 'aria-label': 'More views' }, [pageLink('home', '← Home'), pageLink(next.id, `Next: ${next.title} →`)]),
       el('p', { class: 'mod-by', text: 'Made by ' + names(def.by) }),
-      el('nav', { class: 'mod-more', 'aria-label': 'More views' }, [pageLink('home', '← All views'), pageLink(next.id, `Next: ${next.title} →`)]),
     ]);
     section.addEventListener('click', onTryClick);
     section.addEventListener('change', onTryPick);
@@ -244,7 +244,7 @@ HUB.tooThin = function tooThin(root, why) {
         el('h2', { class: 'label', text: name }),
         el('ul', {}, notes.map((x) => el('li', { text: x }))),
       ]))),
-      el('p', { class: 'about-end' }, pageLink('home', '← All views')),
+      el('p', { class: 'about-end' }, pageLink('home', '← Home')),
     ]);
   }
 

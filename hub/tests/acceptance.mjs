@@ -223,8 +223,7 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     }));
     assert(home.strip.canvas && home.strip.max === 1923, 'the strip does not hold every night: ' + JSON.stringify(home.strip));
     assert(JSON.stringify(home.strip.years) === JSON.stringify(['every-show', 'follow-the-tour', 'top-songs', 'segues-by-year']), 'year doors: ' + home.strip.years.join(', '));
-    assert(home.text.includes('1,924'), 'the show count is missing from the home screen');
-    assert(/^1,924 shows · [\d,]+ songs · [\d,]+ segues · 1995 to \d{4}$/.test(home.lede), 'totals line: ' + home.lede);
+    assert(home.lede && !/^1,924 shows/.test(home.lede), 'the repeated totals line is still on the home screen: ' + home.lede);
     assert(home.doors.length === 3 && /^On \d+ [A-Z][a-z]+$/.test(home.doors[0]) && home.doors[1] === 'Newest night' && home.doors[2] === 'Find your show',
       'doors: ' + home.doors.join(', '));
     assert(JSON.stringify(home.groups) === JSON.stringify(GROUPS), 'headings: ' + home.groups.join(', '));
@@ -269,7 +268,7 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     await go(page, 'timelines');
     await page.locator('.deck-back').click();
     await sleep(200);
-    assert((await hub(page, () => window.__hub.page())) === 'home', 'All views in the top bar did not go home');
+    assert((await hub(page, () => window.__hub.page())) === 'home', 'Home in the top bar did not go home');
   });
   await r.check('A3', 'Every view opens complete: its name, one line on how to use it, and a drawn body', async () => {
     for (const [i, id] of VIEWS.entries()) {
@@ -2928,7 +2927,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert((await hub(page, () => window.__hub.page())) === 'about', '#about did not open the notes');
     await page.locator('#about .about-end a').click();
     await sleep(200);
-    assert((await hub(page, () => window.__hub.page())) === 'home', 'All views did not go home');
+    assert((await hub(page, () => window.__hub.page())) === 'home', 'Home did not go home');
   });
   await ctx.close();
 }
@@ -2995,9 +2994,9 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       }).map((a) => a.textContent);
     });
     assert(!hit.length, 'under the feedback button at the end of the page: ' + hit.join(', '));
-    await page.locator('.mod-more a', { hasText: 'All views' }).tap();
+    await page.locator('.mod-more a', { hasText: 'Home' }).tap();
     await sleep(200);
-    assert((await hub(page, () => window.__hub.page())) === 'home', 'All views did not go home');
+    assert((await hub(page, () => window.__hub.page())) === 'home', 'Home did not go home');
   });
   await ctx.close();
 }

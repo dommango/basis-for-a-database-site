@@ -22,7 +22,7 @@
 /* At phone width What's new keeps only its unread dot (its words stay for screen readers), and leaves
    the bar when there is nothing new; the footer link still reaches it. Otherwise it covers "← All views". */
 @media (max-width:520px){
-  .deck-whats-new .label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .deck-whats-new .wn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .deck-whats-new{min-width:24px;justify-content:center}
   .deck-whats-new:has(.dot[hidden]){display:none}
   /* While the dot shows, the right-hand group closes up so it fits in the room the bar had without it. */
@@ -34,7 +34,7 @@
 .search{position:relative;flex:none}
 .search-toggle{display:none;min-height:44px;min-width:44px;align-items:center;justify-content:center;color:var(--text-muted);background:none;border:0;padding:0}
 .search-toggle:hover{color:var(--text)}
-.search-input{width:200px;min-height:36px;padding:0 10px;font:13px var(--mono);color:var(--text);background:var(--surface-raised);
+.search-input{width:252px;min-height:36px;padding:0 10px;font:13px var(--mono);color:var(--text);background:var(--surface-raised);
   border:1px solid var(--rule);border-radius:4px}
 .search-input::placeholder{color:var(--text-muted)}
 .search-toggle:disabled,.search-input:disabled{opacity:.45;cursor:not-allowed}
@@ -49,5 +49,5 @@
   .search-toggle{display:inline-flex}
   .search-field{position:absolute;top:0;right:0;display:none}
   .search.open .search-field{display:block}
-  .search.open .search-input{width:min(70vw,260px)}
+  .search.open .search-input{width:min(70vw,300px)}
 }

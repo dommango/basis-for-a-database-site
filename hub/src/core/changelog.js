@@ -12,7 +12,7 @@
         el('h2', { class: 'label', text: entry.date }),
         el('ul', {}, entry.items.map((x) => el('li', { text: x }))),
       ]))),
-      el('p', { class: 'about-end' }, el('a', { class: 'link', href: '#', text: '← All views', onclick: HUB.hub.go('home') })),
+      el('p', { class: 'about-end' }, el('a', { class: 'link', href: '#', text: '← Home', onclick: HUB.hub.go('home') })),
     ]);
   }
 

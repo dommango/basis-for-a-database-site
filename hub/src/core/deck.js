@@ -4,13 +4,16 @@
   const { el } = HUB;
   let back, here, motionBtn, searchSlot, whatsNewDot;
 
+  const motionLabel = () => `Motion: ${HUB.env.reducedMotion ? 'off' : 'on'}`;
+
   function motionButton() {
     motionBtn = el('button', { type: 'button', class: 'motion-btn', 'aria-pressed': String(!HUB.env.reducedMotion),
       onclick: () => {
         HUB.motion.setMotion(HUB.env.reducedMotion);
         motionBtn.setAttribute('aria-pressed', String(!HUB.env.reducedMotion));
+        motionBtn.textContent = motionLabel();
         HUB.hub.motionChanged();
-      } }, 'Motion');
+      } }, motionLabel());
     return motionBtn;
   }
 
@@ -26,11 +29,11 @@
 
   // Built once, before the archive loads, so the top bar never arrives late and nothing below it shifts.
   function shell() {
-    back = el('a', { class: 'deck-back', href: '#', hidden: true, text: '← All views', onclick: HUB.hub.go('home') });
+    back = el('a', { class: 'deck-back', href: '#', hidden: true, text: '← Home', onclick: HUB.hub.go('home') });
     here = el('span', { class: 'deck-here', 'aria-hidden': 'true' });
     searchSlot = disabledSearch();
     whatsNewDot = el('span', { class: 'dot', 'aria-hidden': 'true', hidden: true });
-    const whatsNew = el('a', { class: 'deck-whats-new', href: '#whats-new', onclick: HUB.hub.go('whats-new') }, [el('span', { class: 'label', text: "What's new" }), whatsNewDot]);
+    const whatsNew = el('a', { class: 'deck-whats-new', href: '#whats-new', onclick: HUB.hub.go('whats-new') }, [el('span', { class: 'wn-label', text: "What's new" }), whatsNewDot]);
     const deck = el('header', { class: 'deck' }, el('div', { class: 'deck-in' }, [
       el('nav', { class: 'deck-left', 'aria-label': 'Site' }, [
         el('a', { class: 'wordmark', href: '#', 'aria-label': 'Basis for a Database, home', onclick: HUB.hub.go('home') },
