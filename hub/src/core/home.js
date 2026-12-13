@@ -147,7 +147,7 @@
   function gamesCountdown() {
     const words = countdownWords();
     if (!words) return null;
-    countdownEl = el('p', { class: 'games-countdown mono', role: 'status' }, words);
+    countdownEl = el('p', { class: 'games-countdown mono' }, words);
     return countdownEl;
   }
 
