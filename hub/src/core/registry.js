@@ -10,7 +10,7 @@
 //           a string, or () => [strings and nodes] to set HUB.term glossary buttons inside it
 //   order   position among the tiles
 //   key     true for the views the home screen leads with: first in the list, and doors on the drawn night
-//   group   for every other view, the heading its tile sits under: 'shows', 'songs' or 'segues' (HUB.GROUPS)
+//   group   for every other view, the heading its tile sits under: 'games', 'shows', 'songs' or 'segues' (HUB.GROUPS)
 //   art     (ctx) => Node, the tile's picture
 //   tries   optional [{ label, run(view, ctx) }]; run moves the chart and may return a one-line answer
 //   poster  (root, ctx, at) => view, builds the page and draws it at rest; at.step names the step of the view an
