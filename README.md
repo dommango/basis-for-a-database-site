@@ -763,9 +763,9 @@ npm start               # node server/index.js, PORT defaults to 8080
 
 Railway project **`basis-for-a-database`**, web service **`basis-for-a-database`**. The
 GitHub source is the public code repo, triggered on pushes to `main`; Railway builds with its
-`Dockerfile` (a `node:22-slim` build stage installs Python 3 and git, clones the
+`Dockerfile` (a `node:24-slim` build stage installs Python 3 and git, clones the
 data repo only when its variables are set — see "The real archive from a
-separate data repo" — and runs `python3 -I hub/export.py && node hub/build.mjs`; a `node:22-slim` runtime
+separate data repo" — and runs `python3 -I hub/export.py && node hub/build.mjs`; a `node:24-slim` runtime
 stage, running as the non-root `node` user, copies only `server/`,
 `hub/skeleton.mjs`, `hub/dist`, `package*.json` and the production
 `node_modules`) and deploys
@@ -856,9 +856,9 @@ attempts have a tighter limit of their own.
 
 `.github/workflows/ci.yml` runs three jobs on pushes and pull requests against
 `main`, all on the invented fixture archive, so they pass in a copy of the
-repository with no `archive/`: `test` (Node 22 + Python 3.12, lints the Python
+repository with no `archive/`: `test` (Node 24 + Python 3.12, lints the Python
 data scripts with a pinned `ruff` against `hub/ruff.toml`, installs
-Playwright's Chromium, runs `npm run test:fixture`), `server` (Node 22,
+Playwright's Chromium, runs `npm run test:fixture`), `server` (Node 24,
 `npm run test:server:fixture`) and `docker` (builds the image with
 `BISCO_FIXTURE=1`, starts it, and waits for `/healthz` to answer). Where the
 real archive is committed (the data repo, with `archive/db.sqlite` present), `test` and `server`

@@ -2,7 +2,7 @@
 # Node (hub/build.mjs joins hub/src into one page). Railway's language detection
 # picks one runtime, so the image is explicit instead. The runtime stage below
 # ships without Python, the archive and hub/src, since only the build needs them.
-FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS build
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 git ca-certificates \
@@ -75,7 +75,7 @@ RUN if [ -n "$BISCO_FIXTURE" ]; then \
     fi \
     && node hub/build.mjs
 
-FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 
 WORKDIR /app
 
