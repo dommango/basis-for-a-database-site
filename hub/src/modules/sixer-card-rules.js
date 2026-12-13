@@ -9,7 +9,8 @@
   }
 
   function page(ctx) {
-    const S = HUB.sixer, { RUN, PICKS, CALL_POINTS } = S, { window } = S.prices(ctx);
+    const S = HUB.sixer, { RUN, PICKS, CALL_POINTS, BUSTOUT_GAP } = S, { window } = S.prices(ctx);
+    const [staple, regular, rare, bustout] = S.TIERS, pct = (t) => `${Math.round(t.min * 100)}%`;
     return el('section', { class: 'about wrap', id: 'sixer-card-rules', 'aria-labelledby': 'sixer-card-rules-h', hidden: true }, [
       el('h1', { id: 'sixer-card-rules-h', tabindex: -1, text: 'Sixer Card rules' }),
       el('div', { class: 'about-groups' }, [
@@ -26,7 +27,7 @@
         ]),
         group('Where the points come from', [
           `A song’s points aren’t picked by hand: they come from the real archive, how often the band’s actually played it in the last ${window} setlists before Night 1.`,
-          'One it plays almost every night is worth 1 point. One it’s barely touched, or hasn’t played in ages, can be worth up to 12.',
+          `A song played in ${pct(staple)} or more of those setlists is worth ${staple.points} point, ${pct(regular)} or more is worth ${regular.points}, and less often than that is worth ${rare.points}. One that hasn’t been played in ${BUSTOUT_GAP} setlists or more is worth ${bustout.points}.`,
           'Once the lock passes and Night 1 begins, those points are set for the whole run: nothing that happens over the six nights themselves changes what any song is worth.',
         ]),
       ]),
