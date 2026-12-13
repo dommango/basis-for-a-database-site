@@ -44,7 +44,10 @@ instead. Every test is offline — no live network.
   `hub/analyse_jam.py`, and for the Live Music Archive's tape facts only in
   `hub/fetch_lma.py`, and for discobiscuits.net only in
   `hub/fetch_setlists.py` and `hub/fetch_shows.py` (the user's own API key;
-  their raw replies stay out of git), and for the band's announced dates only
+  their raw replies stay out of git) and, at run time, in
+  `server/game/source.js` (`/admin/game`'s setlist pre-fill, behind the admin
+  token, only when `DISCOBISCUITS_API_KEY` is set on the web service; nothing
+  is saved until the token holder confirms), and for the band's announced dates only
   in `hub/fetch_upcoming.py`. The archive bot (`hub/bot/`, a Railway cron
   service) runs those fetchers and talks to GitHub; all of it runs separately,
   never from the build or from tests.

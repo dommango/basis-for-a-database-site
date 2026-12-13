@@ -8,8 +8,8 @@ supplies the show slugs to ask for.
 Hand-run, with your own API key: create one under Settings on your discobiscuits.net profile
 (see https://discobiscuits.net/mcp-info; personal, non-commercial use). It is sent as a Bearer
 token, read from the DISCOBISCUITS_API_KEY environment variable only, and never printed or
-written anywhere. Never part of the build or the tests: nothing else in this repository reaches
-discobiscuits.net.
+written anywhere. Never part of the build or the tests. Besides the other hub fetchers, only the
+server's /admin/game setlist pre-fill (server/game/source.js) reaches discobiscuits.net.
 
 Asks get_setlists for BATCH shows at a time and spaces every request at least MIN_GAP seconds
 apart, under the source's 60 requests a minute. The cache is rewritten after every batch, so a

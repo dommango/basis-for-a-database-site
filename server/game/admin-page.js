@@ -1,5 +1,6 @@
-// /admin/game's HTML: each night of the run with its confirmed setlist, a form to paste it in from
-// discobiscuits.net once the night has started, and how many entries are in. Server-rendered, no
+// /admin/game's HTML: each night of the run with its confirmed setlist, a form to confirm it once the
+// night has started (pre-filled from discobiscuits.net when the source has it, else pasted), and how
+// many entries are in. Server-rendered, no
 // script, made to read on a phone, in the triage page's dress; every value is escaped on the way out.
 import { esc, layout } from '../feedback/admin-page.js';
 import { FIVE_FROM } from './run.js';
@@ -13,6 +14,7 @@ form.night{display:grid;gap:10px;margin-top:12px}
 form.night input{width:100%}
 .sets{margin:8px 0;padding-left:20px;overflow-wrap:anywhere}
 .warn{color:var(--now)}
+.from{margin:8px 0 0}
 h2{font-size:1rem;margin:0 0 4px}
 </style>`;
 
@@ -28,10 +30,28 @@ function setsList(s) {
   return `<ol class="sets">${rows.join('')}</ol>`;
 }
 
-function nightForm(n, i, draft) {
+// Where the form's text came from, or why it is empty, for a started night with no setlist yet.
+const MISSED = Object.freeze({
+  'not-listed': (i) => `discobiscuits.net doesn’t list a show for Night ${i + 1} yet. Reload to look again, or paste the setlist.`,
+  'not-posted': (i) => `discobiscuits.net hasn’t posted Night ${i + 1}’s setlist yet. Reload to look again, or paste it.`,
+  refused: () => 'discobiscuits.net refused this server’s API key, so paste the setlist.',
+  unreachable: () => 'Couldn’t reach discobiscuits.net just now. Reload to try again, or paste the setlist.',
+  unreadable: () => 'Couldn’t read discobiscuits.net’s answer. Reload to try again, or paste the setlist.',
+});
+
+function fromLine(fill, i, sourceOn) {
+  if (!sourceOn) return '<p class="from meta">Pre-fill is off on this server (no DISCOBISCUITS_API_KEY), so paste the setlist.</p>';
+  if (!fill) return '';
+  if (!fill.ok) return `<p class="from meta" role="status">${esc((MISSED[fill.reason] || MISSED.unreadable)(i))}</p>`;
+  const warn = fill.unknown.length ? `<p class="warn">Not in the archive, so check the spelling (a debut is fine): ${esc(fill.unknown.join(', '))}</p>` : '';
+  return `<p class="from" role="status">Pre-filled from discobiscuits.net (${esc(fill.slug)}). Check it against the night, then confirm: nothing is scored until you do.</p>${warn}`;
+}
+
+function nightForm(n, i, draft, fill, sourceOn) {
   const mine = draft && draft.night === n.date;
-  const text = mine ? draft.setlist : n.setlist ? n.setlist.text : '';
-  return `<form method="post" action="${GAME_ADMIN_PATH}/night" class="night">
+  const prefilled = !mine && !n.setlist && fill && fill.ok;
+  const text = mine ? draft.setlist : n.setlist ? n.setlist.text : prefilled ? fill.text : '';
+  return `${mine || n.setlist ? '' : fromLine(fill, i, sourceOn)}<form method="post" action="${GAME_ADMIN_PATH}/night" class="night">
   <input type="hidden" name="night" value="${esc(n.date)}">
   <label>Setlist as discobiscuits.net shows it: one set to a line, "Set 1:", "Set 2:", "Encore:"
     <textarea name="setlist" rows="6" required>${esc(text)}</textarea></label>
@@ -39,7 +59,7 @@ function nightForm(n, i, draft) {
 </form>`;
 }
 
-function nightCard(n, i, cards, draft) {
+function nightCard(n, i, cards, draft, fill, sourceOn) {
   const s = n.setlist;
   const status = s ? `Confirmed ${when(s.confirmedAt)}: ${plural(s.sets.flat().length + s.encore.length, 'song')}, ${plural(s.segues, 'segue')}`
     : n.started ? 'Started; no setlist confirmed yet' : `Starts ${when(n.startsAt)}`;
@@ -48,19 +68,20 @@ function nightCard(n, i, cards, draft) {
 <h2>Night ${i + 1} · ${esc(day(n.date))}</h2>
 <p class="meta"><span>${esc(status)}</span><span>${esc(entries)}</span></p>
 ${s ? setsList(s) : ''}
-${n.started ? nightForm(n, i, draft) : ''}
+${n.started ? nightForm(n, i, draft, fill, sourceOn) : ''}
 </section>`;
 }
 
 // nights: nights.js's nightRows. message: what the last confirm did; warn: titles to check;
-// error: why it was refused, with draft (what was sent) kept in its form.
-export function nightsPage({ run, nights, cards, message, warn = [], error, draft }) {
+// error: why it was refused, with draft (what was sent) kept in its form. prefill: admin.js's
+// lookups by night; sourceOn: whether this server reads discobiscuits.net at all.
+export function nightsPage({ run, nights, cards, message, warn = [], error, draft, prefill = {}, sourceOn = false }) {
   return layout(GAME_ADMIN_TITLE, `${EXTRA}
 <h1>${esc(run.title)}: nights</h1>
 ${message ? `<p class="msg" role="status">${esc(message)}</p>` : ''}
 ${warn.length ? `<p class="warn" role="alert">Not in the archive, so check the spelling (a debut is fine): ${esc(warn.join(', '))}</p>` : ''}
 ${error ? `<p class="msg" role="alert">${esc(error)}</p>` : ''}
-<p class="count">Paste each night's setlist once discobiscuits.net has it. The Sixer Card and Tonight's Five score from what is confirmed here, and the night after it opens for Tonight's Five. A night can be corrected by confirming it again.</p>
-${nights.map((n, i) => nightCard(n, i, cards, draft)).join('\n')}
+<p class="count">Once a night has started, its setlist is pre-filled from discobiscuits.net as soon as it's posted there: check it and confirm, or paste it yourself. The Sixer Card and Tonight's Five score only from what is confirmed here, and the night after it opens for Tonight's Five. A night can be corrected by confirming it again.</p>
+${nights.map((n, i) => nightCard(n, i, cards, draft, prefill[n.date], sourceOn)).join('\n')}
 <form method="post" action="${GAME_ADMIN_PATH}/logout" class="out"><button type="submit">Sign out</button></form>`);
 }

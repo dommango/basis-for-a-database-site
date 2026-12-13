@@ -1,5 +1,7 @@
 // /admin/game: where each night's setlist is confirmed from discobiscuits.net, the golden
-// source, once the night has started. It opens with the site's admin token
+// source, once the night has started. With a source (source.js, on when DISCOBISCUITS_API_KEY is
+// set) a started night with no setlist yet is pre-filled from it, for one tap to confirm; without
+// one, or when the source has nothing yet, the setlist is pasted. It opens with the site's admin token
 // (FEEDBACK_ADMIN_TOKEN) under a cookie of its own; with no token configured it does not
 // exist (404). Every response is noindex and uncached, every request is rate-limited per
 // address, and token attempts have a tighter limit of their own.
@@ -23,7 +25,10 @@ const nightSchema = z.object({
   setlist: z.string().max(SETLIST_MAX, `the setlist is over ${SETLIST_MAX} characters`),
 });
 
-export function createGameAdminRouter({ store, token, songs = null, run = SIXER, logger, rateLimit = ADMIN_RATE_LIMIT, loginLimit = LOGIN_RATE_LIMIT, now = () => Date.now() }) {
+// A lookup that failed for a reason worth a look (not just a setlist not posted yet) is logged.
+const TROUBLE = new Set(['refused', 'unreachable', 'unreadable']);
+
+export function createGameAdminRouter({ store, token, songs = null, run = SIXER, source = null, logger, rateLimit = ADMIN_RATE_LIMIT, loginLimit = LOGIN_RATE_LIMIT, now = () => Date.now() }) {
   const router = express.Router();
   if (!token) return router;
 
@@ -32,9 +37,25 @@ export function createGameAdminRouter({ store, token, songs = null, run = SIXER,
   const login = (res, message, status = 200) => res.status(status).type('html').send(loginPage({ message, title: GAME_ADMIN_TITLE, path: GAME_ADMIN_PATH }));
   const noStore = (res) => res.status(503).type('text/plain').send('Game storage is not available.\n');
 
+  // What the source holds for each started night with no setlist yet (bar one being redrafted):
+  // { [date]: { ok: true, text, slug, unknown } | { ok: false, reason } }.
+  async function prefills(nights, draft) {
+    if (!source) return {};
+    const wanted = nights.filter((n) => n.started && !n.setlist && !(draft && draft.night === n.date));
+    const answers = await Promise.all(wanted.map((n) => source.night(n.date)));
+    return Object.fromEntries(wanted.map((n, k) => {
+      const a = answers[k];
+      if (!a.ok && TROUBLE.has(a.reason)) logger.warn('sixer setlist prefill failed', { night: n.date, reason: a.reason, detail: a.detail });
+      if (!a.ok) return [n.date, a];
+      const read = parseSetlist(a.text, songs);
+      return [n.date, { ...a, unknown: read.ok ? read.unknown : [] }];
+    }));
+  }
+
   async function page(res, extra = {}, status = 200) {
     const [nights, cards] = await Promise.all([nightRows(store, run, now()), store.count(run.id)]);
-    return res.status(status).type('html').send(nightsPage({ run, nights, cards, ...extra }));
+    const prefill = await prefills(nights, extra.draft);
+    return res.status(status).type('html').send(nightsPage({ run, nights, cards, prefill, sourceOn: !!source, ...extra }));
   }
 
   router.use(GAME_ADMIN_PATH, guard, slidingWindowLimiter({ ...rateLimit, now }));

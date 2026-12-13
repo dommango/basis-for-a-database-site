@@ -175,7 +175,8 @@ server/         Express app: serves hub/dist/
   migrations/   versioned, idempotent SQL: the reader_feedback, game_cards, game_nights and game_fives tables
   feedback/     POST /api/feedback (reader notes) and /admin/feedback (the private triage page)
   game/         the Sixer Card's and Tonight's Five's /api/game/sixer routes, the run and its locks, the stores,
-                 the setlist reader and /admin/game (where each night's setlist is confirmed)
+                 the setlist reader, /admin/game (where each night's setlist is confirmed) and its
+                 discobiscuits.net pre-fill (source.js)
   tests/        node:test unit/integration tests
 ```
 
@@ -808,9 +809,10 @@ it up:
    limited to the bot's own files, so a merged data PR does not rebuild it.
    Railway skips a run while the previous one is still going, so two runs
    never race on the branch.
-3. Variables on this service only (never on the web service, never in the
-   repository or in GitHub secrets):
-   - `DISCOBISCUITS_API_KEY`: your discobiscuits.net API key.
+3. Variables on this service (never in the repository or in GitHub secrets):
+   - `DISCOBISCUITS_API_KEY`: your discobiscuits.net API key. The web service may hold
+     it too, only for `/admin/game`'s setlist pre-fill (see `DISCOBISCUITS_API_KEY` in
+     the web service's table).
    - `BOT_GITHUB_TOKEN`: a fine-grained personal access token for this one
      repository: Contents, Pull requests and Issues read/write (Metadata read
      comes with them), about a year's expiry. It clones the private
@@ -843,6 +845,7 @@ commits:
 | `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the game (Sixer Cards, confirmed setlists, Tonight's Five entries) are written there, into the `reader_feedback`, `game_cards`, `game_nights` and `game_fives` tables that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
 | `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and the game are kept, as append-only `feedback.ndjson` and `game.ndjson`, when `DATABASE_URL` is unset. Never served. |
 | `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback` and the setlist page at `/admin/game`. Never sent to the public page. Unset or empty, neither page exists (404). |
+| `DISCOBISCUITS_API_KEY` | no | A discobiscuits.net API key (16–512 characters, no spaces), the kind the archive bot holds. Set, `/admin/game` pre-fills each started night's setlist from discobiscuits.net for the token holder to confirm; it is sent only to discobiscuits.net, as a Bearer token, and never logged or sent to a page. Unset or empty, setlists are pasted by hand. |
 
 A bad `NODE_ENV` or `PORT` stops the boot with `Invalid environment: …`. A
 bad value in any of the optional feature variables (`SITE_URL`,
@@ -897,10 +900,16 @@ start (`server/game/run.js`), never the page's. Entry is free and the prizes are
 rights and badges.
 
 Each night's setlist is confirmed by hand at `/admin/game`, behind the same token as the
-triage page (its own cookie, scoped to `/admin/game`): once a night has started, the
-setlist is pasted as discobiscuits.net writes it ("Set 1: Helicopters > Crickets"), read
-into sets, encore and segues (`server/game/setlist.js`), checked against the archive's
-titles (a debut is allowed, with a warning), and saved; a correction replaces it. The page
+triage page (its own cookie, scoped to `/admin/game`). Once a night has started and
+discobiscuits.net has posted its setlist, the page pre-fills it from there
+(`server/game/source.js`: the REST listing finds the night's show and the MCP `get_setlists`
+tool gives its tracks, with `DISCOBISCUITS_API_KEY`), so confirming is one tap after a look;
+nothing is saved or scored until then. A night is asked for at most once a minute and a
+lookup gives up after 10 seconds. With no key, or when the source can't be reached or
+hasn't posted the night yet, the page says so and the setlist is pasted as
+discobiscuits.net writes it ("Set 1: Helicopters > Crickets"). Either way it is read into
+sets, encore and segues (`server/game/setlist.js`), checked against the archive's titles
+(a debut is allowed, with a warning), and saved; a correction replaces it. The page
 scores from the confirmed nights (`hub/src/modules/sixer-score.js`): a card's songs earn
 their points on any night, its first-song call once Night 1 is in and its last-song call
 once Night 6 is in, ties going to the closer segue guess. Badges mark a call that came in,
