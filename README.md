@@ -396,8 +396,8 @@ fetching a byte-range slice and asking for a name, a wrong name needing a longer
 names no song or night, the day kept on reload, a missing tape said plainly, and a lost day on a phone; with both
 tape hosts stubbed), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
-saved, changed and read back against the real game server, a name already taken, a save after the lock refused
-and every card public once locked, and a copy of the page with no game server). `node
+saved, changed and read back against the real game server, its share picture, a name already taken, a save after
+the lock refused and every card public once locked, and a copy of the page with no game server). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes and What's new pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
@@ -886,6 +886,13 @@ rate-limited per address, a card is validated against the archive's song titles,
 honeypot field drops bots, and the lock is the server's clock against the run's published
 start (`server/game/run.js`), never the page's. Entry is free and the prizes are bragging
 rights and badges. Scoring from each night's confirmed setlist comes next.
+
+A saved card can be shared as a picture: a story-sized PNG (1080 by 1920) of the name, the
+twelve songs and their points, both calls and the segue guess, drawn in the page
+(`hub/src/modules/sixer-card-share.js`) and handed to the phone's share sheet, or copied or
+saved where a browser can't share files (`hub/src/core/share-picture.js`, which Bisco
+Cracked's picture uses too). Nothing is uploaded; the picture carries only the live site's
+address.
 
 ## CI
 

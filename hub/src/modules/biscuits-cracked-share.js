@@ -11,40 +11,9 @@
   const SAID = Object.freeze({ copied: 'Picture copied.', saved: 'Picture saved.', shared: '', failed: 'The picture could not be made in this browser.' });
 
   const fileName = (shape) => `bisco-cracked-${shape}.png`;
-  const blobOf = (canvas) => new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/png'));
-
-  // Hand the picture to the browser as a download. The object URL stays in this page.
-  function save(blob, shape) {
-    const href = URL.createObjectURL(blob), a = el('a', { href, download: fileName(shape), hidden: true });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 1000);
-    return 'saved';
-  }
-
-  // The phone's share sheet with the picture attached; where files cannot be shared, copy the picture,
-  // and where it cannot be copied, save it. A reader closing the sheet is not a failure.
-  async function share(blob, shape) {
-    const file = new File([blob], fileName(shape), { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: 'Bisco Cracked', text: `Crack yours: ${location.origin}${LINK}` });
-      } catch (e) {
-        if (e.name !== 'AbortError') return save(blob, shape);
-      }
-      return 'shared';
-    }
-    if (navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem === 'function') {
-      try {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        return 'copied';
-      } catch (e) {
-        return save(blob, shape);
-      }
-    }
-    return save(blob, shape);
-  }
+  const { blobOf } = HUB.sharePicture;
+  const save = (blob, shape) => HUB.sharePicture.save(blob, fileName(shape));
+  const share = (blob, shape) => HUB.sharePicture.share(blob, { file: fileName(shape), title: 'Bisco Cracked', text: `Crack yours: ${location.origin}${LINK}` });
 
   // The Photograph. k: { D, P, T }; F: the facts. The pictures are drawn ahead, once the fonts are in,
   // so pressing Share opens the sheet while the press still counts as the reader's.

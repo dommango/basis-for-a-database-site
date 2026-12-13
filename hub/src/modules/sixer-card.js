@@ -1,10 +1,12 @@
 // Sixer Card: call the Ardmore run before Night 1. Twelve songs, each worth what the archive says it is
 // (sixer-card-prices.js), plus the run's first and last song and a guess at its segues for the tie-break.
 // The card is saved to the page's own server under a name and this device's key, changes freely until
-// the server's clock reaches the run's published start, and every card is shown once it has.
+// the server's clock reaches the run's published start, and every card is shown once it has. A saved
+// card can be shared as a picture (sixer-card-share.js).
 (function () {
   const { el, fmt } = HUB;
   const SHOWN = 40; // songs listed before "Show all"
+  const SHARED = Object.freeze({ copied: 'Picture copied: paste it into a post.', saved: 'Picture saved.' });
 
   const blank = () => ({ picks: [], opener: '', closer: '', segues: null, name: '' });
   const fields = (c) => [c.picks, c.opener, c.closer, c.segues, c.name];
@@ -44,13 +46,14 @@
     v.name = el('input', { class: 'sx-input sx-name', type: 'text', maxlength: '24', autocomplete: 'nickname', spellcheck: 'false' });
     v.trap = el('input', { class: 'fb-trap', type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
     v.save = el('button', { type: 'button', class: 'btn sx-save', text: 'Save my card' });
+    v.share = el('button', { type: 'button', class: 'btn sx-share', text: 'Share my card', hidden: true });
     v.status = el('p', { class: 'sx-status', role: 'status', 'aria-live': 'polite' });
     v.calls = el('div', { class: 'sx-calls' }, [
       field(`The run’s first song · ${S.CALL_POINTS} points`, v.opener),
       field(`The run’s last song · ${S.CALL_POINTS} points`, v.closer),
       field('Segues across the six nights · breaks a tie', v.segues),
       field('Your name on the board', v.name),
-      v.trap, v.save, v.status,
+      v.trap, el('div', { class: 'sx-acts' }, [v.save, v.share]), v.status,
     ]);
     v.find = el('input', { class: 'sx-input sx-find', type: 'search', placeholder: 'Find a song', 'aria-label': 'Find a song' });
     v.tiers = el('div', { class: 'switch sx-tiers', role: 'group', 'aria-label': 'Songs by points' },
@@ -96,6 +99,7 @@
     for (const c of [v.opener, v.closer, v.segues, v.name]) c.disabled = v.locked;
     v.save.hidden = v.locked;
     v.pool.hidden = v.locked;
+    renderShare(v);
     renderList(v);
     renderBoard(v);
   }
@@ -124,6 +128,26 @@
     v.boardEl.replaceChildren(...v.cards.map((c) => el('li', { class: 'sx-entry' }, [
       el('b', { text: c.name }), el('span', { class: 'sx-entry-picks', text: c.picks.join(' · ') }),
       el('span', { class: 'mono muted', text: `First: ${c.opener} · Last: ${c.closer} · Segues: ${c.segues}` })])));
+  }
+
+  // Share is offered for the card as saved, never for changes not yet saved. Its picture is drawn as soon
+  // as the card is saved, so pressing Share opens the sheet while the press still counts as the reader's.
+  function renderShare(v) {
+    const ok = !!v.saved && same(v.card, v.saved) && !missing(v.saved);
+    v.share.hidden = !ok;
+    const key = ok ? JSON.stringify([fields(v.saved), v.locked]) : null;
+    if (!ok || key === v.pictureOf) return;
+    v.pictureOf = key;
+    v.picture = HUB.sixerShare.picture(HUB.sixerShare.facts(v.saved, v.prices, v.locked));
+    v.picture.catch(() => {});
+  }
+
+  async function sharePicture(v) {
+    let blob;
+    try { blob = await v.picture; } catch (e) { return say(v, 'The picture could not be made in this browser.', 'error'); }
+    const how = await HUB.sixerShare.share(blob, v.locked);
+    if (!v.gone && SHARED[how]) say(v, SHARED[how], 'sent');
+    return how;
   }
 
   function say(v, text, state) {
@@ -176,6 +200,7 @@
     if (v.gone) return undefined;
     if (r.status === 423) {
       v.locked = true;
+      showSaved(v);
       render(v);
       return say(v, 'Too late: the run has started and cards are locked.', 'error');
     }
@@ -191,14 +216,22 @@
       if (v.gone) return;
       v.server = r.ok ? r.data : null;
       if (r.ok) { v.locked = r.data.locked; v.cards = r.data.cards || []; }
+      if (v.locked) showSaved(v);
       render(v);
     });
     HUB.sixerApi.mine().then((r) => {
       if (v.gone || !r.ok || !r.data) return;
       v.saved = ownCard(r.data);
-      if (!v.drafted) { v.card = usable(ownCard(r.data), v.prices); fill(v); }
+      if (!v.drafted || v.locked) showSaved(v);
       render(v);
     });
+  }
+
+  // Once cards lock, the card on screen is the one the board holds, never a change left unsaved.
+  function showSaved(v) {
+    if (!v.saved) return;
+    v.card = usable(v.saved, v.prices);
+    fill(v);
   }
 
   function mount(v) {
@@ -218,6 +251,7 @@
     on(v.tiers, 'click', (e) => { const b = e.target.closest('button'); if (b) { v.tier = b.dataset.tier; v.shown = SHOWN; renderList(v); } });
     on(v.more, 'click', () => { v.shown = Infinity; renderList(v); });
     on(v.save, 'click', () => submit(v));
+    on(v.share, 'click', () => sharePicture(v));
     load(v);
     return { destroy() { v.gone = true; off.forEach((f) => f()); } };
   }
