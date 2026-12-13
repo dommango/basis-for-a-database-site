@@ -3,12 +3,15 @@ import express from 'express';
 import { createStaticRouter } from './static.js';
 import { createFeedbackRouter } from './feedback/route.js';
 import { createAdminRouter } from './feedback/admin.js';
+import { createGameRouter } from './game/route.js';
 
 // `feedback` mounts the reader feedback route and, when it carries `adminToken`, the
 // private triage page: { store, adminToken?, rateLimit?, adminRateLimit?, loginLimit?, now? }.
 // `store` may be null (no storage available): the routes then answer 503. Left out
 // altogether, there is no feedback route at all.
-export function createApp({ config, logger, page, previewPage = page, landings, assets, feedback }) {
+// `game` mounts the Sixer Card's routes (server/game/route.js): { store, songs?, run?, rateLimits?, now? },
+// with `store` null meaning they answer 503; left out, there is no game route.
+export function createApp({ config, logger, page, previewPage = page, landings, assets, feedback, game }) {
   const app = express();
   app.disable('x-powered-by');
   // Railway's edge proxy is the one hop in front of this process, so the client address
@@ -33,6 +36,8 @@ export function createApp({ config, logger, page, previewPage = page, landings, 
     app.use(createFeedbackRouter({ store, logger, rateLimit, now }));
     app.use(createAdminRouter({ store, token: adminToken, logger, rateLimit: adminRateLimit, loginLimit, now }));
   }
+
+  if (game) app.use(createGameRouter({ ...game, logger }));
 
   app.use(createStaticRouter({ page, previewPage, landings, previewKey: config.PREVIEW_KEY, assets }));
 

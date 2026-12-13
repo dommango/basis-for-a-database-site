@@ -47,3 +47,18 @@ export async function migrate(db, files = migrationFiles()) {
   }
   return files.map((f) => f.name);
 }
+
+// One migration shared by every store on the same database, so two stores never run it at
+// once (two concurrent CREATE TABLE IF NOT EXISTS can still collide in Postgres). The first
+// caller runs it, concurrent callers share that attempt, and a failure lets the next call
+// try again.
+export function sharedMigration(db, files) {
+  let running = null;
+  return () => {
+    running ??= migrate(db, files).catch((error) => {
+      running = null;
+      throw error;
+    });
+    return running;
+  };
+}
