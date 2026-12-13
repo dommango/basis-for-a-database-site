@@ -37,3 +37,31 @@
 .takes-disc:empty,.rot-picked[hidden]{display:none}
 .rot-picked{margin-top:12px}
 .rot-picked-t{font-size:1.05rem}
+/* Name That Jam: the five lengths, doubling, then the finder; squares green named, red a wrong name, light heard, dark not */
+.nj-ladder{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.nj-len{min-height:56px;min-width:72px;display:grid;justify-items:start;gap:2px;padding:8px 12px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);color:var(--text)}
+.nj-len:hover,.nj-len:focus-visible{box-shadow:inset 0 0 0 1px var(--text-muted)}
+.nj-len.heard{box-shadow:inset 0 0 0 1px var(--return)}
+.nj-secs{font-size:1.25rem}
+.nj-pts{font-size:.75rem;color:var(--text-muted)}
+.nj-status{min-height:1.5em;margin:0 0 8px}
+.nj-ask{display:grid;gap:8px;max-width:560px}
+.nj-ask[hidden]{display:none}
+.nj-find{min-height:44px;background:var(--surface-raised);color:var(--text);font:16px var(--body);padding:0 12px;border:0;box-shadow:inset 0 0 0 1px var(--rule)}
+.nj-find:focus-visible{outline:2px solid var(--now);outline-offset:2px}
+.nj-opts{display:grid;gap:2px}
+.nj-opt{min-height:44px;text-align:left;padding:6px 10px;color:var(--text);box-shadow:inset 0 -1px 0 var(--rule);overflow-wrap:anywhere}
+.nj-opt:hover,.nj-opt:focus-visible{background:var(--surface-raised)}
+.nj-tried{list-style:none;margin:12px 0;padding:0;display:grid;gap:4px;max-width:560px}
+.nj-miss{display:flex;gap:12px;align-items:baseline}
+.nj-miss .mono{min-width:4ch}
+.nj-miss s{text-decoration-color:var(--text-muted)}
+.nj-end{display:grid;gap:10px;max-width:var(--measure)}
+.nj-take{margin:0;font-size:.875rem;color:var(--text-muted)}
+.nj-grid{display:flex;gap:4px}
+.nj-grid i{width:22px;height:22px;border-radius:3px;background:var(--rule)}
+.nj-grid i.nj-named{background:var(--peak-4)}
+.nj-grid i.nj-wrong{background:var(--peak-2)}
+.nj-grid i.nj-heard{background:var(--ground)}
+.nj-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.nj-said{font:.8125rem var(--mono);color:var(--text-muted);overflow-wrap:anywhere;white-space:pre-line}
