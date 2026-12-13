@@ -62,7 +62,7 @@ const stores = await openStores();
 const app = createApp({
   config, logger, page, previewPage, landings, assets,
   feedback: { store: stores.feedback, adminToken: config.FEEDBACK_ADMIN_TOKEN },
-  game: { store: stores.game, songs: songTitles(assets) },
+  game: { store: stores.game, songs: songTitles(assets), adminToken: config.FEEDBACK_ADMIN_TOKEN },
 });
 
 const server = app.listen(config.PORT, () => {

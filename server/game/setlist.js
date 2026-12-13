@@ -9,7 +9,9 @@ export const SETLIST_MAX = 4000;
 const SONGS_MAX = 80;
 const TITLE_MAX = 120;
 
-const LABEL = /^\s*(?:(?:set\s*)?(\d+|[ivx]+|one|two|three|four)|s\s*(\d+)|(encore|e)\s*\d*)\s*[:.)–—-]\s*/i;
+// A label: "Set" and a numeral or word, "S" and a number, or a bare numeral, then a colon (a dash too
+// after "Set" or "Encore", which a song title like "I-Man" never follows a bare numeral with).
+const LABEL = /^\s*(?:set\s*(?:\d+|[ivx]+|one|two|three|four)\s*[:.)–—-]|(?:\d+|[ivx]+)\s*[:.)]|s\s*\d+\s*[:.)–—-]|(?<encore>encore\s*\d*\s*[:.)–—-]|e\s*\d*\s*[:.)]))\s*/i;
 const SEGUE = /\s*(?:->|→|>)\s*/;
 const FOOTNOTE = /(\s*\[\d+\]|\s*\(\d+\)|[*^†‡#~+]+)+\s*$/;
 
@@ -37,6 +39,7 @@ export function parseSetlist(text, songs = null) {
   if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'paste the setlist' };
   if (text.length > SETLIST_MAX) return { ok: false, error: `the setlist is over ${SETLIST_MAX} characters` };
   const known = new Map(songs ? [...songs].map((t) => [fold(t), t]) : []);
+  const fresh = new Map(); // a title the archive doesn't know, as first typed
   const sets = [], encore = [], unknown = [];
   let current = null, segues = 0;
   const lines = text.split(/\r?\n/);
@@ -44,14 +47,14 @@ export function parseSetlist(text, songs = null) {
     const line = lines[n];
     if (!line.trim()) continue;
     const label = line.match(LABEL);
-    if (label) current = label[3] ? encore : (sets.push([]), sets[sets.length - 1]);
+    if (label) current = label.groups.encore ? encore : (sets.push([]), sets[sets.length - 1]);
     if (!current) return { ok: false, error: `line ${n + 1}: start each set with its label, like "Set 1:" or "Encore:"` };
     const read = readSongs(label ? line.slice(label[0].length) : line);
     segues += read.segues;
     for (const typed of read.titles) {
       if (typed.length > TITLE_MAX) return { ok: false, error: `line ${n + 1}: a title over ${TITLE_MAX} characters` };
-      const title = known.get(fold(typed)) || typed;
-      if (songs && !known.has(fold(typed)) && !unknown.includes(title)) unknown.push(title);
+      const f = fold(typed), title = known.get(f) || fresh.get(f) || typed;
+      if (songs && !known.has(f) && !fresh.has(f)) { fresh.set(f, typed); unknown.push(typed); }
       current.push(title);
     }
   }

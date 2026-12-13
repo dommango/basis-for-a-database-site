@@ -3,6 +3,7 @@ import express from 'express';
 import { createStaticRouter } from './static.js';
 import { createFeedbackRouter } from './feedback/route.js';
 import { createAdminRouter } from './feedback/admin.js';
+import { createGameAdminRouter } from './game/admin.js';
 import { createGameRouter } from './game/route.js';
 
 // `feedback` mounts the reader feedback route and, when it carries `adminToken`, the
@@ -37,7 +38,11 @@ export function createApp({ config, logger, page, previewPage = page, landings, 
     app.use(createAdminRouter({ store, token: adminToken, logger, rateLimit: adminRateLimit, loginLimit, now }));
   }
 
-  if (game) app.use(createGameRouter({ ...game, logger }));
+  if (game) {
+    app.use(createGameRouter({ ...game, logger }));
+    const { store, adminToken, songs, run, now } = game;
+    app.use(createGameAdminRouter({ store, token: adminToken, songs, run, logger, now }));
+  }
 
   app.use(createStaticRouter({ page, previewPage, landings, previewKey: config.PREVIEW_KEY, assets }));
 
