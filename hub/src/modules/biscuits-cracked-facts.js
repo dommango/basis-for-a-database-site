@@ -20,7 +20,8 @@
 // Each card's moment is what it plays: the story's soundtrack (HUB.crackedSoundtrack), six songs across the
 // cards, gives the first card of each of its parts that part's song and the rest CARRY, the song carrying on.
 // soundtrack is that soundtrack ({ kind, parts }), and tape the film's moment (biscuits-cracked-film.js), the
-// strongest take of the reader's best rated night on tape, the soundtrack's own song.
+// strongest take of the reader's best rated night on tape, the soundtrack's own song unless that take is already a
+// bookend's.
 (function () {
   const TOP_N = 8;
   const FOLLOW_MIN = 3;        // the fewest nights a song is heard on before it can follow you

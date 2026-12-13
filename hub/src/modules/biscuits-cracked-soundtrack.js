@@ -7,7 +7,8 @@
 //
 // HUB.crackedSoundtrack.score(ctx, F, cards) returns { kind, parts, moments, tape }. kind is the first of KINDS
 // whose rule fits; parts the six songs in order, each { part, moment, backups }; moments each card's moment by id
-// (CARRY for a card that carries its part's song on); tape the film's moment, the reader's own best take.
+// (CARRY for a card that carries its part's song on); tape the film's moment, the reader's own best take,
+// the own song too unless that take is already a bookend's.
 // A moment is { show, k, cue, other, moved, canon, say }: cue is always 'jam' (inside the music, see HUB.tapeCue),
 // other marks a night the reader was not at, canon the song's top-rated take, and say the tape line's second half.
 // Each song is pinned to the take the captain listened to; where that take is not on tape in this archive the
