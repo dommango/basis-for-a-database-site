@@ -278,7 +278,7 @@
     return HUB.tileArt(cells);
   }
 
-  HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'shows', title: 'Tonight’s Five', does: 'Pick five songs for the next Ardmore night.',
+  HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', does: 'Pick five songs for the next Ardmore night.',
     how: 'Pick five unplayed songs for one Ardmore night from Night 2 and tag the opener and encore. Each night locks when it starts, 7:00 pm Eastern.',
     art, tries, poster, mount });
 })();

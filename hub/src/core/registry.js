@@ -45,7 +45,7 @@
   };
 
   // The headings the home screen sorts its tiles under, in order. Key views lead, under the first.
-  HUB.GROUPS = Object.freeze([['key', 'Start here'], ['shows', 'Shows'], ['songs', 'Songs'], ['segues', 'Segues and records']]);
+  HUB.GROUPS = Object.freeze([['key', 'Start here'], ['games', 'Live games'], ['shows', 'Shows'], ['songs', 'Songs'], ['segues', 'Segues and records']]);
   // The shelf after them, for the held-back views on a page that shows them: views still being tried out.
   HUB.WORKSHOP = Object.freeze(['workshop', 'Workshop']);
 

@@ -180,7 +180,7 @@
     ]);
   }
 
-  HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'shows', title: 'Name That Jam',
+  HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'games', title: 'Name That Jam',
     does: 'Name the song from seconds of tape, daily.',
     how: 'Pick how many seconds you need, listen, then name the song. Fewer seconds score more; a wrong name costs a longer listen.',
     art, tries, poster, mount });
