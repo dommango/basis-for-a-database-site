@@ -856,9 +856,9 @@ attempts have a tighter limit of their own.
 
 `.github/workflows/ci.yml` runs three jobs on pushes and pull requests against
 `main`, all on the invented fixture archive, so they pass in a copy of the
-repository with no `archive/`: `test` (Node 22 + Python 3.12, lints the Python
+repository with no `archive/`: `test` (Node 24 + Python 3.12, lints the Python
 data scripts with a pinned `ruff` against `hub/ruff.toml`, installs
-Playwright's Chromium, runs `npm run test:fixture`), `server` (Node 22,
+Playwright's Chromium, runs `npm run test:fixture`), `server` (Node 24,
 `npm run test:server:fixture`) and `docker` (builds the image with
 `BISCO_FIXTURE=1`, starts it, and waits for `/healthz` to answer). Where the
 real archive is committed (the data repo, with `archive/db.sqlite` present), `test` and `server`
