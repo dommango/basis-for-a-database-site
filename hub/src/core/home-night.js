@@ -223,7 +223,7 @@
     ];
   }
 
-  // The three doors under the totals: tonight's date in other years, the newest night, and search.
+  // The three doors under the title: tonight's date in other years, the newest night, and search.
   function doors(ctx) {
     const day = today(), shows = ctx.derived.onThisDay(day.mmdd).shows;
     const newest = ctx.derived.setlists().filter((s) => s.countable).at(-1);

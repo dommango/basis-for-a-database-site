@@ -20,7 +20,7 @@
 .mq-title .main{position:relative;color:var(--text);white-space:nowrap}
 .mq-title .ltr{transition:font-weight var(--t-tick) var(--ease-out)}
 .home-lede{font-size:.9375rem;line-height:1.5;min-height:1.5em;color:var(--text-muted)}
-/* The band's next announced show, under the totals; a whole row of its own on any width. */
+/* The band's next announced show, under the title; a whole row of its own on any width. */
 .home-sub{display:grid;min-width:0}
 .home-next{font-size:.9375rem;line-height:1.5;color:var(--text-muted)}
 .night + .home-next{margin-top:12px}
