@@ -10,6 +10,9 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - At most one example. No mechanics, thresholds or counts, beyond a single headline number.
 - The detail lives in the view itself, not here.
 
+## 2026-12-13
+- New: Sixer Card. Call the Ardmore run before Night 1: pick twelve songs, the rarer the more points, plus the run’s first and last song. Cards lock at 7 pm Eastern on Monday 14 December.
+
 ## 2026-12-12
 - Hear the tape now plays on as you move around the site, in a player at the foot of every page, with lock-screen controls on a phone. Next visit, press Continue to pick up where you stopped.
 - Tour map is now part of Follow the Tour: switch to States to count where they played in any years or era, or pick one tour and follow it stop by stop. Old Tour map links still work.
