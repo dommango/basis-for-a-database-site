@@ -1,18 +1,23 @@
-// The Sixer Card's API, on the page's own server (no outside host, so acceptance check A7
-// sees it as part of the page):
-//   GET  /api/game/sixer       the run, whether cards are locked, how many are in, and,
-//                              once locked, every card (cards stay private until then)
-//   POST /api/game/sixer/card  save this device's card; changes it in place until the lock
-//   POST /api/game/sixer/mine  this device's own card, or null
+// The game's API, on the page's own server (no outside host, so acceptance check A7 sees it
+// as part of the page):
+//   GET  /api/game/sixer       the run, whether cards are locked, how many are in, each night's
+//                              confirmed setlist and Tonight's Five state, and every card once
+//                              locked and every five once its night starts (private until then)
+//   POST /api/game/sixer/card  save this device's Sixer Card; changes it in place until the lock
+//   POST /api/game/sixer/five  save this device's Tonight's Five for one night; changes it in
+//                              place until that night starts
+//   POST /api/game/sixer/mine  this device's own card (or null) and its fives
 // A player is a public name plus a random key their device keeps; only the key's SHA-256
-// hash is stored. The lock is the server's clock against the run's published start, never
-// the page's. Every route is rate-limited; with no store (production without a database)
-// they answer 503.
+// hash is stored, and a name belongs to one device across the run. Every lock is the server's
+// clock against a night's published start, never the page's. Every route is rate-limited;
+// with no store (production without a database) they answer 503. Setlists are confirmed at
+// /admin/game (admin.js).
 import express from 'express';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { slidingWindowLimiter } from '../feedback/rate-limit.js';
-import { PICKS, SIXER, isLocked } from './run.js';
+import { FIVE, FIVE_FROM, PICKS, SIXER, isLocked, nightStarted } from './run.js';
+import { nightRows, songsOf } from './nights.js';
 
 export const GAME_PATH = '/api/game/sixer';
 export const BODY_LIMIT = '8kb';
@@ -20,6 +25,7 @@ export const BODY_LIMIT = '8kb';
 // so these are roomier than the feedback form's.
 export const RATE_LIMITS = Object.freeze({
   card: { limit: 60, windowMs: 15 * 60_000 },
+  five: { limit: 60, windowMs: 15 * 60_000 },
   mine: { limit: 120, windowMs: 15 * 60_000 },
   state: { limit: 300, windowMs: 60_000 },
 });
@@ -33,15 +39,30 @@ const NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._'’-]*$/u;
 const title = z.string().trim().min(1).max(120);
 const distinct = (list) => new Set(list.map((t) => t.toLowerCase())).size === list.length;
 
+const keyField = z.string().regex(KEY, 'not a device key');
+const nameField = z.string().trim().min(2, 'at least 2 characters').max(24, 'at most 24 characters').regex(NAME, 'letters, digits, spaces and . _ \' - only');
+const tag = z.string().trim().max(120).default('');
+
 export const cardSchema = z.object({
-  key: z.string().regex(KEY, 'not a device key'),
-  name: z.string().trim().min(2, 'at least 2 characters').max(24, 'at most 24 characters').regex(NAME, 'letters, digits, spaces and . _ \' - only'),
+  key: keyField,
+  name: nameField,
   picks: z.array(title).length(PICKS, `pick ${PICKS} songs`).refine(distinct, `pick ${PICKS} different songs`),
   opener: title,
   closer: title,
   segues: z.number().int().min(0).max(SEGUES_MAX),
 });
-const mineSchema = z.object({ key: z.string().regex(KEY, 'not a device key') });
+// The opener and encore tags each name one of the five, or nothing.
+export const fiveSchema = z.object({
+  key: keyField,
+  name: nameField,
+  night: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'not a date'),
+  picks: z.array(title).length(FIVE, `pick ${FIVE} songs`).refine(distinct, `pick ${FIVE} different songs`),
+  opener: tag,
+  encore: tag,
+}).refine((f) => !f.opener || f.picks.includes(f.opener), { message: 'tag one of your five', path: ['opener'] })
+  .refine((f) => !f.encore || f.picks.includes(f.encore), { message: 'tag one of your five', path: ['encore'] })
+  .refine((f) => !f.opener || f.opener !== f.encore, { message: 'tag two different songs', path: ['encore'] });
+const mineSchema = z.object({ key: keyField });
 
 export const hashKey = (key) => createHash('sha256').update(key).digest('hex');
 
@@ -53,29 +74,39 @@ const firstIssue = (error) => {
 };
 
 // `songs`: the archive's song titles, when the server has them (index.js reads them from
-// data.json); a card naming anything else is refused. Without them, titles are not checked.
-function unknownTitle(card, songs) {
+// data.json); an entry naming anything else is refused. Without them, titles are not checked.
+function unknownTitle(entry, songs) {
   if (!songs) return null;
-  const wanted = [...card.picks.map((t, i) => [`picks.${i}`, t]), ['opener', card.opener], ['closer', card.closer]];
-  const miss = wanted.find(([, t]) => !songs.has(t));
+  const wanted = [...entry.picks.map((t, i) => [`picks.${i}`, t]), ...['opener', 'closer'].filter((k) => k in entry).map((k) => [k, entry[k]])];
+  const miss = wanted.find(([, t]) => t && !songs.has(t));
   return miss ? `${miss[0]}: ${miss[1]} is not a song in the archive` : null;
 }
 
 function publicRun(run) {
-  return { id: run.id, title: run.title, venue: run.venue, nights: run.nights, locksAt: run.locksAt, picks: PICKS };
+  return { id: run.id, title: run.title, venue: run.venue, nights: run.nights, locksAt: run.locksAt, starts: run.starts,
+    picks: PICKS, five: FIVE, fiveFrom: FIVE_FROM };
+}
+
+async function nightsState(store, run, at) {
+  const nights = await nightRows(store, run, at);
+  const started = new Set(nights.filter((n) => n.five === 'started').map((n) => n.date));
+  const fives = started.size ? (await store.fives(run.id)).filter((f) => started.has(f.night)) : [];
+  return { nights, fives };
 }
 
 export function createGameRouter({ store, logger, songs = null, run = SIXER, rateLimits = RATE_LIMITS, now = () => Date.now() }) {
   const router = express.Router();
-  const limiter = (name) => slidingWindowLimiter({ ...rateLimits[name], now });
+  const limits = { ...RATE_LIMITS, ...rateLimits };
+  const limiter = (name) => slidingWindowLimiter({ ...limits[name], now });
   const json = express.json({ limit: BODY_LIMIT });
 
   router.get(GAME_PATH, limiter('state'), async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (!store) return refuse(res, 503, 'the game is not running here right now');
-    const locked = isLocked(run, now());
+    const at = now(), locked = isLocked(run, at);
     const [entries, cards] = locked ? await store.list(run.id).then((list) => [list.length, list]) : [await store.count(run.id), []];
-    return res.json({ success: true, data: { run: publicRun(run), locked, now: new Date(now()).toISOString(), entries, cards } });
+    const { nights, fives } = await nightsState(store, run, at);
+    return res.json({ success: true, data: { run: publicRun(run), locked, now: new Date(at).toISOString(), entries, cards, nights, fives } });
   });
 
   router.post(`${GAME_PATH}/card`, limiter('card'), json, async (req, res) => {
@@ -100,12 +131,41 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     }
   });
 
+  router.post(`${GAME_PATH}/five`, limiter('five'), json, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = bodyOf(req);
+    if (typeof body[HONEYPOT] === 'string' && body[HONEYPOT].trim()) return res.status(201).json({ success: true });
+    const parsed = fiveSchema.safeParse(body);
+    if (!parsed.success) return refuse(res, 400, firstIssue(parsed.error));
+    const { key, ...five } = parsed.data, i = run.nights.indexOf(five.night);
+    if (i < FIVE_FROM) return refuse(res, 400, 'night: Tonight’s Five is not played that night');
+    const unknown = unknownTitle(five, songs);
+    if (unknown) return refuse(res, 400, unknown);
+    if (nightStarted(run, i, now())) return refuse(res, 423, 'that night has started: its fives are locked');
+    if (!store) return refuse(res, 503, 'the game is not running here right now');
+    const confirmed = await store.nights(run.id);
+    if (!confirmed.some((n) => n.night === run.nights[i - 1])) return refuse(res, 425, 'that night opens once the night before has its setlist');
+    const played = new Set(confirmed.filter((n) => n.night < five.night).flatMap(songsOf));
+    const again = five.picks.findIndex((t) => played.has(t));
+    if (again >= 0) return refuse(res, 400, `picks.${again}: ${five.picks[again]} was already played this run`);
+    try {
+      const saved = await store.saveFive(run.id, { ...five, keyHash: hashKey(key) });
+      logger.info('tonight’s five saved', { run: run.id, night: five.night, changed: saved.createdAt !== saved.updatedAt });
+      return res.status(201).json({ success: true, data: saved });
+    } catch (error) {
+      if (error?.code === 'name-taken') return refuse(res, 409, 'name: someone else already plays as that name');
+      throw error;
+    }
+  });
+
   router.post(`${GAME_PATH}/mine`, limiter('mine'), json, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const parsed = mineSchema.safeParse(bodyOf(req));
     if (!parsed.success) return refuse(res, 400, firstIssue(parsed.error));
     if (!store) return refuse(res, 503, 'the game is not running here right now');
-    return res.json({ success: true, data: await store.mine(run.id, hashKey(parsed.data.key)) });
+    const keyHash = hashKey(parsed.data.key);
+    const [card, fives] = await Promise.all([store.mine(run.id, keyHash), store.myFives(run.id, keyHash)]);
+    return res.json({ success: true, data: card, fives });
   });
 
   // The body parser's own refusals: too large, or not JSON at all. Anything else is a

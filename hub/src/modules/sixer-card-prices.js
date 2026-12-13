@@ -8,7 +8,7 @@
 //  - a song BUSTOUT_GAP setlists or more since its last play is a bust-out, worth 12.
 // The songs on offer are those in the window plus every song played OFFER_MIN times or more; jams and
 // placeholders are never songs to pick. The run itself must match server/game/run.js, which locks
-// the cards (tests/sixer-run.test.mjs holds the two to each other).
+// the cards and each night's Tonight's Five (tests/sixer-run.test.mjs holds the two to each other).
 (function () {
   const RUN = Object.freeze({
     id: 'sixer-2026',
@@ -17,8 +17,12 @@
     nights: Object.freeze(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-18', '2026-12-19', '2026-12-20']),
     locksAt: '2026-12-15T00:00:00Z',
     lockWords: '7:00 pm Eastern on Monday 14 December',
+    starts: Object.freeze(['2026-12-15T00:00:00Z', '2026-12-16T00:00:00Z', '2026-12-17T00:00:00Z',
+      '2026-12-19T00:00:00Z', '2026-12-20T00:00:00Z', '2026-12-21T00:00:00Z']),
   });
   const PICKS = 12;
+  const FIVE = 5;        // Tonight's Five: songs a night
+  const FIVE_FROM = 1;   // the first night it is played on (Night 2)
   const CALL_POINTS = 10;   // calling the run's first song, and its last
   const WINDOW = 60;
   const BUSTOUT_GAP = 50;
@@ -74,5 +78,16 @@
     return memo.get(ctx);
   }
 
-  HUB.sixer = Object.freeze({ RUN, PICKS, CALL_POINTS, WINDOW, BUSTOUT_GAP, OFFER_MIN, TIERS, priceList, ceiling, prices });
+  // Night i's start as Eastern time tells it ("7:00 pm Eastern on Tuesday 15 December"), and its day
+  // ("Tue", or "Tuesday 15 December" when long).
+  const EASTERN = { timeZone: 'America/New_York' };
+  function startWords(i) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { ...EASTERN, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
+      .formatToParts(new Date(RUN.starts[i])).map((x) => [x.type, x.value]));
+    return `${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()} Eastern on ${p.weekday} ${p.day} ${p.month}`;
+  }
+  const dayWords = (i, long) => new Intl.DateTimeFormat('en-GB', long ? { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' } : { timeZone: 'UTC', weekday: 'short' })
+    .format(new Date(`${RUN.nights[i]}T12:00:00Z`));
+
+  HUB.sixer = Object.freeze({ RUN, PICKS, CALL_POINTS, FIVE, FIVE_FROM, WINDOW, BUSTOUT_GAP, OFFER_MIN, TIERS, priceList, ceiling, prices, startWords, dayWords });
 })();

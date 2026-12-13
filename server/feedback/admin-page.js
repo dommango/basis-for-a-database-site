@@ -32,7 +32,7 @@ button.primary{background:var(--now);color:var(--bg);border-color:var(--now);fon
 .out{margin-top:24px}
 `;
 
-function layout(title, body) {
+export function layout(title, body) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,11 +41,11 @@ function layout(title, body) {
 <body><main>${body}</main></body></html>`;
 }
 
-export function loginPage({ message } = {}) {
-  return layout('Feedback triage', `
-<h1>Feedback triage</h1>
+export function loginPage({ message, title = 'Feedback triage', path = ADMIN_PATH } = {}) {
+  return layout(title, `
+<h1>${esc(title)}</h1>
 ${message ? `<p class="msg" role="alert">${esc(message)}</p>` : ''}
-<form method="post" action="${ADMIN_PATH}/login" class="bar">
+<form method="post" action="${path}/login" class="bar">
   <label>Admin token<input type="password" name="token" autocomplete="current-password" required></label>
   <button class="primary" type="submit">Open</button>
 </form>`);

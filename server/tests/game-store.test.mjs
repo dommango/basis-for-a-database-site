@@ -38,14 +38,53 @@ async function contract(store) {
   assert.ok(!Number.isNaN(Date.parse((await store.mine('run-2', hash('c'))).createdAt)));
 }
 
+const NIGHT = { night: '2026-12-14', text: 'Set 1: Helicopters > Crickets', sets: [['Helicopters', 'Crickets']], encore: [], segues: 1 };
+const five = (over = {}) => ({ keyHash: hash('a'), name: 'Sam', night: '2026-12-15', picks: ['Shelby Rose', 'I-Man'], opener: 'I-Man', encore: '', ...over });
+
+// Confirmed nights (saved, corrected in place) and Tonight's Five entries (saved, changed in place,
+// a name held anywhere in the run by another device refused, listed with a player id and no key).
+async function nightsContract(store) {
+  await store.save('run-1', card());
+  const saved = await store.saveNight('run-1', NIGHT);
+  assert.deepEqual([saved.night, saved.sets, saved.segues, 'run' in saved], [NIGHT.night, NIGHT.sets, 1, false]);
+  await tick();
+  const fixed = await store.saveNight('run-1', { ...NIGHT, sets: [['Helicopters']], segues: 0 });
+  assert.ok(fixed.confirmedAt > saved.confirmedAt);
+  await store.saveNight('run-1', { ...NIGHT, night: '2026-12-15' });
+  await store.saveNight('run-2', NIGHT);
+  assert.deepEqual((await store.nights('run-1')).map((n) => [n.night, n.segues]), [['2026-12-14', 0], ['2026-12-15', 1]]);
+
+  const first = await store.saveFive('run-1', five());
+  assert.deepEqual([first.night, first.name, first.picks, first.opener, 'keyHash' in first], ['2026-12-15', 'Sam', ['Shelby Rose', 'I-Man'], 'I-Man', false]);
+  await tick();
+  const changed = await store.saveFive('run-1', five({ opener: '', encore: 'Shelby Rose' }));
+  assert.equal(changed.createdAt, first.createdAt);
+  await store.saveFive('run-1', five({ night: '2026-12-16' }));
+  await store.saveFive('run-1', five({ keyHash: hash('b'), name: 'Alex' }));
+  await assert.rejects(store.saveFive('run-1', five({ keyHash: hash('c'), name: 'SAM', night: '2026-12-18' })), (e) => e.code === 'name-taken');
+  await assert.rejects(store.save('run-1', card({ keyHash: hash('d'), name: 'alex' })), (e) => e.code === 'name-taken');
+  await store.saveFive('run-2', five({ keyHash: hash('c'), name: 'Sam' }));
+  const all = await store.fives('run-1');
+  assert.deepEqual(all.map((f) => [f.night, f.name, f.encore, /^[0-9a-f]{16}$/.test(f.player), 'keyHash' in f]),
+    [['2026-12-15', 'Sam', 'Shelby Rose', true, false], ['2026-12-15', 'Alex', '', true, false], ['2026-12-16', 'Sam', '', true, false]]);
+  assert.equal(all[0].player, all[2].player);
+  assert.notEqual(all[0].player, all[1].player);
+  assert.deepEqual((await store.myFives('run-1', hash('a'))).map((f) => f.night), ['2026-12-15', '2026-12-16']);
+  assert.deepEqual(await store.fiveCounts('run-1'), { '2026-12-15': 2, '2026-12-16': 1 });
+}
+
 test('the file store keeps the game store contract', async () => {
   await withDir((dir) => contract(createFileGameStore({ dir })));
+});
+
+test('the file store keeps nights and fives', async () => {
+  await withDir((dir) => nightsContract(createFileGameStore({ dir })));
 });
 
 test('the file store skips a torn last line and survives a fresh instance', async () => {
   await withDir(async (dir) => {
     await createFileGameStore({ dir }).save('run-1', card());
-    await appendFile(join(dir, 'game-cards.ndjson'), '{"event":"card","card":');
+    await appendFile(join(dir, 'game.ndjson'), '{"event":"card","card":');
     const again = createFileGameStore({ dir });
     assert.deepEqual((await again.list('run-1')).map((c) => c.name), ['Sam']);
   });
@@ -65,7 +104,7 @@ test('the Postgres store sends every value as a parameter and maps a taken name'
   const db = {
     async query(text, params) {
       calls.push({ text, params });
-      if (/^INSERT/.test(text.trim())) {
+      if (/INSERT INTO game_cards/.test(text)) {
         if (params[2] === 'Taken') throw Object.assign(new Error('duplicate'), { code: '23505', constraint: 'idx_game_cards_run_name' });
         return { rows: [{ name: params[2], picks: JSON.parse(params[3]), opener: params[4], closer: params[5], segues: params[6], createdAt: new Date(0), updatedAt: new Date(0) }] };
       }
@@ -81,6 +120,21 @@ test('the Postgres store sends every value as a parameter and maps a taken name'
   assert.equal(await store.count('run-1'), 3);
   assert.equal(await store.mine('run-1', hash('a')), null);
   for (const { text } of calls) assert.ok(!text.includes("O'Brien") && !text.includes(hash('a')) && !text.includes('run-1'), text);
+});
+
+test('the Postgres store refuses a five whose name another device holds, and maps a racing one', async () => {
+  const db = {
+    async query(text, params) {
+      if (!/INSERT INTO game_fives/.test(text)) return { rows: [] };
+      if (params[3] === 'Racer') throw Object.assign(new Error('duplicate'), { code: '23505', constraint: 'idx_game_fives_run_night_name' });
+      if (params[3] === 'Held') return { rows: [] };
+      return { rows: [{ night: params[1], name: params[3], picks: JSON.parse(params[4]), opener: params[5], encore: params[6], createdAt: new Date(0), updatedAt: new Date(0) }] };
+    },
+  };
+  const store = createPgGameStore(db);
+  assert.deepEqual((await store.saveFive('run-1', five())).picks, ['Shelby Rose', 'I-Man']);
+  await assert.rejects(store.saveFive('run-1', five({ name: 'Held' })), (e) => e.code === 'name-taken');
+  await assert.rejects(store.saveFive('run-1', five({ name: 'Racer' })), (e) => e.code === 'name-taken');
 });
 
 test('the Postgres store passes on any other database failure', async () => {
@@ -112,6 +166,9 @@ test('on a real Postgres the game migration is idempotent, its constraints hold,
     await migrate(db);
     await migrate(db);
     await contract(createPgGameStore(db));
+    await nightsContract(createPgGameStore(db));
+    await assert.rejects(db.query("INSERT INTO game_fives (run, night, key_hash, name, picks) VALUES ('r', 'monday', $1, 'n', '[]')", ['e'.repeat(64)]), /check constraint/);
+    await assert.rejects(db.query("INSERT INTO game_nights (run, night, text, sets, encore, segues) VALUES ('r', '2026-12-14', '', '{}', '[]', 0)"), /check constraint/);
     await assert.rejects(db.query("INSERT INTO game_cards (run, key_hash, name, picks, opener, closer, segues) VALUES ('r', 'nothex', 'n', '[]', 'a', 'b', 1)"), /check constraint/);
     await assert.rejects(db.query(`INSERT INTO game_cards (run, key_hash, name, picks, opener, closer, segues) VALUES ('r', '${'d'.repeat(64)}', 'n', '[]', 'a', 'b', -1)`), /check constraint/);
   } finally {

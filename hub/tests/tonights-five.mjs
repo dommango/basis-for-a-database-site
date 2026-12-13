@@ -1,0 +1,291 @@
+// Acceptance checks for Tonight's Five, and the Sixer Card's board once nights are confirmed, played end
+// to end against the real game server: TF1 to TF9.
+// Usage: node tests/tonights-five.mjs   (after the export and build; holds on the fixture archive too)
+//
+// The page is served by the site's own express app (server/app.js) with the game's file store in a
+// throwaway directory and a clock this suite moves through the run; each night's setlist goes in the
+// way /admin/game puts it, through the store, so nothing reaches discobiscuits.net or any other host.
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { browser, reporter, assert } from './harness.mjs';
+import { readDist } from '../../server/static.js';
+import { createApp } from '../../server/app.js';
+import { createFileGameStore } from '../../server/game/store-file.js';
+import { SIXER } from '../../server/game/run.js';
+
+const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
+const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+const [N1, N2] = SIXER.nights;
+const START = SIXER.starts.map((s) => Date.parse(s));
+// A 4xx answer the suite asks for (a taken name, a late save) is logged by the browser as a failed load.
+const ours = (errors) => errors.filter((m) => !/Failed to load resource: the server responded with a status of (409|423)/.test(m));
+
+const dir = await mkdtemp(join(tmpdir(), 'tonights-five-'));
+const clock = { at: START[0] - 3600_000 };
+const store = createFileGameStore({ dir });
+const { page: html, previewPage, landings, assets } = readDist(dist);
+const songs = new Set(JSON.parse(assets.get('/data.json').body.toString('utf8')).songs.map((row) => row[0]));
+const quiet = { info() {}, warn() {}, error() {} };
+const app = createApp({ config: { NODE_ENV: 'test', PORT: 0 }, logger: quiet, page: html, previewPage, landings, assets,
+  game: { store, songs, rateLimits: { card: { limit: 1000, windowMs: 60_000 }, five: { limit: 1000, windowMs: 60_000 }, mine: { limit: 1000, windowMs: 60_000 }, state: { limit: 1000, windowMs: 60_000 } },
+    now: () => clock.at } });
+const server = app.listen(0, '127.0.0.1');
+await new Promise((resolve) => server.once('listening', resolve));
+const base = `http://127.0.0.1:${server.address().port}`;
+const b = await browser();
+const r = reporter();
+
+async function open(id, ctx, opts = {}) {
+  const context = ctx || await b.newContext({ viewport: opts.viewport || { width: 1280, height: 900 }, isMobile: !!opts.isMobile, hasTouch: !!opts.isMobile });
+  const page = await context.newPage();
+  const log = { errors: [], requests: [] };
+  page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.errors.push(m.text()); });
+  page.on('request', (q) => log.requests.push(q.url()));
+  if (opts.offline) await page.route('**/api/game/**', (route) => route.abort());
+  await page.goto(`${base}/#${id}`, { waitUntil: 'load' });
+  await page.waitForFunction((v) => window.__hub && window.__hub.ready && window.__hub.active() === v, id, { timeout: 15000 });
+  await page.waitForFunction((v) => window.__hub.view(v).server !== undefined && (v !== 'tonights-five' || window.__hub.view(v).loaded), id, { timeout: 5000 });
+  r.setPage(page);
+  return { ctx: context, page, log };
+}
+const five = (page) => page.evaluate(() => {
+  const v = window.__hub.view('tonights-five'), q = (s) => document.querySelector(`#tonights-five ${s}`);
+  return { i: v.i, five: v.five, note: q('.sx-count').textContent, head: q('.sx-card .sx-h').textContent, status: q('.sx-status').textContent,
+    entryHidden: q('.sx-grid').hidden, shareShown: !!q('.sx-share').getClientRects().length, statusInCard: !!q('.sx-card .sx-status'), statusShown: !!q('.sx-status').getClientRects().length,
+    tabs: [...document.querySelectorAll('#tonights-five .sx-nights button')].map((x) => [x.textContent, x.getAttribute('aria-pressed')]),
+    listed: [...document.querySelectorAll('#tonights-five .sx-song')].map((x) => x.dataset.title),
+    board: [...document.querySelectorAll('#tonights-five .sx-cards .sx-entry')].map((x) => x.textContent) };
+});
+// What a share picture draws, from the real draw functions on a context that only records: its text and
+// how many outlined (missed) chips it has.
+const drawn = (page, which, F) => page.evaluate(([which, F]) => {
+  const out = { text: [], outlined: 0 };
+  const g = new Proxy({}, { get: (t, k) => k in t ? t[k] : k === 'measureText' ? () => ({ width: 0 }) : k === 'fillText' ? (x) => out.text.push(x)
+    : k === 'strokeRect' ? () => { out.outlined++; } : () => {}, set: (t, k, val) => { t[k] = val; return true; } });
+  window.HUB[which].draw(g, F);
+  return out;
+}, [which, F]);
+const titles = (page) => page.evaluate(() => window.__hub.view('tonights-five').prices.rows.map((x) => x.title));
+const night = (date, sets, encore, segues = 1) => ({ night: date, text: '', sets, encore, segues });
+const saveAndWait = async (page) => {
+  await page.locator('#tonights-five .sx-save').click();
+  await page.waitForFunction(() => !/Saving/.test(document.querySelector('#tonights-five .sx-status').textContent), null, { timeout: 5000 });
+};
+
+// A Sixer Card saved before the lock, for the board checks at the end, on the phone that then plays
+// Tonight's Five under the same name.
+let rows = [];
+const phone = await b.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+{
+  const { page } = await open('sixer-card', phone);
+  rows = await page.evaluate(() => window.__hub.view('sixer-card').prices.rows.map((x) => ({ title: x.title, points: x.points })));
+  const list = page.locator('#sixer-card .sx-song');
+  for (let k = 0; k < 12; k++) await list.nth(k).click();
+  await page.locator('#sixer-card .sx-opener').selectOption(rows[0].title);
+  await page.locator('#sixer-card .sx-closer').selectOption(rows[1].title);
+  await page.locator('#sixer-card .sx-segues').fill('20');
+  await page.locator('#sixer-card .sx-name').fill('Tractorbeam');
+  await page.locator('#sixer-card .sx-save').click();
+  await page.waitForFunction(() => /^Saved/.test(document.querySelector('.sx-status').textContent), null, { timeout: 5000 });
+  await page.close();
+}
+const T = rows.map((x) => x.title);
+// Night 1 opens with the most played song on offer and has three more of the first dozen.
+const NIGHT_1 = night(N1, [[T[0], T[3]], [T[5]]], [T[7]], 2);
+
+// ---------- TF1: Night 1 played, its setlist not in yet ----------
+clock.at = START[0] + 3600_000;
+const A = await open('tonights-five', phone);
+await r.check('TF1', 'Before Night 1’s setlist is in, Night 2 is shown waiting for it, with nothing to fill, asking only the page’s own server', async () => {
+  const s = await five(A.page);
+  assert(s.i === 1 && s.entryHidden, JSON.stringify(s));
+  assert(s.note === 'Night 2 opens for picks once Night 1’s setlist is in.', 'note: ' + s.note);
+  assert(s.tabs.length === 5 && s.tabs[0][1] === 'true', 'tabs: ' + JSON.stringify(s.tabs));
+  const outside = A.log.requests.filter((u) => !u.startsWith(base) && u !== D3 && !FONTS.test(u));
+  assert(!outside.length, 'outside: ' + outside.join(', '));
+  const local = [...new Set(A.log.requests.filter((u) => u.startsWith(base)).map((u) => u.slice(base.length)))];
+  assert(local.every((u) => ['/', '/data.json', '/api/game/sixer', '/api/game/sixer/mine'].includes(u)), 'local: ' + local.join(', '));
+  const [sw, iw] = await A.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  assert(sw <= iw, `scrollWidth ${sw} > ${iw} at 375 px`);
+});
+
+// ---------- TF2–TF4: Night 1 confirmed; one device picks, tags, saves and shares ----------
+await store.saveNight(SIXER.id, NIGHT_1);
+const A2 = await open('tonights-five', A.ctx);
+await A.page.close();
+let picks = [], opener = '', encore = '';
+await r.check('TF2', 'Once Night 1 is confirmed, Night 2 opens with only the songs not yet played; a whole five saves under a name', async () => {
+  const s = await five(A2.page);
+  assert(s.i === 1 && !s.entryHidden, JSON.stringify({ i: s.i, hidden: s.entryHidden }));
+  assert(/^Night 2: 0 fives in so far\. Picks lock at 7:00 pm Eastern on Tuesday 15 December\.$/.test(s.note), 'note: ' + s.note);
+  assert(![T[0], T[3], T[5], T[7]].some((t) => s.listed.includes(t)), 'a song Night 1 played is still offered');
+  await A2.page.locator('#tonights-five .sx-save').click();
+  assert((await five(A2.page)).status === 'Pick 5 more songs.', 'status: ' + (await five(A2.page)).status);
+  const list = A2.page.locator('#tonights-five .sx-song');
+  for (let k = 0; k < 5; k++) await list.nth(k).click();
+  picks = (await five(A2.page)).five.picks;
+  await list.nth(5).click();
+  assert(/Your five is full/.test((await five(A2.page)).status), 'a sixth pick was not refused');
+  [opener, encore] = [picks[0], picks[4]];
+  await A2.page.locator(`#tonights-five .sx-tag[data-tag="opener"][data-title="${opener}"]`).click();
+  await A2.page.locator(`#tonights-five .sx-tag[data-tag="encore"][data-title="${encore}"]`).click();
+  await A2.page.locator('#tonights-five .sx-name').fill('Tractorbeam');
+  await saveAndWait(A2.page);
+  const after = await five(A2.page);
+  assert(/^Saved\. You can change it until 7:00 pm Eastern on Tuesday 15 December\.$/.test(after.status), 'status: ' + after.status);
+  assert(after.statusInCard, 'the status line is not beside Save while the night is open');
+  assert(/^Your five for Night 2 · 5 of 5 songs · up to \d+ points · saved$/.test(after.head), 'head: ' + after.head);
+  const kept = await store.fives(SIXER.id);
+  assert(kept.length === 1 && kept[0].name === 'Tractorbeam' && kept[0].opener === opener && kept[0].encore === encore, JSON.stringify(kept));
+  return picks.join(', ');
+});
+await r.check('TF3', 'A tag moves rather than doubles, and taking a tagged song off takes its tag; saved again, Share makes a story picture', async () => {
+  await A2.page.locator(`#tonights-five .sx-tag[data-tag="encore"][data-title="${opener}"]`).click();
+  let f = (await five(A2.page)).five;
+  assert(f.encore === opener && f.opener === '', 'tags: ' + JSON.stringify(f));
+  assert(!(await five(A2.page)).shareShown, 'Share offered for a five with changes not saved');
+  await A2.page.locator(`#tonights-five .sx-drop[data-title="${opener}"]`).click();
+  f = (await five(A2.page)).five;
+  assert(f.encore === '' && f.opener === '' && f.picks.length === 4, 'drop: ' + JSON.stringify(f));
+  await A2.page.locator(`#tonights-five .sx-song[data-title="${opener}"]`).click();
+  await A2.page.locator(`#tonights-five .sx-tag[data-tag="opener"][data-title="${opener}"]`).click();
+  await A2.page.locator(`#tonights-five .sx-tag[data-tag="encore"][data-title="${encore}"]`).click();
+  await saveAndWait(A2.page);
+  assert((await five(A2.page)).shareShown, 'no Share for a saved five');
+  await A2.page.evaluate(() => {
+    window.__shared = null;
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => {
+      const file = d.files[0], bmp = await createImageBitmap(file);
+      window.__shared = { name: file.name, type: file.type, w: bmp.width, h: bmp.height, text: d.text };
+    } });
+  });
+  await A2.page.locator('#tonights-five .sx-share').click();
+  await A2.page.waitForFunction(() => window.__shared, null, { timeout: 5000 });
+  const sh = await A2.page.evaluate(() => window.__shared);
+  assert(sh.name === 'tonights-five.png' && sh.type === 'image/png' && sh.w === 1080 && sh.h === 1920 && sh.text.endsWith('/#tonights-five'), JSON.stringify(sh));
+  assert((await store.fiveCounts(SIXER.id))[N2] === 1, 'saving again made a second five');
+});
+
+// ---------- TF4: a second device ----------
+const B = await open('tonights-five');
+await r.check('TF4', 'A second device can’t take a name the first holds anywhere in the run, and saves under its own', async () => {
+  const list = B.page.locator('#tonights-five .sx-song');
+  for (let k = 5; k < 10; k++) await list.nth(k).click();
+  await B.page.locator('#tonights-five .sx-name').fill('TRACTORBEAM');
+  await saveAndWait(B.page);
+  assert((await five(B.page)).status === 'Someone else already plays under that name. Pick another.', 'status: ' + (await five(B.page)).status);
+  await B.page.locator('#tonights-five .sx-name').fill('Lunar Pursuit');
+  await saveAndWait(B.page);
+  assert(/^Saved\./.test((await five(B.page)).status), 'status: ' + (await five(B.page)).status);
+  assert(!ours(B.log.errors).length, ours(B.log.errors).join(' | '));
+});
+
+// ---------- TF5: the night starts ----------
+await r.check('TF5', 'A save after Night 2 starts is refused as locked; the page then shows every five, waiting for the setlist', async () => {
+  clock.at = START[1];
+  await B.page.locator('#tonights-five .sx-tag[data-tag="opener"]').first().click();
+  await saveAndWait(B.page);
+  await B.page.waitForFunction(() => window.__hub.view('tonights-five').nights[1].five === 'started', null, { timeout: 5000 });
+  const s = await five(B.page);
+  assert(s.status === 'Too late: Night 2 has started and its fives are locked.' && s.statusShown && !s.statusInCard, 'status: ' + JSON.stringify(s));
+  assert(s.entryHidden && /^Night 2 has started: 2 fives locked in, scored once its setlist is in\.$/.test(s.note), JSON.stringify(s));
+  assert(s.board.length === 2 && s.board.every((t) => !/points/.test(t)), 'board: ' + s.board.join(' | '));
+  assert((await store.fives(SIXER.id)).find((f) => f.name === 'Lunar Pursuit').opener === '', 'a late save changed a five');
+  const pic = await drawn(B.page, 'fiveShare', JSON.parse(await B.page.evaluate(() => window.__hub.view('tonights-five').pictureOf)));
+  assert(pic.text.includes('Follow the run') && pic.text.some((t) => /^Picks locked at 7:00 pm Eastern on Tuesday 15 December$/.test(t)), 'picture: ' + pic.text.join(' | '));
+  assert(!pic.text.includes('Pick yours'), 'a started night\'s picture still invites picks');
+});
+
+// ---------- TF6: Night 2 confirmed, so it scores ----------
+// Night 2 opens with the first device's opener pick, plays one more of its five, and has its encore pick in the encore.
+const also = () => picks.find((t) => t !== opener && t !== encore);
+const NIGHT_2 = night(N2, [[opener, T[40] || T[T.length - 1], also()]], [encore], 1);
+await store.saveNight(SIXER.id, NIGHT_2);
+clock.at = START[1] + 2 * 3600_000;
+const C = await open('tonights-five');
+await r.check('TF6', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’s fives are scored and ranked with their calls, the run so far adds them up, and a player can share their scored five', async () => {
+  assert((await five(C.page)).i === 2, 'the view did not open on Night 3, now open');
+  await C.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
+  const s = await five(C.page);
+  const pts = (t) => rows.find((x) => x.title === t).points;
+  const want = pts(opener) + pts(also()) + pts(encore) + 5 + 3;
+  assert(s.i === 1 && /^Night 2’s setlist is in: 2 fives scored\.$/.test(s.note), JSON.stringify({ i: s.i, note: s.note }));
+  assert(s.board[0].startsWith(`1Tractorbeam${want} points`), 'top: ' + s.board[0]);
+  assert(/Called the opener/.test(s.board[0]) && /Called the encore/.test(s.board[0]), 'badges: ' + s.board[0]);
+  const runBoard = await C.page.locator('#tonights-five section[aria-label="The run so far"] .sx-entry').allTextContents();
+  assert(runBoard.length === 2 && runBoard[0].includes(`${want} points`) && /1 night · best night/.test(runBoard[0]), 'run: ' + runBoard.join(' | '));
+  const A3 = await open('tonights-five', A2.ctx);
+  await A3.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
+  assert((await five(A3.page)).shareShown, 'no Share for a five on a scored night');
+  await A3.page.evaluate(() => {
+    window.__shared = null;
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => {
+      const bmp = await createImageBitmap(d.files[0]);
+      window.__shared = { w: bmp.width, h: bmp.height };
+    } });
+  });
+  await A3.page.locator('#tonights-five .sx-share').click();
+  await A3.page.waitForFunction(() => window.__shared, null, { timeout: 5000 });
+  const drawn = await A3.page.evaluate(() => ({ ...window.__shared, score: JSON.parse(window.__hub.view('tonights-five').pictureOf).score }));
+  assert(drawn.w === 1080 && drawn.h === 1920 && drawn.score && drawn.score.points === want, JSON.stringify(drawn));
+  await A3.page.close();
+  return `Tractorbeam ${want} points`;
+});
+
+// ---------- TF7: Night 3 opens after Night 2's setlist ----------
+await r.check('TF7', 'Night 3 is then the open night, and it no longer offers what Night 1 or Night 2 played', async () => {
+  const tab = C.page.locator('#tonights-five .sx-nights button[data-i="2"]');
+  await tab.click();
+  const s = await five(C.page);
+  assert(s.i === 2 && !s.entryHidden, JSON.stringify({ i: s.i, hidden: s.entryHidden }));
+  assert(![opener, also(), encore, T[0], T[3]].some((t) => s.listed.includes(t)), 'a song already played is still offered');
+  assert(!ours([...A2.log.errors, ...C.log.errors]).length, ours([...A2.log.errors, ...C.log.errors]).join(' | '));
+});
+await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
+
+// ---------- TF8: the Sixer Card after the lock ----------
+{
+  const { ctx, page, log } = await open('sixer-card');
+  await r.check('TF8', 'After the lock, the Sixer Card points late fans to Tonight’s Five and scores every card from the nights confirmed', async () => {
+    const late = await page.locator('#sixer-card .sx-late').textContent();
+    assert(/^Missed the lock\? Pick five songs for each night from Night 2 in Tonight’s Five/.test(late), 'late: ' + late);
+    const head = await page.locator('#sixer-card .sx-cards .sx-h').textContent();
+    assert(head === 'Every card · 1 · scored after Night 2', 'head: ' + head);
+    const entry = await page.locator('#sixer-card .sx-entry').first().textContent();
+    const played = new Set([...NIGHT_1.sets.flat(), ...NIGHT_1.encore, ...NIGHT_2.sets.flat(), ...NIGHT_2.encore]);
+    const want = T.slice(0, 12).filter((t) => played.has(t)).reduce((a, t) => a + rows.find((x) => x.title === t).points, 0) + 10;
+    assert(entry.startsWith(`1Tractorbeam${want} points`) && /First: .* \(called\)/.test(entry) && /Called the opener/.test(entry), `want ${want}: ${entry}`);
+    const card = (closer) => ({ name: 'Tractorbeam', picks: T.slice(0, 12).map((title) => ({ title, points: 1 })), opener: T[0], closer: T[1], segues: 3, most: 50,
+      window: 60, locked: true, score: { points: 7, hits: [T[0]], opener: true, closer }, after: closer == null ? 2 : 6 });
+    const early = await drawn(page, 'sixerShare', card(null)), done = await drawn(page, 'sixerShare', card(false));
+    assert(early.outlined === 0, `${early.outlined} picks drawn as missed with nights still to come`);
+    assert(done.outlined === 11, `${done.outlined} picks drawn as missed after the last night, wanted 11`);
+    await page.locator('#sixer-card .sx-late a[href="#tonights-five"]').click();
+    await page.waitForFunction(() => window.__hub.active() === 'tonights-five', null, { timeout: 5000 });
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+    return `${want} points`;
+  });
+  await ctx.close();
+}
+
+// ---------- TF9: a copy of the page with no game behind it ----------
+{
+  const { ctx, page } = await open('tonights-five', null, { offline: true });
+  await r.check('TF9', 'With no game server to reach, Tonight’s Five says it can only be played on the site itself', async () => {
+    const s = await five(page);
+    assert(/can’t reach the game/.test(s.note) && s.entryHidden, JSON.stringify(s));
+  });
+  await ctx.close();
+}
+
+const failed = r.summary();
+await b.close();
+server.close();
+await rm(dir, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

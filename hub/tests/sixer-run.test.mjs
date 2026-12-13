@@ -5,14 +5,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadHub } from './derived-harness.mjs';
-import { SIXER, PICKS } from '../../server/game/run.js';
+import { SIXER, PICKS, FIVE, FIVE_FROM } from '../../server/game/run.js';
 
-const { RUN, PICKS: PAGE_PICKS } = loadHub(['sixer-card-prices.js']).sixer;
+const PAGE = loadHub(['sixer-card-prices.js']).sixer;
+const { RUN } = PAGE;
 
 test('the page and the server describe the same run', () => {
-  assert.deepEqual({ id: RUN.id, title: RUN.title, venue: RUN.venue, nights: [...RUN.nights], locksAt: RUN.locksAt },
-    { ...SIXER, nights: [...SIXER.nights] });
-  assert.equal(PAGE_PICKS, PICKS);
+  assert.deepEqual({ id: RUN.id, title: RUN.title, venue: RUN.venue, nights: [...RUN.nights], locksAt: RUN.locksAt, starts: [...RUN.starts] },
+    { ...SIXER, nights: [...SIXER.nights], starts: [...SIXER.starts] });
+  assert.deepEqual([PAGE.PICKS, PAGE.FIVE, PAGE.FIVE_FROM], [PICKS, FIVE, FIVE_FROM]);
+});
+
+test('every night starts at 7:00 pm Eastern on its own date, Night 1 at the card lock, and the page says so', () => {
+  const eastern = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+  SIXER.starts.forEach((iso, i) => assert.equal(eastern(iso), `${SIXER.nights[i]}, 19:00`));
+  assert.equal(SIXER.starts[0], SIXER.locksAt);
+  assert.equal(PAGE.startWords(0), RUN.lockWords);
+  assert.equal(PAGE.startWords(1), '7:00 pm Eastern on Tuesday 15 December');
+  assert.deepEqual([PAGE.dayWords(3), PAGE.dayWords(5, true)], ['Fri', 'Sunday 20 December']);
 });
 
 test('the lock words name the lock time as Eastern time tells it, before the first night ends', () => {

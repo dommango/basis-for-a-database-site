@@ -11,6 +11,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-13
+- New: Tonight's Five. From Night 2, pick five songs the Ardmore run hasn't played yet for the next night and tag the opener and encore. Each night locks at 7 pm Eastern.
+- Sixer Cards now score as each night's setlist comes in, with badges for called songs and bust-outs.
 - The Sixer Card and Name That Jam tiles now draw their game in miniature from the archive, like the other home tiles: the songs on offer by points, and today's clip on its take.
 - Bisco Cracked now plays a soundtrack of six songs: Home Again, two picked for the kind of fan you are, your own best take, then I Remember When and Magellan. Each card names the song playing.
 - Share your Sixer Card: once it's saved, Share my card makes a picture of your twelve songs and calls, sized for a story.

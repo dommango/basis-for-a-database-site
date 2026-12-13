@@ -1,8 +1,10 @@
 // The Sixer Card as a picture to post: a story (1080 by 1920) with the player's name, their twelve songs
-// and what each is worth, both calls, the segue guess and the most the card can score, drawn in the page
-// and handed over by core/share-picture.js. Light, like Bisco Cracked's, so it stands out in a feed, and
-// clear of the top 90u and the bottom 110u, where a story's own buttons cover it (one u is 1/390 of the
-// width). It carries the live site's address and nothing else of the page.
+// and what each is worth, both calls, the segue guess, and the most the card can score or, once nights
+// are confirmed, its score so far with the songs played marked. Drawn in the page and handed over by
+// core/share-picture.js. Light, like Bisco Cracked's, so it stands out in a feed, and clear of the top
+// 90u and the bottom 110u, where a story's own buttons cover it (one u is 1/390 of the width). It
+// carries the live site's address and nothing else of the page. `kit` is the story's frame, which
+// Tonight's Five's picture (tonights-five-share.js) draws in too.
 (function () {
   const { SITE, blobOf } = HUB.sharePicture;
   const W = 390, H = (390 * 16) / 9, PX = 1080 / 390;
@@ -23,78 +25,97 @@
     return s + '…';
   }
 
-  // What the picture shows, from a whole card and the price list it was priced on.
-  function facts(card, prices, locked) {
-    return { name: card.name.trim(), picks: card.picks.map((title) => ({ title, points: prices.byTitle.get(title).points })),
-      opener: card.opener, closer: card.closer, segues: card.segues, most: HUB.sixer.ceiling(card, prices), window: prices.window, locked };
-  }
-
-  function drawPicks(g, picks) {
-    picks.forEach((p, i) => {
-      const y = Y.pick + i * Y.step;
-      g.fillStyle = CHIP; g.fillRect(X, y - 12, 26, 16);
-      g.fillStyle = INK; g.font = DISP(10, 700); g.textAlign = 'center'; g.fillText(String(p.points), X + 13, y);
-      g.textAlign = 'left'; g.font = MONO(13); g.fillText(fit(g, p.title, WIDE - 36), X + 36, y);
-    });
-  }
-
-  function drawCalls(g, F) {
-    const { CALL_POINTS } = HUB.sixer, half = WIDE / 2;
-    [[`FIRST SONG · ${CALL_POINTS}`, F.opener], [`LAST SONG · ${CALL_POINTS}`, F.closer]].forEach(([label, title], i) => {
-      const x = X + i * half;
-      g.fillStyle = SOFT; g.font = MONO(9.5); g.fillText(label, x, Y.callLabel);
-      g.fillStyle = INK; g.font = DISP(12, 600); g.fillText(fit(g, title, half - 12), x, Y.call);
-    });
-    g.font = MONO(11); g.fillText(`Segues across the six nights, guessed: ${F.segues}`, X, Y.segues);
-  }
-
-  function drawFoot(g, F) {
-    const { RUN } = HUB.sixer;
-    g.fillStyle = INK; g.font = DISP(20, 800); g.fillText(`Up to ${F.most} points`, X, Y.most);
-    g.strokeStyle = INK; g.globalAlpha = 0.55; g.lineWidth = 1; g.setLineDash([4, 4]);
-    g.beginPath(); g.moveTo(X, Y.rule); g.lineTo(X + WIDE, Y.rule); g.stroke();
-    g.setLineDash([]); g.globalAlpha = 1;
-    g.font = MONO(10); g.fillText(fit(g, `Points from the last ${F.window} setlists, via discobiscuits.net`, WIDE), X, Y.credit);
-    g.font = DISP(13, 700); g.fillText(F.locked ? 'Follow the run' : 'Call yours', X, Y.cta);
-    g.fillStyle = SOFT; g.font = MONO(10);
-    g.fillText(fit(g, F.locked ? 'Cards locked at the start of Night 1' : `Cards lock at ${RUN.lockWords}`, WIDE), X, Y.when);
-    g.fillText(SITE + LINK, X, Y.site);
-  }
-
-  // The picture, drawn in u onto g (already scaled to u). F: facts().
-  function draw(g, F) {
-    const { RUN } = HUB.sixer;
+  // The frame every game picture shares: paper, the header line, the name (shrunk to fit, then cut)
+  // and the line under it.
+  function frame(g, left, right, name, under) {
     g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
     g.textBaseline = 'alphabetic';
     g.fillStyle = INK; g.font = MONO(11);
-    g.textAlign = 'left'; g.fillText('SIXER CARD', X, Y.head);
-    g.textAlign = 'right'; g.fillText(RUN.title.toUpperCase(), X + WIDE, Y.head);
+    g.textAlign = 'left'; g.fillText(left, X, Y.head);
+    g.textAlign = 'right'; g.fillText(right, X + WIDE, Y.head);
     g.textAlign = 'left';
     let size = 26;
     g.font = DISP(size, 800);
-    while (size > 16 && g.measureText(F.name).width > WIDE) g.font = DISP(--size, 800);
-    g.fillText(fit(g, F.name, WIDE), X, Y.name);
-    g.fillStyle = SOFT; g.font = MONO(10.5); g.fillText(fit(g, `${RUN.venue} · 14 to 20 December`.toUpperCase(), WIDE), X, Y.venue);
-    drawPicks(g, F.picks);
-    drawCalls(g, F);
-    drawFoot(g, F);
+    while (size > 16 && g.measureText(name).width > WIDE) g.font = DISP(--size, 800);
+    g.fillText(fit(g, name, WIDE), X, Y.name);
+    g.fillStyle = SOFT; g.font = MONO(10.5); g.fillText(fit(g, under.toUpperCase(), WIDE), X, Y.venue);
   }
 
-  // The picture at full size, on a canvas of its own, as a PNG once the page's fonts are in.
-  async function picture(F) {
+  // One song row at baseline y: its points on a chip (filled when it counts, outlined when the night
+  // that would have counted it has gone by without it), the title, and a note after it.
+  function row(g, y, points, title, state, note) {
+    if (state === 'missed') {
+      g.strokeStyle = SOFT; g.lineWidth = 1; g.strokeRect(X + 0.5, y - 11.5, 25, 15);
+    } else {
+      g.fillStyle = CHIP; g.fillRect(X, y - 12, 26, 16);
+    }
+    g.fillStyle = state === 'missed' ? SOFT : INK; g.font = DISP(10, 700); g.textAlign = 'center'; g.fillText(String(points), X + 13, y);
+    g.textAlign = 'left'; g.font = MONO(13);
+    const room = WIDE - 36 - (note ? 64 : 0);
+    g.fillText(fit(g, title, room), X + 36, y);
+    if (note) { g.fillStyle = SOFT; g.font = MONO(9.5); g.textAlign = 'right'; g.fillText(note, X + WIDE, y); g.textAlign = 'left'; }
+  }
+
+  // The foot: the big line, a dashed rule, the credit, the invitation, when, and the address.
+  function foot(g, { big, credit, cta, when, link }) {
+    g.fillStyle = INK; g.font = DISP(20, 800); g.fillText(fit(g, big, WIDE), X, Y.most);
+    g.strokeStyle = INK; g.globalAlpha = 0.55; g.lineWidth = 1; g.setLineDash([4, 4]);
+    g.beginPath(); g.moveTo(X, Y.rule); g.lineTo(X + WIDE, Y.rule); g.stroke();
+    g.setLineDash([]); g.globalAlpha = 1;
+    g.font = MONO(10); g.fillText(fit(g, credit, WIDE), X, Y.credit);
+    g.font = DISP(13, 700); g.fillText(cta, X, Y.cta);
+    g.fillStyle = SOFT; g.font = MONO(10);
+    g.fillText(fit(g, when, WIDE), X, Y.when);
+    g.fillText(SITE + link, X, Y.site);
+  }
+
+  // A drawing at full size, on a canvas of its own, as a PNG once the page's fonts are in.
+  async function render(draw) {
     if (document.fonts) await document.fonts.ready;
     const c = document.createElement('canvas');
     c.width = Math.round(W * PX);
     c.height = Math.round(H * PX);
     const g = c.getContext('2d');
     g.scale(PX, PX);
-    draw(g, F);
+    draw(g);
     return blobOf(c);
   }
+
+  // What the picture shows, from a whole card and the price list it was priced on. score: its score so
+  // far (sixer-score.js) with after, the last night confirmed, or null before any night is.
+  function facts(card, prices, locked, score = null, after = null) {
+    return { name: card.name.trim(), picks: card.picks.map((title) => ({ title, points: prices.byTitle.get(title).points })),
+      opener: card.opener, closer: card.closer, segues: card.segues, most: HUB.sixer.ceiling(card, prices), window: prices.window, locked,
+      score: score && { points: score.points, hits: score.hits, opener: score.opener, closer: score.closer }, after };
+  }
+
+  const callWord = (right) => (right == null ? '' : right ? ' · CALLED' : ' · MISSED');
+
+  function draw(g, F) {
+    const { RUN, CALL_POINTS } = HUB.sixer, hits = new Set(F.score ? F.score.hits : []), over = !!F.score && F.score.closer != null;
+    frame(g, 'SIXER CARD', RUN.title.toUpperCase(), F.name, `${RUN.venue} · 14 to 20 December`);
+    F.picks.forEach((p, i) => row(g, Y.pick + i * Y.step, p.points, p.title, over && !hits.has(p.title) ? 'missed' : 'counts', F.score && hits.has(p.title) ? 'PLAYED' : ''));
+    [[`FIRST SONG · ${CALL_POINTS}${callWord(F.score && F.score.opener)}`, F.opener], [`LAST SONG · ${CALL_POINTS}${callWord(F.score && F.score.closer)}`, F.closer]].forEach(([label, title], i) => {
+      const x = X + i * (WIDE / 2);
+      g.fillStyle = SOFT; g.font = MONO(9.5); g.fillText(label, x, Y.callLabel);
+      g.fillStyle = INK; g.font = DISP(12, 600); g.fillText(fit(g, title, WIDE / 2 - 12), x, Y.call);
+    });
+    g.font = MONO(11); g.fillText(`Segues across the six nights, guessed: ${F.segues}`, X, Y.segues);
+    foot(g, {
+      big: F.score ? `${F.score.points} point${F.score.points === 1 ? '' : 's'} after Night ${F.after}` : `Up to ${F.most} points`,
+      credit: `Points from the last ${F.window} setlists, via discobiscuits.net`,
+      cta: F.locked ? 'Follow the run' : 'Call yours',
+      when: F.locked ? 'Cards locked at the start of Night 1' : `Cards lock at ${RUN.lockWords}`,
+      link: LINK,
+    });
+  }
+
+  const picture = (F) => render((g) => draw(g, F));
 
   // Hand the picture over: the share sheet, the clipboard or a download, as the browser allows.
   const share = (blob, locked) => HUB.sharePicture.share(blob, { file: FILE, title: HUB.sixer.RUN.title,
     text: locked ? `My Sixer Card: ${location.origin}${LINK}` : `My Sixer Card. Call yours: ${location.origin}${LINK}` });
 
-  HUB.sixerShare = Object.freeze({ W, H, PX, FILE, facts, draw, picture, share });
+  const kit = Object.freeze({ W, H, X, WIDE, Y, INK, SOFT, MONO, DISP, fit, frame, row, foot, render });
+  HUB.sixerShare = Object.freeze({ W, H, PX, FILE, facts, draw, picture, share, kit });
 })();
