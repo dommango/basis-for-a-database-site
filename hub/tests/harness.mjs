@@ -6,12 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { chromium } from 'playwright';
 import { wrapPage } from '../skeleton.mjs';
+import { SIXER, PICKS } from '../../server/game/run.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const resultsDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'test-results');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.png': 'image/png' };
 // The icons the page's skeleton links; build.mjs copies them into dist/.
 export const ICONS = ['/favicon-32.png', '/apple-touch-icon.png'];
+// The run as the game server describes it (server/game/route.js publicRun).
+const SIXER_RUN = { id: SIXER.id, title: SIXER.title, venue: SIXER.venue, nights: SIXER.nights, locksAt: SIXER.locksAt, picks: PICKS };
 
 // /       the real page and data
 // /nodata/ the page with data.json missing
@@ -44,6 +47,12 @@ export function serve(opts = {}) {
       return res.end(variant === 'trunc' ? trunc : variant === 'nextyear' ? nextYear : data);
     }
     if (icons.has(file)) { res.writeHead(200, { 'content-type': TYPES['.png'] }); return res.end(icons.get(file)); }
+    // The Sixer Card asks the page's own server for the game's state when it opens. This static stand-in
+    // answers as a server before the lock with no cards in yet; tests/sixer-card.mjs plays the real one.
+    if (file === '/api/game/sixer' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ success: true, data: { run: SIXER_RUN, locked: false, now: new Date().toISOString(), entries: 0, cards: [] } }));
+    }
     res.writeHead(404); res.end();
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` })));

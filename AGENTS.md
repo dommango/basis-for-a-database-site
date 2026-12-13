@@ -50,7 +50,8 @@ instead. Every test is offline — no live network.
   never from the build or from tests.
 - **Acceptance test A7 is an outside-load allowlist.** The live page may
   load, at most: one external script (d3 from cdnjs), Google Fonts, its own
-  `data.json`, the GoatCounter beacon host when `GOATCOUNTER_CODE` is set
+  `data.json`, the Sixer Card's game state from its own server
+  (`/api/game/sixer`, same origin, so no outside host), the GoatCounter beacon host when `GOATCOUNTER_CODE` is set
   (`server/config.js`), and — only after a reader presses "Hear the tape",
   plays Follow the Tour, presses Bisco Cracked's sound button or its
   "Crack it, with sound", makes its video, or presses Continue (or Play on

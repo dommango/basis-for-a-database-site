@@ -254,7 +254,8 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     assert(at.back && at.here === 'Song connections', 'the top bar does not name the view: ' + JSON.stringify(at));
     await page.locator('#connections .mod-more a', { hasText: 'Next:' }).click();
     await sleep(300);
-    assert((await hub(page, () => window.__hub.active())) === 'every-show', 'Next did not open the following view');
+    const next = OFFERED[OFFERED.indexOf('connections') + 1];
+    assert((await hub(page, () => window.__hub.active())) === next, `Next did not open the following view, ${next}`);
     await page.goBack();
     await sleep(300);
     assert((await hub(page, () => window.__hub.active())) === 'connections', 'Back did not return to the view before');
@@ -743,8 +744,9 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
     const early = log.requests.filter((q) => TAPE.some((re) => re.test(q.url)));
     assert(!early.length, 'the tape loaded before Play: ' + early.map((q) => q.url).join(', '));
+    // The page's own server: the page, its data, and the Sixer Card's game state (server/game/route.js).
     const local = log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
-    assert(local.every((u) => u === '/' || u === '/data.json'), 'local: ' + local.join(', '));
+    assert(local.every((u) => u === '/' || u === '/data.json' || u === '/api/game/sixer'), 'local: ' + local.join(', '));
   });
   await r.check('A13', 'Frame time under 20 ms on a 4x CPU throttle (busiest loop: Song connections)', async () => {
     const cdp = await ctx.newCDPSession(page);

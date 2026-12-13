@@ -1,0 +1,190 @@
+// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX8.
+// Usage: node tests/sixer-card.mjs   (after the export and build; holds on the fixture archive too)
+//
+// The page is served by the site's own express app (server/app.js) with the game's file store in a
+// throwaway directory and a clock this suite moves, so a card is saved, read back, refused and locked
+// exactly as on the live site, with no database and no network.
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { browser, reporter, assert, sleep } from './harness.mjs';
+import { readDist } from '../../server/static.js';
+import { createApp } from '../../server/app.js';
+import { createFileGameStore } from '../../server/game/store-file.js';
+import { SIXER } from '../../server/game/run.js';
+
+const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
+const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+const LOCK = Date.parse(SIXER.locksAt);
+// A 4xx answer the suite asks for (a taken name, a late save) is logged by the browser as a failed load.
+const ours = (errors) => errors.filter((m) => !/Failed to load resource: the server responded with a status of (409|423)/.test(m));
+
+const dir = await mkdtemp(join(tmpdir(), 'sixer-card-'));
+const clock = { at: LOCK - 3600_000 };
+const store = createFileGameStore({ dir });
+const { page: html, previewPage, landings, assets } = readDist(dist);
+const songs = new Set(JSON.parse(assets.get('/data.json').body.toString('utf8')).songs.map((row) => row[0]));
+const quiet = { info() {}, warn() {}, error() {} };
+const roomy = { card: { limit: 1000, windowMs: 60_000 }, mine: { limit: 1000, windowMs: 60_000 }, state: { limit: 1000, windowMs: 60_000 } };
+const app = createApp({ config: { NODE_ENV: 'test', PORT: 0 }, logger: quiet, page: html, previewPage, landings, assets,
+  game: { store, songs, rateLimits: roomy, now: () => clock.at } });
+const server = app.listen(0, '127.0.0.1');
+await new Promise((resolve) => server.once('listening', resolve));
+const base = `http://127.0.0.1:${server.address().port}`;
+const b = await browser();
+const r = reporter();
+
+async function open(ctx, opts = {}) {
+  const context = ctx || await b.newContext({ viewport: opts.viewport || { width: 1280, height: 900 }, isMobile: !!opts.isMobile, hasTouch: !!opts.isMobile });
+  const page = await context.newPage();
+  const log = { errors: [], requests: [] };
+  page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.errors.push(m.text()); });
+  page.on('request', (q) => log.requests.push(q.url()));
+  if (opts.offline) await page.route('**/api/game/**', (route) => route.abort());
+  await page.goto(base + '/#sixer-card', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'sixer-card', null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__hub.view('sixer-card').server !== undefined, null, { timeout: 5000 });
+  r.setPage(page);
+  return { ctx: context, page, log };
+}
+const view = (page) => page.evaluate(() => {
+  const v = window.__hub.view('sixer-card');
+  return { card: v.card, saved: v.saved, locked: v.locked, head: document.querySelector('.sx-card .sx-h').textContent,
+    count: document.querySelector('.sx-count').textContent, status: document.querySelector('.sx-status').textContent,
+    poolHidden: document.querySelector('.sx-pool').hidden, nameDisabled: document.querySelector('.sx-name').disabled,
+    saveHidden: document.querySelector('.sx-save').hidden, lede: document.querySelector('.sx-lede').textContent };
+});
+// Fill a whole card the way a reader does: twelve taps on the list, both calls, a guess and a name.
+async function fillCard(page, name, from = 0) {
+  const songsList = page.locator('#sixer-card .sx-song');
+  for (let k = from; k < from + 12; k++) await songsList.nth(k).click();
+  const titles = await page.evaluate(() => window.__hub.view('sixer-card').prices.rows.map((x) => x.title));
+  await page.locator('#sixer-card .sx-opener').selectOption(titles[0]);
+  await page.locator('#sixer-card .sx-closer').selectOption(titles[1]);
+  await page.locator('#sixer-card .sx-segues').fill('37');
+  await page.locator('#sixer-card .sx-name').fill(name);
+  return titles;
+}
+const saveAndWait = async (page) => {
+  await page.locator('#sixer-card .sx-save').click();
+  await page.waitForFunction(() => !/Saving/.test(document.querySelector('.sx-status').textContent), null, { timeout: 5000 });
+};
+
+// ---------- SX1–SX4: one device fills, saves, changes and comes back to its card ----------
+{
+  const { ctx, page, log } = await open(null, { viewport: { width: 375, height: 812 }, isMobile: true });
+  await r.check('SX1', 'The card opens priced, says how many cards are in, and asks only the page’s own server', async () => {
+    const v = await view(page);
+    assert(v.count === '0 cards in so far.', 'count: ' + v.count);
+    assert(/0 of 12 songs · up to 0 points · not saved yet/.test(v.head), 'head: ' + v.head);
+    assert((await page.locator('#sixer-card .sx-song').count()) >= 12, 'fewer than 12 songs listed');
+    const outside = log.requests.filter((u) => !u.startsWith(base) && u !== D3 && !FONTS.test(u));
+    assert(!outside.length, 'outside: ' + outside.join(', '));
+    const local = log.requests.filter((u) => u.startsWith(base)).map((u) => u.slice(base.length));
+    assert(local.every((u) => ['/', '/data.json', '/api/game/sixer'].includes(u)), 'local: ' + local.join(', '));
+    const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    assert(sw <= iw, `scrollWidth ${sw} > ${iw} at 375 px`);
+  });
+  await r.check('SX2', 'An incomplete card says what it still needs; a whole one saves before the reply, to this device', async () => {
+    await page.locator('#sixer-card .sx-save').click();
+    assert((await view(page)).status === 'Pick 12 more songs.', 'status: ' + (await view(page)).status);
+    const titles = await fillCard(page, 'Tractorbeam');
+    await page.locator('#sixer-card .sx-song').nth(12).click();
+    assert(/already holds 12 songs/.test((await view(page)).status), 'a 13th pick was not refused');
+    await saveAndWait(page);
+    const v = await view(page);
+    assert(/^Saved\. You can change it until 7:00 pm Eastern on Monday 14 December\.$/.test(v.status), 'status: ' + v.status);
+    assert(/12 of 12 songs · up to \d+ points · saved$/.test(v.head), 'head: ' + v.head);
+    const kept = await store.list(SIXER.id);
+    assert(kept.length === 1 && kept[0].name === 'Tractorbeam' && kept[0].picks.length === 12 && kept[0].segues === 37, JSON.stringify(kept));
+    assert(kept[0].opener === titles[0] && kept[0].closer === titles[1], 'calls: ' + kept[0].opener + ' / ' + kept[0].closer);
+    assert(JSON.stringify(kept[0].picks) === JSON.stringify(v.card.picks), 'the saved picks differ from the card on screen');
+    return kept[0].picks.slice(0, 3).join(', ') + ' …';
+  });
+  await r.check('SX3', 'Taking a song off marks the card unsaved; saving again changes it in place', async () => {
+    await page.locator('#sixer-card .sx-drop').first().click();
+    assert(/11 of 12 songs .* changes not saved$/.test((await view(page)).head), 'head: ' + (await view(page)).head);
+    await page.locator('#sixer-card .sx-song[aria-pressed="false"]').first().click();
+    await saveAndWait(page);
+    assert(/saved$/.test((await view(page)).head), 'head: ' + (await view(page)).head);
+    assert((await store.count(SIXER.id)) === 1, 'saving again made a second card');
+  });
+  await r.check('SX4', 'Coming back on the same device brings back the saved card, read from the server', async () => {
+    const want = (await view(page)).card;
+    await page.evaluate(() => localStorage.removeItem('long-segue:sixer-draft'));
+    const again = await open(ctx);
+    const v = await view(again.page);
+    assert(JSON.stringify(v.card) === JSON.stringify(want), 'card: ' + JSON.stringify(v.card));
+    assert(/saved$/.test(v.head) && v.count === '1 card in so far.', `${v.head} / ${v.count}`);
+    assert(again.log.requests.some((u) => u === base + '/api/game/sixer/mine'), 'the card was not read back from the server');
+    assert(!ours([...log.errors, ...again.log.errors]).length, ours([...log.errors, ...again.log.errors]).join(' | '));
+    await again.page.close();
+  });
+  await ctx.close();
+}
+
+// ---------- SX5: a second device cannot take the first one's name ----------
+{
+  const { ctx, page, log } = await open();
+  await r.check('SX5', 'A second device asking for a name already on the board is told to pick another, and keeps its card', async () => {
+    await fillCard(page, 'TRACTORBEAM', 3);
+    await saveAndWait(page);
+    const v = await view(page);
+    assert(v.status === 'Someone else already plays under that name. Pick another.', 'status: ' + v.status);
+    assert(v.card.picks.length === 12 && /not saved yet$/.test(v.head), v.head);
+    await page.locator('#sixer-card .sx-name').fill('Lunar Pursuit');
+    await saveAndWait(page);
+    assert(/^Saved\./.test((await view(page)).status), 'status: ' + (await view(page)).status);
+    assert((await store.count(SIXER.id)) === 2, 'two devices should hold two cards');
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+  });
+  // ---------- SX6: the lock is the server's clock ----------
+  await r.check('SX6', 'A save sent after the run starts is refused as locked, and the page locks the card', async () => {
+    clock.at = LOCK;
+    await page.locator('#sixer-card .sx-segues').fill('12');
+    await saveAndWait(page);
+    const v = await view(page);
+    assert(v.status === 'Too late: the run has started and cards are locked.', 'status: ' + v.status);
+    assert(v.locked && v.saveHidden && v.nameDisabled && v.poolHidden, JSON.stringify(v));
+    assert((await store.list(SIXER.id)).every((c) => c.segues === 37), 'a late save changed a card');
+  });
+  await ctx.close();
+}
+
+// ---------- SX7: after the lock, every card is public ----------
+{
+  const { ctx, page, log } = await open();
+  await r.check('SX7', 'Once locked, the page shows every card and offers nothing to change', async () => {
+    const v = await view(page);
+    assert(/Cards are locked: the run has started\./.test(v.lede) && v.count === '2 cards locked in.', `${v.lede} / ${v.count}`);
+    assert(v.poolHidden && v.saveHidden && v.nameDisabled, JSON.stringify(v));
+    const names = await page.locator('#sixer-card .sx-entry b').allTextContents();
+    assert(JSON.stringify(names) === JSON.stringify(['Tractorbeam', 'Lunar Pursuit']), 'board: ' + names.join(', '));
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+    return names.join(', ');
+  });
+  await ctx.close();
+}
+
+// ---------- SX8: a copy of the page with no game behind it ----------
+{
+  clock.at = LOCK - 3600_000;
+  const { ctx, page } = await open(null, { offline: true });
+  await r.check('SX8', 'With no game server to reach, the card still fills and says it can’t be saved here', async () => {
+    const v = await view(page);
+    assert(/can’t reach the game/.test(v.count), 'count: ' + v.count);
+    await fillCard(page, 'Offline Fan');
+    await saveAndWait(page);
+    assert(/can’t be reached from this copy of the page/.test((await view(page)).status), 'status: ' + (await view(page)).status);
+  });
+  await ctx.close();
+}
+
+const failed = r.summary();
+await b.close();
+server.close();
+await rm(dir, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

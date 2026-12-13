@@ -1,0 +1,78 @@
+// The Sixer Card's run and its price list: what each song is worth if it is played during the run.
+//
+// Prices come from the counted setlists before the run's first night, so a later archive that
+// already holds the run's own nights prices every song exactly as it stood at the lock:
+//  - a song played on 12% or more of the last WINDOW setlists is a staple, worth 1 point;
+//  - 6% or more, a regular, worth 2;
+//  - less than that, but in the window, a rarity, worth 5;
+//  - a song BUSTOUT_GAP setlists or more since its last play is a bust-out, worth 12.
+// The songs on offer are those in the window plus every song played OFFER_MIN times or more; jams and
+// placeholders are never songs to pick. The run itself must match server/game/run.js, which locks
+// the cards (tests/sixer-run.test.mjs holds the two to each other).
+(function () {
+  const RUN = Object.freeze({
+    id: 'sixer-2026',
+    title: 'Bisco Sixer ’26',
+    venue: 'The Ardmore Music Hall',
+    nights: Object.freeze(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-18', '2026-12-19', '2026-12-20']),
+    locksAt: '2026-12-15T00:00:00Z',
+    lockWords: '7:00 pm Eastern on Monday 14 December',
+  });
+  const PICKS = 12;
+  const CALL_POINTS = 10;   // calling the run's first song, and its last
+  const WINDOW = 60;
+  const BUSTOUT_GAP = 50;
+  const OFFER_MIN = 5;
+  const TIERS = Object.freeze([
+    Object.freeze({ id: 'staple', points: 1, name: 'staples', min: 0.12 }),
+    Object.freeze({ id: 'regular', points: 2, name: 'regulars', min: 0.06 }),
+    Object.freeze({ id: 'rare', points: 5, name: 'rarities', min: 0 }),
+    Object.freeze({ id: 'bustout', points: 12, name: 'bust-outs', min: null }),
+  ]);
+  const BUST = TIERS[3];
+
+  function tierOf(rate, gap) {
+    if (gap >= BUSTOUT_GAP) return BUST;
+    return TIERS.find((t) => t.min !== null && rate >= t.min);
+  }
+
+  // setlists: the counted shows with a setlist, in date order. songs: data.songs. isVehicle(song index).
+  // before: the run's first night; only setlists dated earlier count.
+  function priceList(setlists, songs, isVehicle, before) {
+    const prior = setlists.filter((s) => s.date < before);
+    const n = prior.length, from = Math.max(0, n - WINDOW), seen = new Map();
+    prior.forEach((show, pos) => {
+      for (const song of new Set(show.tracks.map((t) => t.song))) {
+        const row = seen.get(song) || { plays: 0, recent: 0, last: -1 };
+        seen.set(song, { plays: row.plays + 1, recent: row.recent + (pos >= from ? 1 : 0), last: pos });
+      }
+    });
+    const window = n - from;
+    const rows = [...seen].filter(([song, r]) => !isVehicle(song) && (r.recent > 0 || r.plays >= OFFER_MIN)).map(([song, r]) => {
+      const rate = window ? r.recent / window : 0, gap = n - 1 - r.last, tier = tierOf(rate, gap);
+      return Object.freeze({ song, title: songs[song].title, points: tier.points, tier: tier.id, recent: r.recent, rate, gap, plays: r.plays });
+    }).sort((a, b) => a.points - b.points || b.rate - a.rate || b.plays - a.plays || a.title.localeCompare(b.title));
+    return Object.freeze({
+      rows: Object.freeze(rows),
+      byTitle: new Map(rows.map((r) => [r.title, r])),
+      window, from: n ? prior[from].date : null, to: n ? prior[n - 1].date : null,
+    });
+  }
+
+  // The most a card can score: every song played, and both calls right.
+  function ceiling(card, prices) {
+    const songs = card.picks.reduce((a, t) => a + (prices.byTitle.get(t)?.points || 0), 0);
+    return songs + (card.opener ? CALL_POINTS : 0) + (card.closer ? CALL_POINTS : 0);
+  }
+
+  const memo = new WeakMap();
+  function prices(ctx) {
+    if (!memo.has(ctx)) {
+      const setlists = ctx.derived.countable().filter((s) => s.tracks.length);
+      memo.set(ctx, priceList(setlists, ctx.data.songs, ctx.derived.records.isVehicle, RUN.nights[0]));
+    }
+    return memo.get(ctx);
+  }
+
+  HUB.sixer = Object.freeze({ RUN, PICKS, CALL_POINTS, WINDOW, BUSTOUT_GAP, OFFER_MIN, TIERS, priceList, ceiling, prices });
+})();

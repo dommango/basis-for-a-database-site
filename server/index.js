@@ -1,37 +1,54 @@
-// Boot: serve the built hub. One Railway service, one container. Reader feedback is
-// written to the project's Railway Postgres (DATABASE_URL), whose schema is migrated here
-// on every boot; a development server with no database keeps it in a local file instead.
+// Boot: serve the built hub. One Railway service, one container. Reader feedback and Sixer
+// Cards are written to the project's Railway Postgres (DATABASE_URL), whose schema is migrated
+// here on every boot; a development server with no database keeps each in a local file instead.
 // The private triage page at /admin/feedback opens with FEEDBACK_ADMIN_TOKEN.
 import { config } from './config.js';
 import { logger } from './logger.js';
 import { readDist } from './static.js';
 import { createApp } from './app.js';
-import { createDb, migrate } from './db.js';
+import { createDb, sharedMigration } from './db.js';
 import { createPgFeedbackStore } from './feedback/store-pg.js';
 import { createFileFeedbackStore } from './feedback/store-file.js';
+import { createPgGameStore } from './game/store-pg.js';
+import { createFileGameStore } from './game/store-file.js';
 
 // The page keeps serving whatever happens here: a database that cannot be reached or
-// migrated at boot only fails each feedback call until a later call migrates it.
-async function openFeedbackStore() {
+// migrated at boot only fails each feedback or game call until a later call migrates it.
+async function openStores() {
   if (config.DATABASE_URL) {
     const db = createDb(config.DATABASE_URL);
-    const store = createPgFeedbackStore(db, { prepare: () => migrate(db) });
+    const prepare = sharedMigration(db);
+    const feedback = createPgFeedbackStore(db, { prepare });
+    const game = createPgGameStore(db, { prepare });
     try {
-      const applied = await store.ready();
-      logger.info('feedback database ready', { migrations: applied.length });
+      const applied = await prepare();
+      logger.info('database ready', { migrations: applied.length });
     } catch (error) {
-      logger.warn('feedback database unusable at boot; the migration is retried on the next feedback call', {
+      logger.warn('database unusable at boot; the migration is retried on the next feedback or game call', {
         error: error instanceof Error ? error.message : String(error),
       });
     }
-    return store;
+    return { feedback, game };
   }
   if (config.NODE_ENV === 'production') {
-    logger.warn('no DATABASE_URL: feedback is refused, the page still serves');
+    logger.warn('no DATABASE_URL: feedback and game cards are refused, the page still serves');
+    return { feedback: null, game: null };
+  }
+  logger.info('no DATABASE_URL: feedback and game cards are kept in local files', { dir: config.FEEDBACK_DIR });
+  return { feedback: createFileFeedbackStore({ dir: config.FEEDBACK_DIR }), game: createFileGameStore({ dir: config.FEEDBACK_DIR }) };
+}
+
+// The archive's song titles, so a card can only name songs the page offers. A build with no
+// readable data.json leaves them unchecked rather than refusing every card.
+function songTitles(assets) {
+  try {
+    return new Set(JSON.parse(assets.get('/data.json').body.toString('utf8')).songs.map((row) => row[0]));
+  } catch (error) {
+    logger.warn('no song list from data.json: game card titles are not checked', {
+      error: error instanceof Error ? error.message : String(error),
+    });
     return null;
   }
-  logger.info('no DATABASE_URL: feedback is kept in a local file', { dir: config.FEEDBACK_DIR });
-  return createFileFeedbackStore({ dir: config.FEEDBACK_DIR });
 }
 
 const { page, previewPage, landings, assets } = readDist(undefined, {
@@ -41,17 +58,19 @@ const { page, previewPage, landings, assets } = readDist(undefined, {
   release: config.RAILWAY_GIT_COMMIT_SHA,
   preview: config.PREVIEW_VIEWS === 'shown',
 });
-const store = await openFeedbackStore();
+const stores = await openStores();
 const app = createApp({
   config, logger, page, previewPage, landings, assets,
-  feedback: { store, adminToken: config.FEEDBACK_ADMIN_TOKEN },
+  feedback: { store: stores.feedback, adminToken: config.FEEDBACK_ADMIN_TOKEN },
+  game: { store: stores.game, songs: songTitles(assets) },
 });
 
 const server = app.listen(config.PORT, () => {
   logger.info('the long segue is up', {
     port: config.PORT,
     env: config.NODE_ENV,
-    feedback: store ? store.kind : 'off',
+    feedback: stores.feedback ? stores.feedback.kind : 'off',
+    game: stores.game ? stores.game.kind : 'off',
     triage: Boolean(config.FEEDBACK_ADMIN_TOKEN),
   });
 });
