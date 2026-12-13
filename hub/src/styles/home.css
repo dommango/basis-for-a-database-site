@@ -5,14 +5,6 @@
 .home{display:grid;gap:clamp(20px,3vw,32px)}
 .home-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px 28px;min-width:0}
 .home-title-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;min-width:0}
-.beta-badge{margin-top:6px;padding:2px 8px;font:11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);
-  border:1px solid var(--rule);border-radius:999px;white-space:nowrap;flex:none}
-/* Wider than a phone, the badge sits just above the title, in #top's padding, so it neither widens the
-   title row (Next show keeps its place beside the title) nor pushes anything below it down. */
-@media (min-width:521px){
-  .home-title-row{position:relative}
-  .beta-badge{position:absolute;left:0;bottom:100%;margin:0 0 8px}
-}
 .mq-title{position:relative;font-family:var(--display);font-size:clamp(2rem,4.4vw,3.25rem);line-height:.98;letter-spacing:-.02em;font-weight:400;
   font-variation-settings:normal}
 .mq-title br{display:none}
@@ -77,6 +69,8 @@
 #home-tiles{display:grid;gap:22px;min-height:1340px}
 .tile-group{display:grid;grid-template-columns:150px 1fr;gap:12px 20px;padding-top:14px;border-top:1px solid var(--rule)}
 .tile-group-h{font-size:var(--fs-label);padding-top:4px}
+.tile-group-head{display:grid;gap:6px}
+.games-countdown{font-size:.8125rem;line-height:1.35;color:var(--return)}
 .tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}
 .tiles-key{grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}
 .tiles li{display:grid;min-width:0}
@@ -94,6 +88,10 @@
 .tile-pic{display:block;margin-bottom:6px;overflow:hidden}
 .tile-art{display:block;width:100%;height:auto;aspect-ratio:120/46;overflow:hidden}
 .tile-name{font-size:1.0625rem;line-height:1.2}
+.tile-name-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.tile-badge{padding:1px 7px;font:10px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted);
+  border:1px solid var(--rule);border-radius:999px;white-space:nowrap}
+.tile-badge-accent{color:var(--return);border-color:var(--return)}
 .tile-does{color:var(--text-muted);font-size:.9375rem;line-height:1.4}
 @media (max-width:900px){
   .tile-group{grid-template-columns:1fr}

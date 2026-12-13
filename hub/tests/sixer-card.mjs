@@ -218,6 +218,35 @@ const saveAndWait = async (page) => {
   await ctx.close();
 }
 
+// ---------- SX11: the home screen's countdown follows the run night by night ----------
+{
+  const HOUR = 3600_000, starts = SIXER.starts.map(Date.parse);
+  const countdownAt = async (at) => {
+    const context = await b.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await page.clock.setFixedTime(new Date(at));
+    await page.goto(base + '/', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('#group-games'), null, { timeout: 15000 });
+    const text = await page.evaluate(() => { const n = document.querySelector('.games-countdown'); return n ? n.textContent : null; });
+    await context.close();
+    return text;
+  };
+  await r.check('SX11', 'The Live games countdown names the next night, says a night is underway, and is gone after the run', async () => {
+    const seen = {
+      before: await countdownAt(starts[0] - 26 * HOUR - 5 * 60_000),
+      night1: await countdownAt(starts[0] + HOUR),
+      night3: await countdownAt(starts[2] + 2 * HOUR),
+      between: await countdownAt(starts[2] + 12 * HOUR),
+      after: await countdownAt(starts[5] + 12 * HOUR),
+    };
+    assert(seen.before === 'Night 1 of the Ardmore run in 1 day, 2 hr, 5 min.', 'before: ' + seen.before);
+    assert(seen.night1 === 'Night 1 of the Ardmore run is underway.', 'night 1: ' + seen.night1);
+    assert(seen.night3 === 'Night 3 of the Ardmore run is underway.', 'night 3: ' + seen.night3);
+    assert(seen.between === 'Night 4 of the Ardmore run in 1 day, 12 hr, 0 min.', 'between: ' + seen.between);
+    assert(seen.after === null, 'after the run: ' + seen.after);
+  });
+}
+
 const failed = r.summary();
 await b.close();
 server.close();

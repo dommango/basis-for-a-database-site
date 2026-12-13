@@ -6,6 +6,8 @@
 //   by      who made it: a name or handle, or a list of them for a view made together; credited at
 //           the foot of its page and in the About page's line of everyone who made a view
 //   does    one line for the tile: what you do there; a string, or (ctx) => string
+//   badge   optional short tag on the tile, next to its name (e.g. a run it belongs to, or its cadence)
+//   badgeTone  optional 'accent' to draw the badge in the accent colour; otherwise it is muted
 //   how     one line at the top of the page: what you are looking at and the first thing to try;
 //           a string, or () => [strings and nodes] to set HUB.term glossary buttons inside it
 //   order   position among the tiles
