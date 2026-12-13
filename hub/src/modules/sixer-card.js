@@ -1,11 +1,11 @@
 // Sixer Card: call the Ardmore run before Night 1. Twelve songs, each worth what the archive says it is
 // (sixer-card-prices.js), plus the run's first and last song and a guess at its segues for the tie-break.
 // The card is saved to the page's own server under a name and this device's key, changes freely until
-// the server's clock reaches the run's published start, and every card is shown once it has. A saved
-// card can be shared as a picture (sixer-card-share.js).
+// the server's clock reaches the run's published start, and every card is shown once it has, scored
+// from each night's confirmed setlist (sixer-score.js). A saved card can be shared as a picture
+// (sixer-card-share.js). Once cards lock, the page points a fan who missed it to Tonight's Five.
 (function () {
   const { el, fmt } = HUB;
-  const SHOWN = 40; // songs listed before "Show all"
   const SHARED = Object.freeze({ copied: 'Picture copied: paste it into a post.', saved: 'Picture saved.' });
 
   const blank = () => ({ picks: [], opener: '', closer: '', segues: null, name: '' });
@@ -34,8 +34,8 @@
     const S = HUB.sixer, prices = S.prices(ctx);
     if (prices.rows.length < S.PICKS) return HUB.tooThin(root, `The archive offers fewer than ${S.PICKS} songs to pick from, so there is no card to fill.`);
     const draft = usable(HUB.sixerApi.readDraft(), prices);
-    const v = { ctx, prices, card: draft || blank(), drafted: !!draft, saved: null, server: undefined, cards: [],
-      locked: Date.now() >= Date.parse(S.RUN.locksAt), tier: 'all', query: '', shown: SHOWN, gone: false };
+    const v = { ctx, prices, card: draft || blank(), drafted: !!draft, saved: null, server: undefined, cards: [], nights: [],
+      locked: Date.now() >= Date.parse(S.RUN.locksAt), gone: false };
     v.lede = el('p', { class: 'lede sx-lede' });
     v.count = el('p', { class: 'sx-count mono' });
     v.cardHead = el('h2', { class: 'label sx-h' });
@@ -55,18 +55,14 @@
       field('Your name on the board', v.name),
       v.trap, el('div', { class: 'sx-acts' }, [v.save, v.share]), v.status,
     ]);
-    v.find = el('input', { class: 'sx-input sx-find', type: 'search', placeholder: 'Find a song', 'aria-label': 'Find a song' });
-    v.tiers = el('div', { class: 'switch sx-tiers', role: 'group', 'aria-label': 'Songs by points' },
-      [['all', 'All'], ...S.TIERS.map((t) => [t.id, `${t.points} · ${t.name}`])].map(([id, text]) => el('button', { type: 'button', 'data-tier': id, text })));
-    v.listEl = el('ul', { class: 'sx-list' });
-    v.more = el('button', { type: 'button', class: 'link sx-more' });
-    v.pool = el('section', { class: 'sx-pool', 'aria-label': 'Songs and their points' }, [
-      el('h2', { class: 'label sx-h', text: `Songs and their points · from the last ${prices.window} setlists before Night 1` }), v.find, v.tiers, v.listEl, v.more]);
+    v.pool = HUB.sixerPool.make({ heading: `Songs and their points · from the last ${prices.window} setlists before Night 1`, rows: prices.rows,
+      window: prices.window, picked: () => v.card.picks, onPick: (t) => toggle(v, t) });
+    v.late = el('p', { class: 'sx-late' });
     v.boardHead = el('h2', { class: 'label sx-h' });
     v.boardEl = el('ol', { class: 'sx-board' });
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every card' }, [v.boardHead, v.boardEl]);
-    root.append(v.lede, v.count, el('div', { class: 'sx-grid' }, [
-      el('section', { class: 'sx-card', 'aria-label': 'Your card' }, [v.cardHead, v.picksEl, v.calls]), v.pool]), v.board,
+    root.append(v.lede, v.count, v.late, el('div', { class: 'sx-grid' }, [
+      el('section', { class: 'sx-card', 'aria-label': 'Your card' }, [v.cardHead, v.picksEl, v.calls]), v.pool.el]), v.board,
     el('p', { class: 'sx-rules muted', text: `How it scores: each of your ${S.PICKS} songs earns its points if it is played on any of the six nights. `
       + `The first song of Night 1 and the last song of Night 6 are worth ${S.CALL_POINTS} points each. The closest guess at the run’s segues breaks a tie. `
       + 'Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.' }));
@@ -98,36 +94,35 @@
     ...(left && !v.locked ? [el('li', { class: 'sx-slot sx-left muted', text: `${left} place${left === 1 ? '' : 's'} left: pick songs from the list` })] : []));
     for (const c of [v.opener, v.closer, v.segues, v.name]) c.disabled = v.locked;
     v.save.hidden = v.locked;
-    v.pool.hidden = v.locked;
+    v.pool.el.hidden = v.locked;
     renderShare(v);
-    renderList(v);
+    v.pool.render();
+    renderLate(v);
     renderBoard(v);
   }
 
-  function matching(v) {
-    const q = v.query.trim().toLowerCase();
-    const rows = v.prices.rows.filter((r) => (v.tier === 'all' || r.tier === v.tier) && (!q || r.title.toLowerCase().includes(q)));
-    // Bust-outs lead with the songs played most before they went away: the ones a room would call for.
-    return v.tier === 'bustout' ? [...rows].sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title)) : rows;
+  // Once cards lock, a fan who missed it is pointed to the games still open: Tonight's Five, and Name
+  // That Jam once that is on the site.
+  function renderLate(v) {
+    v.late.hidden = !v.locked;
+    if (!v.locked) return;
+    const jam = HUB.registry.get('name-that-jam');
+    v.late.replaceChildren('Missed the lock? Pick five songs for each night from Night 2 in ', el('a', { href: '#tonights-five', text: 'Tonight’s Five' }),
+      ...(jam ? [', or play ', el('a', { href: '#name-that-jam', text: jam.title }), ' any day'] : []), '.');
   }
 
-  function renderList(v) {
-    const rows = matching(v), picked = new Set(v.card.picks);
-    for (const b of v.tiers.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tier === v.tier));
-    v.listEl.replaceChildren(...rows.slice(0, v.shown).map((r) => el('li', {}, el('button', { type: 'button', class: 'sx-song', 'data-title': r.title, 'aria-pressed': String(picked.has(r.title)) }, [
-      el('span', { class: 'sx-pts num', text: String(r.points) }), el('span', { class: 'sx-t', text: r.title }),
-      el('span', { class: 'sx-why mono muted', text: r.tier === 'bustout' ? `${fmt(r.gap)} out` : `${r.recent} of ${v.prices.window}` })]))));
-    if (!rows.length) v.listEl.append(el('li', { class: 'muted sx-none', text: 'No song on offer matches.' }));
-    v.more.hidden = rows.length <= v.shown;
-    v.more.textContent = `Show all ${fmt(rows.length)} songs`;
-  }
-
+  // Every card, and once a night is confirmed, its score so far: most points first, the closest
+  // segue guess breaking a tie.
   function renderBoard(v) {
+    const S = HUB.sixerScore, facts = S.runFacts(v.nights), scored = facts.confirmed > 0;
     v.board.hidden = !v.locked || !v.cards.length;
-    v.boardHead.textContent = `Every card · ${fmt(v.cards.length)}`;
-    v.boardEl.replaceChildren(...v.cards.map((c) => el('li', { class: 'sx-entry' }, [
-      el('b', { text: c.name }), el('span', { class: 'sx-entry-picks', text: c.picks.join(' · ') }),
-      el('span', { class: 'mono muted', text: `First: ${c.opener} · Last: ${c.closer} · Segues: ${c.segues}` })])));
+    v.boardHead.textContent = scored ? `Every card · ${fmt(v.cards.length)} · scored after Night ${facts.lastConfirmed + 1}` : `Every card · ${fmt(v.cards.length)}`;
+    const rows = scored ? S.cardBoard(v.cards, facts, v.prices) : v.cards.map((c) => ({ ...c, rank: null, score: null }));
+    const call = (right) => (right == null ? '' : right ? ' (called)' : '');
+    v.boardEl.replaceChildren(...rows.map((c) => el('li', { class: 'sx-entry' }, [
+      HUB.fiveBoard.head(c.rank, c.name, c.score ? c.score.points : null), HUB.fiveBoard.picksLine(c.picks, c.score, {}),
+      el('span', { class: 'mono muted', text: `First: ${c.opener}${call(c.score && c.score.opener)} · Last: ${c.closer}${call(c.score && c.score.closer)} · Segues: ${c.segues}` }),
+      HUB.fiveBoard.badgeList(S.badges(c.score, c.picks, v.prices))])));
   }
 
   // Share is offered for the card as saved, never for changes not yet saved. Its picture is drawn as soon
@@ -135,10 +130,13 @@
   function renderShare(v) {
     const ok = !!v.saved && same(v.card, v.saved) && !missing(v.saved);
     v.share.hidden = !ok;
-    const key = ok ? JSON.stringify([fields(v.saved), v.locked]) : null;
-    if (!ok || key === v.pictureOf) return;
+    if (!ok) return;
+    const S = HUB.sixerScore, facts = S.runFacts(v.nights), scored = facts.confirmed > 0;
+    const F = HUB.sixerShare.facts(v.saved, v.prices, v.locked, scored ? S.cardScore(v.saved, facts, v.prices) : null, facts.lastConfirmed + 1);
+    const key = JSON.stringify(F);
+    if (key === v.pictureOf) return;
     v.pictureOf = key;
-    v.picture = HUB.sixerShare.picture(HUB.sixerShare.facts(v.saved, v.prices, v.locked));
+    v.picture = HUB.sixerShare.picture(F);
     v.picture.catch(() => {});
   }
 
@@ -215,7 +213,7 @@
     HUB.sixerApi.state().then((r) => {
       if (v.gone) return;
       v.server = r.ok ? r.data : null;
-      if (r.ok) { v.locked = r.data.locked; v.cards = r.data.cards || []; }
+      if (r.ok) { v.locked = r.data.locked; v.cards = r.data.cards || []; v.nights = r.data.nights || []; }
       if (v.locked) showSaved(v);
       render(v);
     });
@@ -238,7 +236,7 @@
     if (v.thin) return { destroy() {} };
     const off = [];
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
-    on(v.listEl, 'click', (e) => { const b = e.target.closest('.sx-song'); if (b) toggle(v, b.dataset.title); });
+    v.pool.wire(on);
     on(v.picksEl, 'click', (e) => { const b = e.target.closest('.sx-drop'); if (b) toggle(v, b.dataset.title); });
     on(v.opener, 'change', () => changed(v, { ...v.card, opener: v.opener.value }));
     on(v.closer, 'change', () => changed(v, { ...v.card, closer: v.closer.value }));
@@ -247,9 +245,6 @@
       changed(v, { ...v.card, segues: v.segues.value !== '' && Number.isInteger(n) && n >= 0 && n <= 400 ? n : null });
     });
     on(v.name, 'input', () => changed(v, { ...v.card, name: v.name.value }));
-    on(v.find, 'input', () => { v.query = v.find.value; v.shown = SHOWN; renderList(v); });
-    on(v.tiers, 'click', (e) => { const b = e.target.closest('button'); if (b) { v.tier = b.dataset.tier; v.shown = SHOWN; renderList(v); } });
-    on(v.more, 'click', () => { v.shown = Infinity; renderList(v); });
     on(v.save, 'click', () => submit(v));
     on(v.share, 'click', () => sharePicture(v));
     load(v);
@@ -268,11 +263,7 @@
   }
 
   function bustOuts(v) {
-    v.tier = 'bustout';
-    v.query = v.find.value = '';
-    v.shown = SHOWN;
-    renderList(v);
-    const rows = matching(v);
+    const rows = v.pool.showTier('bustout');
     if (!rows.length) return `No song is ${HUB.sixer.BUSTOUT_GAP} setlists or more since its last play, so there are no 12-point bust-outs.`;
     return `${fmt(rows.length)} songs are 12-point bust-outs. The most played of them: ${rows[0].title}, ${fmt(rows[0].plays)} times, now ${fmt(rows[0].gap)} setlists since its last play.`;
   }

@@ -118,7 +118,7 @@ hub/            The page itself
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
                  biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
-                 smoke.mjs, biscuits-cracked-shows.mjs and sixer-card.mjs, which hold on any archive; jam-fixture.mjs
+                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs and tonights-five.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
                  beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
@@ -143,6 +143,7 @@ hub/            The page itself
                  the video's tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
                  on derived-harness.mjs; sixer-prices.test.mjs: the Sixer Card's song prices from modules/sixer-card-prices.js,
                  on that harness; sixer-run.test.mjs: the page's run and the server's (server/game/run.js) held equal;
+                 sixer-score.test.mjs: the Sixer Card's and Tonight's Five's scores, boards and badges from modules/sixer-score.js;
                  cracked-soundtrack.test.mjs: Bisco Cracked's six-song soundtrack, the kind of
                  fan that picks two of its songs, the spare, the pinned takes and their stand-ins, which card brings each
                  song in, and the backup takes, from modules/biscuits-cracked-soundtrack.js; cracked-fans.test.mjs: the same
@@ -171,9 +172,10 @@ hub/            The page itself
   test_check_archive.py             Python unit tests for check_archive.py, on tiny invented archives
 server/         Express app: serves hub/dist/
   db.js         Postgres pool and the migration runner (migrations/, applied at boot)
-  migrations/   versioned, idempotent SQL: the reader_feedback and game_cards tables
+  migrations/   versioned, idempotent SQL: the reader_feedback, game_cards, game_nights and game_fives tables
   feedback/     POST /api/feedback (reader notes) and /admin/feedback (the private triage page)
-  game/         the Sixer Card's /api/game/sixer routes, its run and lock, and its card stores
+  game/         the Sixer Card's and Tonight's Five's /api/game/sixer routes, the run and its locks, the stores,
+                 the setlist reader and /admin/game (where each night's setlist is confirmed)
   tests/        node:test unit/integration tests
 ```
 
@@ -401,7 +403,10 @@ names no song or night, the day kept on reload, a missing tape said plainly, and
 tape hosts stubbed), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
-the lock refused and every card public once locked, and a copy of the page with no game server). `node
+the lock refused and every card public once locked, and a copy of the page with no game server) and the Tonight's
+Five suite (`tests/tonights-five.mjs`: a night waiting for the night before, a five picked, tagged, saved and shared,
+a name held by another device, a save after the night starts refused, fives scored once the setlist is in, the
+Sixer Card's late-fan link and its scored board, and a copy with no game server). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes and What's new pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
@@ -410,7 +415,7 @@ hand-off, one picture per width); add `cracked` after the folder for the sheets 
 or `views` to skip them. Every test runs with
 no network access; acceptance test **A7** specifically asserts the page
 makes zero network requests outside an allowlist — one script (d3 from
-cdnjs), Google Fonts, `data.json`, the Sixer Card's game state from the page's own
+cdnjs), Google Fonts, `data.json`, the game state (Sixer Card and Tonight's Five) from the page's own
 server (`/api/game/sixer`), the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
 the tape", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
@@ -467,7 +472,7 @@ under `archive/`. `test:fixture` runs the Python tests for the fixture, the
 gazetteer and the tape facts, the `node:test` suites that run on synthetic
 data (the build checks, the changelog, the derived views, the tape, the white
 whale, the eras, the Record book and the colour contrast) and the Playwright
-smoke, Bisco Cracked shows-step and Sixer Card suites on the fixture-built page. `npm run test:server:fixture` runs the
+smoke, Bisco Cracked shows-step, Sixer Card and Tonight's Five suites on the fixture-built page. `npm run test:server:fixture` runs the
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
@@ -835,9 +840,9 @@ commits:
 | `GOATCOUNTER_CODE` | no | A GoatCounter site code (lowercase letters, digits, hyphens only; not a secret). When set, the page counts a visit to each view, a press of a Try button, and a press of Hear the tape or Play the tour, through a vendored `count.js` (`hub/src/vendor/goatcounter-count.js`), never a show date, year, song or any show a reader marked. Unset or empty, the page carries no analytics tag and counts nothing. |
 | `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. Views registered with `preview: true` (held back until they're ready; see `hub/src/core/registry.js`) get no home tile (unless registered with `teaser: true`, which leaves an inert "Coming soon" tile that opens nothing), no "Next:" link and no Look-alikes arrangement on Every show while `hidden`. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
 | `PREVIEW_KEY` | no | 16–128 letters, digits, `-` or `_`. When set, opening the site with `?preview=<key>` sets a 30-day cookie that shows the held-back views to that browser. Unset or empty, no key opens them. |
-| `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and Sixer Cards are written there, into the `reader_feedback` and `game_cards` tables that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
-| `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and Sixer Cards are kept, as append-only `feedback.ndjson` and `game-cards.ndjson`, when `DATABASE_URL` is unset. Never served. |
-| `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback`. Never sent to the public page. Unset or empty, the triage page does not exist (404). |
+| `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the game (Sixer Cards, confirmed setlists, Tonight's Five entries) are written there, into the `reader_feedback`, `game_cards`, `game_nights` and `game_fives` tables that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
+| `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and the game are kept, as append-only `feedback.ndjson` and `game.ndjson`, when `DATABASE_URL` is unset. Never served. |
+| `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback` and the setlist page at `/admin/game`. Never sent to the public page. Unset or empty, neither page exists (404). |
 
 A bad `NODE_ENV` or `PORT` stops the boot with `Invalid environment: …`. A
 bad value in any of the optional feature variables (`SITE_URL`,
@@ -889,7 +894,31 @@ keeps, stored only as its SHA-256 hash. A name belongs to one card per run. Ever
 rate-limited per address, a card is validated against the archive's song titles, a hidden
 honeypot field drops bots, and the lock is the server's clock against the run's published
 start (`server/game/run.js`), never the page's. Entry is free and the prizes are bragging
-rights and badges. Scoring from each night's confirmed setlist comes next.
+rights and badges.
+
+Each night's setlist is confirmed by hand at `/admin/game`, behind the same token as the
+triage page (its own cookie, scoped to `/admin/game`): once a night has started, the
+setlist is pasted as discobiscuits.net writes it ("Set 1: Helicopters > Crickets"), read
+into sets, encore and segues (`server/game/setlist.js`), checked against the archive's
+titles (a debut is allowed, with a warning), and saved; a correction replaces it. The page
+scores from the confirmed nights (`hub/src/modules/sixer-score.js`): a card's songs earn
+their points on any night, its first-song call once Night 1 is in and its last-song call
+once Night 6 is in, ties going to the closer segue guess. Badges mark a call that came in,
+a 12-point bust-out caught and every pick played. After the lock the Sixer Card points late
+fans to Tonight's Five, and to Name That Jam when that view is on the site.
+
+## Tonight's Five
+
+The same run's nightly game, from Night 2: five songs for one night, picked from the
+songs the run hasn't played yet at their Sixer Card points, with one tagged as the opener
+(5 more if it opens the night) and one as the encore (3 more if it's played in the
+encore). A night opens for picks once the night before has a confirmed setlist and locks
+at its own 7:00 pm Eastern start (`starts` in `server/game/run.js`). Fives go to `POST
+/api/game/sixer/five`, under the same device key and validation as cards; a name belongs
+to one device across the whole run. Every five for a night stays private until that
+night starts, then shows under its name with a short player id (a hash of the key hash)
+so the run's board can add a player's nights together. A saved five shares as a picture
+too, scored once its night is in (`hub/src/modules/tonights-five-share.js`).
 
 A saved card can be shared as a picture: a story-sized PNG (1080 by 1920) of the name, the
 twelve songs and their points, both calls and the segue guess, drawn in the page
