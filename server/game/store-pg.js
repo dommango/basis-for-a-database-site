@@ -1,12 +1,35 @@
-// Sixer Cards in Postgres: the production store. Every value goes in as a parameter;
-// only the fixed column list is part of the SQL text.
+// The game in Postgres: the production store. Every value goes in as a parameter; only the
+// fixed column lists are part of the SQL text.
 import { NameTakenError } from './store-errors.js';
+import { playerOf } from './player.js';
 
-const COLUMNS = `name, picks, opener, closer, segues, created_at AS "createdAt", updated_at AS "updatedAt"`;
-const NAME_INDEX = 'idx_game_cards_run_name';
+const CARD = `name, picks, opener, closer, segues, created_at AS "createdAt", updated_at AS "updatedAt"`;
+const NIGHT = `night, text, sets, encore, segues, source, confirmed_at AS "confirmedAt"`;
+const FIVE = `night, name, picks, opener, encore, created_at AS "createdAt", updated_at AS "updatedAt"`;
+const NAME_INDEXES = new Set(['idx_game_cards_run_name', 'idx_game_fives_run_night_name']);
 const UNIQUE_VIOLATION = '23505';
 
-const iso = (row) => ({ ...row, createdAt: new Date(row.createdAt).toISOString(), updatedAt: new Date(row.updatedAt).toISOString() });
+const at = (v) => new Date(v).toISOString();
+const iso = (row) => ({ ...row, createdAt: at(row.createdAt), updatedAt: at(row.updatedAt) });
+const night = (row) => ({ ...row, confirmedAt: at(row.confirmedAt) });
+const publicFive = ({ keyHash, ...row }) => ({ ...iso(row), player: playerOf(keyHash) });
+
+// A name already held by another device key anywhere in the run, cards included. The unique
+// indexes catch two saves racing for one name on one night or one card.
+// `name` and `key` are the statement's own parameter numbers, never values.
+const clash = (name, key) => `SELECT 1 FROM game_cards WHERE run = $1 AND lower(name) = lower(${name}) AND key_hash <> ${key}
+  UNION ALL SELECT 1 FROM game_fives WHERE run = $1 AND lower(name) = lower(${name}) AND key_hash <> ${key}`;
+
+async function named(fields, query) {
+  try {
+    const { rows } = await query();
+    if (!rows.length) throw new NameTakenError(fields.name);
+    return rows[0];
+  } catch (error) {
+    if (error?.code === UNIQUE_VIOLATION && NAME_INDEXES.has(error.constraint)) throw new NameTakenError(fields.name);
+    throw error;
+  }
+}
 
 // `prepare` (the schema migration) runs before the first query and again on later calls
 // until it succeeds once; concurrent callers share one attempt.
@@ -19,6 +42,10 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
     });
     return preparing;
   };
+  const query = async (sql, params) => {
+    await ready();
+    return (await db.query(sql, params)).rows;
+  };
 
   return Object.freeze({
     kind: 'postgres',
@@ -26,39 +53,73 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
 
     async save(run, fields) {
       await ready();
-      try {
-        const { rows } = await db.query(
-          `INSERT INTO game_cards (run, key_hash, name, picks, opener, closer, segues)
-           VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7)
-           ON CONFLICT (run, key_hash) DO UPDATE SET name = EXCLUDED.name, picks = EXCLUDED.picks,
-             opener = EXCLUDED.opener, closer = EXCLUDED.closer, segues = EXCLUDED.segues, updated_at = now()
-           RETURNING ${COLUMNS}`,
-          [run, fields.keyHash, fields.name, JSON.stringify(fields.picks), fields.opener, fields.closer, fields.segues],
-        );
-        return iso(rows[0]);
-      } catch (error) {
-        if (error?.code === UNIQUE_VIOLATION && error.constraint === NAME_INDEX) throw new NameTakenError(fields.name);
-        throw error;
-      }
+      return iso(await named(fields, () => db.query(
+        `WITH clash AS (${clash('$3', '$2')})
+         INSERT INTO game_cards (run, key_hash, name, picks, opener, closer, segues)
+         SELECT $1, $2, $3, $4::jsonb, $5, $6, $7 WHERE NOT EXISTS (SELECT 1 FROM clash)
+         ON CONFLICT (run, key_hash) DO UPDATE SET name = EXCLUDED.name, picks = EXCLUDED.picks,
+           opener = EXCLUDED.opener, closer = EXCLUDED.closer, segues = EXCLUDED.segues, updated_at = now()
+         RETURNING ${CARD}`,
+        [run, fields.keyHash, fields.name, JSON.stringify(fields.picks), fields.opener, fields.closer, fields.segues],
+      )));
     },
 
     async mine(run, keyHash) {
-      await ready();
-      const { rows } = await db.query(`SELECT ${COLUMNS} FROM game_cards WHERE run = $1 AND key_hash = $2`, [run, keyHash]);
+      const rows = await query(`SELECT ${CARD} FROM game_cards WHERE run = $1 AND key_hash = $2`, [run, keyHash]);
       return rows.length ? iso(rows[0]) : null;
     },
 
     // Oldest first: the order they came in.
     async list(run) {
-      await ready();
-      const { rows } = await db.query(`SELECT ${COLUMNS} FROM game_cards WHERE run = $1 ORDER BY created_at, id`, [run]);
-      return rows.map(iso);
+      return (await query(`SELECT ${CARD} FROM game_cards WHERE run = $1 ORDER BY created_at, id`, [run])).map(iso);
     },
 
     async count(run) {
+      return (await query('SELECT count(*)::int AS n FROM game_cards WHERE run = $1', [run]))[0].n;
+    },
+
+    // A night's confirmed setlist, entered again to correct it.
+    async saveNight(run, fields) {
+      const rows = await query(
+        `INSERT INTO game_nights (run, night, text, sets, encore, segues, source) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7)
+         ON CONFLICT (run, night) DO UPDATE SET text = EXCLUDED.text, sets = EXCLUDED.sets, encore = EXCLUDED.encore,
+           segues = EXCLUDED.segues, source = EXCLUDED.source, confirmed_at = now()
+         RETURNING ${NIGHT}`,
+        [run, fields.night, fields.text, JSON.stringify(fields.sets), JSON.stringify(fields.encore), fields.segues, fields.source],
+      );
+      return night(rows[0]);
+    },
+
+    async nights(run) {
+      return (await query(`SELECT ${NIGHT} FROM game_nights WHERE run = $1 ORDER BY night`, [run])).map(night);
+    },
+
+    async saveFive(run, fields) {
       await ready();
-      const { rows } = await db.query('SELECT count(*)::int AS n FROM game_cards WHERE run = $1', [run]);
-      return rows[0].n;
+      return iso(await named(fields, () => db.query(
+        `WITH clash AS (${clash('$4', '$3')})
+         INSERT INTO game_fives (run, night, key_hash, name, picks, opener, encore)
+         SELECT $1, $2, $3, $4, $5::jsonb, $6, $7 WHERE NOT EXISTS (SELECT 1 FROM clash)
+         ON CONFLICT (run, night, key_hash) DO UPDATE SET name = EXCLUDED.name, picks = EXCLUDED.picks,
+           opener = EXCLUDED.opener, encore = EXCLUDED.encore, updated_at = now()
+         RETURNING ${FIVE}`,
+        [run, fields.night, fields.keyHash, fields.name, JSON.stringify(fields.picks), fields.opener, fields.encore],
+      )));
+    },
+
+    async myFives(run, keyHash) {
+      return (await query(`SELECT ${FIVE} FROM game_fives WHERE run = $1 AND key_hash = $2 ORDER BY night`, [run, keyHash])).map(iso);
+    },
+
+    // By night, and within a night the order they came in.
+    async fives(run) {
+      const rows = await query(`SELECT ${FIVE}, key_hash AS "keyHash" FROM game_fives WHERE run = $1 ORDER BY night, created_at, id`, [run]);
+      return rows.map(publicFive);
+    },
+
+    async fiveCounts(run) {
+      const rows = await query('SELECT night, count(*)::int AS n FROM game_fives WHERE run = $1 GROUP BY night', [run]);
+      return Object.fromEntries(rows.map((r) => [r.night, r.n]));
     },
   });
 }

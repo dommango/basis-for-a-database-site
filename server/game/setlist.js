@@ -1,0 +1,63 @@
+// A night's setlist as discobiscuits.net shows it, pasted into /admin/game, read into its sets,
+// its encore and a count of its segues. One set to a line, led by its label ("Set 1:",
+// "Set I:", "Set One:", "S1:", "Encore:", "E:"); a line with no label carries on the set before
+// it. Songs are parted by commas, a segue by ">" (or "->", "→"). Footnote marks after a title
+// ("*", "^", "[1]") are dropped. A title is matched to the archive's whatever its case or
+// apostrophes; one the archive doesn't know (a debut, or a typo) is kept as typed and named
+// back in `unknown`, so whoever confirms the night can check it.
+export const SETLIST_MAX = 4000;
+const SONGS_MAX = 80;
+const TITLE_MAX = 120;
+
+const LABEL = /^\s*(?:(?:set\s*)?(\d+|[ivx]+|one|two|three|four)|s\s*(\d+)|(encore|e)\s*\d*)\s*[:.)–—-]\s*/i;
+const SEGUE = /\s*(?:->|→|>)\s*/;
+const FOOTNOTE = /(\s*\[\d+\]|\s*\(\d+\)|[*^†‡#~+]+)+\s*$/;
+
+const fold = (t) => t.toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
+const clean = (t) => t.replace(FOOTNOTE, '').replace(/\s+/g, ' ').trim();
+
+// { song titles in the order played, segues } for one stretch of a set's text.
+function readSongs(body) {
+  const titles = [];
+  let segues = 0;
+  for (const chunk of body.split(',')) {
+    const pieces = chunk.split(SEGUE);
+    pieces.forEach((piece, i) => {
+      const title = clean(piece);
+      if (title) titles.push(title);
+      if (i < pieces.length - 1 && title) segues += 1;
+    });
+  }
+  return { titles, segues };
+}
+
+// { ok: true, sets, encore, segues, unknown } or { ok: false, error }. `songs`: the archive's
+// titles (a Set), or null to keep every title as typed.
+export function parseSetlist(text, songs = null) {
+  if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'paste the setlist' };
+  if (text.length > SETLIST_MAX) return { ok: false, error: `the setlist is over ${SETLIST_MAX} characters` };
+  const known = new Map(songs ? [...songs].map((t) => [fold(t), t]) : []);
+  const sets = [], encore = [], unknown = [];
+  let current = null, segues = 0;
+  const lines = text.split(/\r?\n/);
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n];
+    if (!line.trim()) continue;
+    const label = line.match(LABEL);
+    if (label) current = label[3] ? encore : (sets.push([]), sets[sets.length - 1]);
+    if (!current) return { ok: false, error: `line ${n + 1}: start each set with its label, like "Set 1:" or "Encore:"` };
+    const read = readSongs(label ? line.slice(label[0].length) : line);
+    segues += read.segues;
+    for (const typed of read.titles) {
+      if (typed.length > TITLE_MAX) return { ok: false, error: `line ${n + 1}: a title over ${TITLE_MAX} characters` };
+      const title = known.get(fold(typed)) || typed;
+      if (songs && !known.has(fold(typed)) && !unknown.includes(title)) unknown.push(title);
+      current.push(title);
+    }
+  }
+  const all = sets.flat().length + encore.length;
+  if (!sets.some((s) => s.length)) return { ok: false, error: 'no songs in a set' };
+  if (all > SONGS_MAX) return { ok: false, error: `more than ${SONGS_MAX} songs` };
+  return { ok: true, sets: sets.filter((s) => s.length), encore, segues, unknown };
+}
+
