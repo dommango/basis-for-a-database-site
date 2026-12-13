@@ -23,14 +23,17 @@ The Disco Biscuits live archive as something to click around in, built
 from a SQLite archive of ~1,925 shows and ~11,676 segues. The home screen
 draws every night as one strip of dots with a disc you move along it, and
 under it the night at the disc's centre (one played on today's date to begin
-with), every part of it a door, and lists eleven tiles under four headings, Follow
+with), every part of it a door, and lists twelve tiles under four headings, Follow
 the Tour and Song connections first. Each tile opens its own interactive view: every show as its
 fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, segues year by
 year, the chains one song led into, the songs left open one night and
 finished on a later one, and more. Bisco Cracked plays the nights a reader
 was at back as a story, card by card; a reader with none marked yet starts on
 its shows step, pasting a list in any shape (a whole Phantasy Tour list
-included, with the steps to copy one) or finding shows one at a time. Three
+included, with the steps to copy one) or finding shows one at a time. Name That
+Jam is a daily game: the reader picks how many seconds of the day's jam they need,
+from 1 to 16, hears just that much from its tape and names the song, fewer seconds
+scoring more, with a streak and a share grid kept in the browser. Three
 more views (a record book of all-time boards, the guests who sat in, and the
 songs teased inside other songs) are held back from the
 home screen until they're checked; their addresses
@@ -111,7 +114,7 @@ hub/            The page itself
                  copies into hub/dist/
   tests/        Playwright acceptance tests (acceptance.mjs, follow-the-tour.mjs,
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
-                 biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, feedback.mjs, which check the real
+                 biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
                  smoke.mjs, biscuits-cracked-shows.mjs and sixer-card.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
@@ -141,6 +144,8 @@ hub/            The page itself
                  cracked-fans.test.mjs: the same cards for the five invented fans in
                  sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
+                 name-that-jam.test.mjs: Name That Jam's day's take, clip start, lengths, points, share text and
+                 saved games from modules/name-that-jam-game.js, on derived-harness.mjs;
                  contrast.test.mjs: text colours in src/styles/tokens.css
                  clear WCAG AA)
   test_export.py                    Python unit tests for export.py
@@ -385,7 +390,11 @@ browser will not record sound, sharing and saving it), the Bisco Cracked shows-s
 (`tests/biscuits-cracked-shows.mjs`: on a phone, a reader with no shows landing on the step, a
 copied Phantasy Tour list and a search each taking three taps into the story, Crack it, with sound turning
 the story's sound on inside the same press and asking only the two tape hosts, Crack it, without asking none, chips, a returning fan's
-Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile) and the
+Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
+Name That Jam suite (`tests/name-that-jam.mjs`: neither tape host asked before a length is pressed, a 1 s press
+fetching a byte-range slice and asking for a name, a wrong name needing a longer listen, points, a share text that
+names no song or night, the day kept on reload, a missing tape said plainly, and a lost day on a phone; with both
+tape hosts stubbed), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, a name already taken, a save after the lock refused
 and every card public once locked, and a copy of the page with no game server). `node
@@ -401,7 +410,7 @@ cdnjs), Google Fonts, `data.json`, the Sixer Card's game state from the page's o
 server (`/api/game/sixer`), the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
 the tape", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
-or presses Continue, or Play on a tape that failed, on the player bar)
+presses a length on Name That Jam, or presses Continue, or Play on a tape that failed, on the player bar)
 `api.relisten.net` and `archive.org`.
 When `SENTRY_LOADER_KEY` is set, the Sentry loader script
 (`js.sentry-cdn.com`) and its report host are also allowed; the test

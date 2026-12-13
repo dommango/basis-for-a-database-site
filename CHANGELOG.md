@@ -12,6 +12,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-13
 - New: Sixer Card. Call the Ardmore run before Night 1: pick twelve songs, the rarer the more points, plus the run’s first and last song. Cards lock at 7 pm Eastern on Monday 14 December.
+- New: Name That Jam. Pick how many seconds of today's jam you need, from 1 to 16, then name the song. Fewer seconds score more. Keep a streak and share your squares without giving it away.
 
 ## 2026-12-12
 - Hear the tape now plays on as you move around the site, in a player at the foot of every page, with lock-screen controls on a phone. Next visit, press Continue to pick up where you stopped.
