@@ -1,8 +1,8 @@
 // Tonight's Five: five songs for one Ardmore night, from the songs the run hasn't played yet, one of
-// them tagged for the night's opener and one for its encore. A night opens once the night before it
-// has a confirmed setlist, changes freely until the server's clock reaches its start, and every five
-// for it is shown then, and scored once its own setlist is in (sixer-score.js). Songs are worth what
-// they are on the Sixer Card.
+// them tagged for the night's opener and one for its encore. Night 1 is open from the start; every
+// later night opens once the night before it has a confirmed setlist. A five changes freely until the
+// server's clock reaches its start, every five for it is shown then, and it is scored once its own
+// setlist is in (sixer-score.js). Songs are worth what they are on the Sixer Card.
 (function () {
   const { el, fmt } = HUB;
   const SHARED = Object.freeze({ copied: 'Picture copied: paste it into a post.', saved: 'Picture saved.' });
@@ -101,6 +101,7 @@
     const S = HUB.sixer, i = v.i, ins = `${fmt(night.fives)} five${night.fives === 1 ? '' : 's'}`;
     if (v.server === null) return 'This copy of the page can’t reach the game, so fives can only be picked on the site itself.';
     if (night.five === 'open') return `${nightName(i)}: ${ins} in so far. Picks lock at ${S.startWords(i)}.`;
+    if (night.five === 'waiting' && i === S.FIVE_FROM) return `${nightName(i)} is open for picks until ${S.startWords(i)}.`;
     if (night.five === 'waiting') return `${nightName(i)} opens for picks once ${nightName(i - 1)}’s setlist is in.`;
     return night.setlist ? `${nightName(i)}’s setlist is in: ${ins} scored.` : `${nightName(i)} has started: ${ins} locked in, scored once its setlist is in.`;
   }

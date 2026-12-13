@@ -18,7 +18,7 @@ const SIXER_RUN = { id: SIXER.id, title: SIXER.title, venue: SIXER.venue, nights
 // The run's nights as a server with no setlist confirmed yet tells them at `at`.
 const sixerNights = (at) => SIXER.nights.map((date, i) => {
   const started = at >= Date.parse(SIXER.starts[i]);
-  return { date, startsAt: SIXER.starts[i], started, setlist: null, five: i < FIVE_FROM ? 'none' : started ? 'started' : 'waiting', fives: 0 };
+  return { date, startsAt: SIXER.starts[i], started, setlist: null, five: i < FIVE_FROM ? 'none' : started ? 'started' : i === FIVE_FROM ? 'open' : 'waiting', fives: 0 };
 });
 
 // /       the real page and data
