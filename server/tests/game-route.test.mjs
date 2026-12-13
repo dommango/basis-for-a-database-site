@@ -185,3 +185,25 @@ test('one address gets at most 4 distinct Sixer Card players; a 5th is refused, 
     assert.equal((await state(base)).data.entries, 5);
   });
 });
+
+test('a parallel burst of distinct players from one address still saves at most 4', async () => {
+  await withGameApp(open(), async ({ base }) => {
+    const burst = Array.from({ length: 6 }, (_, i) => sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: `Burst${i}` }, '7.7.7.7'));
+    const statuses = (await Promise.all(burst)).map((r) => r.status);
+    assert.deepEqual([statuses.filter((s) => s === 201).length, statuses.filter((s) => s === 400).length], [4, 2]);
+    assert.equal((await state(base)).data.entries, 4);
+  });
+});
+
+test('a save refused for a taken name does not use up one of the address’s 4 slots', async () => {
+  await withGameApp(open(), async ({ base }) => {
+    assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[0], name: 'Taken' }, '6.6.6.6')).status, 201);
+    for (let i = 1; i < 4; i += 1) {
+      assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: 'Taken' }, '6.6.6.6')).status, 409);
+    }
+    for (let i = 1; i < 4; i += 1) {
+      assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: `Free${i}` }, '6.6.6.6')).status, 201, `key ${i}`);
+    }
+    assert.equal((await state(base)).data.entries, 4);
+  });
+});

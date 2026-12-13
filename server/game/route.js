@@ -133,13 +133,14 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     if (isLocked(run, now())) return refuse(res, 423, 'cards are locked: the run has started');
     if (!store) return refuse(res, 503, 'the game is not running here right now');
     const { key, ...card } = parsed.data, keyHash = hashKey(key);
-    if (cardCap.wouldExceed(clientIp(req), run.id, keyHash)) return refuse(res, 400, TOO_MANY_PLAYERS('Sixer Card'));
+    const release = cardCap.reserve(clientIp(req), run.id, keyHash);
+    if (!release) return refuse(res, 400, TOO_MANY_PLAYERS('Sixer Card'));
     try {
       const saved = await store.save(run.id, { ...card, keyHash });
-      cardCap.record(clientIp(req), run.id, keyHash);
       logger.info('sixer card saved', { run: run.id, changed: saved.createdAt !== saved.updatedAt });
       return res.status(201).json({ success: true, data: saved });
     } catch (error) {
+      release();
       if (error?.code === 'name-taken') return refuse(res, 409, 'name: someone else already plays as that name');
       throw error;
     }
@@ -163,13 +164,14 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     const again = five.picks.findIndex((t) => played.has(t));
     if (again >= 0) return refuse(res, 400, `picks.${again}: ${five.picks[again]} was already played this run`);
     const keyHash = hashKey(key), nightScope = `${run.id}\n${five.night}`;
-    if (fiveCap.wouldExceed(clientIp(req), nightScope, keyHash)) return refuse(res, 400, TOO_MANY_PLAYERS('Tonight’s Five'));
+    const release = fiveCap.reserve(clientIp(req), nightScope, keyHash);
+    if (!release) return refuse(res, 400, TOO_MANY_PLAYERS('Tonight’s Five'));
     try {
       const saved = await store.saveFive(run.id, { ...five, keyHash });
-      fiveCap.record(clientIp(req), nightScope, keyHash);
       logger.info('tonight’s five saved', { run: run.id, night: five.night, changed: saved.createdAt !== saved.updatedAt });
       return res.status(201).json({ success: true, data: saved });
     } catch (error) {
+      release();
       if (error?.code === 'name-taken') return refuse(res, 409, 'name: someone else already plays as that name');
       throw error;
     }
