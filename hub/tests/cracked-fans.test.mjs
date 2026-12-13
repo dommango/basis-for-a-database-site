@@ -129,7 +129,7 @@ test('a ranked card is ranked among every night the archive scores', () => {
   }
 });
 
-test('each fan\'s soundtrack: Home Again, the kind of fan\'s two songs around their own best take, then Magellan', () => {
+test('each fan\'s soundtrack: Home Again, the kind of fan\'s two songs around their own best take, I Remember When, then Magellan', () => {
   const T2 = (m) => `${T(m.show.tracks[m.k].song)} ${m.show.date}`;
   const want = {
     a: ['Hometown Regular', 'I-Man 2002-12-29', 'Loose Change 2017-04-29', 'Helicopters 2002-10-05'],
@@ -142,7 +142,7 @@ test('each fan\'s soundtrack: Home Again, the kind of fan\'s two songs around th
   for (const [id, [kind, one, own, two]] of Object.entries(want)) {
     const { soundtrack: st, tape } = factsOf(id);
     assert.equal(st.kind.name, kind, id);
-    assert.deepEqual(st.parts.map((p) => T2(p.moment)), ['Home Again 2007-07-19', one, own, two, 'Magellan 2001-12-30'], id);
+    assert.deepEqual(st.parts.map((p) => T2(p.moment)), ['Home Again 2007-07-19', one, own, two, 'I Remember When 2004-12-31', 'Magellan 2001-12-30'], id);
     assert.equal(st.parts[2].moment, tape, `${id}: the middle song is the film's tape`);
   }
 });

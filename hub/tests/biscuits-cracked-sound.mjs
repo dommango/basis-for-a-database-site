@@ -1,5 +1,5 @@
 // Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS18, on the sample fans. The story plays a
-// soundtrack of five songs, so most cards carry the song on: a check that needs a card with a song of its own uses
+// soundtrack of six songs, so most cards carry the song on: a check that needs a card with a song of its own uses
 // the first card that brings a new one in (turn).
 // Usage: node tests/biscuits-cracked-sound.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-sound
@@ -328,14 +328,15 @@ await r.check('BS8', 'Pausing the story, or keeping a finger on the card, pauses
   await ctx.close();
 });
 
-await r.check('BS9', 'The soundtrack closes on Magellan, brought in by Where you saw them and played on under the Photograph; Play it again brings Home Again back', async () => {
+await r.check('BS9', 'The soundtrack looks back with I Remember When from Where you saw them, then closes on Magellan, brought in by The night you missed and played on under the Photograph; Play it again brings Home Again back', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('a'), PLAY);
   await mockTapes(page);
   const ms = await moments(page), { ids } = await story(page), last = ids.length - 1;
   const top = keyOf(ms[last]);
   const title = (m) => page.evaluate((x) => window.__hub.ctx().data.songs[window.__hub.ctx().data.shows[x.i].tracks[x.k].song].title, m);
   const song = await title(ms[last]);
-  assert(song === 'Magellan' && ms[last].carry && ids[ms[last].from] === 'where', `the Photograph plays ${song} (${top}), not Magellan carried from Where you saw them`);
+  assert(song === 'Magellan' && ms[last].carry && ids[ms[last].from] === 'missed', `the Photograph plays ${song} (${top}), not Magellan carried from The night you missed`);
+  assert(await title(ms[ids.indexOf('where')]) === 'I Remember When' && !ms[ids.indexOf('where')].carry, 'Where you saw them does not bring in I Remember When');
   assert(await title(ms[0]) === 'Home Again', 'the soundtrack does not open on Home Again');
   await press(page);
   await go(page, last - 1);

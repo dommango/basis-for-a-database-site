@@ -17,7 +17,7 @@
 //   rarest                    three nights the rarity score can rate
 //   whale                     the white whale exists, at one expected catch or more
 //   card                      one night or more
-// Each card's moment is what it plays: the story's soundtrack (HUB.crackedSoundtrack), five songs across the
+// Each card's moment is what it plays: the story's soundtrack (HUB.crackedSoundtrack), six songs across the
 // cards, gives the first card of each of its parts that part's song and the rest CARRY, the song carrying on.
 // soundtrack is that soundtrack ({ kind, parts }), and tape the film's moment (biscuits-cracked-film.js), the
 // strongest take of the reader's best rated night on tape, the soundtrack's own song.

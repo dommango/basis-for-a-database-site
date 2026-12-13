@@ -1,4 +1,4 @@
-// Bisco Cracked's sound: the story's soundtrack, five songs across the cards (HUB.crackedSoundtrack), streamed
+// Bisco Cracked's sound: the story's soundtrack, six songs across the cards (HUB.crackedSoundtrack), streamed
 // from archive.org through api.relisten.net as Hear the tape does; nothing is fetched until the reader asks for
 // sound, with the sound button or with Crack it, with sound on the shows step, whose press is this one's (start).
 // A card plays its moment (HUB.crackedFacts): the first card of each of the soundtrack's parts brings that part's
@@ -254,7 +254,7 @@
       btn.dataset.i = i;
       btn.replaceChildren(HUB.icon(on ? 'volume' : 'muted'));
       btn.setAttribute('aria-pressed', String(on));
-      btn.setAttribute('aria-label', on ? 'Sound on: your soundtrack, five songs on tape' : 'Sound off: press to hear your soundtrack, five songs on tape');
+      btn.setAttribute('aria-label', on ? 'Sound on: your soundtrack, six songs on tape' : 'Sound off: press to hear your soundtrack, six songs on tape');
       foot.classList.toggle('on', on);
       foot.replaceChildren(...(on ? line(i) : []));
     }

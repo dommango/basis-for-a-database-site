@@ -1,4 +1,4 @@
-// HUB.crackedSoundtrack: Bisco Cracked's five songs, the kind of fan that picks two of them, the spare, the pinned
+// HUB.crackedSoundtrack: Bisco Cracked's six songs, the kind of fan that picks two of them, the spare, the pinned
 // takes and what stands in for them, and which card brings each song in. Pinned on invented archives.
 // Usage: node --test tests/cracked-soundtrack.test.mjs
 import { test } from 'node:test';
@@ -60,16 +60,17 @@ test('a segue chaser hears segues at 25% over the band\'s own rate or more', () 
 const home = allen(6);
 const songs = [
   library('2007-07-19', [['Home Again']]), library('2001-12-30', [['Magellan']]),
-  library('2002-12-29', [['I-Man']]), library('2002-10-05', [['Helicopters']]), library('2004-12-31', [['Crickets']]),
+  library('2002-12-29', [['I-Man']]), library('2002-10-05', [['Helicopters']]), library('2004-12-31', [['Crickets'], ['I Remember When']]),
 ];
 const titled = ({ f, T }) => f.soundtrack.parts.map((p) => (p.moment ? `${T(p.moment.show.tracks[p.moment.k].song)} ${p.moment.show.date}` : null));
 
-test('five parts: Home Again, the kind\'s first song, the reader\'s own best take, its second, then Magellan', () => {
+test('six parts: Home Again, the kind\'s first song, the reader\'s own best take, its second, I Remember When, then Magellan', () => {
   const spec = [...plain(home), library(on(2010, 20), [['Mine']], { cal: 2 }), ...songs];
   const theirs = [...home, on(2010, 20)];
   const r = facts(spec.map((s) => (s.date === on(2010, 20) ? { ...s, venue: 'A room' } : s)), theirs);
-  assert.deepEqual(r.f.soundtrack.parts.map((p) => p.part), ['open', 'one', 'own', 'two', 'close']);
-  assert.deepEqual(titled(r), ['Home Again 2007-07-19', 'I-Man 2002-12-29', `Mine ${on(2010, 20)}`, 'Helicopters 2002-10-05', 'Magellan 2001-12-30']);
+  assert.deepEqual(r.f.soundtrack.parts.map((p) => p.part), ['open', 'one', 'own', 'two', 'remember', 'close']);
+  assert.deepEqual(titled(r), ['Home Again 2007-07-19', 'I-Man 2002-12-29', `Mine ${on(2010, 20)}`, 'Helicopters 2002-10-05',
+    'I Remember When 2004-12-31', 'Magellan 2001-12-30']);
   assert.equal(r.f.soundtrack.parts[2].moment, r.f.tape, 'the middle song is the film\'s tape');
   assert.equal(r.f.soundtrack.parts[1].moment.say, 'Your Hometown Regular soundtrack.');
   assert.equal(r.f.soundtrack.parts[0].moment.say, 'Every soundtrack opens on this take.');
@@ -102,7 +103,7 @@ test('with none of the soundtrack on tape, the reader\'s most heard song stands 
   const r = facts(spec, home);
   assert.deepEqual(new Set(titled(r)), new Set(['Theirs 2011-05-05']));
   const none = facts(plain(home), home);
-  assert.deepEqual(titled(none), [null, null, null, null, null]);
+  assert.deepEqual(titled(none), [null, null, null, null, null, null]);
   for (const id of crackedFacts.CARDS) if (none.f.cards[id]) assert.equal(none.f.cards[id].moment, null, id);
 });
 
@@ -115,8 +116,8 @@ test('the first card of a part the story holds brings its song in; the rest carr
   assert.equal(r.f.cards.first.moment, ST.CARRY);
   assert.equal(r.f.cards.hours.moment, by.one);
   assert.equal(r.f.cards.songs.moment, ST.CARRY);
-  assert.equal(r.f.cards.where.moment, by.close);
-  assert.equal(r.f.cards.card.moment, ST.CARRY);
+  assert.equal(r.f.cards.where.moment, by.remember);
+  assert.equal(r.f.cards.card.moment, by.close, 'no night you missed: Magellan comes in on the Photograph');
   assert.deepEqual(Object.keys(ST.PARTS), [...crackedFacts.CARDS], 'every card has a part');
 });
 

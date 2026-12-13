@@ -1,12 +1,12 @@
-// Bisco Cracked's soundtrack: five songs under the story rather than a tape per card. It opens on Home Again and
-// closes on Magellan, the same takes for every reader; between them come two songs set by the kind of fan the
-// reader is and, in the middle, the reader's own best take. Each part plays under a run of cards (PARTS): the
+// Bisco Cracked's soundtrack: six songs under the story rather than a tape per card. It opens on Home Again and
+// closes on I Remember When, the look back, then Magellan, the same takes for every reader; between them come two
+// songs set by the kind of fan the reader is and, in the middle, the reader's own best take. Each part plays under a run of cards (PARTS): the
 // first card of a part that the story holds brings its song in, and the rest carry it on, so a story with fewer
 // cards just hears less of a song. Nothing here draws or plays, and nothing leaves the browser: the kind of fan is
 // read off the facts the story already works out (biscuits-cracked-facts.js).
 //
 // HUB.crackedSoundtrack.score(ctx, F, cards) returns { kind, parts, moments, tape }. kind is the first of KINDS
-// whose rule fits; parts the five songs in order, each { part, moment, backups }; moments each card's moment by id
+// whose rule fits; parts the six songs in order, each { part, moment, backups }; moments each card's moment by id
 // (CARRY for a card that carries its part's song on); tape the film's moment, the reader's own best take.
 // A moment is { show, k, cue, other, moved, canon, say }: cue is always 'jam' (inside the music, see HUB.tapeCue),
 // other marks a night the reader was not at, canon the song's top-rated take, and say the tape line's second half.
@@ -18,9 +18,9 @@
   const BACKUPS = 3;                  // takes of a song tried after the one a part asked for
   const CARRY = Object.freeze({ carry: true });
   const PARTS = Object.freeze({ nights: 'open', first: 'open', hours: 'one', songs: 'one', segues: 'own', bustOuts: 'own',
-    versions: 'own', drums: 'two', rarest: 'two', where: 'close', whale: 'close', missed: 'close', card: 'close' });
+    versions: 'own', drums: 'two', rarest: 'two', where: 'remember', whale: 'remember', missed: 'close', card: 'close' });
   const pin = (song, date) => Object.freeze({ song, date });
-  const OPEN = pin('Home Again', '2007-07-19'), CLOSE = pin('Magellan', '2001-12-30');
+  const OPEN = pin('Home Again', '2007-07-19'), REMEMBER = pin('I Remember When', '2004-12-31'), CLOSE = pin('Magellan', '2001-12-30');
   const kind = (id, name, fits, songs) => Object.freeze({ id, name, fits, songs: Object.freeze(songs) });
   // The six kinds of fan, first rule that fits wins: each with its two songs and a spare, in that order.
   const KINDS = Object.freeze([
@@ -145,7 +145,7 @@
     return Object.freeze({ part: id, moment: m, backups: Object.freeze(cands) });
   }
 
-  // The five parts, in order. own: the reader's own best take, the middle song.
+  // The six parts, in order. own: the reader's own best take, the middle song.
   function partsOf(R, kd, own) {
     const { one, two, spare } = categorySongs(R, kd, own);
     const say = `Your ${kd.name} soundtrack.`;
@@ -153,10 +153,10 @@
     const fallback = anthem(R);
     const cat = (p) => (p && pinned(R, p, say)) || spareM || fallback;
     const ms = { open: pinned(R, OPEN, 'Every soundtrack opens on this take.') || fallback, one: cat(one), own: own || fallback,
-      two: cat(two), close: pinned(R, CLOSE, 'Every soundtrack closes on this take.') || fallback };
+      two: cat(two), remember: pinned(R, REMEMBER, 'Every soundtrack looks back on this take.') || fallback, close: pinned(R, CLOSE, 'Every soundtrack closes on this take.') || fallback };
     const sp = (m) => (spareM && m !== spareM ? [spareM] : []);
     return Object.freeze([part(R, 'open', ms.open), part(R, 'one', ms.one, sp(ms.one)), part(R, 'own', ms.own),
-      part(R, 'two', ms.two, sp(ms.two)), part(R, 'close', ms.close)]);
+      part(R, 'two', ms.two, sp(ms.two)), part(R, 'remember', ms.remember), part(R, 'close', ms.close)]);
   }
 
   // Each card's moment: the first card of a part the story holds brings the part's song in, the rest carry it.
@@ -178,5 +178,5 @@
     return Object.freeze({ kind: Object.freeze({ id: kd.id, name: kd.name }), parts, moments: momentsOf(cards, parts), tape });
   }
 
-  HUB.crackedSoundtrack = Object.freeze({ score, backups, takesOf, CARRY, KINDS, PARTS, OPEN, CLOSE });
+  HUB.crackedSoundtrack = Object.freeze({ score, backups, takesOf, CARRY, KINDS, PARTS, OPEN, REMEMBER, CLOSE });
 })();

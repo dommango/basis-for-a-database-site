@@ -28,9 +28,9 @@ the Tour and Song connections first. Each tile opens its own interactive view: e
 fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, segues year by
 year, the chains one song led into, the songs left open one night and
 finished on a later one, and more. Bisco Cracked plays the nights a reader
-was at back as a story, card by card, over a soundtrack of five songs on tape
+was at back as a story, card by card, over a soundtrack of six songs on tape
 (Home Again, two songs for the kind of fan they are around their own best take,
-then Magellan); a reader with none marked yet starts on
+then I Remember When and Magellan); a reader with none marked yet starts on
 its shows step, pasting a list in any shape (a whole Phantasy Tour list
 included, with the steps to copy one) or finding shows one at a time. Name That
 Jam is a daily game: the reader picks how many seconds of the day's jam they need,
@@ -143,7 +143,7 @@ hub/            The page itself
                  the video's tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
                  on derived-harness.mjs; sixer-prices.test.mjs: the Sixer Card's song prices from modules/sixer-card-prices.js,
                  on that harness; sixer-run.test.mjs: the page's run and the server's (server/game/run.js) held equal;
-                 cracked-soundtrack.test.mjs: Bisco Cracked's five-song soundtrack, the kind of
+                 cracked-soundtrack.test.mjs: Bisco Cracked's six-song soundtrack, the kind of
                  fan that picks two of its songs, the spare, the pinned takes and their stand-ins, which card brings each
                  song in, and the backup takes, from modules/biscuits-cracked-soundtrack.js; cracked-fans.test.mjs: the same
                  cards and each one's soundtrack for the five invented fans in sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
@@ -375,8 +375,8 @@ Bisco Cracked sound suite (`tests/biscuits-cracked-sound.mjs`: A7-recap, that th
 story reaches neither tape host before its sound button is pressed; that every card of every
 sample fan plays a song of its soundtrack and its tape line names only what is really playing; the next
 song's tape primed at its cue and heard within 400 ms of the hand-off on a slow stubbed link; the
-crossfades, set breaks with no silence, carries and fast taps; the soundtrack closing on Magellan under the
-Photograph; a tape that will not come giving way to its other takes; a fade held at 0 until its tape
+crossfades, set breaks with no silence, carries and fast taps; the soundtrack closing on I Remember When and Magellan
+under the Photograph; a tape that will not come giving way to its other takes; a fade held at 0 until its tape
 plays; on a link slower than a card, the first tape to arrive playing until the card on the
 stage has its own; a card whose tape has not sounded 2 s before the end of its dwell standing there for it,
 3 s at most (6 s for the card the sound was turned on at), so its last 2 s play under its tape; a paused story pausing the tape;
