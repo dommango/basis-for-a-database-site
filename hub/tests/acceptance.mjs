@@ -1128,17 +1128,14 @@ const NEVER = (() => {
 })();
 for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height: 800 }, false], ['375 by 812', { width: 375, height: 812 }, true]]) {
   const { ctx, page } = await openOn('2026-12-08', { viewport, isMobile });
-  await r.check('K1 ' + label, 'Follow the Tour and Song connections are on the first screen, with their pictures, and lead the tiles', async () => {
+  await r.check('K1 ' + label, 'Follow the Tour and Song connections lead the tiles, with no duplicate doors on the night above them', async () => {
     const at = await page.evaluate(() => ({
-      doors: [...document.querySelectorAll('#home-night .key-door')].map((d) => { const b = d.getBoundingClientRect();
-        return { id: d.dataset.id, top: b.top, bottom: b.bottom, art: !!d.querySelector('.tile-art') }; }),
-      first: [...document.querySelectorAll('.tile')].slice(0, 2).map((t) => t.dataset.id), h: innerHeight, y: scrollY }));
+      doors: document.querySelectorAll('#home-night .key-door').length,
+      first: [...document.querySelectorAll('.tile')].slice(0, 2).map((t) => t.dataset.id), y: scrollY }));
     assert(at.y === 0, 'the page opened scrolled to ' + at.y);
-    assert(JSON.stringify(at.doors.map((d) => d.id)) === JSON.stringify(['follow-the-tour', 'connections']), 'doors on the night: ' + JSON.stringify(at.doors));
-    const off = at.doors.filter((d) => d.top < 0 || d.bottom > at.h || !d.art);
-    assert(!off.length, 'off the first screen or without a picture: ' + JSON.stringify(off));
+    assert(at.doors === 0, 'the night still carries key-door tiles: ' + at.doors);
     assert(JSON.stringify(at.first) === JSON.stringify(['follow-the-tour', 'connections']), 'first tiles: ' + at.first.join(', '));
-    return at.doors.map((d) => `${d.id} ends at ${Math.round(d.bottom)} of ${at.h}`).join('; ');
+    return at.first.join(', ');
   });
   await ctx.close();
 }
@@ -1163,7 +1160,7 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     assert(at.day.includes(`${want.days} nights`), 'on-this-day door: ' + at.day);
     return `${at.date}, ${want.n} songs`;
   });
-  await r.check('HN2', 'Each part of the night is a door: a song, the date, Play this night and both key views', async () => {
+  await r.check('HN2', 'Each part of the night is a door: a song, the date, and Play this night', async () => {
     const song = await page.evaluate(() => { const a = document.querySelector('#home-night .night-setlist a[data-k="1"]');
       return { k: +a.dataset.k, title: a.textContent }; });
     await page.locator('#home-night .night-setlist a[data-k="1"]').click();
@@ -1187,17 +1184,6 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     await sleep(400);
     at = await page.evaluate(() => ({ active: window.__hub.active(), show: window.__hub.state().show, playing: window.__hub.state().playing }));
     assert(at.active === 'one-show' && at.show === want.i && at.playing, 'Play this night: ' + JSON.stringify(at));
-    await home();
-    await page.locator('.key-door[data-id="follow-the-tour"]').click();
-    await sleep(500);
-    at = await page.evaluate(() => ({ active: window.__hub.active(), hash: location.hash }));
-    assert(at.active === 'follow-the-tour' && at.hash === '#follow-the-tour-' + want.year, 'the tour door opened ' + JSON.stringify(at));
-    await home();
-    const keySong = await page.evaluate(() => document.querySelector('.key-door[data-id="connections"] b').textContent);
-    await page.locator('.key-door[data-id="connections"]').click();
-    await sleep(400);
-    at = await page.evaluate(() => ({ active: window.__hub.active(), song: window.__hub.ctx().data.songs[window.__hub.state().song]?.title }));
-    assert(at.active === 'connections' && at.song === keySong, `the song door opened ${JSON.stringify(at)}, wanted ${keySong}`);
     await home();
   });
   await r.check('HN3', 'The three doors: tonight’s date lights its nights, the newest night opens, and Find your show focuses search', async () => {

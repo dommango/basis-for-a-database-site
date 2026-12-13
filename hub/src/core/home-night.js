@@ -48,21 +48,6 @@
     };
   }
 
-  // How many different songs each song has segued into, from every setlist.
-  function partners(ctx) {
-    const m = new Map();
-    for (const p of ctx.derived.pairs().list) m.set(p.a, (m.get(p.a) || 0) + 1);
-    return m;
-  }
-
-  // The song the night is known by on its Song connections door: the one it came back to, else
-  // the one with the most places to go next.
-  function keySong(show, ctx, links) {
-    const back = ctx.derived.returns(show)[0];
-    if (back) return show.tracks[back[0]].song;
-    return show.tracks.map((t) => t.song).reduce((a, b) => ((links.get(b) || 0) > (links.get(a) || 0) ? b : a));
-  }
-
   function facts(show, ctx) {
     const n = show.tracks.length;
     if (!n) return [show.votes ? `${show.avg.toFixed(2)} from ${plural(show.votes, 'vote')}` : null, 'No setlist in the archive'].filter(Boolean).join(' · ');
@@ -96,13 +81,6 @@
     root.setAttribute('height', G.H - y0);
   }
 
-  function keyDoor(def, ctx, line, onclick) {
-    return el('a', { class: 'key-door', href: '#' + def.id, 'data-id': def.id, onclick }, [
-      el('span', { class: 'key-pic' }, def.art(ctx)),
-      el('span', { class: 'key-text' }, [el('span', { class: 'label key-name', text: def.title }), el('span', { class: 'key-line' }, line)]),
-    ]);
-  }
-
   // A click handler that leaves a modified or middle click to the browser, like a tile's.
   const plain = (fn) => (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -111,13 +89,12 @@
   };
 
   function build(host, ctx, opts = {}) {
-    const links = partners(ctx), years = yearFacts(ctx);
+    const years = yearFacts(ctx);
     const parts = {
       kicker: el('p', { class: 'label night-kicker' }),
       date: el('a', { class: 'night-date', id: 'night-date' }),
       where: el('p', { class: 'night-where' }),
       facts: el('p', { class: 'night-facts mono' }),
-      keys: el('div', { class: 'night-keys' }),
       stage: el('div', { class: 'night-stage scroll-x' }),
       setlist: el('p', { class: 'night-setlist mono' }),
       said: el('p', { class: 'sr-only', 'aria-live': 'polite' }),
@@ -166,13 +143,6 @@
       parts.date.href = '#one-show-' + ctx.data.showKey[s.i];
       parts.where.textContent = where(s);
       parts.facts.textContent = facts(s, ctx);
-      const song = s.tracks.length ? keySong(s, ctx, links) : null;
-      const tour = HUB.registry.get('follow-the-tour'), web = HUB.registry.get('connections');
-      parts.keys.replaceChildren(
-        keyDoor(tour, ctx, [`${s.year}, show by show`], plain(() => { HUB.store.set({ year: s.year }, 'home'); HUB.hub.open('follow-the-tour', { focus: true }); })),
-        song == null ? keyDoor(web, ctx, ['No setlist that night'], plain(() => HUB.hub.open('connections', { focus: true })))
-          : keyDoor(web, ctx, [el('b', { text: ctx.data.songs[song].title }), ` has segued into ${plural(links.get(song) || 0, 'song')}`], openSong(song)),
-      );
       if (opts.years) opts.years.replaceChildren(...yearDoors(s, ctx, years));
       play.hidden = !s.tracks.length;
       parts.stage.classList.toggle('waiting', !!opts.wait && !landed);
@@ -184,7 +154,6 @@
     host.replaceChildren(
       el('div', { class: 'night-head' }, [
         el('div', { class: 'night-id' }, [parts.kicker, el('h2', { class: 'night-h' }, parts.date), parts.where, parts.facts]),
-        parts.keys,
         el('div', { class: 'night-acts' }, [play, again]),
       ]),
       parts.stage,
@@ -256,5 +225,5 @@
     return { show: first.show, kicker: first.today ? `On this day · ${day.day}` : 'Top-rated night' };
   }
 
-  HUB.homeNight = Object.freeze({ build, doors, opening, firstNight, keySong, partners });
+  HUB.homeNight = Object.freeze({ build, doors, opening, firstNight });
 })();
