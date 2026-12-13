@@ -19,6 +19,8 @@
 // the browser will not let it sound. Back from the background an iPhone may leave the audio stopped, and waking it
 // is refused outside a tap: the line offers Tap to hear it, and the first tap anywhere on the card wakes it and
 // plays the card's own tape there rather than moving the story on (a second tap moves on, should it still not sound).
+// One sound at a time: turning the sound on takes the speakers from the player bar (HUB.player.take), and pressing
+// play on the bar turns the story's sound off.
 (function () {
   const { t } = HUB.crackedParts;
   const IN = 1000, SEGUE = 1000, SET = 2000, SKIP = 250, AWAY = 250, WAIT = 3000, FIRST = 6000;
@@ -263,6 +265,7 @@
     function toggle(i) {
       on = !on;
       if (on) {
+        HUB.player.take('cracked', () => { if (on) toggle(at); });
         if (navigator.audioSession) navigator.audioSession.type = 'playback';
         if (!mix) mix = HUB.crackedMixer.mixer({ told, freed: tend, failed: lost });
         mix.resume();
@@ -271,6 +274,7 @@
         bring(i, IN);
         tend();
       } else if (mix) {
+        HUB.player.release('cracked');
         mix.hush(AWAY);
         for (const x of slots.values()) { x.token++; x.want = false; }
         slots.clear();
@@ -296,6 +300,7 @@
       state: () => (mix ? mix.state() : []),
       destroy() {
         alive = false;
+        HUB.player.release('cracked');
         if (!mix) return;
         const m = mix;
         m.hush(AWAY);

@@ -11,6 +11,9 @@
 // read at all, the same number comes from a wall clock instead, so the tour never waits for the
 // network and a silent tour keeps the jam's pace. If the tape falls behind the map — a stall, a
 // slow seek — the tape is moved up to the map rather than the map back to the tape.
+//
+// One sound at a time: playing the tour takes the speakers from the player bar (HUB.player.take), and pressing play
+// on the bar stops the tour (yielded).
 (function () {
   const { el } = HUB;
   const FADE = HUB.motion.T.bar;  // how long the jam takes to fade in
@@ -35,7 +38,8 @@
     return at >= 0 ? tape.tracks[at] : null;
   }
 
-  HUB.tourJam = function tourJam(ctx) {
+  // yielded(): the bar took the speakers, so the tour stops.
+  HUB.tourJam = function tourJam(ctx, yielded = () => {}) {
     const show = night(ctx);
     const now = el('p', { class: 'ftt-now', 'aria-live': 'polite' });
     const away = el('a', { class: 'link', target: '_blank', rel: 'noopener', hidden: !show,
@@ -180,6 +184,7 @@
       // Press play: the map starts moving at once, and the tape joins it when it arrives.
       async start(secs) {
         running = true;
+        HUB.player.take('tour', yielded);
         move(secs);
         if (failed) return;
         if (track) { sound(); return; }
@@ -189,6 +194,7 @@
       },
       pause() {
         running = false;
+        HUB.player.release('tour');
         clearInterval(fade);
         if (audio) audio.pause();
       },
@@ -199,6 +205,7 @@
       },
       destroy() {
         running = false;
+        HUB.player.release('tour');
         clearInterval(fade);
         if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
       },

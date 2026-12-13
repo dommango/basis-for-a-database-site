@@ -37,7 +37,7 @@ test('a helper loads before every file that reads what it sets', () => {
   const at = (f) => scripts.indexOf(`modules/${f}.js`);
   assert.ok(at('every-show-solid') < at('every-show-3d'));
   assert.ok(at('follow-the-tour-map') < at('follow-the-tour-camera'));
-  assert.ok(at('one-show-audio') < at('follow-the-tour-sound'));
+  assert.ok(at('biscuits-cracked-slice') < at('biscuits-cracked-mixer'));
   assert.ok(at('every-show-3d') < at('every-show'));
 });
 

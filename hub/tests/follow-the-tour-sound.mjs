@@ -1,4 +1,4 @@
-// Acceptance checks for Follow the Tour's sound overlay: S1 to S10.
+// Acceptance checks for Follow the Tour's sound overlay: S1 to S11.
 // Usage: node tests/follow-the-tour-sound.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:follow-the-tour-sound
 //
@@ -315,6 +315,34 @@ const playing = (page) => page.waitForFunction(() => {
     assert(/Play the tour/.test(await pill(page).textContent()), 'the button still reads Pause');
     assert(!log.errors.length, log.errors.slice(0, 2).join(' | '));
     return `stepped from stop ${from} to ${on.i} with no frames, and halted on stop ${done.i}`;
+  });
+  await ctx.close();
+}
+
+// ---------- S11: one sound at a time, the jam and the player bar ----------
+{
+  const { ctx, page, log, jam } = await open();
+  await r.check('S11', 'The tour’s jam and the player bar never sound together: playing one pauses the other', async () => {
+    const bar = () => page.evaluate(() => window.HUB.player.state().playing);
+    // The bar plays the jam's own night, the one recording this suite answers for.
+    await page.evaluate((j) => {
+      const show = window.__hub.ctx().data.shows.find((s) => s.date === j.date && s.source === j.source);
+      window.HUB.player.play(show, 0, 0);
+    }, jam);
+    await page.waitForFunction(() => window.HUB.player.state().playing, null, { timeout: 10000 });
+    await pill(page).click();
+    await playing(page);
+    assert(!(await bar()), 'the bar played on under the jam');
+    await page.locator('.pb-toggle').click();
+    await page.waitForFunction(() => window.HUB.player.state().playing, null, { timeout: 10000 });
+    const tour = await sound(page);
+    assert(!tour.running && tour.paused, 'the tour played on under the bar: ' + JSON.stringify(tour));
+    assert(/Play the tour/.test(await pill(page).textContent()), 'the tour button still reads Pause');
+    await pill(page).click();
+    await playing(page);
+    assert(!(await bar()), 'the bar played on when the tour started again');
+    assert(!log.errors.length, log.errors.slice(0, 2).join(' | '));
+    return 'bar, then the tour, then the bar, then the tour: one at a time';
   });
   await ctx.close();
 }

@@ -65,7 +65,7 @@ archive/        The real archive. Not in the public repository: it lives in a pr
                  gazetteer.json (committed coordinates for the archive's cities) and
                  upcoming.json (the band's announced dates, from its official tour page)
 hub/            The page itself
-  src/          Page source: core/ (shell, home screen, routing), modules/ (the views), styles/,
+  src/          Page source: core/ (shell, home screen, routing, the player and its bar), modules/ (the views), styles/,
                  vendor/ (third-party scripts kept in-tree: GoatCounter's count.js),
                  shell.html — joined into one file by build.mjs
                  basemap.json: the Natural Earth outlines Follow the Tour draws, inlined by build.mjs
@@ -128,7 +128,7 @@ hub/            The page itself
                  each night's fingerprint and the look-alike families from core/fingerprints.js, on it too; song-disc.test.mjs:
                  each song disc's bars, baseline breaks and segue share from core/song-disc.js, on it again; tree-rings.test.mjs:
                  where each night sits on the tree rings and where the drummer changes step across, from core/tree-rings.js; tape.test.mjs: Inside one show's
-                 setlist as tape from modules/one-show-tape.js; tape-cue.test.mjs: where a song starts on its tape, from modules/one-show-audio.js; every-show-solid.test.mjs: Every show's 3D mark, its even
+                 setlist as tape from modules/one-show-tape.js; tape-cue.test.mjs: where a song starts on its tape and which song each tape track is, from core/player.js; every-show-solid.test.mjs: Every show's 3D mark, its even
                  places, the exact assignment and the clock from modules/every-show-solid.js; lengths.test.mjs: each track's length,
                  the source's own first and relisten's only in its place, from core/data.js; eras.test.mjs: the drummer-era bands
                  and the marked stretches from core/lineup.js and core/eras.js; records.test.mjs: the Record book's
@@ -345,7 +345,9 @@ slug the archive holds), Bisco Cracked's facts for the five sample fans
 (`tests/cracked-fans.test.mjs`), then the Playwright smoke suite (`tests/smoke.mjs`:
 every view opens without "This view couldn't draw", every Try returns without an
 error, and A7 holds, on whatever archive was built), the Playwright
-acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button),
+acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button; the player bar: walking
+every page while the tape plays, a reload that starts nothing and offers Continue, Continue reaching only the
+two tape hosts (A7-bar), and the bar never covering the data credit or the feedback button, at desk and phone width),
 the Follow the Tour map suite (`tests/follow-the-tour.mjs`: playing, stepping
 years, what the map keeps from earlier years, the camera, the totals and
 callouts, sharing a year, reduced motion, a picked tour stepped stop by stop, the
@@ -392,7 +394,8 @@ no network access; acceptance test **A7** specifically asserts the page
 makes zero network requests outside an allowlist — one script (d3 from
 cdnjs), Google Fonts, `data.json`, the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
-the tape", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", or makes its video)
+the tape", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
+or presses Continue, or Play on a tape that failed, on the player bar)
 `api.relisten.net` and `archive.org`.
 When `SENTRY_LOADER_KEY` is set, the Sentry loader script
 (`js.sentry-cdn.com`) and its report host are also allowed; the test
@@ -411,8 +414,8 @@ the tape lengths in the page's own data.json, and `archive.org` with a byte-rang
 silence as long as the jam): play starts the jam, pause and resume hold and
 pick it up, mute, jumping a year seeks the jam to that year's place in it, every
 stop of the tour sits on a beat of the grid, a recording that cannot be read
-says so and the tour runs on silently, and no request leaves the two allowed
-hosts.
+says so and the tour runs on silently, no request leaves the two allowed
+hosts, and the jam and the player bar never sound together (S11).
 
 ### Without the real archive
 

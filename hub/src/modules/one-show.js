@@ -272,13 +272,15 @@
     });
     wireNear(v, ctx, on);
     const unsub = ctx.store.subscribe(['show', 'playing'], (st, changed) => {
-      if (changed.includes('show')) { setPlaying(v, false); load(v, true); }
+      if (changed.includes('show')) { setPlaying(v, false); load(v, true); if (v.audio.row() >= 0) stepTo(v, v.audio.row(), false); }
       if (changed.includes('playing')) setPlaying(v, st.playing);
     });
     if (ctx.store.get().playing) setPlaying(v, true);
-    // A link from another view may name a song, the first included: put the playhead on it, once.
-    // Otherwise a playhead past the first song, left from an earlier visit, stays where it was.
-    const st = ctx.store.get(), named = st.named >= 0 ? st.named : st.cursor > 0 ? st.cursor : -1;
+    // A link from another view may name a song, the first included: put the playhead on it, once. Otherwise, with
+    // this night playing in the bar, the playhead is on the song the tape is on; else a playhead past the first song,
+    // left from an earlier visit, stays where it was.
+    const st = ctx.store.get(), tape = v.audio.row();
+    const named = st.named >= 0 ? st.named : tape >= 0 ? tape : st.cursor > 0 ? st.cursor : -1;
     if (named >= 0 && named < v.show.tracks.length) stepTo(v, named, false);
     ctx.store.set({ named: -1 }, 'one-show');
     return {

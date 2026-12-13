@@ -25,8 +25,8 @@
   const AHEAD = 5;      // seconds before a sounding slice runs out that the stretch after it is fetched
   const FIRST = 4;      // seconds in the first slice of a tape wanted before it came
   const LEAD = 0.005;   // seconds between holding a gain and the curve that starts from it
-  // A 1 ms silent wave, played and paused in the press so each element may play later without a gesture.
-  const SILENT = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
+  // A 1 ms silent wave (core/player.js), played and paused in the press so each element may play later without a gesture.
+  const SILENT = HUB.SILENT_WAV;
 
   // The curve from gain g to its end: out falls on cos to 0, in rises on sin to FULL.
   function curve(g, dir) {
