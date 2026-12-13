@@ -206,7 +206,7 @@ const OFFERED_TITLES = TITLES.filter((_, i) => !HELD.includes(VIEWS[i]));
 const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
 {
   const { page, log, ctx } = await open('/');
-  await r.check('H1', 'Home is the title, the totals, three doors, every night as a strip, one night and one plainly named tile per view under its heading', async () => {
+  await r.check('H1', 'Home is the title, three doors, every night as a strip, one night and one plainly named tile per view under its heading', async () => {
     const home = await page.evaluate(() => ({
       text: document.getElementById('top').innerText,
       // The night's own song names (drawn, and again in the setlist line) are the night, not the menu.
@@ -233,7 +233,7 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     assert(!thin.length, 'tiles without a picture or a short line: ' + thin.map((t) => t.id).join(', '));
     assert(!home.mounted.length && home.main, 'a view was mounted behind the home screen: ' + home.mounted.join(','));
     // A menu's words: twenty for the page around the tiles and ten a tile (160 when there were fourteen),
-    // plus eighty for the totals, the three doors, the four headings and the night's name, facts,
+    // plus eighty for the three doors, the four headings and the night's name, facts,
     // buttons and two key doors, thirty for the four year doors, and ten for the band's next
     // announced show. The night's song names are counted apart: they are its setlist,
     // and its length is the band's. A separator like "·" or ">" is not a word.

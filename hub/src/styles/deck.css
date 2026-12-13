@@ -18,7 +18,7 @@
 /* Tighter bars shed the wordmark's words (the mark stays as the way home), then the name of the page. */
 @media (max-width:960px){.deck .wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:520px){.deck-here{display:none}.deck-left{gap:10px}.motion-btn{padding:0 2px;font-size:11px;letter-spacing:0}}
-/* At phone width What's new keeps only its unread dot (its words stay for screen readers), and leaves
+/* At 700px and narrower What's new keeps only its unread dot (its words stay for screen readers), and leaves
    the bar when there is nothing new; the footer link still reaches it. Otherwise it covers "← Home". */
 @media (max-width:700px){
   .deck-whats-new .wn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -28,7 +28,7 @@
   .deck-right:has(.deck-whats-new .dot:not([hidden])){gap:4px}
 }
 
-/* Search: one field in the top bar, on every page. At phone width it collapses to an icon button
+/* Search: one field in the top bar, on every page. At 700px and narrower it collapses to an icon button
    that expands the field over the bar, so the bar itself never widens past the screen. */
 .search{position:relative;flex:none}
 .search-toggle{display:none;min-height:44px;min-width:44px;align-items:center;justify-content:center;color:var(--text-muted);background:none;border:0;padding:0}
