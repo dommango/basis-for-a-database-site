@@ -63,11 +63,13 @@
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every card' }, [v.boardHead, v.boardEl]);
     root.append(v.lede, v.count, v.late, el('div', { class: 'sx-grid' }, [
       el('section', { class: 'sx-card', 'aria-label': 'Your card' }, [v.cardHead, v.picksEl, v.calls]), v.pool.el]), v.board,
-    el('p', { class: 'sx-rules muted', text: `How it scores: each of your ${S.PICKS} songs earns its points if it is played on any of the six nights. `
+    el('p', { class: 'sx-rules muted' }, [
+      `How it scores: each of your ${S.PICKS} songs earns its points if it is played on any of the six nights. `
       + `The first song of Night 1 and the last song of Night 6 are worth ${S.CALL_POINTS} points each. The closest guess at the run’s segues breaks a tie. `
-      + `A song’s points aren’t fixed: they come from how often the band has actually played it lately, in the last ${prices.window} setlists before Night 1 — `
-      + 'one it plays almost every night is worth 1 point, one it hasn’t played in ages can be worth 12. Since the archive keeps growing, the odds can shift night to night. '
-      + 'Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.' }));
+      + 'A song’s points come from the real archive — how often the band’s actually played it lately — and lock in for good once Night 1 starts. '
+      + 'Free to play, for bragging rights and badges. Setlists come from discobiscuits.net. ',
+      el('a', { class: 'link', href: '#sixer-card-rules', text: 'Full rules →', onclick: HUB.hub.go('sixer-card-rules') }),
+    ]));
     fill(v);
     render(v);
     return v;

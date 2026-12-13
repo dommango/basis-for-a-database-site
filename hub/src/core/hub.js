@@ -22,7 +22,7 @@ HUB.tooThin = function tooThin(root, why) {
   let where = Object.freeze({ page: 'home' });
   let open = null; // { def, section, view, inst, answer }
   let errorNode = null; // the view error boundary's own element, if one is on screen
-  const nodes = {}; // home, main, about, whatsNew
+  const nodes = {}; // home, main, about, whatsNew, sixerCardRules
   let rings = null; // the tree rings at the top of the notes on the data
 
   // The Try buttons as a row, and the same Tries as one dropdown that takes the row's place on a phone
@@ -147,6 +147,7 @@ HUB.tooThin = function tooThin(root, why) {
     if (where.page === 'view') return open ? open.section.querySelector('h1') : null;
     if (where.page === 'about') return nodes.about.querySelector('h1');
     if (where.page === 'whats-new') return nodes.whatsNew.querySelector('h1');
+    if (where.page === 'sixer-card-rules') return nodes.sixerCardRules.querySelector('h1');
     return nodes.home.querySelector('.tile');
   }
 
@@ -154,6 +155,7 @@ HUB.tooThin = function tooThin(root, why) {
     if (open) return `${open.def.title} · ${NAME}`;
     if (where.page === 'about') return `About the data · ${NAME}`;
     if (where.page === 'whats-new') return `What's new · ${NAME}`;
+    if (where.page === 'sixer-card-rules') return `Sixer Card rules · ${NAME}`;
     return NAME;
   }
 
@@ -167,6 +169,7 @@ HUB.tooThin = function tooThin(root, why) {
       nodes.home.hidden = where.page !== 'home';
       nodes.about.hidden = where.page !== 'about';
       nodes.whatsNew.hidden = where.page !== 'whats-new';
+      nodes.sixerCardRules.hidden = where.page !== 'sixer-card-rules';
       nodes.main.hidden = where.page !== 'view';
       document.body.dataset.page = where.page;
       if (where.page === 'view') mountView(HUB.registry.get(where.id), target);
@@ -293,6 +296,8 @@ HUB.tooThin = function tooThin(root, why) {
     nodes.main.after(nodes.about);
     nodes.whatsNew = HUB.changelog.page();
     nodes.about.after(nodes.whatsNew);
+    nodes.sixerCardRules = HUB.sixerCardRules.page(ctx);
+    nodes.whatsNew.after(nodes.sixerCardRules);
     wireSkip();
     wireFooter();
     addEventListener('resize', HUB.debounce(() => {
@@ -311,11 +316,13 @@ HUB.tooThin = function tooThin(root, why) {
     view(id) { return open && open.def.id === id ? open.view : null; },
     where: () => where,
     show,
-    // Go to a view, the home screen ('home'), the notes on the data ('about') or the release
-    // notes ('whats-new'), adding a history entry. Navigation the reader asked for by name passes
-    // focus: true, so the keyboard and a screen reader land where the page did.
+    // Go to a view, the home screen ('home'), the notes on the data ('about'), the release notes
+    // ('whats-new') or the Sixer Card rules ('sixer-card-rules'), adding a history entry.
+    // Navigation the reader asked for by name passes focus: true, so the keyboard and a screen
+    // reader land where the page did.
     open(id, opts = {}) {
-      const target = id === 'home' || id === 'about' || id === 'whats-new' ? { page: id } : { page: 'view', id };
+      const PAGES = new Set(['home', 'about', 'whats-new', 'sixer-card-rules']);
+      const target = PAGES.has(id) ? { page: id } : { page: 'view', id };
       if (target.page === 'view' && !HUB.registry.get(id)) return;
       show(target, opts);
       HUB.router.push(target);
