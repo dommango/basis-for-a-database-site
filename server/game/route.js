@@ -16,10 +16,12 @@ import { PICKS, SIXER, isLocked } from './run.js';
 
 export const GAME_PATH = '/api/game/sixer';
 export const BODY_LIMIT = '8kb';
+// Per client address. A phone network or a venue's Wi-Fi can put many players behind one address,
+// so these are roomier than the feedback form's.
 export const RATE_LIMITS = Object.freeze({
-  card: { limit: 30, windowMs: 15 * 60_000 },
-  mine: { limit: 60, windowMs: 15 * 60_000 },
-  state: { limit: 120, windowMs: 60_000 },
+  card: { limit: 60, windowMs: 15 * 60_000 },
+  mine: { limit: 120, windowMs: 15 * 60_000 },
+  state: { limit: 300, windowMs: 60_000 },
 });
 // The form carries this field hidden from people; only a bot fills it in.
 export const HONEYPOT = 'website';
