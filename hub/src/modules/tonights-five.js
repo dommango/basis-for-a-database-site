@@ -51,9 +51,11 @@
     v.save = el('button', { type: 'button', class: 'btn sx-save', text: 'Save my five' });
     v.share = el('button', { type: 'button', class: 'btn sx-share', text: 'Share my five', hidden: true });
     v.status = el('p', { class: 'sx-status', role: 'status', 'aria-live': 'polite' });
+    v.acts = el('div', { class: 'sx-acts' }, [v.save, v.share]);
     v.form = el('div', { class: 'sx-calls' }, [el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: 'Your name on the board' }), v.nameEl]),
-      v.trap, el('div', { class: 'sx-acts' }, [v.save])]);
-    v.shareRow = el('div', { class: 'sx-acts' }, [v.share, v.status]);
+      v.trap, v.acts, v.status]);
+    // Once a night has closed its entry is hidden, so Share and the status line move above its board.
+    v.shareRow = el('div', { class: 'sx-calls' });
     v.pool = HUB.sixerPool.make({ heading: 'Songs not yet played this run, and their points', rows: prices.rows, window: prices.window,
       picked: () => (v.five ? v.five.picks : []), onPick: (t) => toggle(v, t) });
     v.entry = el('div', { class: 'sx-grid' }, [el('section', { class: 'sx-card', 'aria-label': 'Your five' }, [v.head, v.picksEl, v.form]), v.pool.el]);
@@ -86,6 +88,9 @@
       'aria-pressed': String(k + S.FIVE_FROM === v.i), text: `${nightName(k + S.FIVE_FROM)} · ${S.dayWords(k + S.FIVE_FROM)}` })));
     v.note.textContent = noteFor(v, night);
     v.entry.hidden = !open;
+    const home = open ? v.form : v.shareRow;
+    if (v.acts.parentNode !== home) home.append(v.acts, v.status);
+    v.save.hidden = !open;
     if (open) renderEntry(v);
     else renderShare(v);
     HUB.fiveBoard.night(v.board, v, night);

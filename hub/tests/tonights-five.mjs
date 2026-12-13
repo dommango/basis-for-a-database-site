@@ -55,7 +55,7 @@ async function open(id, ctx, opts = {}) {
 const five = (page) => page.evaluate(() => {
   const v = window.__hub.view('tonights-five'), q = (s) => document.querySelector(`#tonights-five ${s}`);
   return { i: v.i, five: v.five, note: q('.sx-count').textContent, head: q('.sx-card .sx-h').textContent, status: q('.sx-status').textContent,
-    entryHidden: q('.sx-grid').hidden, shareShown: !!q('.sx-share').getClientRects().length,
+    entryHidden: q('.sx-grid').hidden, shareShown: !!q('.sx-share').getClientRects().length, statusInCard: !!q('.sx-card .sx-status'), statusShown: !!q('.sx-status').getClientRects().length,
     tabs: [...document.querySelectorAll('#tonights-five .sx-nights button')].map((x) => [x.textContent, x.getAttribute('aria-pressed')]),
     listed: [...document.querySelectorAll('#tonights-five .sx-song')].map((x) => x.dataset.title),
     board: [...document.querySelectorAll('#tonights-five .sx-cards .sx-entry')].map((x) => x.textContent) };
@@ -128,6 +128,7 @@ await r.check('TF2', 'Once Night 1 is confirmed, Night 2 opens with only the son
   await saveAndWait(A2.page);
   const after = await five(A2.page);
   assert(/^Saved\. You can change it until 7:00 pm Eastern on Tuesday 15 December\.$/.test(after.status), 'status: ' + after.status);
+  assert(after.statusInCard, 'the status line is not beside Save while the night is open');
   assert(/^Your five for Night 2 · 5 of 5 songs · up to \d+ points · saved$/.test(after.head), 'head: ' + after.head);
   const kept = await store.fives(SIXER.id);
   assert(kept.length === 1 && kept[0].name === 'Tractorbeam' && kept[0].opener === opener && kept[0].encore === encore, JSON.stringify(kept));
@@ -182,7 +183,7 @@ await r.check('TF5', 'A save after Night 2 starts is refused as locked; the page
   await saveAndWait(B.page);
   await B.page.waitForFunction(() => window.__hub.view('tonights-five').nights[1].five === 'started', null, { timeout: 5000 });
   const s = await five(B.page);
-  assert(s.status === 'Too late: Night 2 has started and its fives are locked.', 'status: ' + s.status);
+  assert(s.status === 'Too late: Night 2 has started and its fives are locked.' && s.statusShown && !s.statusInCard, 'status: ' + JSON.stringify(s));
   assert(s.entryHidden && /^Night 2 has started: 2 fives locked in, scored once its setlist is in\.$/.test(s.note), JSON.stringify(s));
   assert(s.board.length === 2 && s.board.every((t) => !/points/.test(t)), 'board: ' + s.board.join(' | '));
   assert((await store.fives(SIXER.id)).find((f) => f.name === 'Lunar Pursuit').opener === '', 'a late save changed a five');
