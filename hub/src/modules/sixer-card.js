@@ -293,7 +293,7 @@
     ]);
   }
 
-  HUB.register({ id: 'sixer-card', by: 'dommango', order: 2.5, group: 'shows', title: 'Sixer Card', does: 'Call the Ardmore run’s songs before Night 1.',
+  HUB.register({ id: 'sixer-card', by: 'dommango', order: 2.5, group: 'games', title: 'Sixer Card', does: 'Call the Ardmore run’s songs before Night 1.',
     how: 'Pick twelve songs for the six Ardmore nights, plus the run’s first and last song, before cards lock at 7:00 pm Eastern on 14 December.',
     art, tries, poster, mount });
 })();

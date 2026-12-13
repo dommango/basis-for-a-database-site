@@ -203,7 +203,7 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
 
 // ---------- Desktop run: the home screen, opening views, and the checks that hold across all of them ----------
 const OFFERED_TITLES = TITLES.filter((_, i) => !HELD.includes(VIEWS[i]));
-const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
+const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and records'];
 {
   const { page, log, ctx } = await open('/');
   await r.check('H1', 'Home is the title, three doors, every night as a strip, one night and one plainly named tile per view under its heading', async () => {
@@ -233,7 +233,7 @@ const GROUPS = ['Start here', 'Shows', 'Songs', 'Segues and records'];
     assert(!thin.length, 'tiles without a picture or a short line: ' + thin.map((t) => t.id).join(', '));
     assert(!home.mounted.length && home.main, 'a view was mounted behind the home screen: ' + home.mounted.join(','));
     // A menu's words: twenty for the page around the tiles and ten a tile (160 when there were fourteen),
-    // plus eighty for the three doors, the four headings and the night's name, facts,
+    // plus eighty for the three doors, the five headings and the night's name, facts,
     // buttons and two key doors, thirty for the four year doors, and ten for the band's next
     // announced show. The night's song names are counted apart: they are its setlist,
     // and its length is the band's. A separator like "·" or ">" is not a word.
@@ -3964,7 +3964,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       under: t.closest('.tile-group').querySelector('h2').textContent, linked: !!t.closest('a') || !!t.querySelector('a'),
       attrs: ['href', 'tabindex', 'role', 'onclick'].filter((a) => t.hasAttribute(a)), tab: t.tabIndex, style: getComputedStyle(t).borderTopStyle })));
     assert(JSON.stringify(found.map((t) => t.id)) === JSON.stringify(TEASERS.map((m) => m.id)), 'teaser tiles: ' + found.map((t) => t.id).join(', '));
-    const heading = (group) => GROUPS[1 + ['shows', 'songs', 'segues'].indexOf(group)];
+    const heading = (group) => GROUPS[1 + ['games', 'shows', 'songs', 'segues'].indexOf(group)];
     for (const t of found) {
       const m = TEASERS.find((x) => x.id === t.id);
       assert(t.tag === 'DIV' && !t.linked && !t.attrs.length && t.tab === -1, `${t.id} is not inert: ` + JSON.stringify(t));

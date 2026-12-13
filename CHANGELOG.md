@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-13
+- Sixer Card, Tonight's Five and Name That Jam now have their own Live games shelf on the home screen, instead of sitting among the shows tiles.
 - The search box in the top bar no longer cuts off "venues"; What's new and About the data now match in case, and All views is now called Home.
 - The Motion switch now says Motion: on or Motion: off in words, not just a strikethrough.
 - The home screen drops its repeated shows, songs and segues totals line, the night count under the disc, and Play through the years.

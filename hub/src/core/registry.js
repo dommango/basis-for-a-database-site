@@ -10,7 +10,7 @@
 //           a string, or () => [strings and nodes] to set HUB.term glossary buttons inside it
 //   order   position among the tiles
 //   key     true for the views the home screen leads with: first in the list, and doors on the drawn night
-//   group   for every other view, the heading its tile sits under: 'shows', 'songs' or 'segues' (HUB.GROUPS)
+//   group   for every other view, the heading its tile sits under: 'games', 'shows', 'songs' or 'segues' (HUB.GROUPS)
 //   art     (ctx) => Node, the tile's picture
 //   tries   optional [{ label, run(view, ctx) }]; run moves the chart and may return a one-line answer
 //   poster  (root, ctx, at) => view, builds the page and draws it at rest; at.step names the step of the view an
@@ -45,7 +45,7 @@
   };
 
   // The headings the home screen sorts its tiles under, in order. Key views lead, under the first.
-  HUB.GROUPS = Object.freeze([['key', 'Start here'], ['shows', 'Shows'], ['songs', 'Songs'], ['segues', 'Segues and records']]);
+  HUB.GROUPS = Object.freeze([['key', 'Start here'], ['games', 'Live games'], ['shows', 'Shows'], ['songs', 'Songs'], ['segues', 'Segues and records']]);
   // The shelf after them, for the held-back views on a page that shows them: views still being tried out.
   HUB.WORKSHOP = Object.freeze(['workshop', 'Workshop']);
 
