@@ -95,12 +95,14 @@
   }
 
   // The reader's own best take: the strongest take of their best rated night with anything on tape. Strongest is
-  // a take the archive marks as an all-timer, then the longest on tape, then the earlier.
-  function filmMoment(F) {
-    const s = [...F.sets].sort(byRating).find((x) => x.tracks.some((t, k) => onTape(x, k)));
+  // a take the archive marks as an all-timer, then the longest on tape, then the earlier. taken: the takes the
+  // bookends already play, as show:k, which the reader's own song never repeats.
+  function filmMoment(F, taken) {
+    const free = (x, k) => onTape(x, k) && !taken.has(`${x.i}:${k}`);
+    const s = [...F.sets].sort(byRating).find((x) => x.tracks.some((t, k) => free(x, k)));
     if (!s) return null;
     const rank = (k) => [s.tracks[k].allTimer ? 1 : 0, s.tracks[k].tapeSecs, -k];
-    const best = s.tracks.reduce((b, t, k) => (onTape(s, k) && (b < 0 || greater(rank(k), rank(b))) ? k : b), -1);
+    const best = s.tracks.reduce((b, t, k) => (free(s, k) && (b < 0 || greater(rank(k), rank(b))) ? k : b), -1);
     return moment(s, best, { say: 'Your best take on tape.' });
   }
 
@@ -145,15 +147,15 @@
     return Object.freeze({ part: id, moment: m, backups: Object.freeze(cands) });
   }
 
-  // The six parts, in order. own: the reader's own best take, the middle song.
-  function partsOf(R, kd, own) {
+  // The six parts, in order. ends: the bookends' takes; own: the reader's own best take, the middle song.
+  function partsOf(R, kd, ends, own) {
     const { one, two, spare } = categorySongs(R, kd, own);
     const say = `Your ${kd.name} soundtrack.`;
     const spareM = spare && pinned(R, spare, say);
     const fallback = anthem(R);
     const cat = (p) => (p && pinned(R, p, say)) || spareM || fallback;
-    const ms = { open: pinned(R, OPEN, 'Every soundtrack opens on this take.') || fallback, one: cat(one), own: own || fallback,
-      two: cat(two), remember: pinned(R, REMEMBER, 'Every soundtrack looks back on this take.') || fallback, close: pinned(R, CLOSE, 'Every soundtrack closes on this take.') || fallback };
+    const ms = { open: ends.open || fallback, one: cat(one), own: own || fallback,
+      two: cat(two), remember: ends.remember || fallback, close: ends.close || fallback };
     const sp = (m) => (spareM && m !== spareM ? [spareM] : []);
     return Object.freeze([part(R, 'open', ms.open), part(R, 'one', ms.one, sp(ms.one)), part(R, 'own', ms.own),
       part(R, 'two', ms.two, sp(ms.two)), part(R, 'remember', ms.remember), part(R, 'close', ms.close)]);
@@ -174,7 +176,10 @@
   // F: the reader's facts (att, sets, stats, eras); cards: their cards by id, a missing card null.
   function score(ctx, F, cards) {
     const R = { ctx, d: ctx.derived, F, mine: new Set(F.att.map((s) => s.i)) };
-    const kd = kindOf(F, cards), tape = filmMoment(F), parts = partsOf(R, kd, tape);
+    const ends = { open: pinned(R, OPEN, 'Every soundtrack opens on this take.'),
+      remember: pinned(R, REMEMBER, 'Every soundtrack looks back on this take.'), close: pinned(R, CLOSE, 'Every soundtrack closes on this take.') };
+    const taken = new Set(Object.values(ends).filter(Boolean).map((m) => `${m.show.i}:${m.k}`));
+    const kd = kindOf(F, cards), tape = filmMoment(F, taken), parts = partsOf(R, kd, ends, tape);
     return Object.freeze({ kind: Object.freeze({ id: kd.id, name: kd.name }), parts, moments: momentsOf(cards, parts), tape });
   }
 

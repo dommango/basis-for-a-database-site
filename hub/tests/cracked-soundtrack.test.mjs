@@ -76,6 +76,14 @@ test('six parts: Home Again, the kind\'s first song, the reader\'s own best take
   assert.equal(r.f.soundtrack.parts[0].moment.say, 'Every soundtrack opens on this take.');
 });
 
+test('the reader\'s own song never repeats a bookend\'s take: the next-strongest take of their night plays instead', () => {
+  const night = { ...library('2001-12-30', [['Magellan', 0, true], ['Other']], { cal: 5 }), venue: 'A room' };
+  const spec = [...plain(home), night, ...songs.filter((s) => s.date !== '2001-12-30')];
+  const r = facts(spec, [...home, '2001-12-30']);
+  assert.deepEqual(titled(r).slice(2), ['Other 2001-12-30', 'Helicopters 2002-10-05', 'I Remember When 2004-12-31', 'Magellan 2001-12-30']);
+  assert.equal(r.f.tape, r.f.soundtrack.parts[2].moment);
+});
+
 test('each song plays the take it is pinned to, even over a better rated one; where that take is not on tape, the song\'s own best', () => {
   const better = library('2009-01-01', [['I-Man', 5, true], ['Helicopters', 5, true]], { cal: 5 });
   const r = facts([...plain(home), ...songs, better], home);
