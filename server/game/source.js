@@ -15,6 +15,8 @@ const PROTOCOL = '2025-06-18';
 const TIMEOUT_MS = 10_000;
 const CACHE_MS = 60_000;
 const LABELS = Object.freeze({ S1: 'Set 1', S2: 'Set 2', S3: 'Set 3', S4: 'Set 4', E1: 'Encore', E2: 'Encore 2' });
+const RANKS = Object.keys(LABELS);
+const rank = (set) => (RANKS.includes(set?.label) ? RANKS.indexOf(set.label) : RANKS.length);
 
 // Why a lookup came back empty: the source lists no show that night, lists it with no setlist yet,
 // refused the key, could not be reached in time, or answered with something unreadable.
@@ -27,10 +29,11 @@ class Miss extends Error {
   }
 }
 
-// A get_setlists item as /admin/game's paste text: one set to a line, its label first, songs parted
-// by ", " and a segue (a track whose segue is ">") by " > ". '' when it holds no tracks.
+// A get_setlists item as /admin/game's paste text: one set to a line in label order (S1..S4, then
+// E1, E2), its label first, songs parted by ", " and a segue (a track whose segue is ">") by " > ".
+// '' when it holds no tracks.
 export function setlistText(item) {
-  const lines = (item?.sets || []).flatMap((set) => {
+  const lines = [...(item?.sets || [])].sort((a, b) => rank(a) - rank(b)).flatMap((set) => {
     const tracks = [...(set.tracks || [])].filter((t) => typeof t?.songTitle === 'string' && t.songTitle.trim())
       .sort((a, b) => a.position - b.position);
     if (!tracks.length) return [];
@@ -100,7 +103,7 @@ export function createSetlistSource({ key, fetch = globalThis.fetch, now = () =>
     if (typeof opened.protocolVersion === 'string' && opened.protocolVersion) headers['mcp-protocol-version'] = opened.protocolVersion;
     await rpc({ method: 'notifications/initialized' });
     const result = await rpc({ id: 2, method: 'tools/call', params: { name: 'get_setlists', arguments: { showSlugs: [slug] } } });
-    if (result.isError) throw new Miss('not-posted');
+    if (result.isError) throw new Miss('unreadable', 'get_setlists');
     let doc = result.structuredContent;
     if (!doc) {
       const text = (result.content || []).filter((c) => c?.type === 'text').map((c) => c.text).join('\n');

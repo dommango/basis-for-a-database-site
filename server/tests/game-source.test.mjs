@@ -14,13 +14,13 @@ const ITEM = {
     { label: 'E1', tracks: [{ position: 1, songTitle: 'Home Again' }] },
   ],
 };
-// The source's order is the sets as listed and each set's tracks by position; a segue on a set's
-// last track has nothing to run into on that line.
-const TEXT = 'Set 2: I-Man > Crickets > Svenghali\nSet 1: Helicopters > Shelby Rose, Basis for a Day\nEncore: Home Again';
+// The sets by label, whatever order the source lists them in, and each set's tracks by position; a
+// segue on a set's last track has nothing to run into on that line.
+const TEXT = 'Set 1: Helicopters > Shelby Rose, Basis for a Day\nSet 2: I-Man > Crickets > Svenghali\nEncore: Home Again';
 
 // A stand-in discobiscuits.net: the REST listing and an MCP endpoint that answers in an event stream.
 function fakeSource({ listing = [{ slug: `${NIGHT}-the-other-room-ardmore-pa`, date: NIGHT }, { slug: SLUG, date: NIGHT }, { slug: '2026-12-15-ardmore-music-hall-ardmore-pa', date: '2026-12-15' }],
-  reply = { setlists: [ITEM], errors: [] }, status = 200, fail = null } = {}) {
+  reply = { setlists: [ITEM], errors: [] }, isError = false, status = 200, fail = null } = {}) {
   const calls = [];
   const fetch = async (url, init = {}) => {
     calls.push({ url, init });
@@ -31,7 +31,7 @@ function fakeSource({ listing = [{ slug: `${NIGHT}-the-other-room-ardmore-pa`, d
     const body = JSON.parse(init.body);
     if (body.method === 'initialize') return json({ jsonrpc: '2.0', id: body.id, result: { protocolVersion: '2024-11-05' } }, { 'mcp-session-id': 'session-1' });
     if (body.method === 'notifications/initialized') return new Response(null, { status: status === 200 ? 202 : status });
-    const event = `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify(reply) }] } })}\n\n`;
+    const event = `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: JSON.stringify(reply) }], ...(isError ? { isError } : {}) } })}\n\n`;
     return new Response(event, { status, headers: { 'content-type': 'text/event-stream' } });
   };
   return { fetch, calls };
@@ -40,7 +40,7 @@ function fakeSource({ listing = [{ slug: `${NIGHT}-the-other-room-ardmore-pa`, d
 test('a source setlist is written as the paste text, and reads back to the same sets', () => {
   assert.equal(setlistText(ITEM), TEXT);
   const read = parseSetlist(setlistText(ITEM), null);
-  assert.deepEqual([read.sets, read.encore, read.segues], [[['I-Man', 'Crickets', 'Svenghali'], ['Helicopters', 'Shelby Rose', 'Basis for a Day']], ['Home Again'], 3]);
+  assert.deepEqual([read.sets, read.encore, read.segues], [[['Helicopters', 'Shelby Rose', 'Basis for a Day'], ['I-Man', 'Crickets', 'Svenghali']], ['Home Again'], 3]);
   assert.equal(setlistText({ sets: [{ label: 'S1', tracks: [] }] }), '');
   assert.equal(setlistText({ sets: [{ label: 'E2', tracks: [{ position: 1, songTitle: ' Spacebirdmatingcall ' }] }] }), 'Encore 2: Spacebirdmatingcall');
 });
@@ -77,6 +77,7 @@ test('each miss says why: not listed, not posted, a refused key, no answer, an u
   assert.deepEqual(await miss({ status: 503 }), { ok: false, reason: 'unreachable', detail: 'HTTP 503' });
   assert.deepEqual(await miss({ fail: Object.assign(new Error('timed out'), { name: 'TimeoutError' }) }), { ok: false, reason: 'unreachable', detail: 'timed out' });
   assert.equal((await miss({ status: 404 })).reason, 'unreadable');
+  assert.deepEqual(await miss({ isError: true, reply: 'quota exceeded' }), { ok: false, reason: 'unreadable', detail: 'get_setlists' });
 });
 
 test('a lookup that takes too long gives up', async () => {
