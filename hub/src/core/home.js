@@ -1,10 +1,10 @@
-// The home screen: the title, the archive's totals, the band's next announced show (core/upcoming.js), three doors, every night as a strip with the disc
+// The home screen: the title, the band's next announced show (core/upcoming.js), three doors, every night as a strip with the disc
 // that reads it (core/home-strip.js), the night under the disc drawn (core/home-night.js), then one
 // tile per view sorted under plain headings. The title carries the weight wave; behind it,
 // echo outlines step down the rating ramp like 60s poster lettering (aria-hidden ornaments; the
 // readable word stays in text colour). It sits on one line on wide screens and breaks after "a" on a phone.
 (function () {
-  const { el, svg, fmt } = HUB;
+  const { el, svg } = HUB;
   const LINES = ['Basis for a ', 'Database'];
   const REST = [[420, 560, 700, 820, 890, 840, 720, 590, 470, 380, 320, 320], [480, 640, 790, 890, 860, 740, 600, 470]];
   let letters = [];
@@ -52,9 +52,10 @@
   function shell(root) {
     const h1 = title();
     wave(h1);
+    const badge = el('span', { class: 'beta-badge' }, 'Beta — work in progress');
     const lede = el('p', { class: 'home-lede mono', id: 'home-lede', role: 'status' });
     root.replaceChildren(el('div', { class: 'home wrap' }, [
-      el('div', { class: 'home-head' }, [h1, el('div', { class: 'home-sub' }, [lede])]),
+      el('div', { class: 'home-head' }, [el('div', { class: 'home-title-row' }, [h1, badge]), el('div', { class: 'home-sub' }, [lede])]),
       el('div', { class: 'doors', id: 'home-doors' }),
       el('div', { class: 'strip', id: 'home-strip', role: 'group', 'aria-label': 'Every night' }),
       el('div', { class: 'strip-foot', id: 'home-strip-foot' }),
@@ -65,9 +66,9 @@
     setTimeout(() => { if (!lede.textContent) lede.replaceChildren(HUB.nightBadge.loading(HUB.nightBadge.SIZE.inline), 'Loading the archive…'); }, 100);
   }
 
-  // On a phone, Play and the year doors wait under the night: moved there in the page itself, so the
+  // On a phone, the year doors wait under the night: moved there in the page itself, so the
   // keyboard and a screen reader meet them in the order they are seen.
-  // The next announced show sits under the totals; on a phone, where that would push the night's key
+  // The next announced show sits under the title; on a phone, where that would push the night's key
   // doors off the first screen, it waits under the night instead.
   function placeFoot(root) {
     const foot = root.querySelector('#home-strip-foot'), after = root.querySelector(HUB.env.phone ? '#home-night' : '#home-strip');
@@ -124,24 +125,21 @@
     ]));
   }
 
-  function totals(ctx) {
-    const t = ctx.derived.totals(), { Y0, Y1 } = ctx.derived.range();
-    return `${fmt(t.shows)} shows · ${fmt(t.songs)} songs · ${fmt(t.segues)} segues · ${Y0} to ${Y1}`;
-  }
-
   let night = null, strip = null, home = null;
 
   // The strip and the night share one night: the disc hands its night down, Deal hands its night up.
   function fill(root, ctx) {
     home = root;
-    root.querySelector('#home-lede').textContent = totals(ctx);
+    const lede = root.querySelector('#home-lede');
+    lede.textContent = 'The archive is in.';
+    lede.classList.add('sr-only');
     const next = HUB.upcoming.node(ctx.data.upcoming);
     if (next) { root.querySelector('.home-sub').append(next); placeFoot(root); }
     root.querySelector('#home-doors').replaceChildren(...HUB.homeNight.doors(ctx));
     const first = HUB.homeNight.opening(ctx), years = el('nav', { class: 'night-years', 'aria-label': 'The year' });
     night = HUB.homeNight.build(root.querySelector('#home-night'), ctx, { first, years, wait: true, onDeal: (s) => strip.go(s.i) });
     strip = HUB.homeStrip.build(root.querySelector('#home-strip'), ctx, { first: first.show, onNight: night.put, onLand: (animate) => night.land(animate) });
-    root.querySelector('#home-strip-foot').replaceChildren(strip.play, years);
+    root.querySelector('#home-strip-foot').replaceChildren(years);
     root.querySelector('#home-tiles').replaceWith(el('nav', { id: 'home-tiles', 'aria-label': 'Views' }, groups(ctx)));
     strip.enter();
   }
@@ -149,7 +147,7 @@
   HUB.home = Object.freeze({
     shell, fill, failure,
     resize() { if (home) placeFoot(home); if (night) night.resize(); if (strip) strip.resize(); },
-    // The home screen came on or went off: the disc takes the clock while it is on, and Play stops when it goes.
+    // The home screen came on or went off: the disc takes the clock while it is on.
     shown(on) { if (on && home) placeFoot(home); if (strip) strip.show(on); if (on && night) night.resize(); },
     motionChanged() { if (strip) strip.motionChanged(); },
     strip: () => strip,

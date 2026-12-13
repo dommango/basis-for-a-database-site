@@ -45,7 +45,6 @@
     }
     return {
       of: (y) => { const r = rows.get(y), t = top.get(y); return { nights: r.nights.length, states: r.states.size, top: t ? t.song : null, topN: t ? t.n : 0, share: share.get(y) }; },
-      place: (s) => { const r = rows.get(s.year); return `${s.year} · night ${fmt(r.nights.indexOf(s.i) + 1)} of ${fmt(r.nights.length)}`; },
     };
   }
 
@@ -160,7 +159,9 @@
 
     function put(s, kicker, animate) {
       show = s;
-      parts.kicker.textContent = kicker;
+      curKicker = kicker || '';
+      parts.kicker.textContent = curKicker;
+      parts.kicker.hidden = !curKicker;
       parts.date.textContent = s.date;
       parts.date.href = '#one-show-' + ctx.data.showKey[s.i];
       parts.where.textContent = where(s);
@@ -179,7 +180,7 @@
       parts.setlist.replaceChildren(...setlistLine(s, ctx, openSong));
     }
 
-    let landed = !opts.wait;
+    let landed = !opts.wait, curKicker = '';
     host.replaceChildren(
       el('div', { class: 'night-head' }, [
         el('div', { class: 'night-id' }, [parts.kicker, el('h2', { class: 'night-h' }, parts.date), parts.where, parts.facts]),
@@ -193,10 +194,10 @@
     put(opts.first.show, opts.first.kicker, true);
     return {
       resize: () => { if (parts.stage.clientWidth && parts.stage.clientWidth !== width) paint(false); },
-      // The strip's disc came to rest on a night: draw it at once, named by its place in its year.
-      put: (s) => put(s, years.place(s), false),
+      // The strip's disc came to rest on a night: draw it at once, no stat kicker (the strip above already names the year).
+      put: (s) => put(s, '', false),
       // The entrance is over: the first night draws in.
-      land(animate) { if (landed) return; landed = true; put(show, parts.kicker.textContent, animate); },
+      land(animate) { if (landed) return; landed = true; put(show, curKicker, animate); },
     };
   }
 
@@ -222,7 +223,7 @@
     ];
   }
 
-  // The three doors under the totals: tonight's date in other years, the newest night, and search.
+  // The three doors under the title: tonight's date in other years, the newest night, and search.
   function doors(ctx) {
     const day = today(), shows = ctx.derived.onThisDay(day.mmdd).shows;
     const newest = ctx.derived.setlists().filter((s) => s.countable).at(-1);
