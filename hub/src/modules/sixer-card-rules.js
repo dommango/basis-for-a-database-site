@@ -16,13 +16,13 @@
       el('div', { class: 'about-groups' }, [
         group('How to play', [
           `Pick ${PICKS} songs from the list before cards lock, worth their points if the band plays them on any of the six Ardmore nights.`,
-          `Call the run’s first song and the run’s last song: ${CALL_POINTS} points each if you’re right.`,
+          `Call the first song of Night 1 and the last song of Night 6 (the end of the encore): ${CALL_POINTS} points each. They can be any song, not only one of your ${PICKS}.`,
           'Guess how many segues happen across the six nights. The closest guess breaks a tie on the board.',
           `Give your card a name, save it, and share it as a picture once it’s saved. Cards lock at ${RUN.lockWords} and can’t be changed after.`,
         ]),
         group('How it scores', [
           'Each of your songs earns its points if it is played on any of the six nights.',
-          `The first song of Night 1 and the last song of Night 6 are worth ${CALL_POINTS} points each.`,
+          `The first song of Night 1 and the last song of Night 6 (the end of the encore) are worth ${CALL_POINTS} points each. They can be any song, not only one of your ${PICKS}.`,
           'The closest segue guess breaks a tie.',
         ]),
         group('Where the points come from', [

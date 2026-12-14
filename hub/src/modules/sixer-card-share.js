@@ -114,7 +114,8 @@
 
   // Hand the picture over: the share sheet, the clipboard or a download, as the browser allows.
   const share = (blob, locked) => HUB.sharePicture.share(blob, { file: FILE, title: HUB.sixer.RUN.title,
-    text: locked ? `My Sixer Card: ${location.origin}${LINK}` : `My Sixer Card. Call yours: ${location.origin}${LINK}` });
+    text: locked ? `My Sixer Card: ${location.origin}${LINK}`
+      : `My guesses for the Disco Biscuits’ six nights at Ardmore. Make your own card before 7 pm ET tonight: ${location.origin}${LINK}` });
 
   const kit = Object.freeze({ W, H, X, WIDE, Y, INK, SOFT, MONO, DISP, fit, frame, row, foot, render });
   HUB.sixerShare = Object.freeze({ W, H, PX, FILE, facts, draw, picture, share, kit });

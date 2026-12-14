@@ -38,7 +38,7 @@ export const SEGUES_MAX = 400;
 // visitor from submitting many differently-named entries.
 export const MAX_PLAYERS_PER_IP = 4;
 const TOO_MANY_PLAYERS = (game) =>
-  `Too many players from this address for ${game} - if you're sharing Wi-Fi with friends, let us know in feedback.`;
+  `Too many players from this address for ${game}: ${MAX_PLAYERS_PER_IP} players have already saved from your network, which is the limit. Switch between Wi-Fi and mobile data and save again, or tell us with the speech-bubble button at the bottom of the page`;
 
 const KEY = /^[A-Za-z0-9_-]{32,128}$/;
 // Letters (any script), digits, spaces and . _ ' - : enough for a name or a handle, nothing to style a page with.

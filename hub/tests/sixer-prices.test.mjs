@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { loadHub, fixture } from './derived-harness.mjs';
 
 const HUB = loadHub(['sixer-card-prices.js']);
-const { prices, ceiling, RUN, PICKS, CALL_POINTS, WINDOW } = HUB.sixer;
+const { prices, ceiling, RUN, PICKS, CALL_POINTS, WINDOW, countdownWords } = HUB.sixer;
 
 // One setlist a day, ending the day before Night 1: night k (0 is the oldest) holds songsOn(k).
 const before = (n, songsOn) => Array.from({ length: n }, (_, k) => ({
@@ -71,4 +71,13 @@ test('a card can score at most its songs’ points plus ten for each call', () =
   assert.equal(ceiling({ picks: ['Staple', 'Gone', 'Faded'], opener: '', closer: '' }, list), 25);
   assert.equal(ceiling({ picks: ['Staple'], opener: 'Rare', closer: 'Staple' }, list), 1 + 2 * CALL_POINTS);
   assert.equal(PICKS, 12);
+});
+
+test('the lock countdown counts down in days, hours and minutes, and is null once the lock has passed', () => {
+  const t = Date.parse(RUN.locksAt);
+  assert.equal(countdownWords(RUN.locksAt, t - 2 * 86400000 - 3 * 3600000 - 60000), '2 days, 3 hr, 1 min');
+  assert.equal(countdownWords(RUN.locksAt, t - 90 * 60000), '1 hr, 30 min');
+  assert.equal(countdownWords(RUN.locksAt, t - 90000), '2 min');
+  assert.equal(countdownWords(RUN.locksAt, t), null);
+  assert.equal(countdownWords(RUN.locksAt, t + 1), null);
 });
