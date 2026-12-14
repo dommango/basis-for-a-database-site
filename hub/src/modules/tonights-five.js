@@ -217,7 +217,7 @@
   async function load(v) {
     const [state, mine] = await Promise.all([HUB.sixerApi.state(), HUB.sixerApi.mine()]);
     if (v.gone) return;
-    v.server = state.ok ? state.data : null;
+    v.server = state.ok ? state.data : v.server || null;
     if (state.ok && Array.isArray(state.data.nights)) {
       v.nights = state.data.nights;
       v.fives = state.data.fives || [];

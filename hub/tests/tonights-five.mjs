@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five, and the Sixer Card's board once nights are confirmed, played end
-// to end against the real game server: TF1 to TF15.
+// to end against the real game server: TF1 to TF16.
 // Usage: node tests/tonights-five.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -380,6 +380,16 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
     await page.waitForFunction(() => /^Night 3: 10 fives in so far\./.test(document.querySelector('#tonights-five .sx-count').textContent), null, { timeout: 5000 });
     assert(/^Saved\./.test((await five(page)).status), 'the refresh cleared the status: ' + (await five(page)).status);
     assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+  });
+  await r.check('TF16', 'A save whose follow-up count fails keeps the count and the Saved line, not the offline note', async () => {
+    await page.route(base + '/api/game/sixer', (route) => route.abort());
+    const failed = page.waitForEvent('requestfailed', { predicate: (q) => q.url() === base + '/api/game/sixer', timeout: 5000 });
+    await page.locator('#tonights-five .sx-name').fill('Tenth Five Again');
+    await saveAndWait(page);
+    await failed;
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+    const s = await five(page);
+    assert(/^Saved\./.test(s.status) && /^Night 3: 10 fives in so far\./.test(s.note), `${s.status} / ${s.note}`);
   });
   await ctx.close();
 }

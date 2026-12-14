@@ -226,7 +226,7 @@
   function loadState(v) {
     HUB.sixerApi.state().then((r) => {
       if (v.gone) return;
-      v.server = r.ok ? r.data : null;
+      v.server = r.ok ? r.data : v.server || null;
       if (r.ok) { v.locked = r.data.locked; v.cards = r.data.cards || []; v.nights = r.data.nights || []; }
       if (v.locked) showSaved(v);
       render(v);

@@ -1,4 +1,4 @@
-// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX13.
+// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX14.
 // Usage: node tests/sixer-card.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -236,6 +236,18 @@ let allTitles = [];
     await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('a.tile[data-id="sixer-card"]'), null, { timeout: 15000 });
     await page.waitForFunction(() => /^10 cards in so far\./.test(document.querySelector('a.tile[data-id="sixer-card"] .tile-does').textContent), null, { timeout: 5000 });
     assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+  });
+  const again = await open(ctx);
+  await r.check('SX14', 'A save whose follow-up count fails keeps the count and the Saved line, not the offline note', async () => {
+    await again.page.waitForFunction(() => window.__hub.view('sixer-card').saved, null, { timeout: 5000 });
+    await again.page.route(base + '/api/game/sixer', (route) => route.abort());
+    const failed = again.page.waitForEvent('requestfailed', { predicate: (q) => q.url() === base + '/api/game/sixer', timeout: 5000 });
+    await again.page.locator('#sixer-card .sx-segues').fill('41');
+    await saveAndWait(again.page);
+    await failed;
+    await again.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+    const v = await view(again.page);
+    assert(/^Saved\./.test(v.status) && v.count === '10 cards in so far.', `${v.status} / ${v.count}`);
   });
   await ctx.close();
 }
