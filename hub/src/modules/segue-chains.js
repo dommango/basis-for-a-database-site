@@ -97,7 +97,7 @@
     const n = timesPlayed(v.ctx, v.path);
     return n
       ? ['The band has played this chain, in this order, ', el('b', { class: 'num', text: fmt(n) }), ` time${n === 1 ? '' : 's'}.`]
-      : ['The band has never played this chain in this order.'];
+      : ['The band has never segued through this chain without a stop.'];
   }
 
   function summary(v, list, total) {
