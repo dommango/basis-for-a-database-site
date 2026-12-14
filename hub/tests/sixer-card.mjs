@@ -100,7 +100,7 @@ let allTitles = [];
     assert(/already holds 12 songs/.test((await view(page)).status), 'a 13th pick was not refused');
     await saveAndWait(page);
     const v = await view(page);
-    assert(/^Saved in this browser\. Come back in this same browser to change it, until 7:00 pm Eastern on Monday 14 December\.$/.test(v.status), 'status: ' + v.status);
+    assert(/^Saved in this browser\. Come back in this same browser to change it, until 8:00 pm Eastern on Monday 14 December\.$/.test(v.status), 'status: ' + v.status);
     assert(/12 of 12 songs · up to \d+ points · saved$/.test(v.head), 'head: ' + v.head);
     const kept = await store.list(SIXER.id);
     assert(kept.length === 1 && kept[0].name === 'Tractorbeam' && kept[0].picks.length === 12 && kept[0].segues === 37, JSON.stringify(kept));
