@@ -47,7 +47,7 @@
     v.badge = el('span', { class: 'inv-badge' });
     v.caption = el('p', { class: 'inv-caption', 'aria-live': 'polite' });
     v.play = el('button', { type: 'button', class: 'pill inv-play' }, [HUB.icon('play', 14, true), 'Play the show']);
-    v.speedBtn = el('button', { type: 'button', class: 'btn', 'aria-pressed': 'false', text: '2×' });
+    v.speedBtn = el('button', { type: 'button', class: 'btn', 'aria-pressed': 'false', text: '2×', disabled: true, title: 'Only enabled once Play is pressed', 'aria-label': 'Only enabled once Play is pressed' });
     v.prev = el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Previous show' }, HUB.icon('prev'));
     v.next = el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Next show' }, HUB.icon('next'));
     v.pick = picker(ctx);
@@ -177,9 +177,19 @@
     if (!v.draw.G.vertical && v.stage.scrollWidth > v.stage.clientWidth) v.stage.scrollTo({ left: x - v.stage.clientWidth / 2, behavior: HUB.env.reducedMotion ? 'auto' : 'smooth' });
   }
 
+  // Speeding up only changes the pace of "Play the show", so the button stays disabled, with an
+  // explanation why, until that's actually running.
+  function updateSpeedBtn(v, playing) {
+    const label = playing ? (v.speed === 2 ? 'Back to normal speed' : 'Play twice as fast') : 'Only enabled once Play is pressed';
+    v.speedBtn.disabled = !playing;
+    v.speedBtn.title = label;
+    v.speedBtn.setAttribute('aria-label', label);
+  }
+
   function setPlaying(v, on) {
     clearTimeout(v.timer);
     v.play.replaceChildren(HUB.icon(on ? 'pause' : 'play', 14, true), on ? 'Pause' : 'Play the show');
+    updateSpeedBtn(v, on);
     if (!on) return;
     const tick = () => {
       if (v.cursor >= v.show.tracks.length - 1) { v.ctx.store.set({ playing: false }, 'one-show'); return; }
@@ -246,7 +256,7 @@
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
     if (!v.show || v.show.i !== ctx.store.get().show) load(v, false);
     on(v.play, 'click', () => ctx.store.set({ playing: !ctx.store.get().playing }, 'one-show'));
-    on(v.speedBtn, 'click', () => { v.speed = v.speed === 1 ? 2 : 1; v.speedBtn.setAttribute('aria-pressed', String(v.speed === 2)); });
+    on(v.speedBtn, 'click', () => { v.speed = v.speed === 1 ? 2 : 1; v.speedBtn.setAttribute('aria-pressed', String(v.speed === 2)); updateSpeedBtn(v, ctx.store.get().playing); });
     on(v.wasThere, 'click', () => HUB.attended.press(v.wasThere));
     const step = (dir) => {
       const list = ctx.derived.setlists(), cur = list.findIndex((s) => s.i === ctx.store.get().show);
