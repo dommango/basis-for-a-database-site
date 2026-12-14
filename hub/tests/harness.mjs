@@ -10,9 +10,14 @@ import { SIXER, PICKS, FIVE, FIVE_FROM } from '../../server/game/run.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const resultsDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'test-results');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json', '.js': 'text/javascript' };
 // The icons the page's skeleton links; build.mjs copies them into dist/.
 export const ICONS = ['/favicon-32.png', '/apple-touch-icon.png'];
+// The manifest, service worker and the two extra icon sizes the manifest names — present only
+// when a caller serves the page with pwa:true (A7-pwa, hub/tests/acceptance.mjs); served here
+// unconditionally like the icons above, since no other check's page links to them.
+const PWA_FILES = ['/manifest.webmanifest', '/sw.js', '/icon-192.png', '/icon-512.png'];
 // The run as the game server describes it (server/game/route.js publicRun).
 const SIXER_RUN = { id: SIXER.id, title: SIXER.title, venue: SIXER.venue, nights: SIXER.nights, locksAt: SIXER.locksAt, starts: SIXER.starts, picks: PICKS, five: FIVE, fiveFrom: FIVE_FROM };
 // The run's nights as a server with no setlist confirmed yet tells them at `at`.
@@ -40,7 +45,7 @@ export function serve(opts = {}) {
     const show = [`${lastYear + 1}-01-15`, 0, 0, 0, 0, 0, []];
     return Buffer.from(JSON.stringify({ ...raw, shows: [...raw.shows, show], check: { ...raw.check, shows: raw.check.shows + 1 } }));
   })();
-  const icons = new Map(ICONS.map((name) => [name, readFileSync(join(root, name.slice(1)))]));
+  const staticFiles = new Map([...ICONS, ...PWA_FILES].map((name) => [name, readFileSync(join(root, name.slice(1)))]));
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0].split('#')[0];
     const variant = url.startsWith('/nodata/') ? 'nodata' : url.startsWith('/trunc/') ? 'trunc' : url.startsWith('/nextyear/') ? 'nextyear' : 'ok';
@@ -51,7 +56,7 @@ export function serve(opts = {}) {
       res.writeHead(200, { 'content-type': TYPES['.json'] });
       return res.end(variant === 'trunc' ? trunc : variant === 'nextyear' ? nextYear : data);
     }
-    if (icons.has(file)) { res.writeHead(200, { 'content-type': TYPES['.png'] }); return res.end(icons.get(file)); }
+    if (staticFiles.has(file)) { res.writeHead(200, { 'content-type': TYPES[extname(file)] }); return res.end(staticFiles.get(file)); }
     // The Sixer Card and Tonight's Five ask the page's own server for the game's state when they open. This
     // static stand-in answers as a server with nothing entered and no setlist confirmed; tests/sixer-card.mjs
     // and tests/tonights-five.mjs play the real one.

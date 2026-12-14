@@ -98,7 +98,11 @@ let allTitles = [];
     const titles = allTitles = await fillCard(page, 'Tractorbeam');
     await page.locator('#sixer-card .sx-song').nth(12).click();
     assert(/already holds 12 songs/.test((await view(page)).status), 'a 13th pick was not refused');
+    // A spy in place of the real HUB.pwa (off by default here, pwa:false): saving a card is
+    // the one engagement the add-to-Home-Screen hint waits for (hub/src/core/pwa.js).
+    await page.evaluate(() => { window.__pwaEngaged = false; window.HUB.pwa = { engaged: () => { window.__pwaEngaged = true; } }; });
     await saveAndWait(page);
+    assert(await page.evaluate(() => window.__pwaEngaged), 'saving a card did not engage the pwa hint');
     const v = await view(page);
     assert(/^Saved in this browser\. Come back in this same browser to change it, until 7:00 pm Eastern on Monday 14 December\.$/.test(v.status), 'status: ' + v.status);
     assert(/12 of 12 songs · up to \d+ points · saved$/.test(v.head), 'head: ' + v.head);
