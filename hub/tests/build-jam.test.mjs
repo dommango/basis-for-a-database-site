@@ -21,6 +21,8 @@ function build(jam) {
     cpSync(join(hub, 'build-views.mjs'), join(dir, 'hub', 'build-views.mjs'));
     cpSync(join(hub, 'src'), join(dir, 'hub', 'src'), { recursive: true });
     cpSync(join(hub, 'og'), join(dir, 'hub', 'og'), { recursive: true });
+    cpSync(join(hub, 'manifest.webmanifest'), join(dir, 'hub', 'manifest.webmanifest'));
+    cpSync(join(hub, 'sw.js'), join(dir, 'hub', 'sw.js'));
     cpSync(join(hub, '..', '.github', 'ISSUE_TEMPLATE'), join(dir, '.github', 'ISSUE_TEMPLATE'), { recursive: true });
     cpSync(join(hub, '..', 'CHANGELOG.md'), join(dir, 'CHANGELOG.md'));
     const file = join(dir, 'hub', 'src', 'jam.json');

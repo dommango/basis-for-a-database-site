@@ -57,13 +57,16 @@ const outside = (log, base, allow = []) => log.requests.filter((q) => !q.url.sta
 
 async function open(path = '/', opts = {}) {
   const ctx = await (opts.browser || b).newContext({ viewport: opts.viewport || { width: 1280, height: 900 }, reducedMotion: opts.reducedMotion || 'no-preference',
-    hasTouch: !!opts.hasTouch, isMobile: !!opts.isMobile, deviceScaleFactor: 1 });
+    hasTouch: !!opts.hasTouch, isMobile: !!opts.isMobile, deviceScaleFactor: 1, userAgent: opts.userAgent });
   const page = await ctx.newPage();
   const log = { errors: [], warnings: [], requests: [] };
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); if (m.type() === 'warning') log.warnings.push(m.text()); });
   page.on('request', (q) => log.requests.push({ url: q.url(), type: q.resourceType() }));
-  await page.goto((opts.base || base) + path, { waitUntil: 'load' });
+  // Before the first navigation, so a route or init script (openPwa's GoatCounter stub) covers
+  // that load too, not just a later reload.
+  if (opts.beforeGoto) await opts.beforeGoto(page);
+  await page.goto((opts.base || base) + path, { waitUntil: 'load', referer: opts.referer });
   await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
   r.setPage(page);
   return { ctx, page, log };
@@ -4206,6 +4209,339 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   });
   await ctx.close();
   serverV.close();
+}
+
+// ---------- A7-pwa: pwa:true links the manifest, registers /sw.js, and offers the add-to-Home-Screen
+// hint only once engaged, on the platform's own real install path ----------
+{
+  const CODE = 'pwa-test';
+  const { server: serverP, base: baseP } = await serve({ pwa: true, analytics: CODE });
+  const GOATCOUNTER = new RegExp(`^https://${CODE}\\.goatcounter\\.com/count`);
+  const IOS_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+  const INAPP_UA = `${IOS_UA} Instagram 300.0.0.23.112`;
+  const EVENT = (path) => new RegExp(`[?&]p=${encodeURIComponent(path)}(&|$)`);
+  // A beacon's request event can lag a busy box past a fixed sleep (see Bisco Cracked's own
+  // timing notes), so poll for it rather than assert right after one.
+  async function waitForEvent(log, path, timeout = 5000) {
+    const re = EVENT(path), t0 = Date.now();
+    while (Date.now() - t0 < timeout) {
+      if (log.requests.some((q) => re.test(q.url))) return true;
+      await sleep(50);
+    }
+    return false;
+  }
+
+  // A phone unless asked otherwise: touch gives the coarse pointer the hint waits for, since it
+  // is for phones and tablets only.
+  const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  async function openPwa(opts = {}) {
+    return open('/', { ...(opts.desktop ? {} : PHONE), ...opts, base: baseP, beforeGoto: async (page) => {
+      await page.route(GOATCOUNTER, (route) => route.fulfill({ status: 204, body: '' }));
+      await page.addInitScript(() => { window.goatcounter = { allow_local: true }; });
+      if (opts.at) await page.clock.setFixedTime(new Date(opts.at));
+      // A player key as sixer-card-api.js keeps it once a Sixer Card or Tonight's Five is saved.
+      if (opts.playerKey) await page.addInitScript(() => { localStorage.setItem('long-segue:sixer-key', 'k'.repeat(43)); });
+      if (opts.standalone) await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); });
+    } });
+  }
+  async function revisit(page) {
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    await sleep(300);
+  }
+  const beacons = (log) => log.requests.filter((q) => GOATCOUNTER.test(q.url)).map((q) => new URL(q.url).searchParams);
+
+  await r.check('A7-pwa', 'pwa:true links /manifest.webmanifest and registers /sw.js; the manifest and icons it names are the one addition to the local allowlist, and no new outside host', async () => {
+    const { ctx, page, log } = await openPwa({ userAgent: IOS_UA });
+    const href = await page.evaluate(() => document.querySelector('link[rel="manifest"]').getAttribute('href'));
+    assert(href === '/manifest.webmanifest', href);
+    const manifest = await page.evaluate(async () => (await fetch('/manifest.webmanifest')).json());
+    assert(manifest.name === 'Basis for a Database' && manifest.display === 'standalone' && manifest.start_url === '/'
+      && manifest.icons.length === 2 && manifest.icons.every((i) => /^\/icon-(192|512)\.png$/.test(i.src))
+      && manifest.short_name === 'Basis'
+      && manifest.icons.find((i) => i.sizes === '512x512').purpose.split(' ').includes('maskable'), JSON.stringify(manifest));
+    await page.waitForFunction(async () => { const reg = await navigator.serviceWorker.getRegistration(); return !!(reg && reg.active); }, null, { timeout: 15000 });
+    const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).scope);
+    assert(scope === `${baseP}/`, 'scope: ' + scope);
+    // This server carries an analytics code too (the later checks in this block need it), so
+    // the boot count's own beacon is allowed alongside the real outside-load allowlist.
+    const other = outside(log, baseP, [GOATCOUNTER]);
+    assert(!other.length, 'outside: ' + other.map((q) => q.url).join(', '));
+    const local = [...new Set(log.requests.filter((q) => q.url.startsWith(baseP)).map((q) => q.url.slice(baseP.length)))];
+    const allowed = ['/', '/data.json', '/api/game/sixer', '/manifest.webmanifest', '/sw.js', '/icon-192.png', '/icon-512.png'];
+    assert(local.every((u) => allowed.includes(u)), 'local: ' + local.join(', '));
+    // The notes on the data say this install/hint counting happens too, only when both an
+    // analytics code and pwa:true are on (hub/src/core/hub.js's offersInstall).
+    await go(page, 'about');
+    const notes = await page.evaluate(() => [...document.querySelectorAll('#about .about-group')]
+      .filter((g) => g.querySelector('h2').textContent === 'Visits and errors')[0].querySelectorAll('li')[2].textContent);
+    assert(/Home Screen/.test(notes) && /add-to-Home-Screen hint/.test(notes), notes);
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-hint', 'The hint stays hidden on the first load; a second visit offers an iPhone Share → Add to Home Screen with no Sixer Card promise (its Home Screen app has its own storage), counted shown, and dismissing is for good, counted too', async () => {
+    const { ctx, page, log } = await openPwa({ userAgent: IOS_UA });
+    await sleep(200);
+    assert(!(await page.evaluate(() => window.HUB.pwa.state())).shown, 'the hint showed on the first load');
+
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    await sleep(300);
+    const second = await page.evaluate(() => window.HUB.pwa.state());
+    assert(second.shown && second.variant === 'ios', 'second visit: ' + JSON.stringify(second));
+    const steps = await page.locator('.pwa-hint-steps').textContent();
+    assert(/Share/.test(steps) && /Add to Home Screen/.test(steps), steps);
+    const why = await page.locator('.pwa-hint-why').textContent();
+    assert(!/Sixer Card/.test(why), 'an iPhone hint promised the card comes along: ' + why);
+    assert(await waitForEvent(log, 'pwa/hint-shown'), 'pwa/hint-shown was not counted');
+
+    await page.locator('.pwa-hint-close').click();
+    await sleep(200);
+    assert(!(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'the hint is still on screen after Dismiss');
+    assert(await waitForEvent(log, 'pwa/hint-dismissed'), 'pwa/hint-dismissed was not counted');
+    assert((await page.evaluate(() => window.HUB.pwa.state())).dismissedForGood, 'not marked dismissed for good');
+
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    await sleep(300);
+    assert(!(await page.evaluate(() => window.HUB.pwa.state())).shown, 'the hint came back after being dismissed for good');
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-inapp', 'Inside an in-app browser the hint tells the fan to open Safari or Chrome instead of offering Share steps, with no Sixer Card promise (the card stays in that webview)', async () => {
+    const { ctx, page } = await openPwa({ userAgent: INAPP_UA });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    await sleep(300);
+    const state = await page.evaluate(() => window.HUB.pwa.state());
+    assert(state.shown && state.variant === 'inapp', JSON.stringify(state));
+    const steps = await page.locator('.pwa-hint-steps').textContent();
+    assert(/open this page in safari or chrome/i.test(steps), steps);
+    const why = await page.locator('.pwa-hint-why').textContent();
+    assert(!/Sixer Card/.test(why), 'an in-app hint promised the card comes along: ' + why);
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-standalone', 'Running standalone counts a visit and never shows the hint, even on a second visit', async () => {
+    const { ctx, page, log } = await openPwa({ userAgent: IOS_UA });
+    await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    await sleep(300);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    await sleep(300);
+    assert(!(await page.evaluate(() => window.HUB.pwa.state())).shown, 'the hint showed while running standalone');
+    assert(await waitForEvent(log, 'pwa/standalone'), 'pwa/standalone was not counted');
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-android', 'Android/Chrome\'s real beforeinstallprompt is deferred to the hint\'s own Install button, which counts the install once accepted; the hint sits above the player bar', async () => {
+    const { ctx, page, log } = await openPwa();
+    await sleep(200);
+    // A fan who saves a card is engaged on the very first visit — the one case the brief
+    // names — so the real event, synthesised the way Chrome ships it, shows the hint at once.
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = () => { window.__prompted = true; };
+      e.userChoice = Promise.resolve({ outcome: 'accepted' });
+      window.dispatchEvent(e);
+      window.HUB.pwa.engaged();
+    });
+    await sleep(200);
+    const state = await page.evaluate(() => window.HUB.pwa.state());
+    assert(state.shown && state.variant === 'android', JSON.stringify(state));
+    const why = await page.locator('.pwa-hint-why').textContent();
+    assert(/Sixer Card/.test(why), 'the Android hint dropped the Sixer Card reason: ' + why);
+    const gap = await page.evaluate(() => {
+      document.documentElement.style.setProperty('--player', '64px');
+      return innerHeight - document.querySelector('.pwa-hint').getBoundingClientRect().bottom;
+    });
+    assert(gap === 64, 'the hint does not clear the player bar: ' + gap);
+    await page.locator('.pwa-hint-action').click();
+    await sleep(200);
+    assert(await page.evaluate(() => window.__prompted), 'Install did not call the deferred prompt');
+    assert(!(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'the hint is still on screen after Install');
+    assert(await waitForEvent(log, 'pwa/hint-installed'), 'pwa/hint-installed was not counted');
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await sleep(300);
+    const installs = log.requests.filter((q) => EVENT('pwa/hint-installed').test(q.url)).length;
+    assert(installs === 1, 'the install was counted ' + installs + ' times');
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-foot', 'While the hint shows, the page keeps its height clear at the foot as it does for the player bar: the feedback button stays in view above it and the footer is padded past it; dismissing gives the room back', async () => {
+    const { ctx, page } = await openPwa({ userAgent: IOS_UA });
+    await revisit(page);
+    const foot = () => page.evaluate(() => {
+      const hint = document.querySelector('.pwa-hint'), fb = document.querySelector('.fb-open');
+      return { h: hint ? hint.offsetHeight : 0, top: hint ? hint.getBoundingClientRect().top : innerHeight,
+        cleared: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pwa-hint')),
+        fbShown: getComputedStyle(fb).display !== 'none', fbGap: innerHeight - fb.getBoundingClientRect().bottom, fbBottom: fb.getBoundingClientRect().bottom,
+        footPad: parseFloat(getComputedStyle(document.querySelector('.site-foot')).paddingBottom) };
+    });
+    const up = await foot();
+    assert(up.h > 0 && up.cleared === up.h, 'the hint\'s height is not kept clear: ' + JSON.stringify(up));
+    assert(up.fbShown && up.fbBottom <= up.top, 'the feedback button is hidden or under the hint: ' + JSON.stringify(up));
+    assert(up.footPad >= 76 + up.h, 'the footer is not padded past the hint: ' + JSON.stringify(up));
+    await page.locator('.pwa-hint-close').click();
+    await sleep(200);
+    const down = await foot();
+    assert(down.cleared === 0 && down.fbShown && down.fbGap === 16 && down.footPad === 76, 'the room was not given back after Dismiss: ' + JSON.stringify(down));
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-menu-install', 'An install from the browser\'s own menu, with the hint never shown, is not counted as a hint install', async () => {
+    const { ctx, page, log } = await openPwa();
+    await sleep(200);
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await sleep(500);
+    assert(!log.requests.some((q) => EVENT('pwa/hint-installed').test(q.url)), 'a menu install was counted as a hint install');
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-player-key', 'Until the morning after Night 6, a browser holding a player key is never offered the install, on any platform or trigger; after it, the hint is back', async () => {
+    const during = '2026-12-20T23:30:00-05:00';
+    {
+      const { ctx, page } = await openPwa({ userAgent: IOS_UA, at: during, playerKey: true });
+      await revisit(page);
+      assert(!(await page.evaluate(() => window.HUB.pwa.state())).shown, 'an iPhone with a player key was offered the install on a second visit mid-run');
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await openPwa({ at: during, playerKey: true });
+      await page.evaluate(() => {
+        const e = new Event('beforeinstallprompt', { cancelable: true });
+        e.prompt = () => {};
+        e.userChoice = Promise.resolve({ outcome: 'dismissed' });
+        window.dispatchEvent(e);
+        window.HUB.pwa.engaged();
+      });
+      await sleep(200);
+      const state = await page.evaluate(() => window.HUB.pwa.state());
+      assert(!state.shown && state.variant === 'android' && state.engaged, 'Android with a player key was offered the install mid-run: ' + JSON.stringify(state));
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await openPwa({ userAgent: IOS_UA, at: '2026-12-21T00:30:00-05:00', playerKey: true });
+      await revisit(page);
+      const state = await page.evaluate(() => window.HUB.pwa.state());
+      assert(state.shown && state.variant === 'ios', 'the hint did not come back once the run was over: ' + JSON.stringify(state));
+      await ctx.close();
+    }
+  });
+
+  await r.check('A7-pwa-desktop', 'A desktop browser never sees the hint, even once it offers an install and a card is saved', async () => {
+    const { ctx, page } = await openPwa({ desktop: true });
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = () => {};
+      e.userChoice = Promise.resolve({ outcome: 'dismissed' });
+      window.dispatchEvent(e);
+      window.HUB.pwa.engaged();
+    });
+    await sleep(200);
+    const state = await page.evaluate(() => window.HUB.pwa.state());
+    assert(!state.shown && state.variant === null && !(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'desktop: ' + JSON.stringify(state));
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-key-minted', 'A hint already on screen comes down when a first Tonight\'s Five save makes a player key mid-run, without being dismissed for good, and returns once the run is over', async () => {
+    const { ctx, page } = await openPwa({ userAgent: IOS_UA, at: '2026-12-16T12:00:00-05:00' });
+    await revisit(page);
+    assert((await page.evaluate(() => window.HUB.pwa.state())).shown, 'no hint on a second visit with no player key');
+    await page.evaluate(() => window.HUB.sixerApi.five({ night: '2026-12-16', picks: [] }, ''));
+    await sleep(200);
+    const after = await page.evaluate(() => window.HUB.pwa.state());
+    assert(!after.shown && !after.dismissedForGood && !(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'after the key was made: ' + JSON.stringify(after));
+    await page.clock.setFixedTime(new Date('2026-12-21T00:30:00-05:00'));
+    await revisit(page);
+    assert((await page.evaluate(() => window.HUB.pwa.state())).shown, 'the hint did not come back once the run was over');
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-android-revisit', 'On Android a first visit counts toward the second even when Chrome offered no install during it, so the hint shows on the second visit once Chrome does', async () => {
+    const { ctx, page } = await openPwa();
+    await sleep(200);
+    await revisit(page);
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = () => {};
+      e.userChoice = Promise.resolve({ outcome: 'dismissed' });
+      window.dispatchEvent(e);
+    });
+    await sleep(200);
+    const state = await page.evaluate(() => window.HUB.pwa.state());
+    assert(state.shown && state.variant === 'android' && !state.engaged, 'second visit: ' + JSON.stringify(state));
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-key-other-tab', 'A hint on screen in one tab comes down when another tab of the same browser makes a player key mid-run, without being dismissed for good', async () => {
+    const { ctx, page } = await openPwa({ userAgent: IOS_UA, at: '2026-12-16T12:00:00-05:00' });
+    await revisit(page);
+    assert((await page.evaluate(() => window.HUB.pwa.state())).shown, 'no hint on a second visit with no player key');
+    // The other tab: the key as sixer-card-api.js stores it on a first save, in the same browser's storage.
+    const other = await ctx.newPage();
+    await other.goto(baseP + '/manifest.webmanifest');
+    await other.evaluate(() => localStorage.setItem('long-segue:sixer-key', 'k'.repeat(43)));
+    await page.waitForFunction(() => !document.querySelector('.pwa-hint'), null, { timeout: 5000 }).catch(() => {});
+    const state = await page.evaluate(() => window.HUB.pwa.state());
+    assert(!state.shown && !state.dismissedForGood && !(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'after another tab made the key: ' + JSON.stringify(state));
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-referrer', 'A hint event sent before the first page count leaves the visitor\'s referrer to that page count', async () => {
+    const { ctx, page, log } = await openPwa({ userAgent: IOS_UA, standalone: true, referer: 'http://example.com/post' });
+    assert(await waitForEvent(log, 'pwa/standalone'), 'pwa/standalone was not counted');
+    assert(await waitForEvent(log, '/'), 'the page view was not counted');
+    const sent = beacons(log);
+    const standalone = sent.find((q) => q.get('p') === 'pwa/standalone'), view = sent.find((q) => q.get('p') === '/');
+    assert(sent.indexOf(standalone) < sent.indexOf(view), 'the event did not go out before the page count: ' + sent.map((q) => q.get('p')).join(', '));
+    assert(!standalone.get('r'), 'the event carried a referrer: ' + standalone.get('r'));
+    assert(/example\.com/.test(view.get('r')), 'the page count lost the referrer: ' + view.get('r'));
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-sw', 'The service worker answers the shell from the network first, keeps it and data.json for offline, and never stores the game API or any other address', async () => {
+    const { ctx, page } = await openPwa({ userAgent: IOS_UA });
+    // The worker's clients.claim() puts this page under it once it activates, no reload needed.
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+    const stale = await page.evaluate(async () => {
+      for (const name of await caches.keys()) await (await caches.open(name)).put('/', new Response('stale shell'));
+      return (await (await fetch('/')).text()).includes('stale shell');
+    });
+    assert(!stale, 'an online request for / was answered from the cache');
+    // '/trunc/' answers 200 with the page here, the stand-in for any address outside the shell
+    // (the admin pages, /healthz) that the worker must leave alone.
+    await page.evaluate(async () => { await fetch('/data.json'); await fetch('/api/game/sixer'); await fetch('/trunc/'); });
+    // The fresh page the network answered replaces the planted copy, and data.json joins it,
+    // for the next offline open.
+    await page.waitForFunction(async () => {
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        const shell = await cache.match('/');
+        if (shell && !(await shell.text()).includes('stale shell') && await cache.match('/data.json')) return true;
+      }
+      return false;
+    }, null, { timeout: 5000 });
+    const stored = await page.evaluate(async () => {
+      const paths = [];
+      for (const name of await caches.keys()) for (const req of await (await caches.open(name)).keys()) paths.push(new URL(req.url).pathname);
+      return paths;
+    });
+    assert(stored.includes('/') && stored.includes('/data.json'), 'stored: ' + stored.join(', '));
+    assert(!stored.some((p) => p.startsWith('/api/') || p === '/trunc/'), 'stored outside the shell: ' + stored.join(', '));
+    await ctx.setOffline(true);
+    const offline = await page.evaluate(async () => {
+      const ok = (path) => fetch(path).then(async (res) => res.ok && !(await res.text()).includes('stale shell'), () => false);
+      return { shell: await ok('/'), data: await ok('/data.json'), game: await ok('/api/game/sixer') };
+    });
+    await ctx.setOffline(false);
+    assert(offline.shell && offline.data && !offline.game, 'offline: ' + JSON.stringify(offline));
+    await ctx.close();
+  });
+
+  serverP.close();
 }
 
 {

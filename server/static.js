@@ -4,9 +4,10 @@
 // committed sqlite archive and hub/build.mjs joins hub/src into one page. The
 // Dockerfile runs both, so the image serves a page built from the sources of the
 // commit it was built from. The committed artifacts are hub/og/og.png and
-// hub/og/og-cracked.png, the social preview images, and hub/og/favicon-32.png and
-// hub/og/apple-touch-icon.png, all rendered once by hub/og/render-og.mjs, which the
-// build copies into dist alongside the page and data.
+// hub/og/og-cracked.png, the social preview images, and hub/og/favicon-32.png,
+// hub/og/apple-touch-icon.png, hub/og/icon-192.png and hub/og/icon-512.png, all
+// rendered once by hub/og/render-og.mjs, plus the hand-written hub/manifest.webmanifest
+// and hub/sw.js, which the build copies into dist alongside the page and data.
 //
 // The build is a few small files, so they are read once at boot and served from
 // memory. That also keeps the server off express.static, whose dotfile rule
@@ -32,6 +33,7 @@ const TYPES = {
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
 // The page and its data change only on deploy, and the page fetches data.json by
@@ -43,9 +45,9 @@ const REVALIDATE = 'public, max-age=0, must-revalidate';
 // twice: as most readers get it (held-back views hidden unless `preview`), and with every view
 // shown, for a browser holding the preview key. Each share landing gets the same two, with its
 // own preview card.
-export function readDist(dir = DIST, { siteUrl, analytics, sentryKey, release, preview = false } = {}) {
+export function readDist(dir = DIST, { siteUrl, analytics, sentryKey, release, preview = false, pwa = false } = {}) {
   const fragment = readFileSync(join(dir, PAGE_FILE), 'utf8');
-  const wrap = (shown, landing) => wrapPage(fragment, { siteUrl, analytics, sentryKey, release, preview: shown, landing });
+  const wrap = (shown, landing) => wrapPage(fragment, { siteUrl, analytics, sentryKey, release, preview: shown, landing, pwa });
   const page = wrap(preview), previewPage = wrap(true);
   const landings = new Map(Object.keys(LANDINGS).map((name) => [name, { page: wrap(preview, name), previewPage: wrap(true, name) }]));
   const assets = new Map();

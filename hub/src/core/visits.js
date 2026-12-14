@@ -10,8 +10,8 @@
   const code = document.querySelector('meta[name="analytics"]')?.content || null;
 
   // Set before the vendored script runs, so it never auto-counts on load: every count here is
-  // deliberate, from router.js on a page change, from a Try/tape press, or
-  // from Bisco Cracked's card being made or shared.
+  // deliberate, from router.js on a page change, from a Try/tape press, from Bisco Cracked's
+  // card being made or shared, or from the add-to-Home-Screen hint (hub/src/core/pwa.js).
   window.goatcounter = window.goatcounter || {};
   window.goatcounter.no_onload = true;
   if (code) window.goatcounter.endpoint = `https://${code}.goatcounter.com/count`;
@@ -20,12 +20,15 @@
 
   function send(vars) {
     if (!code || !window.goatcounter.count) return;
-    window.goatcounter.count(referred ? { ...vars, referrer: '' } : vars);
-    referred = true;
+    window.goatcounter.count(vars);
   }
 
+  // Only the first page count carries the visitor's referrer; an event never does.
   HUB.visits = Object.freeze({
-    count(path) { send({ path }); },
-    event(path) { send({ path, event: true }); },
+    count(path) {
+      send(referred ? { path, referrer: '' } : { path });
+      referred = true;
+    },
+    event(path) { send({ path, event: true, referrer: '' }); },
   });
 })();

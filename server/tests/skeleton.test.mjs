@@ -28,6 +28,19 @@ test('held-back views are hidden unless the page is wrapped as a preview, which 
   assert.match(wrapPage('<title>Basis for a Database</title>', { preview: true }), /<meta name="preview-views" content="shown">/);
 });
 
+test('pwa:true adds the manifest link and the marker hub/src/core/pwa.js reads before registering /sw.js; off by default', async () => {
+  assert.doesNotMatch(wrapPage('<title>Basis for a Database</title>'), /rel="manifest"|name="pwa"/);
+  const page = wrapPage('<title>Basis for a Database</title>', { pwa: true });
+  assert.match(page, /<link rel="manifest" href="\/manifest\.webmanifest">/);
+  assert.match(page, /<meta name="pwa" content="shown">/);
+  const { readDist } = await import('../static.js');
+  const { assets } = readDist();
+  assert.equal(assets.get('/manifest.webmanifest').contentType, 'application/manifest+json; charset=utf-8');
+  assert.equal(assets.get('/sw.js').contentType, 'text/javascript; charset=utf-8');
+  assert.equal(assets.get('/icon-192.png').contentType, 'image/png');
+  assert.equal(assets.get('/icon-512.png').contentType, 'image/png');
+});
+
 test('a configured SITE_URL adds an absolute og:image and twitter:image', () => {
   const page = wrapPage('<title>Basis for a Database</title>', { siteUrl: 'https://example.org' });
   assert.match(page, /<meta property="og:url" content="https:\/\/example\.org">/);

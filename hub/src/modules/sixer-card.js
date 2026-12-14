@@ -238,6 +238,8 @@
     v.saved = r.data && r.data.picks ? ownCard(r.data) : ownCard(card);
     changed(v, ownCard(card));
     loadState(v);
+    // Saving a card is the engagement the add-to-Home-Screen hint waits for (hub/src/core/pwa.js).
+    HUB.pwa.engaged();
     return say(v, `Saved in this browser. Come back in this same browser to change it, until ${HUB.sixer.RUN.lockWords}.`, 'sent');
   }
 
