@@ -1,7 +1,7 @@
 /* Add to Home Screen hint: a dismissible bar at the foot of the screen, phone-first, one tap
    to act on or to dismiss for good. Square corners, a hairline rule and the room's own
    surfaces, like every other control on the page (see feedback.css). */
-.pwa-hint{position:fixed;left:0;right:0;bottom:0;z-index:52;margin:0 auto;max-width:480px;
+.pwa-hint{position:fixed;left:0;right:0;bottom:var(--player,0px);z-index:52;margin:0 auto;max-width:480px;
   display:flex;align-items:flex-start;gap:4px;
   padding:14px max(14px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
   background:var(--surface-raised);box-shadow:inset 0 1px 0 var(--rule)}

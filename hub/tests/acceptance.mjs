@@ -4264,10 +4264,13 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await ctx.close();
   });
 
-  await r.check('A7-pwa-hint', 'The hint stays hidden on the first load; a second visit offers an iPhone Share → Add to Home Screen, counted shown, and dismissing is for good, counted too', async () => {
+  await r.check('A7-pwa-hint', 'The hint stays hidden on the first load, even after a card save (an iPhone\'s Home Screen app has its own storage); a second visit offers Share → Add to Home Screen with no Sixer Card promise, counted shown, and dismissing is for good, counted too', async () => {
     const { ctx, page, log } = await openPwa({ userAgent: IOS_UA });
     await sleep(200);
-    assert(!(await page.evaluate(() => window.HUB.pwa.state())).shown, 'the hint showed on the first load');
+    await page.evaluate(() => window.HUB.pwa.engaged());
+    await sleep(200);
+    const first = await page.evaluate(() => window.HUB.pwa.state());
+    assert(!first.shown && !first.engaged, 'the hint showed on the first load: ' + JSON.stringify(first));
 
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
@@ -4276,6 +4279,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(second.shown && second.variant === 'ios', 'second visit: ' + JSON.stringify(second));
     const steps = await page.locator('.pwa-hint-steps').textContent();
     assert(/Share/.test(steps) && /Add to Home Screen/.test(steps), steps);
+    const why = await page.locator('.pwa-hint-why').textContent();
+    assert(!/Sixer Card/.test(why), 'an iPhone hint promised the card comes along: ' + why);
     assert(await waitForEvent(log, 'pwa/hint-shown'), 'pwa/hint-shown was not counted');
 
     await page.locator('.pwa-hint-close').click();
@@ -4291,8 +4296,12 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await ctx.close();
   });
 
-  await r.check('A7-pwa-inapp', 'Inside an in-app browser the hint tells the fan to open Safari or Chrome instead of offering Share steps', async () => {
+  await r.check('A7-pwa-inapp', 'Inside an in-app browser a card save unlocks nothing (the card stays in that webview); a second visit tells the fan to open Safari or Chrome, with no Sixer Card promise', async () => {
     const { ctx, page } = await openPwa({ userAgent: INAPP_UA });
+    await sleep(200);
+    await page.evaluate(() => window.HUB.pwa.engaged());
+    await sleep(200);
+    assert(!(await page.evaluate(() => window.HUB.pwa.state())).shown, 'a card save showed the hint in an in-app browser');
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
     await sleep(300);
@@ -4300,6 +4309,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(state.shown && state.variant === 'inapp', JSON.stringify(state));
     const steps = await page.locator('.pwa-hint-steps').textContent();
     assert(/open this page in safari or chrome/i.test(steps), steps);
+    const why = await page.locator('.pwa-hint-why').textContent();
+    assert(!/Sixer Card/.test(why), 'an in-app hint promised the card comes along: ' + why);
     await ctx.close();
   });
 
@@ -4317,7 +4328,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await ctx.close();
   });
 
-  await r.check('A7-pwa-android', 'Android/Chrome\'s real beforeinstallprompt is deferred to the hint\'s own Install button, and appinstalled counts the install', async () => {
+  await r.check('A7-pwa-android', 'Android/Chrome\'s real beforeinstallprompt is deferred to the hint\'s own Install button, which counts the install once accepted; the hint sits above the player bar', async () => {
     const { ctx, page, log } = await openPwa();
     await sleep(200);
     // A fan who saves a card is engaged on the very first visit — the one case the brief
@@ -4332,13 +4343,70 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await sleep(200);
     const state = await page.evaluate(() => window.HUB.pwa.state());
     assert(state.shown && state.variant === 'android', JSON.stringify(state));
+    const why = await page.locator('.pwa-hint-why').textContent();
+    assert(/Sixer Card/.test(why), 'the Android hint dropped the Sixer Card reason: ' + why);
+    const gap = await page.evaluate(() => {
+      document.documentElement.style.setProperty('--player', '64px');
+      return innerHeight - document.querySelector('.pwa-hint').getBoundingClientRect().bottom;
+    });
+    assert(gap === 64, 'the hint does not clear the player bar: ' + gap);
     await page.locator('.pwa-hint-action').click();
     await sleep(200);
     assert(await page.evaluate(() => window.__prompted), 'Install did not call the deferred prompt');
     assert(!(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'the hint is still on screen after Install');
-    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-    await sleep(200);
     assert(await waitForEvent(log, 'pwa/hint-installed'), 'pwa/hint-installed was not counted');
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await sleep(300);
+    const installs = log.requests.filter((q) => EVENT('pwa/hint-installed').test(q.url)).length;
+    assert(installs === 1, 'the install was counted ' + installs + ' times');
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-menu-install', 'An install from the browser\'s own menu, with the hint never shown, is not counted as a hint install', async () => {
+    const { ctx, page, log } = await openPwa();
+    await sleep(200);
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await sleep(500);
+    assert(!log.requests.some((q) => EVENT('pwa/hint-installed').test(q.url)), 'a menu install was counted as a hint install');
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-sw', 'The service worker answers the shell from the network first, keeps it and data.json for offline, and never stores the game API or any other address', async () => {
+    const { ctx, page } = await openPwa({ userAgent: IOS_UA });
+    // The worker's clients.claim() puts this page under it once it activates, no reload needed.
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+    const stale = await page.evaluate(async () => {
+      for (const name of await caches.keys()) await (await caches.open(name)).put('/', new Response('stale shell'));
+      return (await (await fetch('/')).text()).includes('stale shell');
+    });
+    assert(!stale, 'an online request for / was answered from the cache');
+    // '/trunc/' answers 200 with the page here, the stand-in for any address outside the shell
+    // (the admin pages, /healthz) that the worker must leave alone.
+    await page.evaluate(async () => { await fetch('/data.json'); await fetch('/api/game/sixer'); await fetch('/trunc/'); });
+    // The fresh page the network answered replaces the planted copy, and data.json joins it,
+    // for the next offline open.
+    await page.waitForFunction(async () => {
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        const shell = await cache.match('/');
+        if (shell && !(await shell.text()).includes('stale shell') && await cache.match('/data.json')) return true;
+      }
+      return false;
+    }, null, { timeout: 5000 });
+    const stored = await page.evaluate(async () => {
+      const paths = [];
+      for (const name of await caches.keys()) for (const req of await (await caches.open(name)).keys()) paths.push(new URL(req.url).pathname);
+      return paths;
+    });
+    assert(stored.includes('/') && stored.includes('/data.json'), 'stored: ' + stored.join(', '));
+    assert(!stored.some((p) => p.startsWith('/api/') || p === '/trunc/'), 'stored outside the shell: ' + stored.join(', '));
+    await ctx.setOffline(true);
+    const offline = await page.evaluate(async () => {
+      const ok = (path) => fetch(path).then(async (res) => res.ok && !(await res.text()).includes('stale shell'), () => false);
+      return { shell: await ok('/'), data: await ok('/data.json'), game: await ok('/api/game/sixer') };
+    });
+    await ctx.setOffline(false);
+    assert(offline.shell && offline.data && !offline.game, 'offline: ' + JSON.stringify(offline));
     await ctx.close();
   });
 
