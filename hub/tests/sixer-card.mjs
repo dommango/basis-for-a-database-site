@@ -1,4 +1,4 @@
-// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX12.
+// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX13.
 // Usage: node tests/sixer-card.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -219,12 +219,30 @@ let allTitles = [];
   await ctx.close();
 }
 
+// ---------- SX13: before the lock, the reader's own save that makes ten shows the count at once ----------
+{
+  clock.at = LOCK - 3600_000;
+  for (let k = 0; k < 7; k++) {
+    await store.save(SIXER.id, { picks: allTitles.slice(0, 12), opener: allTitles[0], closer: allTitles[1], segues: k, name: `Filler ${k}`, keyHash: `filler-key-${k}` });
+  }
+  const { ctx, page, log } = await open();
+  await r.check('SX13', 'Before the lock, the save that makes ten cards shows the count without a reload, and the tile says in so far', async () => {
+    assert((await view(page)).count === '', 'count before the tenth card: ' + (await view(page)).count);
+    await fillCard(page, 'Tenth Card');
+    await saveAndWait(page);
+    assert(/^Saved\./.test((await view(page)).status), 'status: ' + (await view(page)).status);
+    await page.waitForFunction(() => document.querySelector('.sx-count').textContent === '10 cards in so far.', null, { timeout: 5000 });
+    await page.goto(base + '/', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('a.tile[data-id="sixer-card"]'), null, { timeout: 15000 });
+    await page.waitForFunction(() => /^10 cards in so far\./.test(document.querySelector('a.tile[data-id="sixer-card"] .tile-does').textContent), null, { timeout: 5000 });
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+  });
+  await ctx.close();
+}
+
 // ---------- SX12: once entries reach ten, the live count appears on the game page and the home tile ----------
 {
   clock.at = LOCK;
-  for (let k = 0; k < 8; k++) {
-    await store.save(SIXER.id, { picks: allTitles.slice(0, 12), opener: allTitles[0], closer: allTitles[1], segues: k, name: `Filler ${k}`, keyHash: `filler-key-${k}` });
-  }
   const { ctx, page, log } = await open();
   await r.check('SX12', 'Once entries reach ten, the game page and the home-screen tile both show the live count', async () => {
     const v = await view(page);

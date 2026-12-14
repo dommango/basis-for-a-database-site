@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five, and the Sixer Card's board once nights are confirmed, played end
-// to end against the real game server: TF1 to TF14.
+// to end against the real game server: TF1 to TF15.
 // Usage: node tests/tonights-five.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -359,6 +359,27 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
     await page.locator('#tonights-five .sx-nights button[data-i="0"]').click();
     const s = await five(page);
     assert(s.i === 0 && /^Night 1’s setlist is in: 10 fives scored\.$/.test(s.note), 'note: ' + s.note);
+  });
+  await ctx.close();
+}
+
+// ---------- TF15: the reader's own five that makes ten shows the count at once ----------
+{
+  for (let k = 0; k < 9; k++) {
+    await store.saveFive(SIXER.id, { night: SIXER.nights[2], picks: T.slice(20, 25), opener: '', encore: '', name: `Night 3 Filler ${k}`, keyHash: `tf15-filler-${k}` });
+  }
+  const { ctx, page, log } = await open('tonights-five');
+  await r.check('TF15', 'On an open night, the save that makes ten fives shows the count without a reload', async () => {
+    const s = await five(page);
+    assert(s.i === 2 && /^Night 3 is open for picks\./.test(s.note), JSON.stringify({ i: s.i, note: s.note }));
+    const list = page.locator('#tonights-five .sx-song');
+    for (let k = 0; k < 5; k++) await list.nth(k).click();
+    await page.locator('#tonights-five .sx-name').fill('Tenth Five');
+    await saveAndWait(page);
+    assert(/^Saved\./.test((await five(page)).status), 'status: ' + (await five(page)).status);
+    await page.waitForFunction(() => /^Night 3: 10 fives in so far\./.test(document.querySelector('#tonights-five .sx-count').textContent), null, { timeout: 5000 });
+    assert(/^Saved\./.test((await five(page)).status), 'the refresh cleared the status: ' + (await five(page)).status);
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
   });
   await ctx.close();
 }

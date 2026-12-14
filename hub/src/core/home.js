@@ -165,9 +165,9 @@
     });
   }
 
-  // Sixer Card's tile gets the run's live entry count, once it reaches 10: one fetch on the way in,
-  // not a poll, since the tile is built only once and the reader can see the same count on the game
-  // page itself, which does poll its own cadence.
+  // Sixer Card's tile gets the run's entry count as the server has it when the home screen is built,
+  // once it reaches 10: one fetch on the way in, not a poll. The game page fetches it again after the
+  // reader's own save.
   function liveCardCount(root) {
     if (!HUB.sixerApi) return;
     const node = root.querySelector('a.tile[data-id="sixer-card"] .tile-does');
@@ -175,7 +175,7 @@
     HUB.sixerApi.state().then((r) => {
       if (!r.ok) return;
       const n = r.data.cards.length || r.data.entries;
-      if (n >= 10) node.textContent = `${HUB.fmt(n)} card${n === 1 ? '' : 's'} locked in. ${node.textContent}`;
+      if (n >= 10) node.textContent = `${HUB.fmt(n)} card${n === 1 ? '' : 's'} ${r.data.locked ? 'locked in' : 'in so far'}. ${node.textContent}`;
     });
   }
 

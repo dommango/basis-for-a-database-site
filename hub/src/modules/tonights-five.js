@@ -208,11 +208,12 @@
     if (!r.ok) return say(v, refusal(r), 'error');
     v.mine = new Map(v.mine).set(f.night, { ...own(f), name });
     renderEntry(v);
-    return say(v, `Saved. You can change it until ${S.startWords(v.i)}.`, 'sent');
+    say(v, `Saved. You can change it until ${S.startWords(v.i)}.`, 'sent');
+    return load(v);
   }
 
-  // What the server says: each night's state and setlist, every five of the nights played, and this
-  // device's own fives and name.
+  // What the server says: each night's state, setlist and count of fives, every five of the nights
+  // played, and this device's own fives and name; read on load and again after each save of the reader's own.
   async function load(v) {
     const [state, mine] = await Promise.all([HUB.sixerApi.state(), HUB.sixerApi.mine()]);
     if (v.gone) return;

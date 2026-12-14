@@ -217,11 +217,13 @@
     if (!r.ok) return say(v, refusal(r), 'error');
     v.saved = r.data && r.data.picks ? ownCard(r.data) : ownCard(card);
     changed(v, ownCard(card));
+    loadState(v);
     return say(v, `Saved. You can change it until ${HUB.sixer.RUN.lockWords}.`, 'sent');
   }
 
-  // What the server says: whether the run has started, how many cards are in, this device's own card.
-  function load(v) {
+  // What the server says: whether the run has started and how many cards are in, read on load and
+  // again after each save of the reader's own.
+  function loadState(v) {
     HUB.sixerApi.state().then((r) => {
       if (v.gone) return;
       v.server = r.ok ? r.data : null;
@@ -229,6 +231,11 @@
       if (v.locked) showSaved(v);
       render(v);
     });
+  }
+
+  // ...and this device's own card.
+  function load(v) {
+    loadState(v);
     HUB.sixerApi.mine().then((r) => {
       if (v.gone || !r.ok || !r.data) return;
       v.saved = ownCard(r.data);
