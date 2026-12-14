@@ -18,14 +18,14 @@
     return 'saved';
   }
 
-  // 'shared', 'copied' or 'saved', for what happened. A reader closing the share sheet is not a failure.
+  // 'shared', 'closed', 'copied' or 'saved', for what happened. A reader closing the share sheet is not a failure.
   async function share(blob, { file, title, text }) {
     const f = new File([blob], file, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
       try {
         await navigator.share({ files: [f], title, text });
       } catch (e) {
-        if (e.name !== 'AbortError') return save(blob, file);
+        return e.name === 'AbortError' ? 'closed' : save(blob, file);
       }
       return 'shared';
     }

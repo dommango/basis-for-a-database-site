@@ -516,7 +516,7 @@ await r.check('BC18', 'The card-made event fires once reaching the Photograph, n
   return 'fired once';
 });
 
-await r.check('BC19', 'The share event fires on a shared, saved or copied picture, never on a failed draw', async () => {
+await r.check('BC19', 'The share event fires on a shared, saved or copied picture, never on a closed sheet or a failed draw', async () => {
   const { ctx, page } = await openStory(b, base, fan('b'), { phone: true });
   const { ids } = await story(page);
   await showCard(page, ids.length - 1);
@@ -536,6 +536,16 @@ await r.check('BC19', 'The share event fires on a shared, saved or copied pictur
   shared = (await events(page)).filter((e) => e === 'cracked/shared');
   assert(shared.length === 2, 'a save did not also fire the event: ' + JSON.stringify(shared));
 
+  // A reader closing the share sheet without sharing must not fire the event.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__shared.push(d); throw new DOMException('closed', 'AbortError'); } });
+  });
+  await page.locator('.ck-share').click();
+  await page.waitForFunction(() => window.__shared.length === 2, null, { timeout: 5000 });
+  await sleep(200);
+  shared = (await events(page)).filter((e) => e === 'cracked/shared');
+  assert(shared.length === 2, 'a closed share sheet fired the event: ' + JSON.stringify(shared));
+
   // A draw that fails (no blob) must not fire the event.
   await page.evaluate(() => { window.__origToBlob = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (cb) { cb(null); }; });
   await page.locator('.ck-chip[data-shape="square"]').click();
@@ -545,7 +555,7 @@ await r.check('BC19', 'The share event fires on a shared, saved or copied pictur
   assert(shared.length === 2, 'a failed draw fired the event: ' + JSON.stringify(shared));
   await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = window.__origToBlob; });
   await ctx.close();
-  return 'shared, saved, failed draw ignored';
+  return 'shared, saved, closed sheet and failed draw ignored';
 });
 
 await b.close();
