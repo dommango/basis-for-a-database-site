@@ -10,6 +10,11 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - At most one example. No mechanics, thresholds or counts, beyond a single headline number.
 - The detail lives in the view itself, not here.
 
+## 2026-12-14
+- Sixer Card and Tonight's Five now count down to the 7 pm Eastern lock at the top of the page, and the page locks by itself when the time runs out, with no reload.
+- Sixer Card now explains itself more plainly to a first-time player, like naming its two calls First song of Night 1 and Last song of Night 6, encore included.
+- Fixed: today's Name That Jam couldn't be played because its tape had been taken down. A night whose recording is gone is now left out of the draw.
+
 ## 2026-12-13
 - Sixer Card and Tonight's Five now show how many cards and fives are in once enough have come in, and Sixer Card's home tile shows the count too.
 - The night on the home screen no longer repeats the Follow the Tour and Song connections doors that already lead the tiles, and Segue chains' tile uses clearer colours.

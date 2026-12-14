@@ -4,15 +4,15 @@
 // they need (LADDER), hears that much and names the song; fewer seconds score more (POINTS). A wrong name costs that
 // length: the next name needs a longer listen, for fewer points, until 16 seconds are spent.
 //
-// How a day's take is chosen. A take can be the answer when relisten has the night on tape and the take is at
-// least MIN_SECS long on it, the song is no jam vehicle or placeholder (derived's VEHICLE rule) and has been
-// played MIN_PLAYS times or more, so a fan can know it. Most days draw from the well-loved takes: the ones the band's
-// own jam chart marks as all-timers. Every MARLON_EVERY-th day draws from the Marlon Lewis era instead, so the
-// current band's catalogue comes round too (that era is too new for the jam chart to have caught up). Within a pool
-// every take is scored by a hash of its key and the day and the lowest wins, so a take added to the archive moves a
-// day only if it is the new winner; a pick whose song was yesterday's gives way to the next. The clip starts
-// START of the way into the take, past the opening notes that give a song away and into the jam, where the
-// song's theme still carries.
+// How a day's take is chosen. A take can be the answer when relisten has the night on tape (and the night is not
+// one of EXCLUDED_SHOWS, whose tape was withdrawn), the take is at least MIN_SECS long on it, the song is no jam
+// vehicle or placeholder (derived's VEHICLE rule) and has been played MIN_PLAYS times or more, so a fan can know it.
+// Most days draw from the well-loved takes: the ones the band's own jam chart marks as all-timers. Every
+// MARLON_EVERY-th day draws from the Marlon Lewis era instead, so the current band's catalogue comes round too (that
+// era is too new for the jam chart to have caught up). Within a pool every take is scored by a hash of its key and
+// the day and the lowest wins, so a take added to the archive moves a day only if it is the new winner; a pick whose
+// song was yesterday's gives way to the next. The clip starts START of the way into the take, past the opening notes
+// that give a song away and into the jam, where the song's theme still carries.
 (function () {
   const LADDER = Object.freeze([1, 2, 4, 8, 16]);
   const POINTS = Object.freeze({ 1: 5, 2: 4, 4: 3, 8: 2, 16: 1 });
