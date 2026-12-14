@@ -3,12 +3,12 @@
 // in the test harness's default serve(), on in production, server/index.js). A7-pwa
 // (hub/tests/acceptance.mjs) is the dedicated check for this on; the shared A7 stays as it was.
 //
-// The hint never shows on the first load: a second visit unlocks it, or, where a saved card
-// carries into the installed copy (CARD_CARRIES below), HUB.pwa.engaged() (sixer-card.js calls
-// it once a card is saved), whichever comes first, and only while the
+// The hint never shows on the first load: HUB.pwa.engaged() (sixer-card.js calls it once a
+// card is saved) or a second visit unlocks it, whichever comes first, and only while the
 // platform offers a real way to install — Android/Chrome's beforeinstallprompt, iOS Safari's
 // Share sheet, or, inside an in-app browser with neither, a line to open a real one. Dismissing
 // is for good (long-segue:pwa-hint-dismissed localStorage); never shown already standalone.
+// Until the Ardmore run is over (RUN_OVER), never shown to a browser holding a player key.
 (function () {
   const { el, svg } = HUB;
   if (!document.querySelector('meta[name="pwa"]')) { HUB.pwa = Object.freeze({ engaged() {} }); return; }
@@ -32,8 +32,16 @@
   // A Sixer Card lives in this browser's localStorage. An iPhone gives a Home Screen app its own
   // storage, apart from Safari's, and an in-app browser keeps its own too, so only elsewhere
   // (Android/Chrome) does a saved card follow the fan into the installed copy — the one place
-  // a card save may unlock the hint, or the hint may promise the card comes along.
+  // the hint may promise the card comes along.
   const CARD_CARRIES = !IOS && !IN_APP.test(navigator.userAgent);
+  // The morning after Night 6 (20 December), Eastern. Until then a browser holding a player key
+  // (HUB.sixerApi.deviceKey: a saved Sixer Card or Tonight's Five) is never offered the install,
+  // on any platform, so no fan mid-run moves to a copy that may not carry their key.
+  const RUN_OVER = Date.parse('2026-12-21T00:00:00-05:00');
+
+  function playingThisRun() {
+    return Date.now() < RUN_OVER && !!HUB.sixerApi.deviceKey(false);
+  }
 
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
@@ -68,7 +76,7 @@
 
   function eligible() {
     return !standalone() && !shown && HUB.storage.get('pwa-hint-dismissed') !== '1'
-      && variant() && (engagedThisVisit || secondVisit());
+      && variant() && (engagedThisVisit || secondVisit()) && !playingThisRun();
   }
 
   function maybeShow() {
@@ -137,14 +145,9 @@
   }
 
   HUB.pwa = Object.freeze({
-    // sixer-card.js calls this once a card is saved; where the card carries into the installed
-    // copy (CARD_CARRIES), a saved card unlocks the hint on the very first visit, the one
-    // engagement the brief calls out by name. Elsewhere only the second visit does.
-    engaged() {
-      if (!CARD_CARRIES) return;
-      engagedThisVisit = true;
-      maybeShow();
-    },
+    // sixer-card.js calls this once a card is saved; a saved card unlocks the hint on the
+    // very first visit, the one engagement the brief calls out by name.
+    engaged() { engagedThisVisit = true; maybeShow(); },
     // Test hook, as the rest of the page exposes through window.__hub.
     state: () => ({ shown, variant: variant(), engaged: engagedThisVisit, dismissedForGood: HUB.storage.get('pwa-hint-dismissed') === '1' }),
   });
