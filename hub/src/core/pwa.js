@@ -51,6 +51,10 @@
 
   if (standalone()) HUB.visits.event('pwa/standalone');
 
+  // Every load counts toward the second visit, whatever the platform offers during it.
+  const RETURNING = HUB.storage.get('pwa-visited') === '1';
+  HUB.storage.set('pwa-visited', '1');
+
   let deferred = null;
   let node = null;
   let shown = false;
@@ -62,6 +66,8 @@
     maybeShow();
   });
   addEventListener('appinstalled', hide);
+  // A player key made in another tab of this browser lands in the same localStorage.
+  addEventListener('storage', withdrawForKey);
 
   function variant() {
     if (!matchMedia('(pointer: coarse)').matches) return null;
@@ -71,15 +77,9 @@
     return null;
   }
 
-  function secondVisit() {
-    if (HUB.storage.get('pwa-visited')) return true;
-    HUB.storage.set('pwa-visited', '1');
-    return false;
-  }
-
   function eligible() {
     return !standalone() && !shown && HUB.storage.get('pwa-hint-dismissed') !== '1'
-      && variant() && (engagedThisVisit || secondVisit()) && !playingThisRun();
+      && variant() && (engagedThisVisit || RETURNING) && !playingThisRun();
   }
 
   function maybeShow() {
@@ -102,6 +102,12 @@
   function hide() {
     HUB.storage.set('pwa-hint-dismissed', '1');
     remove();
+  }
+
+  // A hint already on screen comes down once this browser holds a player key mid-run, not
+  // dismissed for good, so it can come back once the run is over.
+  function withdrawForKey() {
+    if (shown && playingThisRun()) remove();
   }
 
   function onDismiss() {
@@ -167,9 +173,8 @@
     // very first visit, the one engagement the brief calls out by name.
     engaged() { engagedThisVisit = true; maybeShow(); },
     // sixer-card-api.js calls this when it makes this browser's player key (a first Sixer Card
-    // or Tonight's Five save): a hint already on screen comes down, not dismissed for good, so
-    // it can come back once the run is over.
-    keyMinted() { if (shown && playingThisRun()) remove(); },
+    // or Tonight's Five save).
+    keyMinted: withdrawForKey,
     // Test hook, as the rest of the page exposes through window.__hub.
     state: () => ({ shown, variant: variant(), engaged: engagedThisVisit, dismissedForGood: HUB.storage.get('pwa-hint-dismissed') === '1' }),
   });

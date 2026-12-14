@@ -4458,6 +4458,36 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await ctx.close();
   });
 
+  await r.check('A7-pwa-android-revisit', 'On Android a first visit counts toward the second even when Chrome offered no install during it, so the hint shows on the second visit once Chrome does', async () => {
+    const { ctx, page } = await openPwa();
+    await sleep(200);
+    await revisit(page);
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = () => {};
+      e.userChoice = Promise.resolve({ outcome: 'dismissed' });
+      window.dispatchEvent(e);
+    });
+    await sleep(200);
+    const state = await page.evaluate(() => window.HUB.pwa.state());
+    assert(state.shown && state.variant === 'android' && !state.engaged, 'second visit: ' + JSON.stringify(state));
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-key-other-tab', 'A hint on screen in one tab comes down when another tab of the same browser makes a player key mid-run, without being dismissed for good', async () => {
+    const { ctx, page } = await openPwa({ userAgent: IOS_UA, at: '2026-12-16T12:00:00-05:00' });
+    await revisit(page);
+    assert((await page.evaluate(() => window.HUB.pwa.state())).shown, 'no hint on a second visit with no player key');
+    // The other tab: the key as sixer-card-api.js stores it on a first save, in the same browser's storage.
+    const other = await ctx.newPage();
+    await other.goto(baseP + '/manifest.webmanifest');
+    await other.evaluate(() => localStorage.setItem('long-segue:sixer-key', 'k'.repeat(43)));
+    await page.waitForFunction(() => !document.querySelector('.pwa-hint'), null, { timeout: 5000 }).catch(() => {});
+    const state = await page.evaluate(() => window.HUB.pwa.state());
+    assert(!state.shown && !state.dismissedForGood && !(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'after another tab made the key: ' + JSON.stringify(state));
+    await ctx.close();
+  });
+
   await r.check('A7-pwa-referrer', 'A hint event sent before the first page count leaves the visitor\'s referrer to that page count', async () => {
     const { ctx, page, log } = await openPwa({ userAgent: IOS_UA, standalone: true, referer: 'http://example.com/post' });
     assert(await waitForEvent(log, 'pwa/standalone'), 'pwa/standalone was not counted');
