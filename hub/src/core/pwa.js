@@ -10,7 +10,8 @@
 // tablets only (a coarse pointer): a desktop browser never sees it, even one that offers an
 // install. Dismissing is for good (long-segue:pwa-hint-dismissed localStorage); never shown
 // already standalone. Until the Ardmore run is over (RUN_OVER), never shown to a browser
-// holding a player key, and taken down the moment one is made (HUB.pwa.keyMinted).
+// holding a player key, and taken down the moment one is made (HUB.pwa.keyMinted), in this
+// tab or, through the storage event, any other tab of the same browser.
 (function () {
   const { el, svg } = HUB;
   if (!document.querySelector('meta[name="pwa"]')) { HUB.pwa = Object.freeze({ engaged() {}, keyMinted() {} }); return; }
