@@ -103,7 +103,7 @@ const P = await open('tonights-five');
 await r.check('TF1', 'Night 1 opens for picks before it even starts, with the whole archive on offer since nothing has been played yet', async () => {
   const s = await five(P.page);
   assert(s.i === 0 && !s.entryHidden, JSON.stringify(s));
-  assert(/^Night 1 is open for picks\. Picks lock at 7:00 pm Eastern on Monday 14 December\.$/.test(s.note), 'note: ' + s.note);
+  assert(/^Night 1 is open for picks\. Picks lock at 8:00 pm Eastern on Monday 14 December\.$/.test(s.note), 'note: ' + s.note);
   assert(s.tabs.length === 6 && s.tabs[0][1] === 'true', 'tabs: ' + JSON.stringify(s.tabs));
   assert(T.every((t) => s.listed.includes(t)), 'Night 1 does not offer the whole archive before anything has been played');
   const outside = P.log.requests.filter((u) => !u.startsWith(base) && u !== D3 && !FONTS.test(u));
@@ -120,7 +120,7 @@ await r.check('TF2', 'A whole five for Night 1 saves under a name; a tag moves r
   await P.page.locator('#tonights-five .sx-name').fill('Night Owl');
   await saveAndWait(P.page);
   const after = await five(P.page);
-  assert(/^Saved\. You can change it until 7:00 pm Eastern on Monday 14 December\.$/.test(after.status), 'status: ' + after.status);
+  assert(/^Saved\. You can change it until 8:00 pm Eastern on Monday 14 December\.$/.test(after.status), 'status: ' + after.status);
   assert(/^Your five for Night 1 · 5 of 5 songs · up to \d+ points · saved$/.test(after.head), 'head: ' + after.head);
   const kept = await store.fives(SIXER.id);
   assert(kept.length === 1 && kept[0].night === N1 && kept[0].name === 'Night Owl' && kept[0].opener === opener1 && kept[0].encore === encore1, JSON.stringify(kept));
@@ -187,7 +187,7 @@ let picks = [], opener = '', encore = '';
 await r.check('TF6', 'Once Night 1 is confirmed, Night 2 opens with only the songs not yet played; a whole five saves under a name', async () => {
   const s = await five(A2.page);
   assert(s.i === 1 && !s.entryHidden, JSON.stringify({ i: s.i, hidden: s.entryHidden }));
-  assert(/^Night 2 is open for picks\. Picks lock at 7:00 pm Eastern on Tuesday 15 December\.$/.test(s.note), 'note: ' + s.note);
+  assert(/^Night 2 is open for picks\. Picks lock at 8:00 pm Eastern on Tuesday 15 December\.$/.test(s.note), 'note: ' + s.note);
   assert(![T[0], T[3], T[5], T[7]].some((t) => s.listed.includes(t)), 'a song Night 1 played is still offered');
   await A2.page.locator('#tonights-five .sx-save').click();
   assert((await five(A2.page)).status === 'Pick 5 more songs.', 'status: ' + (await five(A2.page)).status);
@@ -202,7 +202,7 @@ await r.check('TF6', 'Once Night 1 is confirmed, Night 2 opens with only the son
   await A2.page.locator('#tonights-five .sx-name').fill('Tractorbeam');
   await saveAndWait(A2.page);
   const after = await five(A2.page);
-  assert(/^Saved\. You can change it until 7:00 pm Eastern on Tuesday 15 December\.$/.test(after.status), 'status: ' + after.status);
+  assert(/^Saved\. You can change it until 8:00 pm Eastern on Tuesday 15 December\.$/.test(after.status), 'status: ' + after.status);
   assert(after.statusInCard, 'the status line is not beside Save while the night is open');
   assert(/^Your five for Night 2 · 5 of 5 songs · up to \d+ points · saved$/.test(after.head), 'head: ' + after.head);
   const kept = (await store.fives(SIXER.id)).filter((f) => f.night === N2);
@@ -263,7 +263,7 @@ await r.check('TF9', 'A save after Night 2 starts is refused as locked; the page
   assert(s.board.length === 2 && s.board.every((t) => !/points/.test(t)), 'board: ' + s.board.join(' | '));
   assert((await store.fives(SIXER.id)).find((f) => f.name === 'Lunar Pursuit').opener === '', 'a late save changed a five');
   const pic = await drawn(B.page, 'fiveShare', JSON.parse(await B.page.evaluate(() => window.__hub.view('tonights-five').pictureOf)));
-  assert(pic.text.includes('Follow the run') && pic.text.some((t) => /^Picks locked at 7:00 pm Eastern on Tuesday 15 December$/.test(t)), 'picture: ' + pic.text.join(' | '));
+  assert(pic.text.includes('Follow the run') && pic.text.some((t) => /^Picks locked at 8:00 pm Eastern on Tuesday 15 December$/.test(t)), 'picture: ' + pic.text.join(' | '));
   assert(!pic.text.includes('Pick yours'), 'a started night\'s picture still invites picks');
 });
 
