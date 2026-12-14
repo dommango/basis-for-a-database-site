@@ -76,6 +76,8 @@ hub/            The page itself
                  basemap.json: the Natural Earth outlines Follow the Tour draws, inlined by build.mjs
                  jam.json: the jam Follow the Tour runs on and its beat grid, inlined by build.mjs
                  constellation.json: Every show's Eras of look-alikes arrangement, inlined by build.mjs
+  manifest.webmanifest, sw.js    The PWA manifest and service worker (installability; core/pwa.js
+                 registers sw.js), committed and copied into hub/dist/ by build.mjs like og/'s icons
   export.py     Reads archive/db.sqlite (+ the relisten and LMA caches and gazetteer) -> data.json
   relisten.py   Aligns relisten tracks with archive setlists (export.py imports it)
   gazetteer.py  Matches the archive's city names to gazetteer coordinates (export.py imports it)
@@ -112,7 +114,8 @@ hub/            The page itself
   og/           Social preview cards and PNG icons: template.html and cracked.html, plus the
                  mark from skeleton.mjs, rendered once by render-og.mjs (node og/render-og.mjs
                  [data.json], with network for the site's fonts) to the committed og.png,
-                 og-cracked.png, favicon-32.png and apple-touch-icon.png, which build.mjs
+                 og-cracked.png, favicon-32.png, apple-touch-icon.png, icon-192.png and
+                 icon-512.png (the last two, the manifest's own icons), which build.mjs
                  copies into hub/dist/
   tests/        Playwright acceptance tests (acceptance.mjs, follow-the-tour.mjs,
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,

@@ -1,6 +1,7 @@
 // Renders the committed images in this folder: og/template.html as og.png (the site's own 1200x630
 // share card, the mark built from every counted night), og/cracked.html as og-cracked.png (the Bisco
-// Cracked share landing), and the mark from skeleton.mjs as favicon-32.png and apple-touch-icon.png.
+// Cracked share landing), and the mark from skeleton.mjs as favicon-32.png, apple-touch-icon.png and
+// the manifest's icon-192.png and icon-512.png (hub/manifest.webmanifest).
 // Usage: node og/render-og.mjs [path/to/data.json]   (default: dist/data.json, so build first)
 //
 // This is a one-off generator, not part of the build or test pipeline: the
@@ -60,4 +61,6 @@ await card(page, 'template.html', 'og.png', () => page.evaluate((s) => window.dr
 await card(page, 'cracked.html', 'og-cracked.png');
 await icon(page, FAVICON_SVG, 32, 'favicon-32.png');
 await icon(page, touchIconSvg(), 180, 'apple-touch-icon.png');
+await icon(page, touchIconSvg(), 192, 'icon-192.png');
+await icon(page, touchIconSvg(), 512, 'icon-512.png');
 await b.close();

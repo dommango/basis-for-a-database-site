@@ -58,6 +58,9 @@ const { page, previewPage, landings, assets } = readDist(undefined, {
   sentryKey: config.SENTRY_LOADER_KEY,
   release: config.RAILWAY_GIT_COMMIT_SHA,
   preview: config.PREVIEW_VIEWS === 'shown',
+  // Installability (hub/skeleton.mjs's pwaTag): no secret or per-environment value to
+  // read from config, so always on rather than another zod-checked env var.
+  pwa: true,
 });
 const stores = await openStores();
 const app = createApp({

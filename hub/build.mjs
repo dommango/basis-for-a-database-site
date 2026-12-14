@@ -9,11 +9,11 @@ import { discoverViews } from './build-views.mjs';
 const root = dirname(fileURLToPath(import.meta.url));
 const src = (p) => readFileSync(join(root, 'src', p), 'utf8');
 
-const CSS = ['styles/tokens.css', 'styles/base.css', 'styles/deck.css', 'styles/player.css', 'styles/home.css', 'styles/modules.css', 'styles/set-one.css', 'styles/set-two.css', 'styles/encore.css', 'styles/feedback.css', 'styles/sixer.css'];
+const CSS = ['styles/tokens.css', 'styles/base.css', 'styles/deck.css', 'styles/player.css', 'styles/home.css', 'styles/modules.css', 'styles/set-one.css', 'styles/set-two.css', 'styles/encore.css', 'styles/feedback.css', 'styles/sixer.css', 'styles/pwa.css'];
 const JS = [
   'core/util.js', 'core/motion.js', 'core/store.js', 'core/registry.js', 'core/clock.js', 'core/tip.js', 'core/glossary.js', 'core/marks.js', 'core/data.js', 'core/paste-dates.js', 'core/attended.js',
   'core/records.js', 'core/lineup.js', 'core/eras.js', 'core/similar.js', 'core/set-stats.js', 'core/overdue.js', 'core/rarity.js', 'core/all-timers.js', 'core/guests.js', 'core/teases.js', 'core/fingerprints.js', 'core/derived.js', 'core/scramble.js', 'core/mark.js', 'core/night-badge.js', 'core/song-disc.js', 'core/tree-rings.js', 'core/router.js', 'core/changelog.js', 'core/visits.js', 'vendor/goatcounter-count.js', 'core/player.js',
-  'core/search.js', 'core/deck.js', 'core/player-bar.js', 'core/preview.js', 'core/feedback.js', 'core/share-picture.js',
+  'core/search.js', 'core/deck.js', 'core/player-bar.js', 'core/preview.js', 'core/feedback.js', 'core/share-picture.js', 'core/pwa.js',
   'core/upcoming.js', 'core/home-night.js', 'core/home-strip-paint.js', 'core/home-strip.js', 'core/home.js',
   // Every view and its helpers, found in src/modules/ by build-views.mjs. Tile order comes from each view's own `order`.
   ...discoverViews(join(root, 'src')).scripts,
@@ -135,5 +135,9 @@ writeFileSync(join(out, 'the-long-segue.html'), page);
 if (!existsSync(join(out, 'data.json'))) console.warn('dist/data.json is missing: run python3 -I export.py');
 // The social preview images and the PNG icons, rendered once by og/render-og.mjs and committed; copied
 // here unchanged so server/static.js's readDist serves them like any other asset.
-for (const name of ['og.png', 'og-cracked.png', 'apple-touch-icon.png', 'favicon-32.png']) copyFileSync(join(root, 'og', name), join(out, name));
+for (const name of ['og.png', 'og-cracked.png', 'apple-touch-icon.png', 'favicon-32.png', 'icon-192.png', 'icon-512.png']) copyFileSync(join(root, 'og', name), join(out, name));
+// The web app manifest and the service worker it and hub/src/core/pwa.js need: hand-written,
+// committed files, copied unchanged like the icons above. Served only when the page itself
+// links to them (hub/skeleton.mjs's pwaTag, pwa:true), same as every other asset here.
+for (const name of ['manifest.webmanifest', 'sw.js']) copyFileSync(join(root, name), join(out, name));
 console.log(`dist/the-long-segue.html ${version.label}, ${page.length.toLocaleString()} bytes from ${CSS.length} stylesheets and ${JS.length} scripts`);

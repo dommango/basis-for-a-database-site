@@ -193,6 +193,7 @@ HUB.tooThin = function tooThin(root, why) {
     const { Y1 } = derived.range();
     const reportsErrors = Boolean(document.querySelector('meta[name="error-reporting"]'));
     const countsVisits = Boolean(document.querySelector('meta[name="analytics"]'));
+    const offersInstall = Boolean(document.querySelector('meta[name="pwa"]'));
     const groups = [
       ['Where the data comes from', [
         `The data comes from the Biscuits Internet Project, the fan archive at discobiscuits.net. We copied it on ${D.built}. The year ${Y1} is not complete. The last show in the file is on ${D.shows[D.shows.length - 1].date}.`,
@@ -231,6 +232,7 @@ HUB.tooThin = function tooThin(root, why) {
         ...(countsVisits ? [
           'The page counts a visit to each view, a Try button and a press of Hear the tape or Play the tour. It counts no show date, year, song or anything you mark, and it sets no cookie.',
           'Your marked shows (Bisco Cracked) still never leave this browser.',
+          ...(offersInstall ? ['It also counts whether you are running the page installed from your Home Screen, and whether the add-to-Home-Screen hint is shown, dismissed or used.'] : []),
         ] : []),
       ]],
     ];

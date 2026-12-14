@@ -119,13 +119,25 @@ function previewTag(preview) {
   return preview ? '<meta name="preview-views" content="shown">' : '';
 }
 
-function head({ siteUrl, analytics, sentryKey, release, preview, landing }, liftedHead) {
+// Installability: the web app manifest (hub/manifest.webmanifest) and the marker
+// hub/src/core/pwa.js reads before it registers /sw.js or wires the add-to-Home-Screen
+// hint. True only when the server builds the page that way (server/index.js, always on
+// there); the test harness's default serve() passes none, so by default the page links
+// no manifest, registers no service worker, and A7 (hub/tests/acceptance.mjs) is
+// unaffected — A7-pwa covers the case with this on, the one exception to A7's local-path
+// allowlist, same shape as A7-visits and A7-errors for GoatCounter and Sentry.
+function pwaTag(pwa) {
+  return pwa ? '<link rel="manifest" href="/manifest.webmanifest"><meta name="pwa" content="shown">' : '';
+}
+
+function head({ siteUrl, analytics, sentryKey, release, preview, landing, pwa }, liftedHead) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
     + `<link rel="icon" type="image/svg+xml" href="${FAVICON_HREF}">`
     + '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">'
     + '<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
     + '<meta name="theme-color" content="#130d0a">'
+    + pwaTag(pwa)
     + analyticsTag(analytics)
     + previewTag(preview)
     + socialTags(siteUrl, landing)

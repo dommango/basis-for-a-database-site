@@ -69,6 +69,14 @@ instead. Every test is offline — no live network.
   checks (A7-visits, A7-errors) cover the GoatCounter and Sentry cases.
   A new module that reaches any other host, or reaches the tape hosts
   before a user gesture, fails A7 (`hub/tests/acceptance.mjs`).
+  One same-origin exception, approved for PWA installability: when the
+  server builds the page with `pwa: true` (`server/index.js`, always on in
+  production), it links `/manifest.webmanifest` and registers `/sw.js`
+  (`hub/manifest.webmanifest`, `hub/sw.js`, `hub/src/core/pwa.js`), which also
+  fetch `/icon-192.png` and `/icon-512.png`. The test harness's default
+  `serve()` passes no `pwa` option, so the default run of A7 still sees none
+  of this; A7-pwa is the dedicated check for `pwa: true`, the same shape as
+  A7-visits and A7-errors.
 - **Tests never hit the network.** `hub/tests/*` serve the built page from a
   local static server and assert on `log.requests` (see A7 above) rather
   than hitting real hosts.

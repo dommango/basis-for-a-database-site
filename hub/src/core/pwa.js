@@ -1,0 +1,146 @@
+// Installability: registers /sw.js and offers a fan-language add-to-Home-Screen hint, both
+// only when the server built the page with pwa:true (hub/skeleton.mjs's "pwa" meta tag; off
+// in the test harness's default serve(), on in production, server/index.js). A7-pwa
+// (hub/tests/acceptance.mjs) is the dedicated check for this on; the shared A7 stays as it was.
+//
+// The hint never shows on the first load: HUB.pwa.engaged() (sixer-card.js calls it once a
+// card is saved) or a second visit unlocks it, whichever comes first, and only while the
+// platform offers a real way to install — Android/Chrome's beforeinstallprompt, iOS Safari's
+// Share sheet, or, inside an in-app browser with neither, a line to open a real one. Dismissing
+// is for good (long-segue:pwa-hint-dismissed localStorage); never shown already standalone.
+(function () {
+  const { el, svg } = HUB;
+  if (!document.querySelector('meta[name="pwa"]')) { HUB.pwa = Object.freeze({ engaged() {} }); return; }
+
+  const CROSS = 'M6 6 L18 18 M18 6 L6 18';
+  // The iOS Share glyph: an open-top box under an arrow pointing out of it.
+  const SHARE_BOX = 'M6 11 V19 A2 2 0 0 0 8 21 H16 A2 2 0 0 0 18 19 V11';
+  const SHARE_ARROW = 'M12 15 V3 M7 8 L12 3 L17 8';
+
+  function standalone() {
+    return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  }
+
+  // In-app browsers (X, Instagram, Facebook, TikTok, LinkedIn, Line, Snapchat, Pinterest, the
+  // Google app's own in-app tab…) offer no Share sheet and never fire beforeinstallprompt, so
+  // the hint can only point a fan at a real browser. Checked on an iPhone too: the glyph here
+  // wins over the iOS Share steps below, since a webview's own share icon doesn't add to the
+  // Home Screen.
+  const IN_APP = /FBAN|FBAV|Instagram|Line\/|Twitter|TikTok|LinkedInApp|GSA\/|MicroMessenger|Snapchat|Pinterest/;
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+  if ('serviceWorker' in navigator) {
+    addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+  }
+
+  if (standalone()) HUB.visits.event('pwa/standalone');
+
+  let deferred = null;
+  let node = null;
+  let shown = false;
+  let engagedThisVisit = false;
+
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e;
+    maybeShow();
+  });
+  addEventListener('appinstalled', () => {
+    HUB.visits.event('pwa/hint-installed');
+    hide();
+  });
+
+  function variant() {
+    if (IN_APP.test(navigator.userAgent)) return 'inapp';
+    if (deferred) return 'android';
+    if (IOS) return 'ios';
+    return null;
+  }
+
+  function secondVisit() {
+    if (HUB.storage.get('pwa-visited')) return true;
+    HUB.storage.set('pwa-visited', '1');
+    return false;
+  }
+
+  function eligible() {
+    return !standalone() && !shown && HUB.storage.get('pwa-hint-dismissed') !== '1'
+      && variant() && (engagedThisVisit || secondVisit());
+  }
+
+  function maybeShow() {
+    if (eligible()) show();
+  }
+
+  function hide() {
+    HUB.storage.set('pwa-hint-dismissed', '1');
+    if (node) { node.remove(); node = null; }
+    shown = false;
+  }
+
+  function onDismiss() {
+    HUB.visits.event('pwa/hint-dismissed');
+    hide();
+  }
+
+  async function onInstallClick() {
+    const e = deferred;
+    if (!e) return;
+    deferred = null;
+    e.prompt();
+    const { outcome } = await e.userChoice;
+    if (outcome !== 'accepted') HUB.visits.event('pwa/hint-dismissed');
+    hide();
+  }
+
+  function closeButton() {
+    return el('button', { type: 'button', class: 'icon-btn pwa-hint-close', 'aria-label': 'Dismiss', onclick: onDismiss },
+      svg('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'aria-hidden': 'true' },
+        svg('path', { d: CROSS })));
+  }
+
+  function action() {
+    const v = variant();
+    if (v === 'android') {
+      return el('button', { type: 'button', class: 'btn pwa-hint-action', onclick: onInstallClick, text: 'Install' });
+    }
+    if (v === 'ios') {
+      return el('p', { class: 'pwa-hint-steps' }, [
+        'Tap ',
+        svg('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'pwa-hint-share' },
+          [svg('path', { d: SHARE_BOX }), svg('path', { d: SHARE_ARROW })]),
+        ' Share, then “Add to Home Screen”.',
+      ]);
+    }
+    return el('p', { class: 'pwa-hint-steps', text: 'Open this page in Safari or Chrome to add it to your Home Screen.' });
+  }
+
+  function show() {
+    shown = true;
+    HUB.visits.event('pwa/hint-shown');
+    node = el('div', { class: 'pwa-hint', role: 'status' }, [
+      el('div', { class: 'pwa-hint-body' }, [
+        el('p', { class: 'pwa-hint-head', text: 'Keep this on your Home Screen' }),
+        el('ul', { class: 'pwa-hint-why' }, [
+          'Full screen, no browser bars.',
+          'One tap to tonight’s countdown.',
+          'Your Sixer Card stays right here — cards are saved per browser.',
+        ].map((x) => el('li', { text: x }))),
+        action(),
+      ]),
+      closeButton(),
+    ]);
+    document.body.append(node);
+  }
+
+  HUB.pwa = Object.freeze({
+    // sixer-card.js calls this once a card is saved; a saved card unlocks the hint on the
+    // very first visit, the one engagement the brief calls out by name.
+    engaged() { engagedThisVisit = true; maybeShow(); },
+    // Test hook, as the rest of the page exposes through window.__hub.
+    state: () => ({ shown, variant: variant(), engaged: engagedThisVisit, dismissedForGood: HUB.storage.get('pwa-hint-dismissed') === '1' }),
+  });
+
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', maybeShow);
+  else maybeShow();
+})();

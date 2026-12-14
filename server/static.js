@@ -32,6 +32,7 @@ const TYPES = {
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
 // The page and its data change only on deploy, and the page fetches data.json by
@@ -43,9 +44,9 @@ const REVALIDATE = 'public, max-age=0, must-revalidate';
 // twice: as most readers get it (held-back views hidden unless `preview`), and with every view
 // shown, for a browser holding the preview key. Each share landing gets the same two, with its
 // own preview card.
-export function readDist(dir = DIST, { siteUrl, analytics, sentryKey, release, preview = false } = {}) {
+export function readDist(dir = DIST, { siteUrl, analytics, sentryKey, release, preview = false, pwa = false } = {}) {
   const fragment = readFileSync(join(dir, PAGE_FILE), 'utf8');
-  const wrap = (shown, landing) => wrapPage(fragment, { siteUrl, analytics, sentryKey, release, preview: shown, landing });
+  const wrap = (shown, landing) => wrapPage(fragment, { siteUrl, analytics, sentryKey, release, preview: shown, landing, pwa });
   const page = wrap(preview), previewPage = wrap(true);
   const landings = new Map(Object.keys(LANDINGS).map((name) => [name, { page: wrap(preview, name), previewPage: wrap(true, name) }]));
   const assets = new Map();
