@@ -38,7 +38,7 @@
     const v = { ctx, prices, card: draft || blank(), drafted: !!draft, saved: null, server: undefined, cards: [], nights: [],
       locked: Date.now() >= Date.parse(S.RUN.locksAt), gone: false };
     v.lede = el('p', { class: 'lede sx-lede' });
-    v.lock = el('p', { class: 'games-countdown mono', role: 'status' });
+    v.lock = el('p', { class: 'sx-countdown', role: 'timer' });
     v.count = el('p', { class: 'sx-count mono' });
     v.cardHead = el('h2', { class: 'label sx-h' });
     v.picksEl = el('ol', { class: 'sx-picks' });
@@ -122,6 +122,15 @@
     const words = !v.locked && HUB.sixer.countdownWords(HUB.sixer.RUN.locksAt);
     v.lock.hidden = !words;
     if (words) v.lock.textContent = `Locks in ${words}.`;
+  }
+
+  // Every half minute the countdown moves on. Once it runs out on a page still open for cards, the
+  // server is asked, once, whether they have locked.
+  function tick(v) {
+    renderLock(v);
+    if (v.locked || v.lockAsked || Date.now() < Date.parse(HUB.sixer.RUN.locksAt)) return;
+    v.lockAsked = true;
+    loadState(v);
   }
 
   // Once cards lock, a fan who missed it is pointed to the games still open: Tonight's Five, and Name
@@ -277,7 +286,7 @@
     on(v.name, 'input', () => changed(v, { ...v.card, name: v.name.value }));
     on(v.save, 'click', () => submit(v));
     on(v.share, 'click', () => sharePicture(v));
-    const lockTimer = setInterval(() => renderLock(v), 30000);
+    const lockTimer = setInterval(() => tick(v), 30000);
     load(v);
     return { destroy() { v.gone = true; clearInterval(lockTimer); off.forEach((f) => f()); } };
   }

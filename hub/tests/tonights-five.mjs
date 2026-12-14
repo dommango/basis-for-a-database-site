@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five, and the Sixer Card's board once nights are confirmed, played end
-// to end against the real game server: TF1 to TF16.
+// to end against the real game server: TF1 to TF17.
 // Usage: node tests/tonights-five.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -46,6 +46,7 @@ async function open(id, ctx, opts = {}) {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.errors.push(m.text()); });
   page.on('request', (q) => log.requests.push(q.url()));
   if (opts.offline) await page.route('**/api/game/**', (route) => route.abort());
+  if (opts.at) await page.clock.install({ time: opts.at });
   await page.goto(`${base}/#${id}`, { waitUntil: 'load' });
   await page.waitForFunction((v) => window.__hub && window.__hub.ready && window.__hub.active() === v, id, { timeout: 15000 });
   await page.waitForFunction((v) => window.__hub.view(v).server !== undefined && (v !== 'tonights-five' || window.__hub.view(v).loaded), id, { timeout: 5000 });
@@ -390,6 +391,26 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
     const s = await five(page);
     assert(/^Saved\./.test(s.status) && /^Night 3: 10 fives in so far\./.test(s.note), `${s.status} / ${s.note}`);
+  });
+  await ctx.close();
+}
+
+// ---------- TF17: the open night's countdown, and the page at its start ----------
+{
+  clock.at = START[2] - 20_000;
+  const { ctx, page, log } = await open('tonights-five', null, { at: START[2] - 20_000 });
+  await r.check('TF17', 'The open night counts down to its start as a timer, and once it runs out the page asks the server and shows it locked', async () => {
+    const lock = () => page.evaluate(() => { const n = document.querySelector('#tonights-five .sx-countdown'); return { text: n.textContent, role: n.getAttribute('role'), shown: !n.hidden }; });
+    const before = await lock();
+    assert(before.shown && before.text === 'Night 3 locks in 1 min.' && before.role === 'timer', JSON.stringify(before));
+    assert(!(await five(page)).entryHidden, 'Night 3 is not open before its start');
+    clock.at = START[2] + 1000;
+    await page.clock.runFor(30_000);
+    await page.waitForFunction(() => window.__hub.view('tonights-five').nights[2].five === 'started', null, { timeout: 5000 });
+    const s = await five(page);
+    assert(s.i === 2 && s.entryHidden && /^Night 3 has started/.test(s.note), JSON.stringify({ i: s.i, hidden: s.entryHidden, note: s.note }));
+    assert(!(await lock()).shown, 'the countdown is still shown after the night started');
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
   });
   await ctx.close();
 }

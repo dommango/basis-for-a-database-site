@@ -1,6 +1,7 @@
 /* Sixer Card: the reader's card beside the songs on offer, each with its points. Square corners, hairline
    rules and the room's own surfaces, like the feedback form; a picked song is marked in NOW. */
 .sx-lede{margin-bottom:4px}
+.sx-countdown{margin:8px 0 4px;font:600 var(--fs-display-m)/1.15 var(--display);color:var(--return);font-variant-numeric:tabular-nums}
 .sx-count{min-height:1.5em;font-size:.8125rem;color:var(--text-muted)}
 .sx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px;align-items:start}
 @media (max-width:760px){.sx-grid{grid-template-columns:minmax(0,1fr)}}

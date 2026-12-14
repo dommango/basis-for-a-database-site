@@ -42,7 +42,7 @@
     const v = { ctx, prices, server: undefined, nights: offlineNights(S.RUN), fives: [], mine: new Map(), i: null, five: null,
       kept, name: kept ? kept.name : '', gone: false };
     v.lede = el('p', { class: 'lede sx-lede' });
-    v.lock = el('p', { class: 'games-countdown mono', role: 'status' });
+    v.lock = el('p', { class: 'sx-countdown', role: 'timer' });
     v.tabs = el('div', { class: 'switch sx-nights', role: 'group', 'aria-label': 'Nights' });
     v.note = el('p', { class: 'sx-count mono' });
     v.head = el('h2', { class: 'label sx-h' });
@@ -106,6 +106,16 @@
     const words = night.five === 'open' && HUB.sixer.countdownWords(night.startsAt);
     v.lock.hidden = !words;
     if (words) v.lock.textContent = `${nightName(v.i)} locks in ${words}.`;
+  }
+
+  // Every half minute the countdown moves on. Once the shown night's start has passed while it still
+  // shows as open, the server is asked, once for that night, for its state.
+  function tick(v) {
+    const night = v.nights[v.i];
+    renderLock(v);
+    if (night.five !== 'open' || v.askedFor === night.date || Date.now() < Date.parse(night.startsAt)) return;
+    v.askedFor = night.date;
+    load(v);
   }
 
   // The count is held back until it says something worth reading: ten or more fives.
@@ -259,7 +269,7 @@
     on(v.nameEl, 'input', () => { v.name = v.nameEl.value; if (v.five) changed(v, v.five); });
     on(v.save, 'click', () => submit(v));
     on(v.share, 'click', () => sharePicture(v));
-    const lockTimer = setInterval(() => renderLock(v), 30000);
+    const lockTimer = setInterval(() => tick(v), 30000);
     load(v);
     return { destroy() { v.gone = true; clearInterval(lockTimer); off.forEach((f) => f()); } };
   }

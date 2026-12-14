@@ -1,4 +1,4 @@
-// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX14.
+// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX15.
 // Usage: node tests/sixer-card.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -45,6 +45,7 @@ async function open(ctx, opts = {}) {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.errors.push(m.text()); });
   page.on('request', (q) => log.requests.push(q.url()));
   if (opts.offline) await page.route('**/api/game/**', (route) => route.abort());
+  if (opts.at) await page.clock.install({ time: opts.at });
   await page.goto(base + '/#sixer-card', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'sixer-card', null, { timeout: 15000 });
   await page.waitForFunction(() => window.__hub.view('sixer-card').server !== undefined, null, { timeout: 5000 });
@@ -296,6 +297,26 @@ let allTitles = [];
     assert(seen.between === 'Night 4 of the Ardmore run in 1 day, 12 hr, 0 min.', 'between: ' + seen.between);
     assert(seen.after === null, 'after the run: ' + seen.after);
   });
+}
+
+// ---------- SX15: the game page's own countdown, and the page at the lock ----------
+{
+  clock.at = LOCK - 20_000;
+  const { ctx, page, log } = await open(null, { at: LOCK - 20_000 });
+  await r.check('SX15', 'The game page counts down to the lock as a timer, and once it runs out asks the server and locks the card', async () => {
+    const lock = () => page.evaluate(() => { const n = document.querySelector('#sixer-card .sx-countdown'); return { text: n.textContent, role: n.getAttribute('role'), shown: !n.hidden }; });
+    const before = await lock();
+    assert(before.shown && before.text === 'Locks in 1 min.' && before.role === 'timer', JSON.stringify(before));
+    assert(!(await view(page)).locked, 'locked before the lock');
+    clock.at = LOCK + 1000;
+    await page.clock.runFor(30_000);
+    await page.waitForFunction(() => window.__hub.view('sixer-card').locked, null, { timeout: 5000 });
+    const v = await view(page);
+    assert(v.saveHidden && v.nameDisabled && /Cards are locked: the run has started\./.test(v.lede), JSON.stringify(v));
+    assert(!(await lock()).shown, 'the countdown is still shown after the lock');
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+  });
+  await ctx.close();
 }
 
 const failed = r.summary();
