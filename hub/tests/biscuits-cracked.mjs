@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked, the story at rest: BC1 to BC17, on the five invented sample fans.
+// Acceptance checks for Bisco Cracked, the story at rest: BC1 to BC19, on the five invented sample fans.
 // Usage: node tests/biscuits-cracked.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked
 //
@@ -10,7 +10,14 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve, browser, reporter, assert, sleep } from './harness.mjs';
 import { wrapPage } from '../skeleton.mjs';
-import { FANS, COLOURS, FRAMES, VIEW, openStory, story, start, settle, go, measure, holdAt, release, segueStarted, hex } from './cracked-story.mjs';
+import { FANS, COLOURS, FRAMES, VIEW, openStory, story, start, settle, go, showCard, measure, holdAt, release, segueStarted, hex } from './cracked-story.mjs';
+
+// HUB.visits is not frozen onto HUB itself, so a spy can replace it after the page has booted.
+const spyVisits = (page) => page.evaluate(() => {
+  window.__events = [];
+  window.HUB.visits = { ...window.HUB.visits, event: (p) => window.__events.push(p) };
+});
+const events = (page) => page.evaluate(() => window.__events);
 
 const { server, base } = await serve();
 const r = reporter();
@@ -490,6 +497,65 @@ await r.check('BC17', 'On a phone the page’s feedback button keeps off the sto
   const desk = await openStory(b, base, fan('a'), {});
   assert(await shown(desk.page), 'the feedback button is gone on a desk');
   await desk.ctx.close();
+});
+
+await r.check('BC18', 'The card-made event fires once reaching the Photograph, not again on every return to it', async () => {
+  const { ctx, page } = await openStory(b, base, fan('a'), { phone: true });
+  await spyVisits(page);
+  const { ids } = await story(page);
+  await showCard(page, 1);
+  assert(!(await events(page)).includes('cracked/made'), 'the event fired before the Photograph');
+  await showCard(page, ids.length - 1);
+  let made = (await events(page)).filter((e) => e === 'cracked/made');
+  assert(made.length === 1, 'reaching the Photograph did not fire the event exactly once: ' + JSON.stringify(made));
+  await showCard(page, ids.length - 2);
+  await showCard(page, ids.length - 1);
+  made = (await events(page)).filter((e) => e === 'cracked/made');
+  assert(made.length === 1, 'leaving and returning to the Photograph fired the event again: ' + JSON.stringify(made));
+  await ctx.close();
+  return 'fired once';
+});
+
+await r.check('BC19', 'The share event fires on a shared, saved or copied picture, never on a closed sheet or a failed draw', async () => {
+  const { ctx, page } = await openStory(b, base, fan('b'), { phone: true });
+  const { ids } = await story(page);
+  await showCard(page, ids.length - 1);
+  await spyVisits(page);
+  await page.evaluate(() => {
+    window.__shared = [];
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__shared.push(d); } });
+  });
+  await page.locator('.ck-share').click();
+  await page.waitForFunction(() => window.__shared.length === 1, null, { timeout: 5000 });
+  let shared = (await events(page)).filter((e) => e === 'cracked/shared');
+  assert(shared.length === 1, 'a share did not fire the event exactly once: ' + JSON.stringify(shared));
+
+  const [saved] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.locator('.ck-save').click()]);
+  assert(saved.suggestedFilename(), 'save did not download');
+  shared = (await events(page)).filter((e) => e === 'cracked/shared');
+  assert(shared.length === 2, 'a save did not also fire the event: ' + JSON.stringify(shared));
+
+  // A reader closing the share sheet without sharing must not fire the event.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__shared.push(d); throw new DOMException('closed', 'AbortError'); } });
+  });
+  await page.locator('.ck-share').click();
+  await page.waitForFunction(() => window.__shared.length === 2, null, { timeout: 5000 });
+  await sleep(200);
+  shared = (await events(page)).filter((e) => e === 'cracked/shared');
+  assert(shared.length === 2, 'a closed share sheet fired the event: ' + JSON.stringify(shared));
+
+  // A draw that fails (no blob) must not fire the event.
+  await page.evaluate(() => { window.__origToBlob = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (cb) { cb(null); }; });
+  await page.locator('.ck-chip[data-shape="square"]').click();
+  await page.locator('.ck-share').click();
+  await page.waitForFunction(() => document.querySelector('.ck-said').textContent === 'The picture could not be made in this browser.', null, { timeout: 5000 });
+  shared = (await events(page)).filter((e) => e === 'cracked/shared');
+  assert(shared.length === 2, 'a failed draw fired the event: ' + JSON.stringify(shared));
+  await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = window.__origToBlob; });
+  await ctx.close();
+  return 'shared, saved, closed sheet and failed draw ignored';
 });
 
 await b.close();

@@ -10,7 +10,8 @@
   const code = document.querySelector('meta[name="analytics"]')?.content || null;
 
   // Set before the vendored script runs, so it never auto-counts on load: every count here is
-  // deliberate, from router.js on a page change or from a Try/tape press.
+  // deliberate, from router.js on a page change, from a Try/tape press, or
+  // from Bisco Cracked's card being made or shared.
   window.goatcounter = window.goatcounter || {};
   window.goatcounter.no_onload = true;
   if (code) window.goatcounter.endpoint = `https://${code}.goatcounter.com/count`;

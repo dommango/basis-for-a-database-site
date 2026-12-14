@@ -99,7 +99,10 @@
     v.prev.disabled = at === 0;
     v.next.disabled = at === v.ids.length - 1;
     // Once the story has reached its last card, the way out into the clock stays under it.
-    if (at === v.ids.length - 1) v.clock.hidden = false;
+    if (at === v.ids.length - 1) {
+      v.clock.hidden = false;
+      if (!v.made) { v.made = true; HUB.visits.event('cracked/made'); }
+    }
     v.said.textContent = `${C.nameOf(id, v.F.cards)}. ${C.plainOf(id, v.F.cards)}. ${C.SETS[C.SET_OF[id]]}, ${at + 1} of ${v.ids.length}.`;
   }
 

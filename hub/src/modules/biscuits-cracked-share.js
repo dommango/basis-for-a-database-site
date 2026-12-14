@@ -8,7 +8,7 @@
   const { cv } = HUB.crackedDraw;
   const { h, t, fine } = HUB.crackedParts;
   const { SHAPES, ORDER, LINK, drawPhotograph, picture } = HUB.crackedPhoto;
-  const SAID = Object.freeze({ copied: 'Picture copied.', saved: 'Picture saved.', shared: '', failed: 'The picture could not be made in this browser.' });
+  const SAID = Object.freeze({ copied: 'Picture copied.', saved: 'Picture saved.', shared: '', closed: '', failed: 'The picture could not be made in this browser.' });
 
   const fileName = (shape) => `bisco-cracked-${shape}.png`;
   const { blobOf } = HUB.sharePicture;
@@ -53,7 +53,9 @@
       const s = shape;
       let blob;
       try { blob = await ready(s); } catch (e) { said.textContent = SAID.failed; return; }
-      said.textContent = SAID[await fn(blob, s)];
+      const outcome = await fn(blob, s);
+      if (outcome === 'copied' || outcome === 'saved' || outcome === 'shared') HUB.visits.event('cracked/shared');
+      said.textContent = SAID[outcome];
     };
     const saveBtn = el('button', { type: 'button', class: 'ck-btn ck-save', text: 'Save the picture', onclick: act(save) });
     const shareBtn = el('button', { type: 'button', class: 'ck-btn ck-share', text: 'Share', onclick: act(share) });
