@@ -89,5 +89,16 @@
   const dayWords = (i, long) => new Intl.DateTimeFormat('en-GB', long ? { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' } : { timeZone: 'UTC', weekday: 'short' })
     .format(new Date(`${RUN.nights[i]}T12:00:00Z`));
 
-  HUB.sixer = Object.freeze({ RUN, PICKS, CALL_POINTS, FIVE, FIVE_FROM, WINDOW, BUSTOUT_GAP, OFFER_MIN, TIERS, priceList, ceiling, prices, startWords, dayWords });
+  // A countdown to an ISO timestamp, worded the way the homepage's own Ardmore countdown is ("7 hr,
+  // 19 min"), or null once it has passed.
+  function countdownWords(iso, now = Date.now()) {
+    const t = Date.parse(iso);
+    if (now >= t) return null;
+    const mins = Math.max(1, Math.round((t - now) / 60000));
+    const days = Math.floor(mins / 1440), hours = Math.floor((mins % 1440) / 60), rest = mins % 60;
+    const parts = [days ? `${days} day${days === 1 ? '' : 's'}` : null, days || hours ? `${hours} hr` : null, `${rest} min`].filter(Boolean);
+    return parts.join(', ');
+  }
+
+  HUB.sixer = Object.freeze({ RUN, PICKS, CALL_POINTS, FIVE, FIVE_FROM, WINDOW, BUSTOUT_GAP, OFFER_MIN, TIERS, priceList, ceiling, prices, startWords, dayWords, countdownWords });
 })();

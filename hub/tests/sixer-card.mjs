@@ -1,4 +1,4 @@
-// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX14.
+// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX15.
 // Usage: node tests/sixer-card.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -45,6 +45,7 @@ async function open(ctx, opts = {}) {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log.errors.push(m.text()); });
   page.on('request', (q) => log.requests.push(q.url()));
   if (opts.offline) await page.route('**/api/game/**', (route) => route.abort());
+  if (opts.at) await page.clock.install({ time: opts.at });
   await page.goto(base + '/#sixer-card', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'sixer-card', null, { timeout: 15000 });
   await page.waitForFunction(() => window.__hub.view('sixer-card').server !== undefined, null, { timeout: 5000 });
@@ -99,7 +100,7 @@ let allTitles = [];
     assert(/already holds 12 songs/.test((await view(page)).status), 'a 13th pick was not refused');
     await saveAndWait(page);
     const v = await view(page);
-    assert(/^Saved\. You can change it until 7:00 pm Eastern on Monday 14 December\.$/.test(v.status), 'status: ' + v.status);
+    assert(/^Saved in this browser\. Come back in this same browser to change it, until 7:00 pm Eastern on Monday 14 December\.$/.test(v.status), 'status: ' + v.status);
     assert(/12 of 12 songs · up to \d+ points · saved$/.test(v.head), 'head: ' + v.head);
     const kept = await store.list(SIXER.id);
     assert(kept.length === 1 && kept[0].name === 'Tractorbeam' && kept[0].picks.length === 12 && kept[0].segues === 37, JSON.stringify(kept));
@@ -158,11 +159,11 @@ let allTitles = [];
     await fillCard(page, 'TRACTORBEAM', 3);
     await saveAndWait(page);
     const v = await view(page);
-    assert(v.status === 'Someone else already plays under that name. Pick another.', 'status: ' + v.status);
+    assert(v.status === 'That name is taken. If it is your own card, open the site in the browser you saved it in: a card can only be changed there. If not, pick another name.', 'status: ' + v.status);
     assert(v.card.picks.length === 12 && /not saved yet$/.test(v.head), v.head);
     await page.locator('#sixer-card .sx-name').fill('Lunar Pursuit');
     await saveAndWait(page);
-    assert(/^Saved\./.test((await view(page)).status), 'status: ' + (await view(page)).status);
+    assert(/^Saved in this browser\./.test((await view(page)).status), 'status: ' + (await view(page)).status);
     assert((await store.count(SIXER.id)) === 2, 'two devices should hold two cards');
     assert(!ours(log.errors).length, ours(log.errors).join(' | '));
   });
@@ -230,7 +231,7 @@ let allTitles = [];
     assert((await view(page)).count === '', 'count before the tenth card: ' + (await view(page)).count);
     await fillCard(page, 'Tenth Card');
     await saveAndWait(page);
-    assert(/^Saved\./.test((await view(page)).status), 'status: ' + (await view(page)).status);
+    assert(/^Saved in this browser\./.test((await view(page)).status), 'status: ' + (await view(page)).status);
     await page.waitForFunction(() => document.querySelector('.sx-count').textContent === '10 cards in so far.', null, { timeout: 5000 });
     await page.goto(base + '/', { waitUntil: 'load' });
     await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('a.tile[data-id="sixer-card"]'), null, { timeout: 15000 });
@@ -247,7 +248,7 @@ let allTitles = [];
     await failed;
     await again.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
     const v = await view(again.page);
-    assert(/^Saved\./.test(v.status) && v.count === '10 cards in so far.', `${v.status} / ${v.count}`);
+    assert(/^Saved in this browser\./.test(v.status) && v.count === '10 cards in so far.', `${v.status} / ${v.count}`);
   });
   await ctx.close();
 }
@@ -296,6 +297,32 @@ let allTitles = [];
     assert(seen.between === 'Night 4 of the Ardmore run in 1 day, 12 hr, 0 min.', 'between: ' + seen.between);
     assert(seen.after === null, 'after the run: ' + seen.after);
   });
+}
+
+// ---------- SX15: the game page's own countdown, and the page at the lock ----------
+{
+  clock.at = LOCK - 20_000;
+  const { ctx, page, log } = await open(null, { at: LOCK - 20_000 });
+  await r.check('SX15', 'The game page counts down to the lock as a timer, and once it runs out asks the server until it has locked the card', async () => {
+    const lock = () => page.evaluate(() => { const n = document.querySelector('#sixer-card .sx-countdown'); return { text: n.textContent, role: n.getAttribute('role'), shown: !n.hidden }; });
+    const before = await lock();
+    assert(before.shown && before.text === 'Locks in 1 min.' && before.role === 'timer', JSON.stringify(before));
+    assert(!(await view(page)).locked, 'locked before the lock');
+    clock.at = LOCK - 5_000;
+    await page.evaluate(() => { window.__asked = window.__hub.view('sixer-card').server; });
+    await page.clock.runFor(30_000);
+    await page.waitForFunction(() => window.__hub.view('sixer-card').server !== window.__asked, null, { timeout: 5000 });
+    const early = await view(page);
+    assert(!early.locked && !early.saveHidden, 'the card locked before the server’s clock reached the lock');
+    clock.at = LOCK + 1000;
+    await page.clock.runFor(30_000);
+    await page.waitForFunction(() => window.__hub.view('sixer-card').locked, null, { timeout: 5000 });
+    const v = await view(page);
+    assert(v.saveHidden && v.nameDisabled && /Cards are locked: the run has started\./.test(v.lede), JSON.stringify(v));
+    assert(!(await lock()).shown, 'the countdown is still shown after the lock');
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+  });
+  await ctx.close();
 }
 
 const failed = r.summary();

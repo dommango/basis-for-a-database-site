@@ -28,7 +28,8 @@
       ...titles.map((r) => el('option', { value: r.title, text: r.title })),
     ]);
   }
-  const field = (label, control) => el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: label }), control]);
+  const field = (label, control, hint) => el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: label }), control,
+    ...(hint ? [el('span', { class: 'sx-hint muted', text: hint })] : [])]);
 
   function poster(root, ctx) {
     const S = HUB.sixer, prices = S.prices(ctx);
@@ -37,21 +38,23 @@
     const v = { ctx, prices, card: draft || blank(), drafted: !!draft, saved: null, server: undefined, cards: [], nights: [],
       locked: Date.now() >= Date.parse(S.RUN.locksAt), gone: false };
     v.lede = el('p', { class: 'lede sx-lede' });
+    v.lock = el('p', { class: 'sx-countdown', role: 'timer' });
     v.count = el('p', { class: 'sx-count mono' });
     v.cardHead = el('h2', { class: 'label sx-h' });
     v.picksEl = el('ol', { class: 'sx-picks' });
-    v.opener = songSelect(v, 'sx-opener', 'The run’s first song');
-    v.closer = songSelect(v, 'sx-closer', 'The run’s last song');
-    v.segues = el('input', { class: 'sx-input sx-segues', type: 'number', min: '0', max: '400', step: '1', inputmode: 'numeric' });
+    v.opener = songSelect(v, 'sx-opener', 'First song of Night 1');
+    v.closer = songSelect(v, 'sx-closer', 'Last song of Night 6, encore included');
+    v.segues = el('input', { class: 'sx-input sx-segues', type: 'number', min: '0', max: '400', step: '1', inputmode: 'numeric', placeholder: 'usually 35 to 60' });
     v.name = el('input', { class: 'sx-input sx-name', type: 'text', maxlength: '24', autocomplete: 'nickname', spellcheck: 'false' });
     v.trap = el('input', { class: 'fb-trap', type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
     v.save = el('button', { type: 'button', class: 'btn sx-save', text: 'Save my card' });
     v.share = el('button', { type: 'button', class: 'btn sx-share', text: 'Share my card', hidden: true });
     v.status = el('p', { class: 'sx-status', role: 'status', 'aria-live': 'polite' });
     v.calls = el('div', { class: 'sx-calls' }, [
-      field(`The run’s first song · ${S.CALL_POINTS} points`, v.opener),
-      field(`The run’s last song · ${S.CALL_POINTS} points`, v.closer),
-      field('Segues across the six nights · breaks a tie', v.segues),
+      field(`First song of Night 1 · ${S.CALL_POINTS} points · any song`, v.opener),
+      field(`Last song of Night 6, encore included · ${S.CALL_POINTS} points · any song`, v.closer),
+      field('How many segues across the six nights? · breaks a tie', v.segues,
+        'A segue is one song running straight into the next with no stop, the > in a setlist. Recent shows average 7 or 8 a night.'),
       field('Your name on the board', v.name),
       v.trap, el('div', { class: 'sx-acts' }, [v.save, v.share]), v.status,
     ]);
@@ -61,7 +64,7 @@
     v.boardHead = el('h2', { class: 'label sx-h' });
     v.boardEl = el('ol', { class: 'sx-board' });
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every card' }, [v.boardHead, v.boardEl]);
-    root.append(v.lede, v.count, v.late, el('div', { class: 'sx-grid' }, [
+    root.append(v.lede, v.lock, v.count, v.late, el('div', { class: 'sx-grid' }, [
       el('section', { class: 'sx-card', 'aria-label': 'Your card' }, [v.cardHead, v.picksEl, v.calls]), v.pool.el]), v.board,
     el('p', { class: 'sx-rules muted' }, [
       `How it scores: each of your ${S.PICKS} songs earns its points if it is played on any of the six nights. `
@@ -96,6 +99,7 @@
     const S = HUB.sixer, { RUN, PICKS } = S, n = v.card.picks.length;
     v.lede.replaceChildren(el('b', { text: RUN.title }), `: six nights at ${RUN.venue}, 14 to 20 December. `,
       v.locked ? 'Cards are locked: the run has started.' : el('span', {}, ['Cards lock at ', el('b', { text: RUN.lockWords }), '.']));
+    renderLock(v);
     v.count.textContent = countText(v);
     const kept = v.saved ? (same(v.card, v.saved) ? 'saved' : 'changes not saved') : 'not saved yet';
     v.cardHead.textContent = `Your card · ${n} of ${PICKS} songs · up to ${S.ceiling(v.card, v.prices)} points · ${kept}`;
@@ -111,6 +115,22 @@
     v.pool.render();
     renderLate(v);
     renderBoard(v);
+  }
+
+  // A live-updating line next to the lede: how long until cards lock, or nothing once they have.
+  function renderLock(v) {
+    const words = !v.locked && HUB.sixer.countdownWords(HUB.sixer.RUN.locksAt);
+    v.lock.hidden = !words;
+    if (words) v.lock.textContent = `Locks in ${words}.`;
+  }
+
+  // Every half minute the countdown moves on. Once it runs out on a page still open for cards, the
+  // server is asked whether they have locked, again each half minute until it says they have.
+  function tick(v) {
+    renderLock(v);
+    if (v.locked || v.asking || Date.now() < Date.parse(HUB.sixer.RUN.locksAt)) return;
+    v.asking = true;
+    loadState(v).finally(() => { v.asking = false; });
   }
 
   // Once cards lock, a fan who missed it is pointed to the games still open: Tonight's Five, and Name
@@ -184,15 +204,15 @@
   function missing(card) {
     const { PICKS } = HUB.sixer;
     if (card.picks.length < PICKS) return `Pick ${PICKS - card.picks.length} more song${PICKS - card.picks.length === 1 ? '' : 's'}.`;
-    if (!card.opener) return 'Call the run’s first song.';
-    if (!card.closer) return 'Call the run’s last song.';
-    if (card.segues == null) return 'Guess the run’s segues: it breaks a tie.';
+    if (!card.opener) return 'Call the first song of Night 1.';
+    if (!card.closer) return 'Call the last song of Night 6.';
+    if (card.segues == null) return 'Guess how many segues the six nights will have. It only breaks a tie, so a rough number is fine.';
     if (card.name.trim().length < 2) return 'Give a name of 2 to 24 characters for the board.';
     return null;
   }
 
   function refusal(r) {
-    if (r.status === 409) return 'Someone else already plays under that name. Pick another.';
+    if (r.status === 409) return 'That name is taken. If it is your own card, open the site in the browser you saved it in: a card can only be changed there. If not, pick another name.';
     if (r.status === 429) return 'Too many saves from here just now. Try again in a few minutes.';
     if (r.status === 400 && r.error) return `The card was not saved: ${r.error}.`;
     if (r.status === 0) return 'The card was not saved: the game can’t be reached from this copy of the page.';
@@ -218,13 +238,13 @@
     v.saved = r.data && r.data.picks ? ownCard(r.data) : ownCard(card);
     changed(v, ownCard(card));
     loadState(v);
-    return say(v, `Saved. You can change it until ${HUB.sixer.RUN.lockWords}.`, 'sent');
+    return say(v, `Saved in this browser. Come back in this same browser to change it, until ${HUB.sixer.RUN.lockWords}.`, 'sent');
   }
 
   // What the server says: whether the run has started and how many cards are in, read on load and
   // again after each save of the reader's own.
   function loadState(v) {
-    HUB.sixerApi.state().then((r) => {
+    return HUB.sixerApi.state().then((r) => {
       if (v.gone) return;
       v.server = r.ok ? r.data : v.server || null;
       if (r.ok) { v.locked = r.data.locked; v.cards = r.data.cards || []; v.nights = r.data.nights || []; }
@@ -266,8 +286,9 @@
     on(v.name, 'input', () => changed(v, { ...v.card, name: v.name.value }));
     on(v.save, 'click', () => submit(v));
     on(v.share, 'click', () => sharePicture(v));
+    const lockTimer = setInterval(() => tick(v), 30000);
     load(v);
-    return { destroy() { v.gone = true; off.forEach((f) => f()); } };
+    return { destroy() { v.gone = true; clearInterval(lockTimer); off.forEach((f) => f()); } };
   }
 
   // Fill the empty places with the songs played most in the window, the safest card there is.
@@ -313,6 +334,6 @@
 
   HUB.register({ id: 'sixer-card', by: 'dommango', order: 2.5, group: 'games', title: 'Sixer Card', badge: 'Ardmore run', badgeTone: 'accent',
     does: 'Call the Ardmore run’s songs before Night 1.',
-    how: 'Pick twelve songs for the six Ardmore nights, plus the run’s first and last song, before cards lock at 7:00 pm Eastern on 14 December.',
+    how: 'Guess what the Disco Biscuits play at their six Ardmore shows: pick twelve songs, score when they play them. Most points wins. Locks 7:00 pm Eastern, 14 December.',
     art, tries, poster, mount });
 })();

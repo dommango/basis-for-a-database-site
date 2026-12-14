@@ -42,6 +42,7 @@
     const v = { ctx, prices, server: undefined, nights: offlineNights(S.RUN), fives: [], mine: new Map(), i: null, five: null,
       kept, name: kept ? kept.name : '', gone: false };
     v.lede = el('p', { class: 'lede sx-lede' });
+    v.lock = el('p', { class: 'sx-countdown', role: 'timer' });
     v.tabs = el('div', { class: 'switch sx-nights', role: 'group', 'aria-label': 'Nights' });
     v.note = el('p', { class: 'sx-count mono' });
     v.head = el('h2', { class: 'label sx-h' });
@@ -61,7 +62,7 @@
     v.entry = el('div', { class: 'sx-grid' }, [el('section', { class: 'sx-card', 'aria-label': 'Your five' }, [v.head, v.picksEl, v.form]), v.pool.el]);
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every five for the night' });
     v.runBoard = el('section', { class: 'sx-cards', 'aria-label': 'The run so far' });
-    root.append(v.lede, v.tabs, v.note, v.shareRow, v.entry, v.board, v.runBoard, el('p', { class: 'sx-rules muted', text:
+    root.append(v.lede, v.lock, v.tabs, v.note, v.shareRow, v.entry, v.board, v.runBoard, el('p', { class: 'sx-rules muted', text:
       `How it scores: each of your ${S.FIVE} songs earns its Sixer Card points if it is played that night. Tag one as the opener for ${HUB.sixerScore.OPENER_BONUS} more if it opens the night, `
       + `and one for the encore for ${HUB.sixerScore.ENCORE_BONUS} more if it is played in the encore. A song played earlier in the run can't be picked. `
       + 'Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.' }));
@@ -84,6 +85,7 @@
   function render(v) {
     const S = HUB.sixer, night = v.nights[v.i], open = night.five === 'open';
     v.lede.replaceChildren(el('b', { text: S.RUN.title }), `: five songs for one Ardmore night, every night of the run from Night ${S.FIVE_FROM + 1}. Each night locks when it starts, at 7:00 pm Eastern.`);
+    renderLock(v);
     v.tabs.replaceChildren(...v.nights.slice(S.FIVE_FROM).map((n, k) => el('button', { type: 'button', 'data-i': String(k + S.FIVE_FROM),
       'aria-pressed': String(k + S.FIVE_FROM === v.i), text: `${nightName(k + S.FIVE_FROM)} · ${S.dayWords(k + S.FIVE_FROM)}` })));
     v.note.textContent = noteFor(v, night);
@@ -95,6 +97,25 @@
     else renderShare(v);
     HUB.fiveBoard.night(v.board, v, night);
     HUB.fiveBoard.run(v.runBoard, v);
+  }
+
+  // A live-updating line next to the lede: how long until the shown night's picks lock, while it's
+  // still open to pick for; nothing once it has started or isn't open yet.
+  function renderLock(v) {
+    const night = v.nights[v.i];
+    const words = night.five === 'open' && HUB.sixer.countdownWords(night.startsAt);
+    v.lock.hidden = !words;
+    if (words) v.lock.textContent = `${nightName(v.i)} locks in ${words}.`;
+  }
+
+  // Every half minute the countdown moves on. Once the shown night's start has passed while it still
+  // shows as open, the server is asked for its state, again each half minute until it says it has started.
+  function tick(v) {
+    const night = v.nights[v.i];
+    renderLock(v);
+    if (night.five !== 'open' || v.asking || Date.now() < Date.parse(night.startsAt)) return;
+    v.asking = true;
+    load(v).finally(() => { v.asking = false; });
   }
 
   // The count is held back until it says something worth reading: ten or more fives.
@@ -248,8 +269,9 @@
     on(v.nameEl, 'input', () => { v.name = v.nameEl.value; if (v.five) changed(v, v.five); });
     on(v.save, 'click', () => submit(v));
     on(v.share, 'click', () => sharePicture(v));
+    const lockTimer = setInterval(() => tick(v), 30000);
     load(v);
-    return { destroy() { v.gone = true; off.forEach((f) => f()); } };
+    return { destroy() { v.gone = true; clearInterval(lockTimer); off.forEach((f) => f()); } };
   }
 
   // Fill the empty places with the songs played most in the window that the run hasn't played yet.

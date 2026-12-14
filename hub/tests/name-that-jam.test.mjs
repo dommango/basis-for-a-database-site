@@ -44,6 +44,16 @@ test('a take can be the answer only on tape, five minutes or longer, of a song f
   assert.deepEqual(p.marlon.map((t) => t.key), ['2026-01-02#0']);
 });
 
+test('a show whose recording was withdrawn is kept out of every pool, even one otherwise all-timer or Marlon-era', () => {
+  const A = archive([
+    { date: '2010-01-01', songs: [['Helicopters']] },
+    { date: G.EXCLUDED_SHOWS.values().next().value, songs: [['Unplayable']] },
+    { date: '2026-01-02', songs: [['Fresh', 600, false]] },
+  ]);
+  const p = pools(A);
+  assert.ok(![...p.loved, ...p.marlon].some((t) => t.show.date === [...G.EXCLUDED_SHOWS][0]), 'the withdrawn night was drawn from');
+});
+
 test('an archive with no tapes at all draws on the source’s own lengths, so the game still has a jam', () => {
   const A = archive([{ date: '2010-01-01', tape: false, songs: [['Helicopters', 600], ['Shorty', 120]] }]);
   assert.deepEqual(pools(A).loved.map((t) => t.key), ['2010-01-01#0']);
