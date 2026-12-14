@@ -18,6 +18,7 @@
     if (kept || !make) return kept || null;
     const key = makeKey();
     HUB.storage.set(KEY, key);
+    HUB.pwa.keyMinted();
     return key;
   }
 

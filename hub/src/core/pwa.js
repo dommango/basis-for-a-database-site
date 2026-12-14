@@ -6,12 +6,14 @@
 // The hint never shows on the first load: HUB.pwa.engaged() (sixer-card.js calls it once a
 // card is saved) or a second visit unlocks it, whichever comes first, and only while the
 // platform offers a real way to install — Android/Chrome's beforeinstallprompt, iOS Safari's
-// Share sheet, or, inside an in-app browser with neither, a line to open a real one. Dismissing
-// is for good (long-segue:pwa-hint-dismissed localStorage); never shown already standalone.
-// Until the Ardmore run is over (RUN_OVER), never shown to a browser holding a player key.
+// Share sheet, or, inside an in-app browser with neither, a line to open a real one. Phones and
+// tablets only (a coarse pointer): a desktop browser never sees it, even one that offers an
+// install. Dismissing is for good (long-segue:pwa-hint-dismissed localStorage); never shown
+// already standalone. Until the Ardmore run is over (RUN_OVER), never shown to a browser
+// holding a player key, and taken down the moment one is made (HUB.pwa.keyMinted).
 (function () {
   const { el, svg } = HUB;
-  if (!document.querySelector('meta[name="pwa"]')) { HUB.pwa = Object.freeze({ engaged() {} }); return; }
+  if (!document.querySelector('meta[name="pwa"]')) { HUB.pwa = Object.freeze({ engaged() {}, keyMinted() {} }); return; }
 
   const CROSS = 'M6 6 L18 18 M18 6 L6 18';
   // The iOS Share glyph: an open-top box under an arrow pointing out of it.
@@ -62,6 +64,7 @@
   addEventListener('appinstalled', hide);
 
   function variant() {
+    if (!matchMedia('(pointer: coarse)').matches) return null;
     if (IN_APP.test(navigator.userAgent)) return 'inapp';
     if (deferred) return 'android';
     if (IOS) return 'ios';
@@ -83,10 +86,14 @@
     if (eligible()) show();
   }
 
-  function hide() {
-    HUB.storage.set('pwa-hint-dismissed', '1');
+  function remove() {
     if (node) { node.remove(); node = null; }
     shown = false;
+  }
+
+  function hide() {
+    HUB.storage.set('pwa-hint-dismissed', '1');
+    remove();
   }
 
   function onDismiss() {
@@ -148,6 +155,10 @@
     // sixer-card.js calls this once a card is saved; a saved card unlocks the hint on the
     // very first visit, the one engagement the brief calls out by name.
     engaged() { engagedThisVisit = true; maybeShow(); },
+    // sixer-card-api.js calls this when it makes this browser's player key (a first Sixer Card
+    // or Tonight's Five save): a hint already on screen comes down, not dismissed for good, so
+    // it can come back once the run is over.
+    keyMinted() { if (shown && playingThisRun()) remove(); },
     // Test hook, as the rest of the page exposes through window.__hub.
     state: () => ({ shown, variant: variant(), engaged: engagedThisVisit, dismissedForGood: HUB.storage.get('pwa-hint-dismissed') === '1' }),
   });

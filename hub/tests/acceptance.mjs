@@ -4231,8 +4231,11 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     return false;
   }
 
+  // A phone unless asked otherwise: touch gives the coarse pointer the hint waits for, since it
+  // is for phones and tablets only.
+  const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
   async function openPwa(opts = {}) {
-    return open('/', { ...opts, base: baseP, beforeGoto: async (page) => {
+    return open('/', { ...(opts.desktop ? {} : PHONE), ...opts, base: baseP, beforeGoto: async (page) => {
       await page.route(GOATCOUNTER, (route) => route.fulfill({ status: 204, body: '' }));
       await page.addInitScript(() => { window.goatcounter = { allow_local: true }; });
       if (opts.at) await page.clock.setFixedTime(new Date(opts.at));
@@ -4403,6 +4406,35 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       assert(state.shown && state.variant === 'ios', 'the hint did not come back once the run was over: ' + JSON.stringify(state));
       await ctx.close();
     }
+  });
+
+  await r.check('A7-pwa-desktop', 'A desktop browser never sees the hint, even once it offers an install and a card is saved', async () => {
+    const { ctx, page } = await openPwa({ desktop: true });
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = () => {};
+      e.userChoice = Promise.resolve({ outcome: 'dismissed' });
+      window.dispatchEvent(e);
+      window.HUB.pwa.engaged();
+    });
+    await sleep(200);
+    const state = await page.evaluate(() => window.HUB.pwa.state());
+    assert(!state.shown && state.variant === null && !(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'desktop: ' + JSON.stringify(state));
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-key-minted', 'A hint already on screen comes down when a first Tonight\'s Five save makes a player key mid-run, without being dismissed for good, and returns once the run is over', async () => {
+    const { ctx, page } = await openPwa({ userAgent: IOS_UA, at: '2026-12-16T12:00:00-05:00' });
+    await revisit(page);
+    assert((await page.evaluate(() => window.HUB.pwa.state())).shown, 'no hint on a second visit with no player key');
+    await page.evaluate(() => window.HUB.sixerApi.five({ night: '2026-12-16', picks: [] }, ''));
+    await sleep(200);
+    const after = await page.evaluate(() => window.HUB.pwa.state());
+    assert(!after.shown && !after.dismissedForGood && !(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'after the key was made: ' + JSON.stringify(after));
+    await page.clock.setFixedTime(new Date('2026-12-21T00:30:00-05:00'));
+    await revisit(page);
+    assert((await page.evaluate(() => window.HUB.pwa.state())).shown, 'the hint did not come back once the run was over');
+    await ctx.close();
   });
 
   await r.check('A7-pwa-referrer', 'A hint event sent before the first page count leaves the visitor\'s referrer to that page count', async () => {
