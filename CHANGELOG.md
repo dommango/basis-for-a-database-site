@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-14
+- Fixed: shared venue Wi-Fi or a phone network could wrongly stop honest fans from saving a Sixer Card or Tonight's Five; many more players from one network can now play.
 - Inside one show's speed button now reads 2x speed and stays greyed out until you press Play the show, then says what a tap does, like Play twice as fast, instead of doing nothing.
 - Segue chains now says a chain was never segued without a stop, not never played — the band may still have played those songs back-to-back, just with a gap in between.
 - Sixer Card and Tonight's Five now count down to the 7 pm Eastern lock at the top of the page, and the page locks by itself when the time runs out, with no reload.
