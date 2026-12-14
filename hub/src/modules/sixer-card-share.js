@@ -105,7 +105,7 @@
       big: F.score ? `${F.score.points} point${F.score.points === 1 ? '' : 's'} after Night ${F.after}` : `Up to ${F.most} points`,
       credit: `Points from the last ${F.window} setlists, via discobiscuits.net`,
       cta: F.locked ? 'Follow the run' : 'Call yours',
-      when: `Cards lock${F.locked ? 'ed' : ''} at ${RUN.lockWords}`,
+      when: F.locked ? 'Cards locked at the start of Night 1' : `Cards lock at ${RUN.lockWords}`,
       link: LINK,
     });
   }
