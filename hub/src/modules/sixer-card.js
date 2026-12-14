@@ -125,12 +125,12 @@
   }
 
   // Every half minute the countdown moves on. Once it runs out on a page still open for cards, the
-  // server is asked, once, whether they have locked.
+  // server is asked whether they have locked, again each half minute until it says they have.
   function tick(v) {
     renderLock(v);
-    if (v.locked || v.lockAsked || Date.now() < Date.parse(HUB.sixer.RUN.locksAt)) return;
-    v.lockAsked = true;
-    loadState(v);
+    if (v.locked || v.asking || Date.now() < Date.parse(HUB.sixer.RUN.locksAt)) return;
+    v.asking = true;
+    loadState(v).finally(() => { v.asking = false; });
   }
 
   // Once cards lock, a fan who missed it is pointed to the games still open: Tonight's Five, and Name
@@ -244,7 +244,7 @@
   // What the server says: whether the run has started and how many cards are in, read on load and
   // again after each save of the reader's own.
   function loadState(v) {
-    HUB.sixerApi.state().then((r) => {
+    return HUB.sixerApi.state().then((r) => {
       if (v.gone) return;
       v.server = r.ok ? r.data : v.server || null;
       if (r.ok) { v.locked = r.data.locked; v.cards = r.data.cards || []; v.nights = r.data.nights || []; }

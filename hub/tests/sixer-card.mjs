@@ -303,11 +303,17 @@ let allTitles = [];
 {
   clock.at = LOCK - 20_000;
   const { ctx, page, log } = await open(null, { at: LOCK - 20_000 });
-  await r.check('SX15', 'The game page counts down to the lock as a timer, and once it runs out asks the server and locks the card', async () => {
+  await r.check('SX15', 'The game page counts down to the lock as a timer, and once it runs out asks the server until it has locked the card', async () => {
     const lock = () => page.evaluate(() => { const n = document.querySelector('#sixer-card .sx-countdown'); return { text: n.textContent, role: n.getAttribute('role'), shown: !n.hidden }; });
     const before = await lock();
     assert(before.shown && before.text === 'Locks in 1 min.' && before.role === 'timer', JSON.stringify(before));
     assert(!(await view(page)).locked, 'locked before the lock');
+    clock.at = LOCK - 5_000;
+    await page.evaluate(() => { window.__asked = window.__hub.view('sixer-card').server; });
+    await page.clock.runFor(30_000);
+    await page.waitForFunction(() => window.__hub.view('sixer-card').server !== window.__asked, null, { timeout: 5000 });
+    const early = await view(page);
+    assert(!early.locked && !early.saveHidden, 'the card locked before the server’s clock reached the lock');
     clock.at = LOCK + 1000;
     await page.clock.runFor(30_000);
     await page.waitForFunction(() => window.__hub.view('sixer-card').locked, null, { timeout: 5000 });

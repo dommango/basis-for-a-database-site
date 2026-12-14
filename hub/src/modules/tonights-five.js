@@ -109,13 +109,13 @@
   }
 
   // Every half minute the countdown moves on. Once the shown night's start has passed while it still
-  // shows as open, the server is asked, once for that night, for its state.
+  // shows as open, the server is asked for its state, again each half minute until it says it has started.
   function tick(v) {
     const night = v.nights[v.i];
     renderLock(v);
-    if (night.five !== 'open' || v.askedFor === night.date || Date.now() < Date.parse(night.startsAt)) return;
-    v.askedFor = night.date;
-    load(v);
+    if (night.five !== 'open' || v.asking || Date.now() < Date.parse(night.startsAt)) return;
+    v.asking = true;
+    load(v).finally(() => { v.asking = false; });
   }
 
   // The count is held back until it says something worth reading: ten or more fives.

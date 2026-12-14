@@ -399,11 +399,17 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
 {
   clock.at = START[2] - 20_000;
   const { ctx, page, log } = await open('tonights-five', null, { at: START[2] - 20_000 });
-  await r.check('TF17', 'The open night counts down to its start as a timer, and once it runs out the page asks the server and shows it locked', async () => {
+  await r.check('TF17', 'The open night counts down to its start as a timer, and once it runs out the page asks the server until it shows it locked', async () => {
     const lock = () => page.evaluate(() => { const n = document.querySelector('#tonights-five .sx-countdown'); return { text: n.textContent, role: n.getAttribute('role'), shown: !n.hidden }; });
     const before = await lock();
     assert(before.shown && before.text === 'Night 3 locks in 1 min.' && before.role === 'timer', JSON.stringify(before));
     assert(!(await five(page)).entryHidden, 'Night 3 is not open before its start');
+    clock.at = START[2] - 5_000;
+    await page.evaluate(() => { window.__asked = window.__hub.view('tonights-five').server; });
+    await page.clock.runFor(30_000);
+    await page.waitForFunction(() => window.__hub.view('tonights-five').server !== window.__asked, null, { timeout: 5000 });
+    const early = await five(page);
+    assert(early.i === 2 && !early.entryHidden, 'Night 3 closed before the server’s clock reached its start');
     clock.at = START[2] + 1000;
     await page.clock.runFor(30_000);
     await page.waitForFunction(() => window.__hub.view('tonights-five').nights[2].five === 'started', null, { timeout: 5000 });
