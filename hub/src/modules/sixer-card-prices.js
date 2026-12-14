@@ -15,8 +15,8 @@
     title: 'Bisco Sixer ’26',
     venue: 'The Ardmore Music Hall',
     nights: Object.freeze(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-18', '2026-12-19', '2026-12-20']),
-    locksAt: '2026-12-15T00:00:00Z',
-    lockWords: '7:00 pm Eastern on Monday 14 December',
+    locksAt: '2026-12-15T01:00:00Z',
+    lockWords: '8:00 pm Eastern on Monday 14 December',
     starts: Object.freeze(['2026-12-15T00:00:00Z', '2026-12-16T00:00:00Z', '2026-12-17T00:00:00Z',
       '2026-12-19T00:00:00Z', '2026-12-20T00:00:00Z', '2026-12-21T00:00:00Z']),
   });

@@ -120,7 +120,7 @@
   }
 
   // The Ardmore run's next night, as a short line next to the Live games heading: how long until it starts
-  // (Night 1 locks Sixer Card; each later night opens and locks a Tonight's Five), or that it is underway for
+  // (the Sixer Card locks on its own schedule; each night opens and locks a Tonight's Five), or that it is underway for
   // a few hours after its start. Once the last night is over there is no line. Ticks while the home screen is
   // shown; HUB.sixer may not be loaded yet when this runs, so it is written defensively.
   const UNDERWAY_MS = 5 * 3600_000;

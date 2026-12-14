@@ -906,8 +906,8 @@ keeps, stored only as its SHA-256 hash. A name belongs to one device across the 
 rate-limited per address, one address may have at most 25 players (`MAX_PLAYERS_PER_IP`
 in `server/game/route.js`) on the Sixer Card for the run and on Tonight's Five each night
 (counted in memory, so a restart starts the count afresh), a card is validated against the
-archive's song titles, a hidden honeypot field drops bots, and the lock is the server's clock against the run's published
-start (`server/game/run.js`), never the page's. Entry is free and the prizes are bragging
+archive's song titles, a hidden honeypot field drops bots, and the lock is the server's clock against the run's own
+locksAt (`server/game/run.js`), never the page's. Entry is free and the prizes are bragging
 rights and badges.
 
 Each night's setlist is confirmed by hand at `/admin/game`, behind the same token as the
