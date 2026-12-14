@@ -196,13 +196,13 @@ test('a parallel burst of distinct players from one address still saves at most 
 });
 
 test('a save refused for a taken name does not use up one of the address’s 4 slots', async () => {
-  await withGameApp(open(), async ({ base }) => {
+  await withGameApp(open({ maxPlayersPerIp: 4 }), async ({ base }) => {
     assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[0], name: 'Taken' }, '6.6.6.6')).status, 201);
     for (let i = 1; i < 4; i += 1) {
       assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: 'Taken' }, '6.6.6.6')).status, 409);
     }
     for (let i = 1; i < 4; i += 1) {
-      assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: `Free${i}` }, '6.6.6.6')).status, 201, `key ${i}`);
+      assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[i + 3], name: `Free${i}` }, '6.6.6.6')).status, 201, `key ${i + 3}`);
     }
     assert.equal((await state(base)).data.entries, 4);
   });
