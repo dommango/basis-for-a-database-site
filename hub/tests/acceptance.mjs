@@ -4257,7 +4257,9 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(href === '/manifest.webmanifest', href);
     const manifest = await page.evaluate(async () => (await fetch('/manifest.webmanifest')).json());
     assert(manifest.name === 'Basis for a Database' && manifest.display === 'standalone' && manifest.start_url === '/'
-      && manifest.icons.length === 2 && manifest.icons.every((i) => /^\/icon-(192|512)\.png$/.test(i.src)), JSON.stringify(manifest));
+      && manifest.icons.length === 2 && manifest.icons.every((i) => /^\/icon-(192|512)\.png$/.test(i.src))
+      && manifest.short_name === 'Basis'
+      && manifest.icons.find((i) => i.sizes === '512x512').purpose.split(' ').includes('maskable'), JSON.stringify(manifest));
     await page.waitForFunction(async () => { const reg = await navigator.serviceWorker.getRegistration(); return !!(reg && reg.active); }, null, { timeout: 15000 });
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).scope);
     assert(scope === `${baseP}/`, 'scope: ' + scope);
