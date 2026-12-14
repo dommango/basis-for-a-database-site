@@ -165,6 +165,20 @@
     });
   }
 
+  // Sixer Card's tile gets the run's entry count as the server has it when the home screen is built,
+  // once it reaches 10: one fetch on the way in, not a poll. The game page fetches it again after the
+  // reader's own save.
+  function liveCardCount(root) {
+    if (!HUB.sixerApi) return;
+    const node = root.querySelector('a.tile[data-id="sixer-card"] .tile-does');
+    if (!node) return;
+    HUB.sixerApi.state().then((r) => {
+      if (!r.ok) return;
+      const n = r.data.cards.length || r.data.entries;
+      if (n >= 10) node.textContent = `${HUB.fmt(n)} card${n === 1 ? '' : 's'} ${r.data.locked ? 'locked in' : 'in so far'}. ${node.textContent}`;
+    });
+  }
+
   let night = null, strip = null, home = null;
 
   // The strip and the night share one night: the disc hands its night down, Deal hands its night up.
@@ -181,6 +195,7 @@
     strip = HUB.homeStrip.build(root.querySelector('#home-strip'), ctx, { first: first.show, onNight: night.put, onLand: (animate) => night.land(animate) });
     root.querySelector('#home-strip-foot').replaceChildren(years);
     root.querySelector('#home-tiles').replaceWith(el('nav', { id: 'home-tiles', 'aria-label': 'Views' }, groups(ctx)));
+    liveCardCount(root);
     strip.enter();
   }
 

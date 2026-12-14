@@ -1,4 +1,4 @@
-// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX10.
+// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX14.
 // Usage: node tests/sixer-card.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -76,11 +76,12 @@ const saveAndWait = async (page) => {
 };
 
 // ---------- SX1–SX4: one device fills, saves, changes and comes back to its card ----------
+let allTitles = [];
 {
   const { ctx, page, log } = await open(null, { viewport: { width: 375, height: 812 }, isMobile: true });
-  await r.check('SX1', 'The card opens priced, says how many cards are in, and asks only the page’s own server', async () => {
+  await r.check('SX1', 'The card opens priced, holds the count back below ten, and asks only the page’s own server', async () => {
     const v = await view(page);
-    assert(v.count === '0 cards in so far.', 'count: ' + v.count);
+    assert(v.count === '', 'count: ' + v.count);
     assert(/0 of 12 songs · up to 0 points · not saved yet/.test(v.head), 'head: ' + v.head);
     assert((await page.locator('#sixer-card .sx-song').count()) >= 12, 'fewer than 12 songs listed');
     const outside = log.requests.filter((u) => !u.startsWith(base) && u !== D3 && !FONTS.test(u));
@@ -93,7 +94,7 @@ const saveAndWait = async (page) => {
   await r.check('SX2', 'An incomplete card says what it still needs; a whole one saves before the reply, to this device', async () => {
     await page.locator('#sixer-card .sx-save').click();
     assert((await view(page)).status === 'Pick 12 more songs.', 'status: ' + (await view(page)).status);
-    const titles = await fillCard(page, 'Tractorbeam');
+    const titles = allTitles = await fillCard(page, 'Tractorbeam');
     await page.locator('#sixer-card .sx-song').nth(12).click();
     assert(/already holds 12 songs/.test((await view(page)).status), 'a 13th pick was not refused');
     await saveAndWait(page);
@@ -120,7 +121,7 @@ const saveAndWait = async (page) => {
     const again = await open(ctx);
     const v = await view(again.page);
     assert(JSON.stringify(v.card) === JSON.stringify(want), 'card: ' + JSON.stringify(v.card));
-    assert(/saved$/.test(v.head) && v.count === '1 card in so far.', `${v.head} / ${v.count}`);
+    assert(/saved$/.test(v.head) && v.count === '', `${v.head} / ${v.count}`);
     assert(again.log.requests.some((u) => u === base + '/api/game/sixer/mine'), 'the card was not read back from the server');
     assert(!ours([...log.errors, ...again.log.errors]).length, ours([...log.errors, ...again.log.errors]).join(' | '));
     await again.page.close();
@@ -194,7 +195,7 @@ const saveAndWait = async (page) => {
   const { ctx, page, log } = await open();
   await r.check('SX7', 'Once locked, the page shows every card and offers nothing to change', async () => {
     const v = await view(page);
-    assert(/Cards are locked: the run has started\./.test(v.lede) && v.count === '2 cards locked in.', `${v.lede} / ${v.count}`);
+    assert(/Cards are locked: the run has started\./.test(v.lede) && v.count === '', `${v.lede} / ${v.count}`);
     assert(v.poolHidden && v.saveHidden && v.nameDisabled, JSON.stringify(v));
     const names = await page.locator('#sixer-card .sx-entry b').allTextContents();
     assert(JSON.stringify(names) === JSON.stringify(['Tractorbeam', 'Lunar Pursuit']), 'board: ' + names.join(', '));
@@ -214,6 +215,56 @@ const saveAndWait = async (page) => {
     await fillCard(page, 'Offline Fan');
     await saveAndWait(page);
     assert(/can’t be reached from this copy of the page/.test((await view(page)).status), 'status: ' + (await view(page)).status);
+  });
+  await ctx.close();
+}
+
+// ---------- SX13: before the lock, the reader's own save that makes ten shows the count at once ----------
+{
+  clock.at = LOCK - 3600_000;
+  for (let k = 0; k < 7; k++) {
+    await store.save(SIXER.id, { picks: allTitles.slice(0, 12), opener: allTitles[0], closer: allTitles[1], segues: k, name: `Filler ${k}`, keyHash: `filler-key-${k}` });
+  }
+  const { ctx, page, log } = await open();
+  await r.check('SX13', 'Before the lock, the save that makes ten cards shows the count without a reload, and the tile says in so far', async () => {
+    assert((await view(page)).count === '', 'count before the tenth card: ' + (await view(page)).count);
+    await fillCard(page, 'Tenth Card');
+    await saveAndWait(page);
+    assert(/^Saved\./.test((await view(page)).status), 'status: ' + (await view(page)).status);
+    await page.waitForFunction(() => document.querySelector('.sx-count').textContent === '10 cards in so far.', null, { timeout: 5000 });
+    await page.goto(base + '/', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('a.tile[data-id="sixer-card"]'), null, { timeout: 15000 });
+    await page.waitForFunction(() => /^10 cards in so far\./.test(document.querySelector('a.tile[data-id="sixer-card"] .tile-does').textContent), null, { timeout: 5000 });
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+  });
+  const again = await open(ctx);
+  await r.check('SX14', 'A save whose follow-up count fails keeps the count and the Saved line, not the offline note', async () => {
+    await again.page.waitForFunction(() => window.__hub.view('sixer-card').saved, null, { timeout: 5000 });
+    await again.page.route(base + '/api/game/sixer', (route) => route.abort());
+    const failed = again.page.waitForEvent('requestfailed', { predicate: (q) => q.url() === base + '/api/game/sixer', timeout: 5000 });
+    await again.page.locator('#sixer-card .sx-segues').fill('41');
+    await saveAndWait(again.page);
+    await failed;
+    await again.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+    const v = await view(again.page);
+    assert(/^Saved\./.test(v.status) && v.count === '10 cards in so far.', `${v.status} / ${v.count}`);
+  });
+  await ctx.close();
+}
+
+// ---------- SX12: once entries reach ten, the live count appears on the game page and the home tile ----------
+{
+  clock.at = LOCK;
+  const { ctx, page, log } = await open();
+  await r.check('SX12', 'Once entries reach ten, the game page and the home-screen tile both show the live count', async () => {
+    const v = await view(page);
+    assert(v.count === '10 cards locked in.', 'count: ' + v.count);
+    await page.goto(base + '/', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('a.tile[data-id="sixer-card"]'), null, { timeout: 15000 });
+    await page.waitForFunction(() => /^10 cards? locked in\./.test(document.querySelector('a.tile[data-id="sixer-card"] .tile-does').textContent), null, { timeout: 5000 });
+    const tileText = await page.evaluate(() => document.querySelector('a.tile[data-id="sixer-card"] .tile-does').textContent);
+    assert(/^10 cards locked in\./.test(tileText), 'tile: ' + tileText);
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
   });
   await ctx.close();
 }

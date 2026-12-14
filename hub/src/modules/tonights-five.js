@@ -97,13 +97,17 @@
     HUB.fiveBoard.run(v.runBoard, v);
   }
 
+  // The count is held back until it says something worth reading: ten or more fives.
   function noteFor(v, night) {
-    const S = HUB.sixer, i = v.i, ins = `${fmt(night.fives)} five${night.fives === 1 ? '' : 's'}`;
+    const S = HUB.sixer, i = v.i, show = night.fives >= 10, ins = `${fmt(night.fives)} five${night.fives === 1 ? '' : 's'}`;
     if (v.server === null) return 'This copy of the page can’t reach the game, so fives can only be picked on the site itself.';
-    if (night.five === 'open') return `${nightName(i)}: ${ins} in so far. Picks lock at ${S.startWords(i)}.`;
+    if (night.five === 'open') {
+      return show ? `${nightName(i)}: ${ins} in so far. Picks lock at ${S.startWords(i)}.` : `${nightName(i)} is open for picks. Picks lock at ${S.startWords(i)}.`;
+    }
     if (night.five === 'waiting' && i === S.FIVE_FROM) return `${nightName(i)} is open for picks until ${S.startWords(i)}.`;
     if (night.five === 'waiting') return `${nightName(i)} opens for picks once ${nightName(i - 1)}’s setlist is in.`;
-    return night.setlist ? `${nightName(i)}’s setlist is in: ${ins} scored.` : `${nightName(i)} has started: ${ins} locked in, scored once its setlist is in.`;
+    if (night.setlist) return show ? `${nightName(i)}’s setlist is in: ${ins} scored.` : `${nightName(i)}’s setlist is in.`;
+    return show ? `${nightName(i)} has started: ${ins} locked in, scored once its setlist is in.` : `${nightName(i)} has started, scored once its setlist is in.`;
   }
 
   function renderEntry(v) {
@@ -204,15 +208,16 @@
     if (!r.ok) return say(v, refusal(r), 'error');
     v.mine = new Map(v.mine).set(f.night, { ...own(f), name });
     renderEntry(v);
-    return say(v, `Saved. You can change it until ${S.startWords(v.i)}.`, 'sent');
+    say(v, `Saved. You can change it until ${S.startWords(v.i)}.`, 'sent');
+    return load(v);
   }
 
-  // What the server says: each night's state and setlist, every five of the nights played, and this
-  // device's own fives and name.
+  // What the server says: each night's state, setlist and count of fives, every five of the nights
+  // played, and this device's own fives and name; read on load and again after each save of the reader's own.
   async function load(v) {
     const [state, mine] = await Promise.all([HUB.sixerApi.state(), HUB.sixerApi.mine()]);
     if (v.gone) return;
-    v.server = state.ok ? state.data : null;
+    v.server = state.ok ? state.data : v.server || null;
     if (state.ok && Array.isArray(state.data.nights)) {
       v.nights = state.data.nights;
       v.fives = state.data.fives || [];

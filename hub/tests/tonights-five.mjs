@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five, and the Sixer Card's board once nights are confirmed, played end
-// to end against the real game server: TF1 to TF13.
+// to end against the real game server: TF1 to TF16.
 // Usage: node tests/tonights-five.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -102,7 +102,7 @@ const P = await open('tonights-five');
 await r.check('TF1', 'Night 1 opens for picks before it even starts, with the whole archive on offer since nothing has been played yet', async () => {
   const s = await five(P.page);
   assert(s.i === 0 && !s.entryHidden, JSON.stringify(s));
-  assert(/^Night 1: 0 fives in so far\. Picks lock at 7:00 pm Eastern on Monday 14 December\.$/.test(s.note), 'note: ' + s.note);
+  assert(/^Night 1 is open for picks\. Picks lock at 7:00 pm Eastern on Monday 14 December\.$/.test(s.note), 'note: ' + s.note);
   assert(s.tabs.length === 6 && s.tabs[0][1] === 'true', 'tabs: ' + JSON.stringify(s.tabs));
   assert(T.every((t) => s.listed.includes(t)), 'Night 1 does not offer the whole archive before anything has been played');
   const outside = P.log.requests.filter((u) => !u.startsWith(base) && u !== D3 && !FONTS.test(u));
@@ -152,7 +152,7 @@ await r.check('TF4', 'A save after Night 1 starts is refused as locked, and the 
   await Q.page.waitForFunction(() => window.__hub.view('tonights-five').nights[0].five === 'started', null, { timeout: 5000 });
   const s = await five(Q.page);
   assert(s.status === 'Too late: Night 1 has started and its fives are locked.' && s.statusShown && !s.statusInCard, 'status: ' + JSON.stringify(s));
-  assert(s.entryHidden && /^Night 1 has started: 2 fives locked in, scored once its setlist is in\.$/.test(s.note), JSON.stringify(s));
+  assert(s.entryHidden && /^Night 1 has started, scored once its setlist is in\.$/.test(s.note), JSON.stringify(s));
   assert(s.board.length === 2 && s.board.every((t) => !/points/.test(t)), 'board: ' + s.board.join(' | '));
   assert((await store.fives(SIXER.id)).find((f) => f.name === 'Early Bird').opener === '', 'a late save changed a five');
 });
@@ -164,7 +164,7 @@ const A = await open('tonights-five', phone);
 await r.check('TF5', 'Night 1 defaults the view once it has started, locked and unscored; Night 2 still waits for its setlist, with nothing to fill', async () => {
   const s = await five(A.page);
   assert(s.i === 0 && s.entryHidden, JSON.stringify(s));
-  assert(/^Night 1 has started: 2 fives locked in, scored once its setlist is in\.$/.test(s.note), 'note: ' + s.note);
+  assert(/^Night 1 has started, scored once its setlist is in\.$/.test(s.note), 'note: ' + s.note);
   assert(s.tabs.length === 6 && s.tabs[0][1] === 'true', 'tabs: ' + JSON.stringify(s.tabs));
   await A.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
   const s2 = await five(A.page);
@@ -186,7 +186,7 @@ let picks = [], opener = '', encore = '';
 await r.check('TF6', 'Once Night 1 is confirmed, Night 2 opens with only the songs not yet played; a whole five saves under a name', async () => {
   const s = await five(A2.page);
   assert(s.i === 1 && !s.entryHidden, JSON.stringify({ i: s.i, hidden: s.entryHidden }));
-  assert(/^Night 2: 0 fives in so far\. Picks lock at 7:00 pm Eastern on Tuesday 15 December\.$/.test(s.note), 'note: ' + s.note);
+  assert(/^Night 2 is open for picks\. Picks lock at 7:00 pm Eastern on Tuesday 15 December\.$/.test(s.note), 'note: ' + s.note);
   assert(![T[0], T[3], T[5], T[7]].some((t) => s.listed.includes(t)), 'a song Night 1 played is still offered');
   await A2.page.locator('#tonights-five .sx-save').click();
   assert((await five(A2.page)).status === 'Pick 5 more songs.', 'status: ' + (await five(A2.page)).status);
@@ -258,7 +258,7 @@ await r.check('TF9', 'A save after Night 2 starts is refused as locked; the page
   await B.page.waitForFunction(() => window.__hub.view('tonights-five').nights[1].five === 'started', null, { timeout: 5000 });
   const s = await five(B.page);
   assert(s.status === 'Too late: Night 2 has started and its fives are locked.' && s.statusShown && !s.statusInCard, 'status: ' + JSON.stringify(s));
-  assert(s.entryHidden && /^Night 2 has started: 2 fives locked in, scored once its setlist is in\.$/.test(s.note), JSON.stringify(s));
+  assert(s.entryHidden && /^Night 2 has started, scored once its setlist is in\.$/.test(s.note), JSON.stringify(s));
   assert(s.board.length === 2 && s.board.every((t) => !/points/.test(t)), 'board: ' + s.board.join(' | '));
   assert((await store.fives(SIXER.id)).find((f) => f.name === 'Lunar Pursuit').opener === '', 'a late save changed a five');
   const pic = await drawn(B.page, 'fiveShare', JSON.parse(await B.page.evaluate(() => window.__hub.view('tonights-five').pictureOf)));
@@ -279,7 +279,7 @@ await r.check('TF10', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’
   const s = await five(C.page);
   const pts = (t) => rows.find((x) => x.title === t).points;
   const want = pts(opener) + pts(also()) + pts(encore) + 5 + 3;
-  assert(s.i === 1 && /^Night 2’s setlist is in: 2 fives scored\.$/.test(s.note), JSON.stringify({ i: s.i, note: s.note }));
+  assert(s.i === 1 && /^Night 2’s setlist is in\.$/.test(s.note), JSON.stringify({ i: s.i, note: s.note }));
   assert(s.board[0].startsWith(`1Tractorbeam${want} points`), 'top: ' + s.board[0]);
   assert(/Called the opener/.test(s.board[0]) && /Called the encore/.test(s.board[0]), 'badges: ' + s.board[0]);
   const runBoard = await C.page.locator('#tonights-five section[aria-label="The run so far"] .sx-entry').allTextContents();
@@ -345,6 +345,51 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
   await r.check('TF13', 'With no game server to reach, Tonight’s Five says it can only be played on the site itself', async () => {
     const s = await five(page);
     assert(/can’t reach the game/.test(s.note) && s.entryHidden, JSON.stringify(s));
+  });
+  await ctx.close();
+}
+
+// ---------- TF14: once a night's fives reach ten, its live count appears ----------
+{
+  for (let k = 0; k < 8; k++) {
+    await store.saveFive(SIXER.id, { night: N1, picks: T.slice(10, 15), opener: '', encore: '', name: `Filler ${k}`, keyHash: `tf14-filler-${k}` });
+  }
+  const { ctx, page } = await open('tonights-five');
+  await r.check('TF14', 'Once a night’s fives reach ten, the view shows the live count for it', async () => {
+    await page.locator('#tonights-five .sx-nights button[data-i="0"]').click();
+    const s = await five(page);
+    assert(s.i === 0 && /^Night 1’s setlist is in: 10 fives scored\.$/.test(s.note), 'note: ' + s.note);
+  });
+  await ctx.close();
+}
+
+// ---------- TF15: the reader's own five that makes ten shows the count at once ----------
+{
+  for (let k = 0; k < 9; k++) {
+    await store.saveFive(SIXER.id, { night: SIXER.nights[2], picks: T.slice(20, 25), opener: '', encore: '', name: `Night 3 Filler ${k}`, keyHash: `tf15-filler-${k}` });
+  }
+  const { ctx, page, log } = await open('tonights-five');
+  await r.check('TF15', 'On an open night, the save that makes ten fives shows the count without a reload', async () => {
+    const s = await five(page);
+    assert(s.i === 2 && /^Night 3 is open for picks\./.test(s.note), JSON.stringify({ i: s.i, note: s.note }));
+    const list = page.locator('#tonights-five .sx-song');
+    for (let k = 0; k < 5; k++) await list.nth(k).click();
+    await page.locator('#tonights-five .sx-name').fill('Tenth Five');
+    await saveAndWait(page);
+    assert(/^Saved\./.test((await five(page)).status), 'status: ' + (await five(page)).status);
+    await page.waitForFunction(() => /^Night 3: 10 fives in so far\./.test(document.querySelector('#tonights-five .sx-count').textContent), null, { timeout: 5000 });
+    assert(/^Saved\./.test((await five(page)).status), 'the refresh cleared the status: ' + (await five(page)).status);
+    assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+  });
+  await r.check('TF16', 'A save whose follow-up count fails keeps the count and the Saved line, not the offline note', async () => {
+    await page.route(base + '/api/game/sixer', (route) => route.abort());
+    const failed = page.waitForEvent('requestfailed', { predicate: (q) => q.url() === base + '/api/game/sixer', timeout: 5000 });
+    await page.locator('#tonights-five .sx-name').fill('Tenth Five Again');
+    await saveAndWait(page);
+    await failed;
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+    const s = await five(page);
+    assert(/^Saved\./.test(s.status) && /^Night 3: 10 fives in so far\./.test(s.note), `${s.status} / ${s.note}`);
   });
   await ctx.close();
 }
