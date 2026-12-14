@@ -11,7 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-14
-- Tonight only: the Sixer Card's lock has moved to 8 pm Eastern. Tonight's Five still opens and locks with each night as before.
+- The Ardmore run now starts each night, and the Sixer Card locks, at 8 pm Eastern instead of 7; Tonight's Five locks with each night as before.
 - New: add this site to your phone's Home Screen. Full screen with no browser bars, and one tap to tonight's countdown.
 - Fixed: shared venue Wi-Fi or a phone network could wrongly stop honest fans from saving a Sixer Card or Tonight's Five; many more players from one network can now play.
 - Inside one show's speed button now reads 2x speed and stays greyed out until you press Play the show, then says what a tap does, like Play twice as fast, instead of doing nothing.

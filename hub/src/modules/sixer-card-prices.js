@@ -17,8 +17,8 @@
     nights: Object.freeze(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-18', '2026-12-19', '2026-12-20']),
     locksAt: '2026-12-15T01:00:00Z',
     lockWords: '8:00 pm Eastern on Monday 14 December',
-    starts: Object.freeze(['2026-12-15T00:00:00Z', '2026-12-16T00:00:00Z', '2026-12-17T00:00:00Z',
-      '2026-12-19T00:00:00Z', '2026-12-20T00:00:00Z', '2026-12-21T00:00:00Z']),
+    starts: Object.freeze(['2026-12-15T01:00:00Z', '2026-12-16T01:00:00Z', '2026-12-17T01:00:00Z',
+      '2026-12-19T01:00:00Z', '2026-12-20T01:00:00Z', '2026-12-21T01:00:00Z']),
   });
   const PICKS = 12;
   const FIVE = 5;        // Tonight's Five: songs a night
@@ -78,7 +78,7 @@
     return memo.get(ctx);
   }
 
-  // Night i's start as Eastern time tells it ("7:00 pm Eastern on Tuesday 15 December"), and its day
+  // Night i's start as Eastern time tells it ("8:00 pm Eastern on Tuesday 15 December"), and its day
   // ("Tue", or "Tuesday 15 December" when long).
   const EASTERN = { timeZone: 'America/New_York' };
   function startWords(i) {
