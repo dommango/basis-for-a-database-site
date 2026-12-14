@@ -83,12 +83,20 @@
     v.name.value = v.card.name;
   }
 
+  // The count is held back until it says something worth reading: ten or more entries.
+  function countText(v) {
+    if (v.server === undefined) return '';
+    if (v.server === null) return 'This copy of the page can’t reach the game, so cards can only be saved on the site itself.';
+    const n = v.cards.length || v.server.entries;
+    if (n < 10) return '';
+    return `${fmt(n)} card${n === 1 ? '' : 's'} ${v.locked ? 'locked in' : 'in so far'}.`;
+  }
+
   function render(v) {
     const S = HUB.sixer, { RUN, PICKS } = S, n = v.card.picks.length;
     v.lede.replaceChildren(el('b', { text: RUN.title }), `: six nights at ${RUN.venue}, 14 to 20 December. `,
       v.locked ? 'Cards are locked: the run has started.' : el('span', {}, ['Cards lock at ', el('b', { text: RUN.lockWords }), '.']));
-    v.count.textContent = v.server === undefined ? '' : v.server === null ? 'This copy of the page can’t reach the game, so cards can only be saved on the site itself.'
-      : `${fmt(v.cards.length || v.server.entries)} card${(v.cards.length || v.server.entries) === 1 ? '' : 's'} ${v.locked ? 'locked in' : 'in so far'}.`;
+    v.count.textContent = countText(v);
     const kept = v.saved ? (same(v.card, v.saved) ? 'saved' : 'changes not saved') : 'not saved yet';
     v.cardHead.textContent = `Your card · ${n} of ${PICKS} songs · up to ${S.ceiling(v.card, v.prices)} points · ${kept}`;
     const left = PICKS - n;
