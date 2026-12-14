@@ -53,7 +53,9 @@
       const s = shape;
       let blob;
       try { blob = await ready(s); } catch (e) { said.textContent = SAID.failed; return; }
-      said.textContent = SAID[await fn(blob, s)];
+      const outcome = await fn(blob, s);
+      if (outcome === 'copied' || outcome === 'saved' || outcome === 'shared') HUB.visits.event('cracked/shared');
+      said.textContent = SAID[outcome];
     };
     const saveBtn = el('button', { type: 'button', class: 'ck-btn ck-save', text: 'Save the picture', onclick: act(save) });
     const shareBtn = el('button', { type: 'button', class: 'ck-btn ck-share', text: 'Share', onclick: act(share) });
