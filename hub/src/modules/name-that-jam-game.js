@@ -24,6 +24,9 @@
   const DAY_MS = 86400000;
   const VEHICLE = /\bJam\b|Drum|^unknown$|Medley|Soundcheck|Countdown|Improv/;
   const SQUARE = Object.freeze({ named: '🟩', wrong: '🟥', heard: '⬜', unheard: '⬛' });
+  // Nights kept out of every pool because their recording can't be heard: archive.org withdrew
+  // db2026-07-04 (4 July 2026, Borgata), confirmed 14 December 2026.
+  const EXCLUDED_SHOWS = new Set(['2026-07-04']);
 
   // The puzzle number for a moment on the reader's own clock: their calendar day, not UTC's.
   const dayNumber = (now) => Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - FIRST) / DAY_MS) + 1;
@@ -47,7 +50,7 @@
   function gather(shows, songs, keyOf, marlonFrom, secsOf) {
     const loved = [], marlon = [];
     for (const show of shows) {
-      if (!show.countable) continue;
+      if (!show.countable || EXCLUDED_SHOWS.has(show.date)) continue;
       for (const t of show.tracks) {
         const song = songs[t.song];
         if (secsOf(show, t) < MIN_SECS || song.timesPlayed < MIN_PLAYS || VEHICLE.test(song.title)) continue;
@@ -153,6 +156,6 @@
     return Object.freeze({ played: done.length, won: won.size, points: done.reduce((a, [, v]) => a + points(v), 0), streak, best });
   }
 
-  HUB.jamGame = Object.freeze({ LADDER, POINTS, MIN_SECS, MIN_PLAYS, MARLON_EVERY, START, SQUARE, dayNumber, pools, pick, startAt,
+  HUB.jamGame = Object.freeze({ LADDER, POINTS, MIN_SECS, MIN_PLAYS, MARLON_EVERY, START, SQUARE, EXCLUDED_SHOWS, dayNumber, pools, pick, startAt,
     readRecord, game, canGuess, heard, guess, points, squares, shareText, stats });
 })();
