@@ -4,9 +4,10 @@
 // committed sqlite archive and hub/build.mjs joins hub/src into one page. The
 // Dockerfile runs both, so the image serves a page built from the sources of the
 // commit it was built from. The committed artifacts are hub/og/og.png and
-// hub/og/og-cracked.png, the social preview images, and hub/og/favicon-32.png and
-// hub/og/apple-touch-icon.png, all rendered once by hub/og/render-og.mjs, which the
-// build copies into dist alongside the page and data.
+// hub/og/og-cracked.png, the social preview images, and hub/og/favicon-32.png,
+// hub/og/apple-touch-icon.png, hub/og/icon-192.png and hub/og/icon-512.png, all
+// rendered once by hub/og/render-og.mjs, plus the hand-written hub/manifest.webmanifest
+// and hub/sw.js, which the build copies into dist alongside the page and data.
 //
 // The build is a few small files, so they are read once at boot and served from
 // memory. That also keeps the server off express.static, whose dotfile rule
