@@ -86,9 +86,17 @@
     if (eligible()) show();
   }
 
+  // The page keeps the hint's height clear at its foot while it shows (--pwa-hint), stacked
+  // on the player bar's (--player), the same way core/player-bar.js keeps its own.
+  function sized() {
+    document.documentElement.style.setProperty('--pwa-hint', (node ? node.offsetHeight : 0) + 'px');
+  }
+
   function remove() {
     if (node) { node.remove(); node = null; }
     shown = false;
+    document.body.classList.remove('has-pwa-hint');
+    sized();
   }
 
   function hide() {
@@ -149,6 +157,9 @@
       closeButton(),
     ]);
     document.body.append(node);
+    document.body.classList.add('has-pwa-hint');
+    sized();
+    if (typeof ResizeObserver === 'function') new ResizeObserver(sized).observe(node);
   }
 
   HUB.pwa = Object.freeze({

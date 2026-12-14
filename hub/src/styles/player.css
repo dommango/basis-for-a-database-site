@@ -2,7 +2,7 @@
    continue. --player is its height while it shows, so the page keeps that much clear at its foot. */
 :root{--player:0px}
 /* Whatever the page scrolls into view, or a key moves the focus to, comes to rest above the bar. */
-html{scroll-padding-bottom:var(--player)}
+html{scroll-padding-bottom:calc(var(--player) + var(--pwa-hint,0px))}
 .pb{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface-raised);box-shadow:inset 0 1px 0 var(--rule);
   padding:0 max(12px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(12px,env(safe-area-inset-left,0px))}
 .pb[hidden]{display:none}
@@ -32,9 +32,10 @@ html{scroll-padding-bottom:var(--player)}
 .pb-go:hover{color:var(--surface)}
 .pb-note{max-width:var(--wide);margin:0 auto;padding:0 0 8px;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.8rem;color:var(--text-muted)}
 .pb-note[hidden]{display:none}
-/* Kept clear while the bar shows: the footer's last line (the data credit) and the feedback button sit above it. */
-body.has-player .site-foot{padding-bottom:calc(76px + var(--player))}
-body.has-player .fb-open{bottom:calc(16px + var(--player))}
+/* Kept clear while the bar, or the add-to-Home-Screen hint above it (pwa.css), shows: the footer's last line (the
+   data credit) and the feedback button sit above both. */
+body.has-player .site-foot,body.has-pwa-hint .site-foot{padding-bottom:calc(76px + var(--player) + var(--pwa-hint,0px))}
+body.has-player .fb-open,body.has-pwa-hint .fb-open{bottom:calc(16px + var(--player) + var(--pwa-hint,0px))}
 @media (max-width:640px){
   .pb-clock{display:none}
   .pb-in{gap:6px}

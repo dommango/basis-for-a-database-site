@@ -1,6 +1,9 @@
 /* Add to Home Screen hint: a dismissible bar at the foot of the screen, phone-first, one tap
    to act on or to dismiss for good. Square corners, a hairline rule and the room's own
-   surfaces, like every other control on the page (see feedback.css). */
+   surfaces, like every other control on the page (see feedback.css). It sits on the player bar
+   when both show; --pwa-hint is its height while it shows (core/pwa.js), kept clear at the foot
+   of the page alongside --player (player.css, encore.css). */
+:root{--pwa-hint:0px}
 .pwa-hint{position:fixed;left:0;right:0;bottom:var(--player,0px);z-index:52;margin:0 auto;max-width:480px;
   display:flex;align-items:flex-start;gap:4px;
   padding:14px max(14px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));
@@ -12,5 +15,3 @@
 .pwa-hint-share{flex:none}
 .pwa-hint-action{justify-self:start}
 .pwa-hint-close{flex:none}
-/* The feedback button would otherwise float over this bar's own footprint. */
-body:has(.pwa-hint) .fb-open{display:none}

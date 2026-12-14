@@ -4368,6 +4368,27 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await ctx.close();
   });
 
+  await r.check('A7-pwa-foot', 'While the hint shows, the page keeps its height clear at the foot as it does for the player bar: the feedback button stays in view above it and the footer is padded past it; dismissing gives the room back', async () => {
+    const { ctx, page } = await openPwa({ userAgent: IOS_UA });
+    await revisit(page);
+    const foot = () => page.evaluate(() => {
+      const hint = document.querySelector('.pwa-hint'), fb = document.querySelector('.fb-open');
+      return { h: hint ? hint.offsetHeight : 0, top: hint ? hint.getBoundingClientRect().top : innerHeight,
+        cleared: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pwa-hint')),
+        fbShown: getComputedStyle(fb).display !== 'none', fbGap: innerHeight - fb.getBoundingClientRect().bottom, fbBottom: fb.getBoundingClientRect().bottom,
+        footPad: parseFloat(getComputedStyle(document.querySelector('.site-foot')).paddingBottom) };
+    });
+    const up = await foot();
+    assert(up.h > 0 && up.cleared === up.h, 'the hint\'s height is not kept clear: ' + JSON.stringify(up));
+    assert(up.fbShown && up.fbBottom <= up.top, 'the feedback button is hidden or under the hint: ' + JSON.stringify(up));
+    assert(up.footPad >= 76 + up.h, 'the footer is not padded past the hint: ' + JSON.stringify(up));
+    await page.locator('.pwa-hint-close').click();
+    await sleep(200);
+    const down = await foot();
+    assert(down.cleared === 0 && down.fbShown && down.fbGap === 16 && down.footPad === 76, 'the room was not given back after Dismiss: ' + JSON.stringify(down));
+    await ctx.close();
+  });
+
   await r.check('A7-pwa-menu-install', 'An install from the browser\'s own menu, with the hint never shown, is not counted as a hint install', async () => {
     const { ctx, page, log } = await openPwa();
     await sleep(200);
