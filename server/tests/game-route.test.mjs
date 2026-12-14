@@ -25,7 +25,7 @@ const send = (base, path, body, headers = { 'content-type': 'application/json' }
 const sendFrom = (base, path, body, ip) => send(base, path, body, { 'content-type': 'application/json', 'x-forwarded-for': ip });
 const state = async (base) => (await fetch(`${base}/api/game/sixer`)).json();
 const open = (extra = {}) => ({ songs: new Set(SONGS), rateLimits: ROOMY, now: clock(BEFORE).now, ...extra });
-const KEYS = Array.from({ length: 6 }, (_, i) => String.fromCharCode(97 + i).repeat(43));
+const KEYS = Array.from({ length: 30 }, (_, i) => `k${i}`.padEnd(40, String.fromCharCode(97 + (i % 26))));
 
 test('a card is saved before the reply, keeps only the key hash, and is the device’s own card', async () => {
   await withGameApp(open(), async ({ base, store }) => {
@@ -163,46 +163,46 @@ test('the state is never cached', async () => {
   });
 });
 
-test('one address gets at most 4 distinct Sixer Card players; a 5th is refused, a different address still gets its own 4', async () => {
+test('one address gets at most 25 distinct Sixer Card players; a 26th is refused, a different address still gets its own 25', async () => {
   await withGameApp(open(), async ({ base }) => {
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 25; i += 1) {
       const res = await sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: `Name${i}` }, '9.9.9.9');
       assert.equal(res.status, 201, `key ${i} from the capped address`);
     }
-    const fifth = await sendFrom(base, '/card', { ...CARD, key: KEYS[4], name: 'Name4' }, '9.9.9.9');
-    assert.equal(fifth.status, 400);
-    assert.match((await fifth.json()).error, /Too many players from this address for Sixer Card/);
-    assert.equal((await state(base)).data.entries, 4);
+    const over = await sendFrom(base, '/card', { ...CARD, key: KEYS[25], name: 'Name25' }, '9.9.9.9');
+    assert.equal(over.status, 400);
+    assert.match((await over.json()).error, /Too many players from this address for Sixer Card/);
+    assert.equal((await state(base)).data.entries, 25);
 
     // The same, already-counted key may still resubmit (a name change) past the cap.
     const resubmit = await sendFrom(base, '/card', { ...CARD, key: KEYS[0], name: 'RenamedName0' }, '9.9.9.9');
     assert.equal(resubmit.status, 201);
-    assert.equal((await state(base)).data.entries, 4);
+    assert.equal((await state(base)).data.entries, 25);
 
     // A different client address is not affected by the first address's count.
-    const other = await sendFrom(base, '/card', { ...CARD, key: KEYS[5], name: 'Name5' }, '8.8.8.8');
+    const other = await sendFrom(base, '/card', { ...CARD, key: KEYS[26], name: 'Name26' }, '8.8.8.8');
     assert.equal(other.status, 201);
-    assert.equal((await state(base)).data.entries, 5);
+    assert.equal((await state(base)).data.entries, 26);
   });
 });
 
-test('a parallel burst of distinct players from one address still saves at most 4', async () => {
+test('a parallel burst of distinct players from one address still saves at most 25', async () => {
   await withGameApp(open(), async ({ base }) => {
-    const burst = Array.from({ length: 6 }, (_, i) => sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: `Burst${i}` }, '7.7.7.7'));
+    const burst = Array.from({ length: 30 }, (_, i) => sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: `Burst${i}` }, '7.7.7.7'));
     const statuses = (await Promise.all(burst)).map((r) => r.status);
-    assert.deepEqual([statuses.filter((s) => s === 201).length, statuses.filter((s) => s === 400).length], [4, 2]);
-    assert.equal((await state(base)).data.entries, 4);
+    assert.deepEqual([statuses.filter((s) => s === 201).length, statuses.filter((s) => s === 400).length], [25, 5]);
+    assert.equal((await state(base)).data.entries, 25);
   });
 });
 
 test('a save refused for a taken name does not use up one of the address’s 4 slots', async () => {
-  await withGameApp(open(), async ({ base }) => {
+  await withGameApp(open({ maxPlayersPerIp: 4 }), async ({ base }) => {
     assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[0], name: 'Taken' }, '6.6.6.6')).status, 201);
     for (let i = 1; i < 4; i += 1) {
       assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: 'Taken' }, '6.6.6.6')).status, 409);
     }
     for (let i = 1; i < 4; i += 1) {
-      assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[i], name: `Free${i}` }, '6.6.6.6')).status, 201, `key ${i}`);
+      assert.equal((await sendFrom(base, '/card', { ...CARD, key: KEYS[i + 3], name: `Free${i}` }, '6.6.6.6')).status, 201, `key ${i + 3}`);
     }
     assert.equal((await state(base)).data.entries, 4);
   });

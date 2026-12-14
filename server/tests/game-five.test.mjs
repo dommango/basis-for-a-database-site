@@ -18,7 +18,7 @@ const DURING = Date.parse(SIXER.starts[1]) - 3600_000;
 const BEFORE_N1 = Date.parse(SIXER.starts[0]) - 3600_000;
 const FIVE_N1 = { key: KEY_A, name: 'Sam', night: N1, picks: ['Basis for a Day', 'I-Man', 'Morph Dusseldorf', 'Aceetobee', 'Svenghali'], opener: 'I-Man', encore: 'Svenghali' };
 const FIVE_A = { key: KEY_A, name: 'Sam', night: N2, picks: ['Basis for a Day', 'I-Man', 'Morph Dusseldorf', 'Aceetobee', 'Svenghali'], opener: 'I-Man', encore: 'Svenghali' };
-const KEYS = Array.from({ length: 6 }, (_, i) => String.fromCharCode(97 + i).repeat(43));
+const KEYS = Array.from({ length: 30 }, (_, i) => `k${i}`.padEnd(40, String.fromCharCode(97 + (i % 26))));
 
 function clock(at) {
   const c = { at, now: () => c.at };
@@ -116,21 +116,21 @@ test('saving again changes the five in place; a bot filling the honeypot is answ
   });
 });
 
-test('Tonight’s Five caps 4 distinct players per address per night, not per run', async () => {
+test('Tonight’s Five caps 25 distinct players per address per night, not per run', async () => {
   await withGameApp(game(clock(DURING)), async ({ base, store }) => {
     await store.saveNight(SIXER.id, NIGHT_1);
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 25; i += 1) {
       const res = await sendFrom(base, '/five', { ...FIVE_A, key: KEYS[i], name: `Name${i}` }, '9.9.9.9');
       assert.equal(res.status, 201, `key ${i} on ${N2}`);
     }
-    const fifth = await sendFrom(base, '/five', { ...FIVE_A, key: KEYS[4], name: 'Name4' }, '9.9.9.9');
-    assert.equal(fifth.status, 400);
-    assert.match((await fifth.json()).error, /Too many players from this address for Tonight’s Five/);
+    const over = await sendFrom(base, '/five', { ...FIVE_A, key: KEYS[25], name: 'Name25' }, '9.9.9.9');
+    assert.equal(over.status, 400);
+    assert.match((await over.json()).error, /Too many players from this address for Tonight’s Five/);
 
-    // The same address's 5th key for a DIFFERENT night still succeeds: the cap is per night.
+    // The same address's 26th key for a DIFFERENT night still succeeds: the cap is per night.
     await store.saveNight(SIXER.id, NIGHT_2);
-    const nextNight = await sendFrom(base, '/five', { ...FIVE_A, key: KEYS[4], name: 'Name4', night: N3 }, '9.9.9.9');
+    const nextNight = await sendFrom(base, '/five', { ...FIVE_A, key: KEYS[25], name: 'Name25', night: N3 }, '9.9.9.9');
     assert.equal(nextNight.status, 201);
-    assert.deepEqual(await store.fiveCounts(SIXER.id), { [N2]: 4, [N3]: 1 });
+    assert.deepEqual(await store.fiveCounts(SIXER.id), { [N2]: 25, [N3]: 1 });
   });
 });
