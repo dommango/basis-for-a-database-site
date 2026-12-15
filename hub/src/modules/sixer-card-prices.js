@@ -101,8 +101,8 @@
   const openingDay = (i) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long' })
     .format(new Date(Date.parse(`${RUN.nights[i - 1]}T12:00:00Z`) + 86400000));
 
-  // A countdown to an ISO timestamp, worded the way the homepage's own Ardmore countdown is ("7 hr,
-  // 19 min"), or null once it has passed.
+  // The time left to an ISO timestamp ("7 hr, 19 min"), or null once it has passed: the words the
+  // game pages and the home screen (core/home-games.js) all count down in.
   function countdownWords(iso, now = Date.now()) {
     const t = Date.parse(iso);
     if (now >= t) return null;
