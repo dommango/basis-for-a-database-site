@@ -121,10 +121,12 @@
 
   // The Ardmore run's next night, as a short line next to the Live games heading: how long until it starts
   // (Night 1 locks Sixer Card; each later night opens and locks a Tonight's Five), or that it is underway for
-  // a few hours after its start. Once the last night is over there is no line. Ticks while the home screen is
-  // shown; HUB.sixer may not be loaded yet when this runs, so it is written defensively.
+  // a few hours after its start. A night still waiting on the night before's setlist is given by its time and what
+  // it waits for, not counted down to as if it could be played. Once the last night is over there is no line.
+  // Ticks while the home screen is shown; HUB.sixer may not be loaded yet when this runs, so it is written defensively.
   const UNDERWAY_MS = 5 * 3600_000;
-  let countdownEl = null, countdownTimer = null;
+  let countdownEl = null, countdownTimer = null, gameNights = null;
+  const waiting = (i) => !!gameNights && !!gameNights[i] && gameNights[i].five === 'waiting';
   function countdownWords() {
     const run = HUB.sixer && HUB.sixer.RUN;
     if (!run) return null;
@@ -133,6 +135,7 @@
     if (underway >= 0) return `Night ${underway + 1} of the Ardmore run is underway.`;
     const next = starts.findIndex((t) => t > now);
     if (next < 0) return null;
+    if (waiting(next)) return `Night ${next + 1} at ${HUB.sixer.shortStart(next)}. Picks open once Night ${next}’s setlist is in.`;
     const mins = Math.max(1, Math.round((starts[next] - now) / 60000));
     const days = Math.floor(mins / 1440), hours = Math.floor((mins % 1440) / 60), rest = mins % 60;
     const parts = [days ? `${days} day${days === 1 ? '' : 's'}` : null, days || hours ? `${hours} hr` : null, `${rest} min`].filter(Boolean);
@@ -165,15 +168,16 @@
     });
   }
 
-  // Sixer Card's tile gets the run's entry count as the server has it when the home screen is built,
-  // once it reaches 10: one fetch on the way in, not a poll. The game page fetches it again after the
-  // reader's own save.
-  function liveCardCount(root) {
+  // The game as the server has it when the home screen is built: one fetch on the way in, not a poll.
+  // It tells the countdown which nights are open, and Sixer Card's tile gets the run's entry count once
+  // it reaches 10. The game page fetches it again after the reader's own save.
+  function liveGame(root) {
     if (!HUB.sixerApi) return;
-    const node = root.querySelector('a.tile[data-id="sixer-card"] .tile-does');
-    if (!node) return;
     HUB.sixerApi.state().then((r) => {
       if (!r.ok) return;
+      if (Array.isArray(r.data.nights)) { gameNights = r.data.nights; updateCountdown(); }
+      const node = root.querySelector('a.tile[data-id="sixer-card"] .tile-does');
+      if (!node) return;
       const n = r.data.cards.length || r.data.entries;
       if (n >= 10) node.textContent = `${HUB.fmt(n)} card${n === 1 ? '' : 's'} ${r.data.locked ? 'locked in' : 'in so far'}. ${node.textContent}`;
     });
@@ -195,7 +199,7 @@
     strip = HUB.homeStrip.build(root.querySelector('#home-strip'), ctx, { first: first.show, onNight: night.put, onLand: (animate) => night.land(animate) });
     root.querySelector('#home-strip-foot').replaceChildren(years);
     root.querySelector('#home-tiles').replaceWith(el('nav', { id: 'home-tiles', 'aria-label': 'Views' }, groups(ctx)));
-    liveCardCount(root);
+    liveGame(root);
     strip.enter();
   }
 

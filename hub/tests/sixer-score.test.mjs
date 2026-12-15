@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadHub } from './derived-harness.mjs';
 
-const HUB = loadHub(['sixer-card-prices.js', 'sixer-score.js']);
+const HUB = loadHub(['sixer-card-prices.js', 'sixer-score.js', 'tonights-five-result.js']);
 const S = HUB.sixerScore;
 const { CALL_POINTS } = HUB.sixer;
 
@@ -78,4 +78,17 @@ test('a night offers every song no confirmed night before it has played', () => 
   assert.deepEqual(S.pool(prices, nights(N1, N2), 2).map((r) => r.title), ['Morph Dusseldorf']);
   assert.equal(S.pool(prices, nights(N1, N2), 1).length, rows.length - 4);
   assert.equal(S.pool(prices, nights(), 1).length, rows.length);
+});
+
+test('the newest scored night’s result finds the reader’s own row and run total, or names who took it', () => {
+  const own = (night, name, picks) => ({ night, name, picks, opener: '', encore: '' });
+  const [D1, D2] = nights().map((n) => n.date);
+  const fives = [{ ...own(D1, 'Owl', ['Helicopters']), player: 'o' }, { ...own(D1, 'Lark', ['Svenghali']), player: 'l' },
+    { ...own(D2, 'Owl', ['I-Man', 'Crickets']), player: 'o' }, { ...own(D2, 'Wren', ['Home Again']), player: 'w' }, { ...own(D2, 'Rook', ['Aceetobee']), player: 'r' }];
+  const facts = (list, mine) => HUB.fiveResult.facts({ nights: list, fives, prices, mine: new Map(mine.map((f) => [f.night, f])) });
+  assert.equal(facts(nights(), [fives[0]]), null);
+  const played = facts(nights(N1, N2), [fives[0], fives[2]]);
+  assert.deepEqual([played.i, played.row.score.points, played.row.score.hits, played.place, played.total], [1, 2, ['I-Man'], { rank: 3, of: 3 }, { points: 3, rank: 4, of: 4 }]);
+  const missed = facts(nights(N1, N2), [fives[1]]);
+  assert.deepEqual([missed.i, missed.row, missed.leaders, missed.best], [1, undefined, ['Rook', 'Wren'], 5]);
 });

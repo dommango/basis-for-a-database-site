@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five, and the Sixer Card's board once nights are confirmed, played end
-// to end against the real game server: TF1 to TF18.
+// to end against the real game server: TF1 to TF20.
 // Usage: node tests/tonights-five.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -59,6 +59,7 @@ const five = (page) => page.evaluate(() => {
     entryHidden: q('.sx-grid').hidden, shareShown: !!q('.sx-share').getClientRects().length, statusInCard: !!q('.sx-card .sx-status'), statusShown: !!q('.sx-status').getClientRects().length,
     tabs: [...document.querySelectorAll('#tonights-five .sx-nights button')].map((x) => [x.textContent, x.getAttribute('aria-pressed')]),
     listed: [...document.querySelectorAll('#tonights-five .sx-song')].map((x) => x.dataset.title),
+    meanwhile: !q('.sx-meanwhile').hidden, result: q('.sx-last').hidden ? null : q('.sx-last').innerText,
     board: [...document.querySelectorAll('#tonights-five section[aria-label="Every five for the night"] .sx-entry')].map((x) => x.textContent) };
 });
 // What a share picture draws, from the real draw functions on a context that only records: its text and
@@ -172,7 +173,12 @@ await r.check('TF5', 'Night 1 defaults the view once it has started, locked and 
   await A.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
   const s2 = await five(A.page);
   assert(s2.i === 1 && s2.entryHidden, JSON.stringify(s2));
-  assert(s2.note === 'Night 2 opens for picks once Night 1’s setlist is in.', 'note: ' + s2.note);
+  assert(s2.note === 'Night 2 opens by noon ET on Tuesday, as soon as Night 1’s setlist is in. It locks at 8:00 pm ET on Tuesday.', 'note: ' + s2.note);
+  assert(!s.meanwhile && s2.meanwhile && s2.result === null, JSON.stringify({ s: s.meanwhile, s2: s2.meanwhile, result: s2.result }));
+  assert(await A.page.locator('#tonights-five .sx-meanwhile a').getAttribute('href') === '#name-that-jam', 'the waiting screen does not link Name That Jam');
+  await A.page.locator('#tonights-five .sx-nights button[data-i="3"]').click();
+  const s4 = await five(A.page);
+  assert(s4.note === 'Night 4 opens by noon ET on Thursday, as soon as Night 3’s setlist is in. It locks at 8:00 pm ET on Friday.', 'note: ' + s4.note);
   const outside = A.log.requests.filter((u) => !u.startsWith(base) && u !== D3 && !FONTS.test(u));
   assert(!outside.length, 'outside: ' + outside.join(', '));
   const local = [...new Set(A.log.requests.filter((u) => u.startsWith(base)).map((u) => u.slice(base.length)))];
@@ -304,6 +310,50 @@ await r.check('TF10', 'Once Night 2’s setlist is in, Night 3 opens; Night 2’
   assert(drawn.w === 1080 && drawn.h === 1920 && drawn.score && drawn.score.points === want, JSON.stringify(drawn));
   await A3.page.close();
   return `Tractorbeam ${want} points`;
+});
+
+// ---------- TF19, TF20: the newest night's result, as the page opens the morning after ----------
+await r.check('TF19', 'The page opens on last night’s result for a player: songs called, points and place, the run so far, Share, and the setlist to open, which stays open while picking', async () => {
+  const { page, log } = await open('tonights-five', A2.ctx);
+  const want = JSON.parse(await page.evaluate(() => { const v = window.__hub.view('tonights-five'); return JSON.stringify(window.HUB.fiveResult.facts(v)); }));
+  const s = await five(page);
+  assert(s.i === 2 && !s.entryHidden, 'the entry for the open night is not on the page');
+  const box = page.locator('#tonights-five .sx-last');
+  const head = await box.locator('h2').textContent();
+  assert(head === `Night 2: you called 3 of 5 · ${want.row.score.points} points · 1st of 2`, 'head: ' + head);
+  assert(new RegExp(`Run so far: ${want.row.score.points} points, 1st of 4`).test(s.result), 'run: ' + s.result);
+  const places = await page.evaluate(() => [1, 2, 3, 4, 11, 12, 13, 21, 111].map(window.HUB.fiveBoard.place));
+  assert(places.join() === '1st,2nd,3rd,4th,11th,12th,13th,21st,111th', 'places: ' + places.join());
+  const line = await box.locator('.sx-entry-picks').first().textContent();
+  assert((line.match(/✓/g) || []).length === 3 && line.includes(`✓\u00a0${opener} (opener)`) && line.includes(`✓\u00a0${encore} (encore)`), 'songs: ' + line);
+  assert(await page.evaluate(() => document.querySelector('#tonights-five .sx-last').getBoundingClientRect().bottom < document.querySelector('#tonights-five .sx-grid').getBoundingClientRect().top), 'the result is not above the entry');
+  await box.locator('summary').click();
+  const bold = await box.locator('details b').allTextContents();
+  assert(bold.length === 3 && [opener, also(), encore].every((t) => bold.includes(t)), 'bold: ' + bold.join(', '));
+  await page.locator('#tonights-five .sx-song').first().click();
+  assert(await box.locator('details').evaluate((d) => d.open), 'a pick closed the setlist');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__shared = d.files[0].name; } });
+  });
+  await box.locator('.sx-result-share').click();
+  await page.waitForFunction(() => window.__shared === 'tonights-five.png', null, { timeout: 5000 });
+  await box.locator('.sx-result-board').click();
+  const after = await five(page);
+  assert(after.i === 1 && after.board.length === 2, JSON.stringify({ i: after.i, board: after.board }));
+  const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  assert(sw <= iw, `scrollWidth ${sw} > ${iw} at 375 px`);
+  assert(!ours(log.errors).length, ours(log.errors).join(' | '));
+  await page.close();
+  return head;
+});
+await r.check('TF20', 'A visitor who sat the night out gets one line instead: who took it, and which night is open', async () => {
+  await C.page.locator('#tonights-five .sx-nights button[data-i="2"]').click();
+  const s = await five(C.page);
+  assert(/^Night 2 is scored: Tractorbeam took it with \d+ points\. Night 3 is open below\.$/.test(s.result), 'result: ' + s.result);
+  await C.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
+  assert(/Night 3 is open for picks\.$/.test((await five(C.page)).result), 'result: ' + (await five(C.page)).result);
+  return s.result;
 });
 
 // ---------- TF11: Night 3 opens after Night 2's setlist ----------
