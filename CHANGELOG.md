@@ -10,12 +10,15 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - At most one example. No mechanics, thresholds or counts, beyond a single headline number.
 - The detail lives in the view itself, not here.
 
+## 2026-12-15
+- Tonight's Five now locks at 8 pm Eastern instead of 7, from Night 2 on.
+
 ## 2026-12-14
 - New: add this site to your phone's Home Screen. Full screen with no browser bars, and one tap to tonight's countdown.
 - Fixed: shared venue Wi-Fi or a phone network could wrongly stop honest fans from saving a Sixer Card or Tonight's Five; many more players from one network can now play.
 - Inside one show's speed button now reads 2x speed and stays greyed out until you press Play the show, then says what a tap does, like Play twice as fast, instead of doing nothing.
 - Segue chains now says a chain was never segued without a stop, not never played — the band may still have played those songs back-to-back, just with a gap in between.
-- Sixer Card and Tonight's Five now count down to the 7 pm Eastern lock at the top of the page, and the page locks by itself when the time runs out, with no reload.
+- Sixer Card and Tonight's Five now count down to the lock at the top of the page, and the page locks by itself when the time runs out, with no reload.
 - Sixer Card now explains itself more plainly to a first-time player, like naming its two calls First song of Night 1 and Last song of Night 6, encore included.
 - Fixed: today's Name That Jam couldn't be played because its tape had been taken down. A night whose recording is gone is now left out of the draw.
 

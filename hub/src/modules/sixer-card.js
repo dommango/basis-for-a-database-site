@@ -1,7 +1,7 @@
 // Sixer Card: call the Ardmore run before Night 1. Twelve songs, each worth what the archive says it is
 // (sixer-card-prices.js), plus the run's first and last song and a guess at its segues for the tie-break.
 // The card is saved to the page's own server under a name and this device's key, changes freely until
-// the server's clock reaches the run's published start, and every card is shown once it has, scored
+// the server's clock reaches the run's start, and every card is shown once it has, scored
 // from each night's confirmed setlist (sixer-score.js). A saved card can be shared as a picture
 // (sixer-card-share.js). Once cards lock, the page points a fan who missed it to Tonight's Five.
 (function () {

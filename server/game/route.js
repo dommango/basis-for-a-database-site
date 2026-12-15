@@ -9,7 +9,7 @@
 //   POST /api/game/sixer/mine  this device's own card (or null) and its fives
 // A player is a public name plus a random key their device keeps; only the key's SHA-256
 // hash is stored, and a name belongs to one device across the run. Every lock is the server's
-// clock against a night's published start, never the page's. Every route is rate-limited;
+// clock against a night's start, never the page's. Every route is rate-limited;
 // with no store (production without a database) they answer 503. Setlists are confirmed at
 // /admin/game (admin.js).
 import express from 'express';

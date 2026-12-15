@@ -84,7 +84,7 @@
 
   function render(v) {
     const S = HUB.sixer, night = v.nights[v.i], open = night.five === 'open';
-    v.lede.replaceChildren(el('b', { text: S.RUN.title }), `: five songs for one Ardmore night, every night of the run from Night ${S.FIVE_FROM + 1}. Each night locks when it starts, at 7:00 pm Eastern.`);
+    v.lede.replaceChildren(el('b', { text: S.RUN.title }), `: five songs for one Ardmore night, every night of the run from Night ${S.FIVE_FROM + 1}. Each night locks at 8:00 pm Eastern, 7:00 on Night 1.`);
     renderLock(v);
     v.tabs.replaceChildren(...v.nights.slice(S.FIVE_FROM).map((n, k) => el('button', { type: 'button', 'data-i': String(k + S.FIVE_FROM),
       'aria-pressed': String(k + S.FIVE_FROM === v.i), text: `${nightName(k + S.FIVE_FROM)} · ${S.dayWords(k + S.FIVE_FROM)}` })));
@@ -308,6 +308,6 @@
 
   HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', badge: 'Every night of the run', badgeTone: 'accent',
     does: 'Pick five songs for the next Ardmore night.',
-    how: 'Pick five unplayed songs for one Ardmore night, every night of the run from Night 1, and tag the opener and encore. Each night locks when it starts, 7:00 pm Eastern.',
+    how: 'Pick five unplayed songs for one Ardmore night, and tag the opener and encore. Each night locks at 8:00 pm Eastern, 7:00 on Night 1.',
     art, tries, poster, mount });
 })();

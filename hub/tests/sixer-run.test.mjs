@@ -16,12 +16,12 @@ test('the page and the server describe the same run', () => {
   assert.deepEqual([PAGE.PICKS, PAGE.FIVE, PAGE.FIVE_FROM], [PICKS, FIVE, FIVE_FROM]);
 });
 
-test('every night starts at 7:00 pm Eastern on its own date, Night 1 at the card lock, and the page says so', () => {
+test('Night 1 locks at 7:00 pm Eastern, with the cards, every later night at 8:00 pm, each on its own date, and the page says so', () => {
   const eastern = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
-  SIXER.starts.forEach((iso, i) => assert.equal(eastern(iso), `${SIXER.nights[i]}, 19:00`));
+  SIXER.starts.forEach((iso, i) => assert.equal(eastern(iso), `${SIXER.nights[i]}, ${i === 0 ? '19:00' : '20:00'}`));
   assert.equal(SIXER.starts[0], SIXER.locksAt);
   assert.equal(PAGE.startWords(0), RUN.lockWords);
-  assert.equal(PAGE.startWords(1), '7:00 pm Eastern on Tuesday 15 December');
+  assert.equal(PAGE.startWords(1), '8:00 pm Eastern on Tuesday 15 December');
   assert.deepEqual([PAGE.dayWords(3), PAGE.dayWords(5, true)], ['Fri', 'Sunday 20 December']);
 });
 

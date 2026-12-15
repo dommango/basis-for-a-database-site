@@ -906,7 +906,7 @@ keeps, stored only as its SHA-256 hash. A name belongs to one device across the 
 rate-limited per address, one address may have at most 25 players (`MAX_PLAYERS_PER_IP`
 in `server/game/route.js`) on the Sixer Card for the run and on Tonight's Five each night
 (counted in memory, so a restart starts the count afresh), a card is validated against the
-archive's song titles, a hidden honeypot field drops bots, and the lock is the server's clock against the run's published
+archive's song titles, a hidden honeypot field drops bots, and the lock is the server's clock against the run's
 start (`server/game/run.js`), never the page's. Entry is free and the prizes are bragging
 rights and badges.
 
@@ -934,8 +934,9 @@ night, picked from the songs the run hasn't played yet at their Sixer Card point
 one tagged as the opener (5 more if it opens the night) and one as the encore (3 more if
 it's played in the encore). Night 1 opens as soon as the run does, with the archive's
 full pool, since nothing has been played yet; every night after it opens for picks once
-the night before has a confirmed setlist, and locks at its own 7:00 pm Eastern start
-(`starts` in `server/game/run.js`). Fives go to `POST
+the night before has a confirmed setlist. Each night locks at 8:00 pm Eastern, 7:00 on
+Night 1 (`starts` in `server/game/run.js`; 8:00 is the game's own lock time, not the
+band's published start). Fives go to `POST
 /api/game/sixer/five`, under the same device key and validation as cards; a name belongs
 to one device across the whole run. Every five for a night stays private until that
 night starts, then shows under its name with a short player id (a hash of the key hash)

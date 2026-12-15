@@ -213,7 +213,7 @@ let allTitles = [];
 // ---------- SX8: a copy of the page with no game behind it ----------
 {
   clock.at = LOCK - 3600_000;
-  const { ctx, page } = await open(null, { offline: true });
+  const { ctx, page } = await open(null, { offline: true, at: clock.at });
   await r.check('SX8', 'With no game server to reach, the card still fills and says it can’t be saved here', async () => {
     const v = await view(page);
     assert(/can’t reach the game/.test(v.count), 'count: ' + v.count);

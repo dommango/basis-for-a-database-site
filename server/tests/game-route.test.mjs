@@ -63,7 +63,7 @@ test('before the lock the state counts cards but shows none of them', async () =
   });
 });
 
-test('at the published start the server locks every card and makes them public', async () => {
+test('at the run start the server locks every card and makes them public', async () => {
   const c = clock(BEFORE);
   await withGameApp(open({ now: c.now }), async ({ base }) => {
     await send(base, '/card', CARD);
