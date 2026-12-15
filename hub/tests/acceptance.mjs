@@ -1,8 +1,9 @@
 // Acceptance checks from the plan (section 7): A1–A14 every phase, plus the phase 1 extras.
 // Real archive only: many checks open the real archive's own nights, so npm test runs this and
 // test:fixture does not; tests/smoke.mjs is the browser suite that holds on any archive, the fixture
-// included. No check pins a figure the next show would move: a total is read from the built
-// data.json (TOTAL), or is a floor, the figure of 2026-12-15 that a longer archive only passes.
+// included. No check pins a total the next show would move: a total is read from the built data.json
+// (TOTAL) or recounted off its shows and tracks, a few of those also over a floor, the figure of
+// 2026-12-15 that a longer archive only passes.
 // Usage: node tests/acceptance.mjs   (after python3 -I export.py && node build.mjs)
 import { serve, browser, reporter, assert, sleep, silentAudio } from './harness.mjs';
 import { readFileSync } from 'node:fs';
@@ -18,6 +19,18 @@ const TOTAL = (() => {
     nye: shows.filter((row) => row[0].endsWith('-12-31')).length };
 })();
 const commas = (n) => n.toLocaleString('en-US');
+// Bust-outs counted off the raw setlists, never through derived.gaps(): a play `line` setlists or more
+// after the song's last one, with songs that left and came back together sharing a row.
+const recountBustOuts = (page, line = 100) => page.evaluate((line) => {
+  const played = new Map();
+  window.__hub.ctx().data.shows.filter((s) => s.tracks.length).forEach((s, at) => {
+    for (const song of new Set(s.tracks.map((t) => t.song))) played.set(song, [...(played.get(song) || []), at]);
+  });
+  const waits = [...played.values()].flatMap((ats) => ats.slice(1).map((to, k) => ({ from: ats[k], to, len: to - ats[k] - 1 })));
+  const long = waits.filter((w) => w.len >= line);
+  return { rows: new Set(long.map((w) => `${w.from}-${w.to}`)).size, plays: long.length, shows: new Set(long.map((w) => w.to)).size,
+    top: waits.reduce((most, w) => Math.max(most, w.len), 0) };
+}, line);
 
 const { server, base } = await serve();
 // The same page wrapped as a preview (PREVIEW_VIEWS=shown or the preview key, server/config.js):
@@ -167,8 +180,11 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
     await go(page, 'home');
     const past = await page.evaluate(() => [...document.querySelectorAll('.tile, .tile-soon')].flatMap((t) => {
       const edge = t.getBoundingClientRect().right;
-      return [...t.querySelectorAll('.tile-name, .tile-badge, .tile-does')].map((n) => [n, n.getBoundingClientRect().right])
-        .filter(([, right]) => right > edge + 0.5).map(([n, right]) => `${t.dataset.id} .${n.className} ${Math.round(right)} past ${Math.round(edge)}`);
+      return [...t.querySelectorAll('.tile-name, .tile-badge, .tile-does')].flatMap((n) => {
+        const right = n.getBoundingClientRect().right, at = `${t.dataset.id} .${n.className}`;
+        return [...(right > edge + 0.5 ? [`${at} ${Math.round(right)} past ${Math.round(edge)}`] : []),
+          ...(n.clientWidth && n.scrollWidth > n.clientWidth + 1 ? [`${at} text ${n.scrollWidth} wide in ${n.clientWidth}`] : [])];
+      });
     }));
     assert(!past.length, 'text past its own tile: ' + past.join('; '));
   });
@@ -405,7 +421,7 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     await page.locator('#bust-outs .sil-side .btn').click();
     await sleep(400);
     const n = await page.locator('.sil-count').textContent(), longest = await page.evaluate(() => window.__hub.ctx().derived.gaps()[0].len);
-    assert(longest >= 1289 && n === commas(longest), `counter reads ${n}, the longest is ${longest}`);
+    assert(n === commas(longest), `counter reads ${n}, the longest is ${longest}`);
     const to = await page.evaluate(() => window.__hub.view('bust-outs').g.to.date);
     const [now, lbl, mark] = await page.evaluate(() => ['.sil-now', '.sil-count-lbl', '.sil-mark'].map((q) => document.querySelector(q).textContent));
     assert(now.startsWith(to), `the strip names ${now} at the end, not the return on ${to}`);
@@ -441,7 +457,8 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
       const d = window.__hub.ctx().derived, v = window.__hub.view('bust-outs');
       return { threshold: d.BUSTOUT, rows: v.rows.length, more: document.querySelector('#bust-outs .sil-list + .link').textContent };
     });
-    assert(got.threshold === 100 && got.rows >= 256, JSON.stringify(got));
+    const want = await recountBustOuts(page);
+    assert(got.threshold === 100 && got.rows === want.rows, JSON.stringify({ got, want }));
     assert(got.more === `Show all ${got.rows} bust-outs`, 'Show all button: ' + got.more);
     return `${got.rows} bust-outs at ${got.threshold}+ setlists`;
   });
@@ -1486,7 +1503,18 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
     const g = await page.evaluate(() => { const v = window.__hub.view('connections'); return { min: v.min, links: v.links.length, nodes: v.nodes.length, parts: v.parts.length }; });
     assert(g.min === 3, 'threshold ' + g.min);
-    assert(g.links >= 1046 && g.nodes >= 154, `graph ${g.links} links, ${g.nodes} songs`);
+    const want = await page.evaluate((min) => {
+      const played = new Map();
+      for (const { tracks } of window.__hub.ctx().data.shows) {
+        tracks.slice(1).forEach((to, k) => {
+          const from = tracks[k], pair = `${from.song}>${to.song}`;
+          if (from.segue && from.set === to.set && from.song !== to.song) played.set(pair, (played.get(pair) || 0) + 1);
+        });
+      }
+      const links = [...played].filter(([, n]) => n >= min).map(([pair]) => pair);
+      return { links: links.length, nodes: new Set(links.flatMap((pair) => pair.split('>'))).size };
+    }, g.min);
+    assert(g.links === want.links && g.nodes === want.nodes, `graph ${g.links} links, ${g.nodes} songs; the setlists hold ${want.links} and ${want.nodes}`);
     assert(g.parts <= 400, `${g.parts} particles over the cap`);
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -1689,7 +1717,8 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
       return { threshold: d.BUSTOUT, rows: long.length, plays: long.reduce((a, g) => a + g.songs.length, 0),
         shows: new Set(long.map((g) => g.to.i)).size, top: d.gaps()[0].len, all: d.gaps().length };
     });
-    assert(got.threshold === 100 && got.plays >= 262 && got.shows >= 217 && got.top >= 1289, JSON.stringify(got));
+    const want = await recountBustOuts(page);
+    assert(got.threshold === 100 && Object.keys(want).every((k) => got[k] === want[k]), JSON.stringify({ got, want }));
     assert(got.all > got.rows, 'gaps() dropped the short gaps: ' + JSON.stringify(got));
     return `${got.all} gaps kept, ${got.plays} plays of ${got.threshold}+ in ${got.shows} shows`;
   });
@@ -1838,7 +1867,17 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
       return { runs: runs.length, three: runs.filter((x) => x.nights >= 3).length, inside: runs.reduce((a, x) => a + x.nights, 0),
         longest: { nights: longest.nights, venue: longest.venue.name, from: longest.from, to: longest.to } };
     });
-    assert(got.runs >= 279 && got.three >= 77 && got.inside >= 645, JSON.stringify(got));
+    const want = await page.evaluate(() => {
+      const day = (s) => Date.parse(s.date) / 864e5, stands = [];
+      for (const s of window.__hub.ctx().data.shows.filter((x) => x.countable)) {
+        const last = stands.at(-1)?.at(-1);
+        if (last && last.venue === s.venue && day(s) - day(last) <= 1) stands.at(-1).push(s);
+        else stands.push([s]);
+      }
+      const nights = stands.map((x) => x.length).filter((n) => n > 1);
+      return { runs: nights.length, three: nights.filter((n) => n >= 3).length, inside: nights.reduce((a, n) => a + n, 0) };
+    });
+    assert(Object.keys(want).every((k) => got[k] === want[k]), JSON.stringify({ got, want }));
     assert(got.longest.nights === 6 && got.longest.venue === 'Ardmore Music Hall' && got.longest.from === '2025-08-19'
       && got.longest.to === '2025-08-24', JSON.stringify(got.longest));
     await go(page, 'follow-the-tour');
@@ -2706,6 +2745,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
         run: { n: run.n, inOneSet: run.show.tracks.slice(run.from, run.to + 1).every((t) => t.set === run.set) },
         big: { fill: big.fill, date: big.show.date }, most: { n: most.tracks.length, date: most.date },
         vehicles: R.longestVersions().filter((x) => R.isVehicle(x.song)).length,
+        versions: new Set(data.shows.flatMap((s) => s.tracks.filter((t) => t.secs && !R.isVehicle(t.song)).map((t) => t.song))).size,
         versionsAreOnePerSong: new Set(R.longestVersions().map((x) => x.song)).size === R.longestVersions().length,
         oneOffs: data.songs.filter((x, i) => x.timesPlayed === 1 && !R.isVehicle(i)).length, oneOffsOffBy: R.oneOffs().filter((x) => data.songs[x.song].timesPlayed !== 1).length,
         oneOffsUncounted: R.oneOffs().filter((x) => !x.show.countable).length,
@@ -2725,7 +2765,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(got.run.n === 15 && got.run.inOneSet, 'longest run: ' + JSON.stringify(got.run));
     assert(got.big.fill === 12 && got.big.date === '1999-05-11', 'biggest sandwich: ' + JSON.stringify(got.big));
     assert(got.most.n === 28 && got.most.date === '2003-12-31', 'most songs: ' + JSON.stringify(got.most));
-    assert(!got.vehicles && got.versionsAreOnePerSong && got.counts.versions >= 472, `Longest versions: ${got.counts.versions} rows, ${got.vehicles} vehicles`);
+    assert(!got.vehicles && got.versionsAreOnePerSong && got.counts.versions === got.versions,
+      `Longest versions: ${got.counts.versions} rows for ${got.versions} timed songs, ${got.vehicles} vehicles`);
     assert(!got.oneOffsOffBy && !got.oneOffsUncounted && got.counts.oneOffs === got.oneOffs,
       `one-offs: ${got.counts.oneOffs}, ${got.oneOffsOffBy} disagree with the play count, ${got.oneOffsUncounted} on an uncounted date`);
     assert(!got.songBoardVehicles, `${got.songBoardVehicles} jam vehicles on the song boards`);
