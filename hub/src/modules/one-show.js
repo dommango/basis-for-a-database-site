@@ -351,6 +351,5 @@
   }
 
   HUB.register({ id: 'one-show', by: 'dommango', order: 4, group: 'shows', title: 'Inside one show', does: 'See how one night’s setlist fits together.',
-    how: 'See how one night’s setlist fits together.',
     art, tries, loop: true, reads: ['show'], poster, mount });
 })();

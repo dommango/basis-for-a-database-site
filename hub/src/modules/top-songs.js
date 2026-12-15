@@ -215,6 +215,5 @@
   }
 
   HUB.register({ id: 'top-songs', by: 'dommango', order: 10, group: 'songs', title: 'Top songs by year', does: 'Drag the year, watch the favourites change.',
-    how: 'Drag the year, watch the favourites change.',
     art, tries, loop: true, reads: ['song'], poster, mount, explorable: true });
 })();

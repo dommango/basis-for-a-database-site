@@ -75,7 +75,7 @@ HUB.tooThin = function tooThin(root, why) {
     const section = el('section', { class: 'mod', id: def.id, 'aria-labelledby': def.id + '-h' }, [
       el('header', { class: 'mod-head' }, [
         el('h1', { id: def.id + '-h', tabindex: -1, text: def.title }),
-        el('p', { class: 'how' }, typeof def.how === 'function' ? def.how() : def.how),
+        el('p', { class: 'how' }, typeof def.how === 'function' ? def.how(ctx) : def.how),
       ]),
       tryRow(def, answer),
       body,

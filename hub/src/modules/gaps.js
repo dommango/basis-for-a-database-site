@@ -40,12 +40,13 @@
     v.strip = el('canvas', { class: 'sil-strip', 'aria-hidden': 'true' });
     v.spacer = el('div', { class: 'sil-spacer' });
     v.track = el('div', { class: 'sil-track', tabindex: '0' }, [el('div', { class: 'sil-sticky' }, [v.strip, v.now, v.mark]), v.spacer]);
+    const hint = el('p', { class: 'view-hint', text: 'Scroll inside the strip to sit through every setlist it missed.' });
     v.skip = el('button', { type: 'button', class: 'btn', text: 'Skip to the bust-out' });
     v.openBtn = el('button', { type: 'button', class: 'link', text: 'Open the night it came back' });
     v.listEl = el('ol', { class: 'sil-list' });
     v.more = el('button', { type: 'button', class: 'link', text: `Show all ${v.rows.length} bust-outs` });
     root.append(v.head,
-      el('div', { class: 'sil-stage' }, [v.tunnel, v.track, el('div', { class: 'sil-side' }, [v.count, v.countLbl, v.skip, v.openBtn])]),
+      el('div', { class: 'sil-stage' }, [v.tunnel, v.track, el('div', { class: 'sil-side' }, [v.count, v.countLbl, hint, v.skip, v.openBtn])]),
       el('h2', { class: 'label sil-h', text: `Every bust-out of ${ctx.derived.BUSTOUT} setlists or more · click one to ride it` }),
       v.listEl, v.more);
     setGap(v, gaps[0]);
@@ -104,7 +105,7 @@
     const passed = v.marks.filter((m) => m.k <= k).pop();
     v.mark.textContent = back ? `${g.to.date}, ${g.to.venue.name}: ${v.title} busted out after ${fmt(g.len)} setlists.`
       : done ? `${s.date}, the newest setlist: still no ${v.title}, ${fmt(g.len)} setlists on.`
-        : passed ? passed.text : 'Scroll inside the strip. Every step is one show.';
+        : passed ? passed.text : 'Every step is one show.';
     // Strip: the visible window of shows as dots; the route fills behind you.
     const W = v.strip.clientWidth || 300, H = 64, gg = HUB.setCanvasSize(v.strip, W, H);
     const span = Math.ceil(W / 9), first = k - Math.floor(span * 0.7);
@@ -221,6 +222,5 @@
   }
 
   HUB.register({ id: 'bust-outs', by: 'dommango', order: 11, group: 'songs', title: 'Bust-outs', does: 'Songs that vanished, then busted out.',
-    how: 'Songs that vanished, then busted out.',
     art, tries, poster, mount });
 })();

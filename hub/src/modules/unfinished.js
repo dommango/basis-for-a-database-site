@@ -192,6 +192,5 @@
   }
 
   HUB.register({ id: 'unfinished', by: 'dommango', order: 12, group: 'songs', title: 'Unfinished', does: 'Songs left open one night, finished on another.',
-    how: 'Songs left open one night, finished on another.',
     art, tries, poster, mount });
 })();

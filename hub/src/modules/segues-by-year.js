@@ -126,6 +126,5 @@
   }
 
   HUB.register({ id: 'segues-by-year', by: 'dommango', order: 14, group: 'segues', title: 'Segues by year', does: 'How much of a show runs without a stop.',
-    how: 'How much of a show runs without a stop.',
     art, tries, poster, mount });
 })();

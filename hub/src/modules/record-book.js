@@ -175,6 +175,5 @@
   }
 
   HUB.register({ id: 'record-book', by: 'dommango', preview: true, order: 16, group: 'segues', title: 'Record book', does: 'The all-time records, board by board.',
-    how: 'The all-time records, board by board.',
     art, tries, poster, mount });
 })();

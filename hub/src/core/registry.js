@@ -9,9 +9,9 @@
 //   does    one line for the tile: what you do there; a string, or (ctx) => string
 //   badge   optional short tag on the tile, next to its name (e.g. a run it belongs to, or its cadence)
 //   badgeTone  optional 'accent' to draw the badge in the accent colour; otherwise it is muted
-//   how     one short sentence at the top of the page, usually the tile's line; an instruction goes in a
-//           .view-hint beside the control or picture it is about;
-//           a string, or () => [strings and nodes] to set HUB.term glossary buttons inside it
+//   how     optional: one short sentence at the top of the page, for a page that needs a different line from
+//           its tile; a string, or (ctx) => string. Left out, the page opens with `does`. An instruction
+//           goes in a .view-hint beside the control or picture it is about
 //   order   position among the tiles
 //   key     true for the views the home screen leads with: first in the list, and doors on the drawn night
 //   group   for every other view, the heading its tile sits under: 'games', 'shows', 'songs' or 'segues' (HUB.GROUPS)
@@ -45,7 +45,7 @@
   HUB.register = function register(def) {
     if (!ID.test(def.id)) throw new Error('View id must be lowercase words joined by hyphens: ' + def.id);
     if (views.some((m) => m.id === def.id)) throw new Error('Duplicate view id: ' + def.id);
-    views.push(Object.freeze({ tries: [], loop: false, order: 0, key: false, group: null, preview: false, teaser: false, ...def, by: credit(def) }));
+    views.push(Object.freeze({ how: def.does, tries: [], loop: false, order: 0, key: false, group: null, preview: false, teaser: false, ...def, by: credit(def) }));
   };
 
   // The headings the home screen sorts its tiles under, in order. Key views lead, under the first.

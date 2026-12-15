@@ -289,6 +289,5 @@
   }
 
   HUB.register({ id: 'timelines', by: 'dommango', order: 9, group: 'songs', title: 'Song timelines', does: 'When each song was in and out of play.',
-    how: 'When each song was in and out of play.',
     art, tries, reads: ['song'], poster, mount, explorable: true });
 })();

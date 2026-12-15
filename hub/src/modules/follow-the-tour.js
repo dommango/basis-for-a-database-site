@@ -582,6 +582,5 @@
 
   HUB.register({ id: 'follow-the-tour', by: 'dommango', order: 1, key: true, title: 'Follow the Tour',
     does: 'Follow the band show by show.',
-    how: 'Follow the band show by show.',
     art, tries, poster, mount });
 })();

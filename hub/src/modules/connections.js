@@ -374,6 +374,5 @@
   }
 
   HUB.register({ id: 'connections', by: 'dommango', order: 2, key: true, title: 'Song connections', does: 'See where each song goes next.',
-    how: 'See where each song goes next.',
     art, tries, loop: true, reads: ['song'], poster, mount, explorable: true });
 })();

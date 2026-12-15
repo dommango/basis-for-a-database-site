@@ -162,6 +162,5 @@
   }
 
   HUB.register({ id: 'guests', by: 'dommango', preview: true, order: 7, group: 'shows', title: 'Guests', does: 'Who sat in, how often, and on which songs.',
-    how: 'Who sat in, how often, and on which songs.',
     art, tries, poster, mount });
 })();

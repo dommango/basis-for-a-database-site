@@ -151,7 +151,7 @@ edited.
 
      HUB.register({
        id: 'your-view', by: 'your-name', order: 17, group: 'songs', title: 'Your view',
-       does: 'One line for the tile.', how: 'One short sentence at the top of the page.',
+       does: 'One line for the tile and the top of the page.', // add `how` only if the page needs a different line
        art: () => HUB.tileArt([['circle', { cx: 60, cy: 26, r: 8, fill: 'var(--segue)' }]]),
        tries: [{ label: 'Busiest year', run(v, ctx) { return `... a one-sentence answer with a number in it.`; } }],
        poster, mount, preview: true,
@@ -197,11 +197,12 @@ returned from `poster`.
 `npm test` finds your view the same way the build does, with no list to edit
 in the tests. `hub/tests/acceptance.mjs` then checks, for every view:
 
-- R1: the file registers its view, with a title, a `does` line, a `how` line,
-  `by`, `art`, `poster` and `mount`, `key: true` or a `group` the home screen has a
-  heading for, and every Try has a label and a `run`.
-- A3: it opens with its title, a `how` line of 28 words or fewer, and a body
-  at least 120 px tall that is the only view on the page.
+- R1: the file registers its view, with a title, a `does` line, `by`, `art`,
+  `poster` and `mount`, `key: true` or a `group` the home screen has a heading
+  for, and every Try has a label and a `run`.
+- A3: it opens with its title, one line of 28 words or fewer (`how`, or `does`
+  when the view has no `how`), and a body at least 120 px tall that is the only
+  view on the page.
 - T1: every Try button moves the view and answers in one sentence of 40 words
   or fewer that holds a number, and the view stays open.
 - A1, A2: nothing runs wider than a 375 px phone, and text keeps a 16 px

@@ -190,6 +190,5 @@
 
   HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'games', title: 'Name That Jam', badge: 'New game each day', badgeTone: 'accent',
     does: 'Name the song from seconds of tape, daily.',
-    how: 'Name the song from seconds of tape, daily.',
     art, tries, poster, mount });
 })();

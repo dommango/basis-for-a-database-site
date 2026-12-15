@@ -638,6 +638,5 @@
 
   HUB.register({ id: 'every-show', by: 'dommango', order: 3, group: 'shows', title: 'Every show',
     does: 'Every Biscuits show, visualized.',
-    how: 'Every Biscuits show, visualized.',
     art, tries: tries.filter((t) => HUB.previewing || !t.alike), loop: true, reads: ['show'], poster, mount });
 })();
