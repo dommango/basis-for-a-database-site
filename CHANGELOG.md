@@ -11,6 +11,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-15
+- Tonight's Five now opens on last night's result: the songs you called, your points and place, the run so far, and the night's setlist with your songs marked.
+- Tonight's Five and the home screen now say plainly when a night isn't open for picks yet, and what it's waiting for.
 - Sixer Card and Tonight's Five now show your own score and place once a night is scored, tick the songs that were played, and mark your row on the board with a link to it.
 - Tonight's Five now locks at 8 pm Eastern instead of 7, from Night 2 on.
 

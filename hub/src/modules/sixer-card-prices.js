@@ -81,10 +81,19 @@
   // Night i's start as Eastern time tells it ("8:00 pm Eastern on Tuesday 15 December"), and its day
   // ("Tue", or "Tuesday 15 December" when long).
   const EASTERN = { timeZone: 'America/New_York' };
-  function startWords(i) {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { ...EASTERN, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
+  function startParts(i) {
+    return Object.fromEntries(new Intl.DateTimeFormat('en-GB', { ...EASTERN, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
       .formatToParts(new Date(RUN.starts[i])).map((x) => [x.type, x.value]));
-    return `${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()} Eastern on ${p.weekday} ${p.day} ${p.month}`;
+  }
+  const clockWords = (p) => `${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()}`;
+  function startWords(i) {
+    const p = startParts(i);
+    return `${clockWords(p)} Eastern on ${p.weekday} ${p.day} ${p.month}`;
+  }
+  // The same moment told short: "8:00 pm ET on Tuesday".
+  function shortStart(i) {
+    const p = startParts(i);
+    return `${clockWords(p)} ET on ${p.weekday}`;
   }
   const dayWords = (i, long) => new Intl.DateTimeFormat('en-GB', long ? { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' } : { timeZone: 'UTC', weekday: 'short' })
     .format(new Date(`${RUN.nights[i]}T12:00:00Z`));
@@ -100,5 +109,5 @@
     return parts.join(', ');
   }
 
-  HUB.sixer = Object.freeze({ RUN, PICKS, CALL_POINTS, FIVE, FIVE_FROM, WINDOW, BUSTOUT_GAP, OFFER_MIN, TIERS, priceList, ceiling, prices, startWords, dayWords, countdownWords });
+  HUB.sixer = Object.freeze({ RUN, PICKS, CALL_POINTS, FIVE, FIVE_FROM, WINDOW, BUSTOUT_GAP, OFFER_MIN, TIERS, priceList, ceiling, prices, startWords, shortStart, dayWords, countdownWords });
 })();

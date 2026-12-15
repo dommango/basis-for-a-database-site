@@ -42,9 +42,12 @@
     const v = { ctx, prices, server: undefined, nights: offlineNights(S.RUN), fives: [], mine: new Map(), i: null, five: null,
       kept, name: kept ? kept.name : '', gone: false };
     v.lede = el('p', { class: 'lede sx-lede' });
+    v.result = el('section', { class: 'sx-last', 'aria-label': 'The last night scored', hidden: true });
     v.lock = el('p', { class: 'sx-countdown', role: 'timer' });
     v.tabs = el('div', { class: 'switch sx-nights', role: 'group', 'aria-label': 'Nights' });
     v.note = el('p', { class: 'sx-count mono' });
+    v.meanwhile = el('p', { class: 'sx-meanwhile', hidden: true }, ['While you wait: ',
+      el('a', { class: 'link', href: '#name-that-jam', text: 'today’s Name That Jam →', onclick: HUB.hub.go('name-that-jam') })]);
     v.head = el('h2', { class: 'label sx-h' });
     v.picksEl = el('ol', { class: 'sx-picks sx-fives' });
     v.nameEl = el('input', { class: 'sx-input sx-name', type: 'text', maxlength: '24', autocomplete: 'nickname', spellcheck: 'false' });
@@ -62,7 +65,7 @@
     v.entry = el('div', { class: 'sx-grid' }, [el('section', { class: 'sx-card', 'aria-label': 'Your five' }, [v.head, v.picksEl, v.form]), v.pool.el]);
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every five for the night' });
     v.runBoard = el('section', { class: 'sx-cards', 'aria-label': 'The run so far' });
-    root.append(v.lede, v.lock, v.tabs, v.note, v.shareRow, v.entry, v.board, v.runBoard, el('p', { class: 'sx-rules muted', text:
+    root.append(v.lede, v.result, v.lock, v.tabs, v.note, v.meanwhile, v.shareRow, v.entry, v.board, v.runBoard, el('p', { class: 'sx-rules muted', text:
       `How it scores: each of your ${S.FIVE} songs earns its Sixer Card points if it is played that night. Tag one as the opener for ${HUB.sixerScore.OPENER_BONUS} more if it opens the night, `
       + `and one for the encore for ${HUB.sixerScore.ENCORE_BONUS} more if it is played in the encore. A song played earlier in the run can't be picked. `
       + 'Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.' }));
@@ -89,14 +92,26 @@
     v.tabs.replaceChildren(...v.nights.slice(S.FIVE_FROM).map((n, k) => el('button', { type: 'button', 'data-i': String(k + S.FIVE_FROM),
       'aria-pressed': String(k + S.FIVE_FROM === v.i), text: `${nightName(k + S.FIVE_FROM)} · ${S.dayWords(k + S.FIVE_FROM)}` })));
     v.note.textContent = noteFor(v, night);
+    v.meanwhile.hidden = !v.server || night.five !== 'waiting';
     v.entry.hidden = !open;
     const home = open ? v.form : v.shareRow;
     if (v.acts.parentNode !== home) home.append(v.acts, v.status);
     v.save.hidden = !open;
     if (open) renderEntry(v);
     else renderShare(v);
+    HUB.fiveResult.render(v.result, v, {
+      share: (status) => sharePicture(v, v.resultPicture, (text, state) => say({ status }, text, state)),
+      board: () => showBoard(v, v.resultNight),
+    });
     HUB.fiveBoard.night(v.board, v, night);
     HUB.fiveBoard.run(v.runBoard, v);
+  }
+
+  // Night i's tab, scrolled to its every five.
+  function showBoard(v, i) {
+    say(v, '', '');
+    choose(v, i);
+    v.board.scrollIntoView({ block: 'start' });
   }
 
   // A live-updating line next to the lede: how long until the shown night's picks lock, while it's
@@ -126,7 +141,7 @@
       return show ? `${nightName(i)}: ${ins} in so far. Picks lock at ${S.startWords(i)}.` : `${nightName(i)} is open for picks. Picks lock at ${S.startWords(i)}.`;
     }
     if (night.five === 'waiting' && i === S.FIVE_FROM) return `${nightName(i)} is open for picks until ${S.startWords(i)}.`;
-    if (night.five === 'waiting') return `${nightName(i)} opens for picks once ${nightName(i - 1)}’s setlist is in.`;
+    if (night.five === 'waiting') return `${nightName(i)} opens as soon as ${nightName(i - 1)}’s setlist is in, usually by late morning. It locks at ${S.shortStart(i)}.`;
     if (night.setlist) return show ? `${nightName(i)}’s setlist is in: ${ins} scored.` : `${nightName(i)}’s setlist is in.`;
     return show ? `${nightName(i)} has started: ${ins} locked in, scored once its setlist is in.` : `${nightName(i)} has started, scored once its setlist is in.`;
   }
@@ -166,11 +181,12 @@
     v.picture.catch(() => {});
   }
 
-  async function sharePicture(v) {
+  // tell: (text, state), the status line beside the button pressed.
+  async function sharePicture(v, picture, tell) {
     let blob;
-    try { blob = await v.picture; } catch (e) { return say(v, 'The picture could not be made in this browser.', 'error'); }
+    try { blob = await picture; } catch (e) { return tell('The picture could not be made in this browser.', 'error'); }
     const how = await HUB.fiveShare.share(blob);
-    if (!v.gone && SHARED[how]) say(v, SHARED[how], 'sent');
+    if (!v.gone && SHARED[how]) tell(SHARED[how], 'sent');
     return how;
   }
 
@@ -268,7 +284,7 @@
     });
     on(v.nameEl, 'input', () => { v.name = v.nameEl.value; if (v.five) changed(v, v.five); });
     on(v.save, 'click', () => submit(v));
-    on(v.share, 'click', () => sharePicture(v));
+    on(v.share, 'click', () => sharePicture(v, v.picture, (text, state) => say(v, text, state)));
     const lockTimer = setInterval(() => tick(v), 30000);
     load(v);
     return { destroy() { v.gone = true; clearInterval(lockTimer); off.forEach((f) => f()); } };

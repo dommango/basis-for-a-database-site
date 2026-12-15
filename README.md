@@ -411,8 +411,9 @@ feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, and a copy of the page with no game server) and the Tonight's
 Five suite (`tests/tonights-five.mjs`: a night waiting for the night before, a five picked, tagged, saved and shared,
-a name held by another device, a save after the night starts refused, fives scored once the setlist is in, a player's
-own row marked and linked to on every board, the Sixer Card's late-fan link and its scored board, and a copy with no game server). `node
+a name held by another device, a save after the night starts refused, fives scored once the setlist is in, last night's
+result above the entry, a player's own row marked and linked to on every board, the
+Sixer Card's late-fan link and its scored board, and a copy with no game server). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes and What's new pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
@@ -937,7 +938,9 @@ night, picked from the songs the run hasn't played yet at their Sixer Card point
 one tagged as the opener (5 more if it opens the night) and one as the encore (3 more if
 it's played in the encore). Night 1 opens as soon as the run does, with the archive's
 full pool, since nothing has been played yet; every night after it opens for picks once
-the night before has a confirmed setlist. Each night locks at 8:00 pm Eastern, 7:00 on
+the night before has a confirmed setlist. Above the entry the page shows the newest scored
+night (`hub/src/modules/tonights-five-result.js`): the player's own result and the setlist, or who
+took it for a visitor who sat it out. Each night locks at 8:00 pm Eastern, 7:00 on
 Night 1 (`starts` in `server/game/run.js`; 8:00 is the game's own lock time, not the
 band's published start). Fives go to `POST
 /api/game/sixer/five`, under the same device key and validation as cards; a name belongs
