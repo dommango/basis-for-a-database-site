@@ -423,10 +423,10 @@ await r.check('TF18', 'Once scored, the reader’s result heads each board, thei
   return own.head;
 });
 
-// ---------- TF21, TF22: a row is a place, a name and points until it is opened, and the boards lead the page ----------
+// ---------- TF21, TF22: a row is a place, a name and points until it is opened, and a board leads the page once its picks lock ----------
 const shown = (page, sel) => page.locator(sel).evaluate((n) => ({ text: n.innerText.replace(/\s+/g, ' ').trim(), open: n.querySelector('.sx-entry-head').getAttribute('aria-expanded') }));
 const top = (page, sel) => page.locator(sel).evaluate((n) => n.getBoundingClientRect().top);
-await r.check('TF21', 'On a phone each row shows a place, a name and points; a tap, Enter or Space opens that player’s picks and closes them again, on every board', async () => {
+await r.check('TF21', 'On a phone each row shows a place, a name and points; a tap, Enter or Space opens that player’s picks and closes them again, on every board, and an open row stays open on another night’s tab', async () => {
   const D = await open('tonights-five', A2.ctx), E = await open('sixer-card', A2.ctx);
   await E.page.waitForFunction(() => window.__hub.view('sixer-card').saved, null, { timeout: 5000 });
   await D.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
@@ -448,30 +448,26 @@ await r.check('TF21', 'On a phone each row shows a place, a name and points; a t
     await page.keyboard.press('Space');
     assert((await shown(page, own)).open === 'true', `${board}: Space did not open the row`);
   }
-  // The game's state read again draws the board again: the open row stays open, with focus still on it.
-  await E.page.evaluate(() => { const v = window.__hub.view('sixer-card'); v.before = v.boardEl.firstChild; });
-  await E.page.evaluate(() => window.HUB.fiveBoard.redraw(window.__hub.view('sixer-card').boardEl, [...window.__hub.view('sixer-card').boardEl.children].map((n) => {
-    const copy = n.cloneNode(true);
-    copy.querySelector('.sx-entry-head').setAttribute('aria-expanded', 'false');
-    copy.querySelector('.sx-detail').hidden = true;
-    return copy;
-  })));
-  const again = await E.page.evaluate(() => ({ drawn: window.__hub.view('sixer-card').boardEl.firstChild !== window.__hub.view('sixer-card').before,
-    focus: document.activeElement.matches('.sx-you .sx-entry-head[aria-expanded="true"]'), open: document.querySelectorAll('#sixer-card .sx-detail:not([hidden])').length }));
-  assert(again.drawn && again.focus && again.open === 1, 'drawn again: ' + JSON.stringify(again));
+  // Another night's tab draws the run so far again: the row opened there stays open, and only that one.
+  const ownRun = '#tonights-five section[aria-label="The run so far"] .sx-you', before = await D.page.locator(ownRun).elementHandle();
+  await D.page.locator('#tonights-five .sx-nights button[data-i="2"]').tap();
+  assert((await five(D.page)).i === 2 && await before.evaluate((n) => !n.isConnected), 'another night’s tab did not draw the run so far again');
+  const again = await shown(D.page, ownRun);
+  assert(again.open === 'true' && again.text.includes(opener), 'drawn again: ' + JSON.stringify(again));
+  assert(await D.page.locator('#tonights-five section[aria-label="The run so far"] .sx-detail:visible').count() === 1, 'drawing the run so far again opened another row');
   const errors = ours([...D.log.errors, ...E.log.errors]);
   assert(!errors.length, errors.join(' | '));
   await Promise.all([D.page.close(), E.page.close()]);
 });
-await r.check('TF22', 'Once picks lock the board leads the page: above the card on Sixer Card, above last night’s result on a locked night, and the run so far above the next night’s picks', async () => {
+await r.check('TF22', 'Once picks lock the board leads the page: above the card on Sixer Card, above last night’s result and the run so far on a locked night; an open night has last night’s result, its picks, then the run so far', async () => {
   const D = await open('tonights-five', A2.ctx), E = await open('sixer-card', A2.ctx);
   const NIGHT = '#tonights-five section[aria-label="Every five for the night"]', RUN = '#tonights-five section[aria-label="The run so far"]';
   assert(await D.page.locator(NIGHT).isHidden(), 'an open night shows a board');
-  const [last, run, entry] = [await top(D.page, '#tonights-five .sx-last'), await top(D.page, RUN), await top(D.page, '#tonights-five .sx-grid')];
-  assert(last < run && run < entry, `open night: result ${last}, run ${run}, entry ${entry}`);
+  const [last, entry, run] = [await top(D.page, '#tonights-five .sx-last'), await top(D.page, '#tonights-five .sx-grid'), await top(D.page, RUN)];
+  assert(last < entry && entry < run, `open night: result ${last}, entry ${entry}, run ${run}`);
   await D.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
-  const [board, result] = [await top(D.page, NIGHT), await top(D.page, '#tonights-five .sx-last')];
-  assert(board < result, `locked night: board ${board}, result ${result}`);
+  const [board, result, after] = [await top(D.page, NIGHT), await top(D.page, '#tonights-five .sx-last'), await top(D.page, RUN)];
+  assert(board < result && result < after, `locked night: board ${board}, result ${result}, run ${after}`);
   const [cards, card] = [await top(E.page, '#sixer-card .sx-cards'), await top(E.page, '#sixer-card .sx-grid')];
   assert(cards < card, `cards ${cards}, the reader’s own ${card}`);
   await Promise.all([D.page.close(), E.page.close()]);

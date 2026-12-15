@@ -66,7 +66,7 @@
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every five for the night' });
     v.runBoard = el('section', { class: 'sx-cards', 'aria-label': 'The run so far' });
     // A night's board is hidden until its picks lock, then leads the page; on an open night the last result does.
-    root.append(v.lede, v.lock, v.tabs, v.note, v.meanwhile, v.shareRow, v.board, v.result, v.runBoard, v.entry, el('p', { class: 'sx-rules muted', text:
+    root.append(v.lede, v.lock, v.tabs, v.note, v.meanwhile, v.shareRow, v.board, v.result, v.entry, v.runBoard, el('p', { class: 'sx-rules muted', text:
       `How it scores: each of your ${S.FIVE} songs earns its Sixer Card points if it is played that night. Tag one as the opener for ${HUB.sixerScore.OPENER_BONUS} more if it opens the night, `
       + `and one for the encore for ${HUB.sixerScore.ENCORE_BONUS} more if it is played in the encore. A song played earlier in the run can't be picked. `
       + 'Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.' }));

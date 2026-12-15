@@ -929,8 +929,10 @@ scores from the confirmed nights (`hub/src/modules/sixer-score.js`): a card's so
 their points on any night, its first-song call once Night 1 is in and its last-song call
 once Night 6 is in, ties going to the closer segue guess. Badges mark a call that came in,
 a 12-point bust-out caught and every pick played. On this board and Tonight's Five's, each
-row is a place, a name and points, and pressing it opens that player's picks; a board is
-hidden until its picks lock, then sits above the picks form. The
+row is a place, a name and points, and pressing it opens that player's picks. The card
+board and each night's board are hidden until their picks lock, then lead the page; Tonight's Five's
+run so far comes after the picks form on an open night, and after the night's board and last result
+on a locked one. The
 reader's own row is marked "you" with a link to it, and once a night is scored their points,
 place and songs played are shown with it; the page finds the row from this device's own card and
 fives. After the lock the Sixer Card points late fans to Tonight's Five, and to Name That Jam
