@@ -18,6 +18,7 @@ HUB.tooThin = function tooThin(root, why) {
 (function () {
   const { el } = HUB;
   const NAME = 'Basis for a Database';
+  const OWNER = 'dommango'; // a view by the owner alone carries no credit line; the About page names every maker
   let ctx = null, ready = false;
   let where = Object.freeze({ page: 'home' });
   let open = null; // { def, section, view, inst, answer }
@@ -79,7 +80,7 @@ HUB.tooThin = function tooThin(root, why) {
       tryRow(def, answer),
       body,
       el('nav', { class: 'mod-more', 'aria-label': 'More views' }, [pageLink('home', '← Home'), pageLink(next.id, `Next: ${next.title} →`)]),
-      el('p', { class: 'mod-by', text: 'Made by ' + names(def.by) }),
+      def.by.some((n) => n !== OWNER) ? el('p', { class: 'mod-by', text: 'Made by ' + names(def.by) }) : null,
     ]);
     section.addEventListener('click', onTryClick);
     section.addEventListener('change', onTryPick);

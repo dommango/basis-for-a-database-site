@@ -3893,15 +3893,16 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await ctx.close();
 }
 
-// ---------- Credit: every view names who made it, and About names everyone ----------
+// ---------- Credit: a view an outside contributor had a hand in names its makers, and About names everyone ----------
 {
   const { page, ctx } = await open('/');
-  await r.check('CR1', 'Every view says who made it at its foot, and About the data names everyone who made a view', async () => {
+  await r.check('CR1', 'A view by the site’s owner alone carries no credit line, and About the data names everyone who made a view', async () => {
     const wrong = [];
     for (const m of REGISTRY) {
       await go(page, m.id);
-      const said = await page.locator(`#${m.id} .mod-by`).textContent();
-      if (!m.by.every((n) => said.includes(n)) || !said.startsWith('Made by ')) wrong.push(`${m.id}: ${said}`);
+      const said = await page.locator(`#${m.id} .mod-by`).allTextContents();
+      const outside = m.by.some((n) => n !== 'dommango');
+      if (outside ? said.length !== 1 || !said[0].startsWith('Made by ') || !m.by.every((n) => said[0].includes(n)) : said.length) wrong.push(`${m.id}: ${said.join(' / ')}`);
     }
     assert(!wrong.length, 'credit lines: ' + wrong.join('; '));
     await go(page, 'about');
@@ -3909,6 +3910,24 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const everyone = [...new Set(REGISTRY.flatMap((m) => m.by))];
     assert(line.startsWith('Views made by ') && everyone.every((n) => line.includes(n)), 'About credits: ' + line);
     return line;
+  });
+  // The real page with two views credited to someone else: one shared with the owner, one not.
+  await r.check('CR2', 'A view an outside contributor made, alone or with the owner, names its makers at its foot', async () => {
+    const credit = (html, id, by) => {
+      const was = `id: '${id}', by: 'dommango'`;
+      assert(html.split(was).length === 2, `${id} is not registered once in the page`);
+      return html.replace(was, `id: '${id}', by: ${by}`);
+    };
+    await page.route(base + '/', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: credit(credit(await res.text(), 'timelines', "['dommango', 'a-friend']"), 'top-songs', "'a-friend'") });
+    });
+    await page.goto(base + '/');
+    await page.waitForSelector('.tile');
+    const foot = async (id) => { await go(page, id); return (await page.locator(`#${id} .mod-by`).allTextContents()).join(' / '); };
+    const said = [await foot('timelines'), await foot('top-songs'), await foot('unfinished')];
+    assert(JSON.stringify(said) === JSON.stringify(['Made by dommango and a-friend', 'Made by a-friend', '']), 'credit lines: ' + JSON.stringify(said));
+    return said.slice(0, 2).join('; ');
   });
   await ctx.close();
 }

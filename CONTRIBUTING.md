@@ -210,7 +210,8 @@ in the tests. `hub/tests/acceptance.mjs` then checks, for every view:
   warnings, the view is gone once the reader leaves it, and it still opens
   when the archive gains a show in a new year.
 - A7: the page asks no new outside host for anything.
-- CR1: the view's foot says who made it, and About the data names them.
+- CR1 and CR2: a view you made, alone or with the owner, names its makers at its
+  foot, and About the data names them.
 
 Use the words fans use in every label, line and answer, and add a line to
 `CHANGELOG.md` when the view goes public.

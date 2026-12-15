@@ -3,8 +3,9 @@
 // A view registers itself with:
 //   id      lowercase words joined by hyphens; also its address (#id)
 //   title   the plain name on its tile and at the top of its page
-//   by      who made it: a name or handle, or a list of them for a view made together; credited at
-//           the foot of its page and in the About page's line of everyone who made a view
+//   by      who made it: a name or handle, or a list of them for a view made together; credited in
+//           the About page's line of everyone who made a view, and at the foot of its page unless the
+//           site's owner made it alone
 //   does    one line for the tile: what you do there; a string, or (ctx) => string
 //   badge   optional short tag on the tile, next to its name (e.g. a run it belongs to, or its cadence)
 //   badgeTone  optional 'accent' to draw the badge in the accent colour; otherwise it is muted

@@ -14,6 +14,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - Inside one show now has one play button, Hear the tape. The silent Play the show and its speed button are gone, and the home screen's Play this night now reads Open this night.
 - Simpler one-line descriptions on the home screen's tiles, starting with Follow the Tour and Every show.
 - Each page now opens with one short line too. Tips like Drag the mark to turn it sit next to the thing they're about.
+- Pages no longer end with a Made by dommango line. A page someone else helped make still names them, and About the data names everyone.
 - The four boxes for a year on the home screen now say which year they're about, and it changes as you move to another night.
 - The home screen drops the Find your show box, which only opened search. Search is still at the top of every page.
 - Unfinished has a new, simpler picture on the home screen: one song left open, and the arc to the night it was finished.
