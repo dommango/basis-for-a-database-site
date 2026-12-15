@@ -3643,7 +3643,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
         sorted: fams.every((f, k) => !k || f.length <= fams[k - 1].length), legend };
     });
     assert(got.layout === 'alike' && got.inside === got.n && got.cells === got.n && got.leads && got.sorted && got.first > 10, JSON.stringify(got));
-    assert(/drummer era/.test(got.legend) && /Allen era/.test(got.legend) && !/average gap/.test(got.legend) && !/no votes/.test(got.legend), 'the legend reads ' + got.legend);
+    assert(/drummer era/.test(got.legend) && /Allen era/.test(got.legend) && !/setlist rarity/.test(got.legend) && !/no votes/.test(got.legend), 'the legend reads ' + got.legend);
     await page.locator('#every-show .try', { hasText: 'The biggest family of look-alikes' }).click();
     await sleep(300);
     const said = await page.locator('#every-show .try-answer').textContent();
@@ -4001,7 +4001,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await go(page, 'every-show');
     const legend = () => page.evaluate(() => [...document.querySelectorAll('#every-show .legend > span')].filter((x) => !x.hidden).map((x) => x.textContent).join(' | '));
     const first = await legend();
-    assert(/setlist rarity/.test(first) && /What's this\?/.test(first) && !/one arc a song/.test(first), 'the legend reads ' + first);
+    assert(/setlist rarity/.test(first) && /not scored/.test(first) && /What's this\?/.test(first) && !/one arc a song|played before/.test(first), 'the legend reads ' + first);
     const ask = page.locator('#every-show .legend button.link');
     await ask.click();
     const plain = await card(page);
@@ -4011,6 +4011,15 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const rated = await card(page);
     await page.keyboard.press('Escape');
     assert(plain.parts.length === 4 && !plain.facts.some((t) => /fan rating/.test(t)) && rated.facts.some((t) => /coloured by fan rating/.test(t)), JSON.stringify([plain, rated]));
+    const thin = await page.evaluate(() => { const c = window.__hub.ctx(), s = c.derived.setlists().find((x) => !c.derived.rarity().of(x));
+      c.store.set({ show: s.i }, 'test'); return { date: s.date, min: c.derived.RARITY_MIN }; });
+    await page.waitForFunction((d) => document.querySelector('#every-show .es-panel .es-date')?.textContent === d, thin.date, { timeout: 3000 });
+    const asks = await page.locator('#every-show').getByRole('button', { name: /What's this\?/ }).count();
+    assert(asks === 1, `${asks} ways to ask with a night picked`);
+    await ask.click();
+    const grey = await card(page);
+    await page.keyboard.press('Escape');
+    assert(grey.title.startsWith(thin.date) && grey.parts[3].includes(`under ${thin.min} songs played before, only one set, or not a counted show`), JSON.stringify([thin, grey]));
     return first;
   });
 
@@ -4026,6 +4035,43 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     // Two numbers 20 px across, 112 px out from the middle, touch at 0.18 radians.
     assert(got.least >= 0.18, JSON.stringify(got));
     return JSON.stringify(got);
+  });
+
+  await r.check('FC6', 'The card closes when another night or song loads under it, so it never describes one that is no longer on the page', async () => {
+    const gone = () => page.waitForFunction(() => !document.querySelector('dialog.fp-sheet'), null, { timeout: 3000 });
+    const at = (hash) => page.waitForFunction((h) => location.hash === h, hash, { timeout: 3000 });
+    const loaded = () => page.evaluate(() => { const { ctx, state } = window.__hub; return ctx().data.shows[state().show].date; });
+    await go(page, 'home');
+    await show(page, '2001-09-01');
+    await at('#one-show-2001-09-01');
+    await show(page, '1999-05-11');
+    await at('#one-show-1999-05-11');
+    await page.locator('#one-show .fp-ask').click();
+    const before = await card(page);
+    assert(before.open && before.title.startsWith('1999-05-11'), JSON.stringify(before));
+    await page.goBack();
+    await at('#one-show-2001-09-01');
+    await gone();
+    const back = { night: await loaded(), focus: await page.evaluate(() => document.activeElement.tagName) };
+    assert(back.night === '2001-09-01' && back.focus === 'H1', JSON.stringify(back));
+
+    await go(page, 'every-show');
+    await page.locator('#every-show .legend button.link').click();
+    assert((await card(page)).title.startsWith('2001-09-01'), 'the legend’s card is not the loaded night');
+    await page.evaluate(() => { location.hash = '#every-show-1999-05-11'; });
+    await gone();
+    assert(await loaded() === '1999-05-11', 'the address did not load its night');
+
+    const [one, two] = await page.evaluate(() => ['Basis for a Day', 'Helicopters'].map((t) => window.__hub.ctx().data.songs.findIndex((s) => s.title === t)));
+    for (const id of ['top-songs', 'connections', 'timelines']) {
+      await go(page, id);
+      await page.evaluate((song) => window.__hub.ctx().store.set({ song }, 'test'), one);
+      await page.locator(`#${id} .fp-ask`).click();
+      assert((await card(page)).title === 'Basis for a Day', id + ' opened another song’s card');
+      await page.evaluate((song) => window.__hub.ctx().store.set({ song }, 'test'), two);
+      await gone();
+    }
+    return 'a night by Back, a night by address, a song in three views';
   });
   await ctx.close();
 

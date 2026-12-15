@@ -1,5 +1,6 @@
-// What a fingerprint shows: one small card, opened from any large fingerprint or the "What's this?" under
-// it. The night's badge (core/night-badge.js) or the song's disc (core/song-disc.js) is drawn big, its
+// What a fingerprint shows: one small card, opened from a show's or a song's large fingerprint, with
+// "What's this?" under it, or from Every show's legend. It closes when another night or song loads.
+// The night's badge (core/night-badge.js) or the song's disc (core/song-disc.js) is drawn big, its
 // parts numbered and named below, with that night's or song's own facts. The centre here is always the
 // badge's own: setlist rarity for a night, the share that segued for a song.
 (function () {
@@ -96,7 +97,7 @@
       { text: 'A gap is where the band stopped. No gap means they segued.', angle: at.stop, to: R * 0.76 },
       { text: f.allTimers ? 'Blue is an all-timer.' : 'Blue is an all-timer. This night has none marked.', angle: at.allTimer, to: edge },
       { text: f.rare ? 'The centre is how rare the setlist was, from grey (songs in heavy rotation) to amber (songs long gone).'
-        : 'The centre is how rare the setlist was. This night isn’t scored, so it stays grey.', centre: true },
+        : `The centre is how rare the setlist was. This night isn’t scored, so it stays grey: under ${ctx.derived.RARITY_MIN} songs played before, only one set, or not a counted show.`, centre: true },
     ], [
       `${plural(f.songs, 'song')}, ${fmt(f.segues)} segued into the next`,
       f.allTimers ? HUB.everyShowPanel.allTimerLine(ctx, s, true) : null,
@@ -127,10 +128,11 @@
   const ask = (art, whose, onclick) => el('button', { type: 'button', class: 'fp-ask', 'aria-haspopup': 'dialog',
     'aria-label': `${ASK} The fingerprint for ${whose}`, onclick }, [art, el('span', { class: 'fp-ask-t', text: ASK })]);
 
+  HUB.store.subscribe(['show', 'song'], close);
+
   HUB.fingerprintCard = Object.freeze({
     ASK, openShow, close, nightSpots, songSpots,
-    // Night s's drawing `art` as a button that explains it.
-    night: (ctx, s, art, by) => ask(art, s.date, () => openShow(ctx, s, by)),
+    night: (ctx, s) => ask(HUB.nightBadge.make(ctx, s, HUB.nightBadge.SIZE.header), s.date, () => openShow(ctx, s)),
     song: (ctx, song) => ask(HUB.songDisc.make(ctx, song, HUB.songDisc.SIZE.header), ctx.data.songs[song].title, () => openSong(ctx, song)),
   });
 })();

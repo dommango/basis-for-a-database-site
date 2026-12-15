@@ -37,7 +37,7 @@
     const tag = ctx.derived.showSuffix(s), rare = ctx.derived.rarity().of(s);
     const near = alike ? ctx.derived.closest(s, 1)[0] : null;
     root.replaceChildren(...[
-      HUB.fingerprintCard.night(ctx, s, bigDisc(ctx, f, by), by),
+      bigDisc(ctx, f, by),
       el('div', { class: 'es-date num', text: s.date }),
       el('h2', { class: 'es-venue', text: venue(s) + (tag ? ' · ' + tag : '') }),
       el('p', { class: 'es-rate' }, [el('i', { style: { background: s.votes ? ctx.palette.rating[HUB.ratingStep(s.cal)] : 'transparent' } }),

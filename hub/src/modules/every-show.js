@@ -83,9 +83,9 @@
       swatch(P.rating[0], 'under 3.0'),
       el('span', {}, [el('i', { style: { background: P.groundFill, opacity: 0.6 } }), 'no votes'])];
     v.legendRarity = [
-      el('span', { text: 'centre · setlist rarity, the average gap in setlists:' }),
+      el('span', { text: 'setlist rarity:' }),
       ...G.RARITY_LEGEND.map((t, i) => swatch(P.rating[i], t)),
-      el('span', {}, [el('i', { style: { background: P.groundFill, opacity: 0.6 } }), `too little setlist to score (under ${ctx.derived.RARITY_MIN} songs played before, or one set)`])];
+      el('span', {}, [el('i', { style: { background: P.groundFill, opacity: 0.6 } }), 'not scored'])];
     v.legendFamilies = [
       el('span', { text: 'alike · each night joins the one whose songs and segues read most like it; a shaded strip per family' }),
       el('span', { text: 'alone · nights like no other' }), el('span', { text: 'none · no setlist to compare' }),

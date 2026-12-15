@@ -39,7 +39,6 @@
 .rot-picked-t{font-size:1.05rem}
 /* a large fingerprint as a button, "What's this?" under it, and the card it opens (core/fingerprint-card.js), on the feedback sheet's own dialog */
 .fp-ask{display:inline-grid;justify-items:center;gap:4px;padding:0;flex:none;line-height:1}
-.es-panel .fp-ask{justify-self:center}
 .legend button.link{font:inherit;padding:0}
 .fp-ask-t{font:.75rem/1.5 var(--mono);color:var(--text-muted);white-space:nowrap;text-decoration:underline 1px var(--rule);text-underline-offset:4px}
 .fp-ask:hover .fp-ask-t{color:var(--text);text-decoration-color:var(--segue)}
