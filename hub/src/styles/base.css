@@ -73,6 +73,8 @@ select.pick,select.try-pick{min-height:44px;max-width:100%;min-width:0;padding:0
 .mod-head{display:grid;gap:10px;max-width:var(--measure)}
 .mod-head h1{font-size:var(--fs-display-l);line-height:1}
 .mod-head .how{font-size:var(--fs-body-l);color:var(--text-muted);line-height:1.5}
+/* An instruction, small, beside the control or picture it is about. */
+.view-hint{margin:0;font-size:.875rem;line-height:1.5;color:var(--text-muted)}
 .tries{display:grid;gap:8px}
 .try-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .try-row .label{color:var(--return);margin-right:4px}

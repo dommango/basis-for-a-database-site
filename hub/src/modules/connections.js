@@ -12,7 +12,7 @@
     v.cv = el('canvas', { role: 'img', 'aria-label': 'Network of song-to-song segues' });
     v.stage = el('div', { class: 'stage web-stage', 'data-tip-anchor': '' }, v.cv);
     v.ego = el('aside', { class: 'web-ego', 'aria-live': 'polite' });
-    root.append(el('p', { class: 'web-knob muted' }, ['Showing segues played at least ', v.knob, ' times', v.sizeNote, '. Drag the number.']),
+    root.append(el('p', { class: 'web-knob muted' }, ['Each line is a ', HUB.term('segue'), ' played at least ', v.knob, ' times', v.sizeNote, '. Drag the number.']),
     el('div', { class: 'web-wrap' }, [v.stage, v.ego]));
     size(v);
     rebuild(v, false);
@@ -374,6 +374,5 @@
   }
 
   HUB.register({ id: 'connections', by: 'dommango', order: 2, key: true, title: 'Song connections', does: 'See where each song goes next.',
-    how: () => ['Each line is a ', HUB.term('segue'), ' from one song into another. Click a song to see where it goes.'],
     art, tries, loop: true, reads: ['song'], poster, mount, explorable: true });
 })();

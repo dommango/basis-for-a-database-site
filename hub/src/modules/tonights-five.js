@@ -324,6 +324,6 @@
 
   HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', badge: 'Every night of the run', badgeTone: 'accent',
     does: () => HUB.homeGames.words().five,
-    how: 'Pick five unplayed songs for one Ardmore night, and tag the opener and encore. Each night locks at 8:00 pm Eastern, 7:00 on Night 1.',
+    how: 'Pick five songs for one Ardmore night. Each night locks at 8:00 pm Eastern, 7:00 on Night 1.',
     art, tries, poster, mount });
 })();

@@ -18,6 +18,7 @@ HUB.tooThin = function tooThin(root, why) {
 (function () {
   const { el } = HUB;
   const NAME = 'Basis for a Database';
+  const OWNER = 'dommango'; // a view by the owner alone carries no credit line; the About page names every maker
   let ctx = null, ready = false;
   let where = Object.freeze({ page: 'home' });
   let open = null; // { def, section, view, inst, answer }
@@ -74,12 +75,12 @@ HUB.tooThin = function tooThin(root, why) {
     const section = el('section', { class: 'mod', id: def.id, 'aria-labelledby': def.id + '-h' }, [
       el('header', { class: 'mod-head' }, [
         el('h1', { id: def.id + '-h', tabindex: -1, text: def.title }),
-        el('p', { class: 'how' }, typeof def.how === 'function' ? def.how() : def.how),
+        el('p', { class: 'how' }, typeof def.how === 'function' ? def.how(ctx) : def.how),
       ]),
       tryRow(def, answer),
       body,
       el('nav', { class: 'mod-more', 'aria-label': 'More views' }, [pageLink('home', '← Home'), pageLink(next.id, `Next: ${next.title} →`)]),
-      el('p', { class: 'mod-by', text: 'Made by ' + names(def.by) }),
+      def.by.some((n) => n !== OWNER) ? el('p', { class: 'mod-by', text: 'Made by ' + names(def.by) }) : null,
     ]);
     section.addEventListener('click', onTryClick);
     section.addEventListener('change', onTryPick);

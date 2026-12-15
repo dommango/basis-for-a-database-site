@@ -3,13 +3,15 @@
 // A view registers itself with:
 //   id      lowercase words joined by hyphens; also its address (#id)
 //   title   the plain name on its tile and at the top of its page
-//   by      who made it: a name or handle, or a list of them for a view made together; credited at
-//           the foot of its page and in the About page's line of everyone who made a view
+//   by      who made it: a name or handle, or a list of them for a view made together; credited in
+//           the About page's line of everyone who made a view, and at the foot of its page unless the
+//           site's owner made it alone
 //   does    one line for the tile: what you do there; a string, or (ctx) => string
 //   badge   optional short tag on the tile, next to its name (e.g. a run it belongs to, or its cadence)
 //   badgeTone  optional 'accent' to draw the badge in the accent colour; otherwise it is muted
-//   how     one line at the top of the page: what you are looking at and the first thing to try;
-//           a string, or () => [strings and nodes] to set HUB.term glossary buttons inside it
+//   how     optional: one short sentence at the top of the page, for a page that needs a different line from
+//           its tile; a string, or (ctx) => string. Left out, the page opens with `does`. An instruction
+//           goes in a .view-hint beside the control or picture it is about
 //   order   position among the tiles
 //   key     true for the views the home screen leads with: first in the list, and doors on the drawn night
 //   group   for every other view, the heading its tile sits under: 'games', 'shows', 'songs' or 'segues' (HUB.GROUPS)
@@ -43,7 +45,7 @@
   HUB.register = function register(def) {
     if (!ID.test(def.id)) throw new Error('View id must be lowercase words joined by hyphens: ' + def.id);
     if (views.some((m) => m.id === def.id)) throw new Error('Duplicate view id: ' + def.id);
-    views.push(Object.freeze({ tries: [], loop: false, order: 0, key: false, group: null, preview: false, teaser: false, ...def, by: credit(def) }));
+    views.push(Object.freeze({ how: def.does, tries: [], loop: false, order: 0, key: false, group: null, preview: false, teaser: false, ...def, by: credit(def) }));
   };
 
   // The headings the home screen sorts its tiles under, in order. Key views lead, under the first.

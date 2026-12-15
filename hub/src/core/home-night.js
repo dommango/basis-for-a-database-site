@@ -168,7 +168,7 @@
   }
 
   // The doors that answer for the night's year: its nights, its states and provinces, its most-played
-  // song and how much of it segued. Each opens its view on that year.
+  // song and how much of it segued, under a line naming the year. Each opens its view on that year.
   function yearDoors(s, ctx, years) {
     const y = years.of(s.year);
     const door = (id, label, line) => {
@@ -182,14 +182,15 @@
       return a;
     };
     return [
-      door('every-show', 'Every show', [el('b', { text: fmt(y.nights) }), ` night${y.nights === 1 ? '' : 's'} in ${s.year}`]),
+      el('p', { class: 'label year-doors-h', id: 'year-doors-h', text: `In ${s.year}` }),
+      door('every-show', 'Every show', [el('b', { text: fmt(y.nights) }), ` night${y.nights === 1 ? '' : 's'}`]),
       door('follow-the-tour', 'Toured', [el('b', { text: fmt(y.states) }), ` state${y.states === 1 ? '' : 's'} and provinces`]),
       door('top-songs', 'Most played', y.top == null ? ['No setlists that year'] : [el('b', { text: ctx.data.songs[y.top].title }), `, ${plural(y.topN, 'night')}`]),
-      door('segues-by-year', 'Segued', y.share == null ? ['Too few songs on record'] : [el('b', { text: HUB.pct(y.share) }), ` of songs in ${s.year}`]),
+      door('segues-by-year', 'Segued', y.share == null ? ['Too few songs on record'] : [el('b', { text: HUB.pct(y.share) }), ' of songs']),
     ];
   }
 
-  // The three doors under the title: tonight's date in other years, the newest night, and search.
+  // The two doors under the title: tonight's date in other years, and the newest night.
   function doors(ctx) {
     const day = today(), shows = ctx.derived.onThisDay(day.mmdd).shows;
     const newest = ctx.derived.setlists().filter((s) => s.countable).at(-1);
@@ -205,15 +206,7 @@
     const last = el('a', { class: 'door', href: '#one-show-' + ctx.data.showKey[newest.i], 'data-door': 'newest' },
       [el('span', { class: 'label', text: 'Newest night' }), el('span', { text: [newest.date, newest.venue.city].filter(Boolean).join(', ') })]);
     last.addEventListener('click', plain(() => HUB.hub.openShow(newest.i)));
-    const find = el('button', { type: 'button', class: 'door', 'data-door': 'search' },
-      [el('span', { class: 'label', text: 'Find your show' }), el('span', { text: 'A date, a room or a city' })]);
-    find.addEventListener('click', () => {
-      const input = document.getElementById('search-input');
-      if (!input) return;
-      input.closest('.search').classList.add('open');
-      input.focus();
-    });
-    return [onDay, last, find];
+    return [onDay, last];
   }
 
   // The night the home opens on, and the line over it.

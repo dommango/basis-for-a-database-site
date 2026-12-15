@@ -351,6 +351,5 @@
   }
 
   HUB.register({ id: 'one-show', by: 'dommango', order: 4, group: 'shows', title: 'Inside one show', does: 'See how one night’s setlist fits together.',
-    how: 'An arc joins a song to its reprise; the line runs unbroken while the band segues. Hear the tape, or click a song.',
     art, tries, loop: true, reads: ['show'], poster, mount });
 })();

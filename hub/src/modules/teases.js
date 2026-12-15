@@ -170,6 +170,5 @@
   }
 
   HUB.register({ id: 'teases', by: 'dommango', preview: true, order: 13, group: 'songs', title: 'Teases', does: 'The songs quoted inside other songs.',
-    how: 'Pick a chart, then a song, for every time it was quoted and where.',
     art, tries, poster, mount });
 })();

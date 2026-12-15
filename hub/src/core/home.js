@@ -1,5 +1,5 @@
 // The home screen: the title, on a phone one line about the Ardmore run (core/home-games.js), the band's
-// next announced show (core/upcoming.js), three doors, every night as a strip with the disc that reads it (core/home-strip.js), the night under the disc drawn (core/home-night.js), then one
+// next announced show (core/upcoming.js), two doors, every night as a strip with the disc that reads it (core/home-strip.js), the night under the disc drawn (core/home-night.js), then one
 // tile per view sorted under plain headings. The title carries the weight wave; behind it,
 // echo outlines step down the rating ramp like 60s poster lettering (aria-hidden ornaments; the
 // readable word stays in text colour). It sits on one line on wide screens and breaks after "a" on a phone.
@@ -145,7 +145,7 @@
     const next = HUB.upcoming.node(ctx.data.upcoming);
     if (next) { root.querySelector('.home-sub').append(next); placeFoot(root); }
     root.querySelector('#home-doors').replaceChildren(...HUB.homeNight.doors(ctx));
-    const first = HUB.homeNight.opening(ctx), years = el('nav', { class: 'night-years', 'aria-label': 'The year' });
+    const first = HUB.homeNight.opening(ctx), years = el('nav', { class: 'night-years', 'aria-labelledby': 'year-doors-h' });
     night = HUB.homeNight.build(root.querySelector('#home-night'), ctx, { first, years, wait: true, onDeal: (s) => strip.go(s.i) });
     strip = HUB.homeStrip.build(root.querySelector('#home-strip'), ctx, { first: first.show, onNight: night.put, onLand: (animate) => night.land(animate) });
     root.querySelector('#home-strip-foot').replaceChildren(years);
