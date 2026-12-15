@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-15
+- Sixer Card and Tonight's Five now show your own score and place once a night is scored, tick the songs that were played, and mark your row on the board with a link to it.
 - Tonight's Five now locks at 8 pm Eastern instead of 7, from Night 2 on.
 
 ## 2026-12-14

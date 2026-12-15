@@ -28,7 +28,8 @@
       ...titles.map((r) => el('option', { value: r.title, text: r.title })),
     ]);
   }
-  const field = (label, control, hint) => el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: label }), control,
+  // verdict: where a call's result goes once the night that settles it is in.
+  const field = (label, control, hint, verdict) => el('label', { class: 'sx-field' }, [el('span', { class: 'label' }, [label, verdict]), control,
     ...(hint ? [el('span', { class: 'sx-hint muted', text: hint })] : [])]);
 
   function poster(root, ctx) {
@@ -42,6 +43,8 @@
     v.count = el('p', { class: 'sx-count mono' });
     v.cardHead = el('h2', { class: 'label sx-h' });
     v.picksEl = el('ol', { class: 'sx-picks' });
+    v.openerCall = el('span', { class: 'sx-call' });
+    v.closerCall = el('span', { class: 'sx-call' });
     v.opener = songSelect(v, 'sx-opener', 'First song of Night 1');
     v.closer = songSelect(v, 'sx-closer', 'Last song of Night 6, encore included');
     v.segues = el('input', { class: 'sx-input sx-segues', type: 'number', min: '0', max: '400', step: '1', inputmode: 'numeric', placeholder: 'usually 35 to 60' });
@@ -51,8 +54,8 @@
     v.share = el('button', { type: 'button', class: 'btn sx-share', text: 'Share my card', hidden: true });
     v.status = el('p', { class: 'sx-status', role: 'status', 'aria-live': 'polite' });
     v.calls = el('div', { class: 'sx-calls' }, [
-      field(`First song of Night 1 · ${S.CALL_POINTS} points · any song`, v.opener),
-      field(`Last song of Night 6, encore included · ${S.CALL_POINTS} points · any song`, v.closer),
+      field(`First song of Night 1 · ${S.CALL_POINTS} points · any song`, v.opener, null, v.openerCall),
+      field(`Last song of Night 6, encore included · ${S.CALL_POINTS} points · any song`, v.closer, null, v.closerCall),
       field('How many segues across the six nights? · breaks a tie', v.segues,
         'A segue is one song running straight into the next with no stop, the > in a setlist. Recent shows average 7 or 8 a night.'),
       field('Your name on the board', v.name),
@@ -63,9 +66,10 @@
     v.late = el('p', { class: 'sx-late' });
     v.boardHead = el('h2', { class: 'label sx-h' });
     v.boardEl = el('ol', { class: 'sx-board' });
+    v.jump = HUB.fiveBoard.jump('Jump to my card', 'sixer-card', v.boardEl);
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every card' }, [v.boardHead, v.boardEl]);
     root.append(v.lede, v.lock, v.count, v.late, el('div', { class: 'sx-grid' }, [
-      el('section', { class: 'sx-card', 'aria-label': 'Your card' }, [v.cardHead, v.picksEl, v.calls]), v.pool.el]), v.board,
+      el('section', { class: 'sx-card', 'aria-label': 'Your card' }, [v.cardHead, v.jump, v.picksEl, v.calls]), v.pool.el]), v.board,
     el('p', { class: 'sx-rules muted' }, [
       `How it scores: each of your ${S.PICKS} songs earns its points if it is played on any of the six nights. `
       + `The first song of Night 1 and the last song of Night 6 are worth ${S.CALL_POINTS} points each. The closest guess at the run’s segues breaks a tie. `
@@ -95,17 +99,42 @@
     return `${fmt(n)} card${n === 1 ? '' : 's'} ${v.locked ? 'locked in' : 'in so far'}.`;
   }
 
+  // The board's rows, and the reader's own among them: the one under their saved card's name. Once a
+  // night is confirmed each row has its score so far: most points first, the closest segue guess
+  // breaking a tie.
+  function standing(v) {
+    const S = HUB.sixerScore, facts = S.runFacts(v.nights), scored = facts.confirmed > 0;
+    const rows = scored ? S.cardBoard(v.cards, facts, v.prices) : v.cards.map((c) => ({ ...c, rank: null, score: null }));
+    return { rows, scored, after: facts.lastConfirmed + 1, own: (v.saved && rows.find((c) => c.name === v.saved.name)) || null };
+  }
+
+  // What the reader's card could score, or once a night is confirmed, what it has.
+  function headText(v, { rows, own, after }) {
+    const S = HUB.sixer, B = HUB.fiveBoard, s = own && B.scoreOf(own);
+    if (s) return `Your card · ${B.pointsWords(s.points)} after Night ${after} · ${B.place(own.rank)} of ${fmt(rows.length)} · ${B.playedWords(s.hits, s.of)}`;
+    const kept = v.saved ? (same(v.card, v.saved) ? 'saved' : 'changes not saved') : 'not saved yet';
+    return `Your card · ${v.card.picks.length} of ${S.PICKS} songs · up to ${S.ceiling(v.card, v.prices)} points · ${kept}`;
+  }
+
+  function renderCall(node, right) {
+    node.textContent = right == null ? '' : right ? ' · ✓ called' : ' · missed';
+    node.classList.toggle('sx-hit', !!right);
+  }
+
   function render(v) {
-    const S = HUB.sixer, { RUN, PICKS } = S, n = v.card.picks.length;
+    const S = HUB.sixer, { RUN, PICKS } = S, n = v.card.picks.length, now = standing(v), score = now.own && now.own.score;
+    const hits = new Set(score ? score.hits : []);
     v.lede.replaceChildren(el('b', { text: RUN.title }), `: six nights at ${RUN.venue}, 14 to 20 December. `,
       v.locked ? 'Cards are locked: the run has started.' : el('span', {}, ['Cards lock at ', el('b', { text: RUN.lockWords }), '.']));
     renderLock(v);
     v.count.textContent = countText(v);
-    const kept = v.saved ? (same(v.card, v.saved) ? 'saved' : 'changes not saved') : 'not saved yet';
-    v.cardHead.textContent = `Your card · ${n} of ${PICKS} songs · up to ${S.ceiling(v.card, v.prices)} points · ${kept}`;
+    v.cardHead.textContent = headText(v, now);
+    v.jump.hidden = !v.locked || !now.own;
+    renderCall(v.openerCall, score && score.opener);
+    renderCall(v.closerCall, score && score.closer);
     const left = PICKS - n;
-    v.picksEl.replaceChildren(...v.card.picks.map((t) => el('li', { class: 'sx-slot' }, [
-      el('span', { class: 'sx-pts num', text: String(v.prices.byTitle.get(t).points) }), el('span', { class: 'sx-t', text: t }),
+    v.picksEl.replaceChildren(...v.card.picks.map((t) => el('li', { class: hits.has(t) ? 'sx-slot sx-hit' : 'sx-slot' }, [
+      el('span', { class: 'sx-pts num', text: String(v.prices.byTitle.get(t).points) }), hits.has(t) ? HUB.fiveBoard.tick() : null, el('span', { class: 'sx-t', text: t }),
       v.locked ? null : el('button', { type: 'button', class: 'sx-drop', 'data-title': t, 'aria-label': `Take ${t} off your card`, text: '×' })])),
     ...(left && !v.locked ? [el('li', { class: 'sx-slot sx-left muted', text: `${left} place${left === 1 ? '' : 's'} left: pick songs from the list` })] : []));
     for (const c of [v.opener, v.closer, v.segues, v.name]) c.disabled = v.locked;
@@ -114,7 +143,7 @@
     renderShare(v);
     v.pool.render();
     renderLate(v);
-    renderBoard(v);
+    renderBoard(v, now);
   }
 
   // A live-updating line next to the lede: how long until cards lock, or nothing once they have.
@@ -143,18 +172,16 @@
       ...(jam ? [', or play ', el('a', { href: '#name-that-jam', text: jam.title }), ' any day'] : []), '.');
   }
 
-  // Every card, and once a night is confirmed, its score so far: most points first, the closest
-  // segue guess breaking a tie.
-  function renderBoard(v) {
-    const S = HUB.sixerScore, facts = S.runFacts(v.nights), scored = facts.confirmed > 0;
-    v.board.hidden = !v.locked || !v.cards.length;
-    v.boardHead.textContent = scored ? `Every card · ${fmt(v.cards.length)} · scored after Night ${facts.lastConfirmed + 1}` : `Every card · ${fmt(v.cards.length)}`;
-    const rows = scored ? S.cardBoard(v.cards, facts, v.prices) : v.cards.map((c) => ({ ...c, rank: null, score: null }));
+  // Every card, the reader's own marked.
+  function renderBoard(v, { rows, scored, after, own }) {
+    const B = HUB.fiveBoard;
+    v.board.hidden = !v.locked || !rows.length;
+    v.boardHead.textContent = `Every card · ${fmt(rows.length)}${scored ? ` · scored after Night ${after}` : ''}`;
     const call = (right) => (right == null ? '' : right ? ' (called)' : '');
-    v.boardEl.replaceChildren(...rows.map((c) => el('li', { class: 'sx-entry' }, [
-      HUB.fiveBoard.head(c.rank, c.name, c.score ? c.score.points : null), HUB.fiveBoard.picksLine(c.picks, c.score, {}),
+    v.boardEl.replaceChildren(...rows.map((c) => B.row(c === own, [
+      B.head({ rank: c.rank, name: c.name, score: B.scoreOf(c), you: c === own }), B.picksLine(c.picks, c.score, {}),
       el('span', { class: 'mono muted', text: `First: ${c.opener}${call(c.score && c.score.opener)} · Last: ${c.closer}${call(c.score && c.score.closer)} · Segues: ${c.segues}` }),
-      HUB.fiveBoard.badgeList(S.badges(c.score, c.picks, v.prices))])));
+      B.badgeList(HUB.sixerScore.badges(c.score, c.picks, v.prices))])));
   }
 
   // Share is offered for the card as saved, never for changes not yet saved. Its picture is drawn as soon

@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five, and the Sixer Card's board once nights are confirmed, played end
-// to end against the real game server: TF1 to TF17.
+// to end against the real game server: TF1 to TF18.
 // Usage: node tests/tonights-five.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -156,6 +156,8 @@ await r.check('TF4', 'A save after Night 1 starts is refused as locked, and the 
   assert(s.entryHidden && /^Night 1 has started, scored once its setlist is in\.$/.test(s.note), JSON.stringify(s));
   assert(s.board.length === 2 && s.board.every((t) => !/points/.test(t)), 'board: ' + s.board.join(' | '));
   assert((await store.fives(SIXER.id)).find((f) => f.name === 'Early Bird').opener === '', 'a late save changed a five');
+  const you = await Q.page.locator('#tonights-five .sx-you b').allTextContents();
+  assert(you.join() === 'Early Bird' && (await Q.page.locator('#tonights-five .sx-jump').count()) === 1 && !(await Q.page.locator('#tonights-five .sx-result').count()), 'unscored, the reader’s row: ' + you.join());
 });
 await Promise.all([P.ctx.close(), Q.ctx.close()]);
 
@@ -313,6 +315,61 @@ await r.check('TF11', 'Night 3 is then the open night, and it no longer offers w
   assert(![opener, also(), encore, T[0], T[3]].some((t) => s.listed.includes(t)), 'a song already played is still offered');
   assert(!ours([...A2.log.errors, ...C.log.errors]).length, ours([...A2.log.errors, ...C.log.errors]).join(' | '));
 });
+
+// ---------- TF18: a player finds themselves on every board ----------
+// What a board shows of the reader: its headings, the rows marked as theirs, and each row's points and hits.
+const marked = (page, section) => page.evaluate((sel) => {
+  const box = document.querySelector(sel), you = [...box.querySelectorAll('.sx-you')];
+  return { heads: [...box.querySelectorAll('.sx-h')].map((x) => x.textContent), you: you.map((x) => x.querySelector('b').textContent),
+    tags: box.querySelectorAll('.sx-you-tag').length, scores: [...box.querySelectorAll('.sx-score')].map((x) => x.textContent),
+    ticked: you.flatMap((x) => [...x.querySelectorAll('.sx-hit')].map((h) => h.textContent)), jumps: [...box.querySelectorAll('.sx-jump')].map((x) => x.textContent) };
+}, section);
+const jumpTo = async (page, view, link, row) => {
+  const hash = await page.evaluate(() => location.hash);
+  await page.locator(link).click();
+  await page.waitForFunction((sel) => { const n = document.querySelector(sel), b = n.getBoundingClientRect(); return document.activeElement === n && b.top >= 0 && b.bottom <= innerHeight; }, row, { timeout: 5000 });
+  assert(await page.evaluate(([h, v]) => location.hash === h && window.__hub.active() === v, [hash, view]), 'the link left the view');
+};
+await r.check('TF18', 'Once scored, the reader’s result heads each board, their row is marked and linked to, and every row counts its songs played', async () => {
+  const D = await open('tonights-five', A2.ctx), NIGHT = '#tonights-five section[aria-label="Every five for the night"]', RUN = '#tonights-five section[aria-label="The run so far"]';
+  await D.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
+  const pts = (t) => rows.find((x) => x.title === t).points, want = pts(opener) + pts(also()) + pts(encore) + 5 + 3;
+  const n = await marked(D.page, NIGHT), run = await marked(D.page, RUN);
+  assert(JSON.stringify(n.heads) === JSON.stringify([`Your five for Night 2 · ${want} points · 1st of 2 · 3 of 5 played`, 'Every five for Night 2 · 2']), 'night heads: ' + n.heads.join(' | '));
+  assert(n.you.join() === 'Tractorbeam' && n.tags === 1 && n.jumps.length === 1, 'night: ' + JSON.stringify(n));
+  assert(n.scores.length === 2 && n.scores.every((t) => /^\d+ points? · \d of 5 played$/.test(t)), 'night scores: ' + n.scores.join(' | '));
+  assert(n.ticked.length === 3 && n.ticked.every((t) => t.startsWith('✓\u00a0')), 'ticked: ' + n.ticked.join(' | '));
+  assert(run.heads[0] === `Your run so far · ${want} points after 1 night · 1st of 4 · 3 of 5 played` && run.you.join() === 'Tractorbeam', 'run: ' + JSON.stringify(run));
+  assert(run.scores.length === 4 && run.scores.every((t) => / of 5 played$/.test(t)), 'run scores: ' + run.scores.join(' | '));
+  await jumpTo(D.page, 'tonights-five', `${NIGHT} .sx-jump`, `${NIGHT} .sx-you`);
+  await jumpTo(D.page, 'tonights-five', `${RUN} .sx-jump`, `${RUN} .sx-you`);
+  // A night the reader sat out has no result, link or marked row on its board.
+  await D.page.locator('#tonights-five .sx-nights button[data-i="0"]').click();
+  const out = await marked(D.page, NIGHT);
+  assert(out.heads.length === 1 && !out.you.length && !out.jumps.length, 'a night not played: ' + JSON.stringify(out));
+  // The Sixer Card on the same phone, among other cards. The name on its board is the saved card's.
+  for (const [k, name] of ['Ahead', 'Behind'].entries()) {
+    await store.save(SIXER.id, { picks: k ? T.slice(-12) : [...T.slice(0, 11), opener === T[11] ? T[12] : opener], opener: k ? T[2] : T[0], closer: T[1], segues: 3, name, keyHash: `tf18-${k}` });
+  }
+  const E = await open('sixer-card', A2.ctx);
+  await E.page.waitForFunction(() => window.__hub.view('sixer-card').saved, null, { timeout: 5000 });
+  const c = await marked(E.page, '#sixer-card .sx-cards');
+  const own = await E.page.evaluate(() => ({ head: document.querySelector('#sixer-card .sx-card .sx-h').textContent, calls: [...document.querySelectorAll('#sixer-card .sx-call')].map((x) => x.textContent),
+    ticked: [...document.querySelectorAll('#sixer-card .sx-slot.sx-hit .sx-t')].map((x) => x.textContent), row: document.querySelector('#sixer-card .sx-you .sx-score').textContent,
+    place: document.querySelector('#sixer-card .sx-you .sx-rank').textContent, overflow: document.documentElement.scrollWidth - innerWidth }));
+  const played = new Set([...NIGHT_1.sets.flat(), ...NIGHT_1.encore, ...NIGHT_2.sets.flat(), ...NIGHT_2.encore]), hit = T.slice(0, 12).filter((t) => played.has(t));
+  const points = hit.reduce((a, t) => a + pts(t), 0) + 10, suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[own.place];
+  assert(own.head === `Your card · ${points} points after Night 2 · ${own.place}${suffix} of 3 · ${hit.length} of 12 played`, 'card head: ' + own.head);
+  assert(own.row === `${points} points · ${hit.length} of 12 played`, 'card row: ' + own.row);
+  assert(JSON.stringify(own.ticked) === JSON.stringify(hit), 'card ticks: ' + own.ticked.join(', '));
+  assert(own.calls[0] === ' · ✓ called' && own.calls[1] === '', 'calls: ' + JSON.stringify(own.calls));
+  assert(c.you.join() === 'Tractorbeam' && c.tags === 1 && c.scores.length === 3, 'cards: ' + JSON.stringify(c));
+  assert(own.overflow <= 0, `the page runs ${own.overflow} px past a 375 px screen`);
+  await jumpTo(E.page, 'sixer-card', '#sixer-card .sx-jump', '#sixer-card .sx-you');
+  const errors = ours([...D.log.errors, ...E.log.errors]);
+  assert(!errors.length, errors.join(' | '));
+  return own.head;
+});
 await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
 
 // ---------- TF12: the Sixer Card after the lock ----------
@@ -322,11 +379,12 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
     const late = await page.locator('#sixer-card .sx-late').textContent();
     assert(/^Missed the lock\? Pick five songs for each night from Night 2 in Tonight’s Five/.test(late), 'late: ' + late);
     const head = await page.locator('#sixer-card .sx-cards .sx-h').textContent();
-    assert(head === 'Every card · 1 · scored after Night 2', 'head: ' + head);
-    const entry = await page.locator('#sixer-card .sx-entry').first().textContent();
+    assert(head === 'Every card · 3 · scored after Night 2', 'head: ' + head);
+    assert(!(await page.locator('#sixer-card .sx-you, #sixer-card .sx-jump:visible').count()), 'a reader with no card is shown one as theirs');
+    const entry = await page.locator('#sixer-card .sx-entry', { hasText: 'Tractorbeam' }).textContent();
     const played = new Set([...NIGHT_1.sets.flat(), ...NIGHT_1.encore, ...NIGHT_2.sets.flat(), ...NIGHT_2.encore]);
     const want = T.slice(0, 12).filter((t) => played.has(t)).reduce((a, t) => a + rows.find((x) => x.title === t).points, 0) + 10;
-    assert(entry.startsWith(`1Tractorbeam${want} points`) && /First: .* \(called\)/.test(entry) && /Called the opener/.test(entry), `want ${want}: ${entry}`);
+    assert(entry.includes(`Tractorbeam${want} points · `) && /First: .* \(called\)/.test(entry) && /Called the opener/.test(entry), `want ${want}: ${entry}`);
     const card = (closer) => ({ name: 'Tractorbeam', picks: T.slice(0, 12).map((title) => ({ title, points: 1 })), opener: T[0], closer: T[1], segues: 3, most: 50,
       window: 60, locked: true, score: { points: 7, hits: [T[0]], opener: true, closer }, after: closer == null ? 2 : 6 });
     const early = await drawn(page, 'sixerShare', card(null)), done = await drawn(page, 'sixerShare', card(false));
