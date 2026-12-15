@@ -67,9 +67,10 @@
     v.boardHead = el('h2', { class: 'label sx-h' });
     v.boardEl = el('ol', { class: 'sx-board' });
     v.jump = HUB.fiveBoard.jump('Jump to my card', 'sixer-card', v.boardEl);
-    v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every card' }, [v.boardHead, v.boardEl]);
-    root.append(v.lede, v.lock, v.count, v.late, el('div', { class: 'sx-grid' }, [
-      el('section', { class: 'sx-card', 'aria-label': 'Your card' }, [v.cardHead, v.jump, v.picksEl, v.calls]), v.pool.el]), v.board,
+    v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every card' }, [v.boardHead, v.jump, v.boardEl]);
+    // The board is hidden until cards lock, then leads the page.
+    root.append(v.lede, v.lock, v.board, v.count, v.late, el('div', { class: 'sx-grid' }, [
+      el('section', { class: 'sx-card', 'aria-label': 'Your card' }, [v.cardHead, v.picksEl, v.calls]), v.pool.el]),
     el('p', { class: 'sx-rules muted' }, [
       `How it scores: each of your ${S.PICKS} songs earns its points if it is played on any of the six nights. `
       + `The first song of Night 1 and the last song of Night 6 are worth ${S.CALL_POINTS} points each. The closest guess at the run’s segues breaks a tie. `
@@ -178,10 +179,13 @@
     v.board.hidden = !v.locked || !rows.length;
     v.boardHead.textContent = `Every card · ${fmt(rows.length)}${scored ? ` · scored after Night ${after}` : ''}`;
     const call = (right) => (right == null ? '' : right ? ' (called)' : '');
-    v.boardEl.replaceChildren(...rows.map((c) => B.row(c === own, [
-      B.head({ rank: c.rank, name: c.name, score: B.scoreOf(c), you: c === own }), B.picksLine(c.picks, c.score, {}),
-      el('span', { class: 'mono muted', text: `First: ${c.opener}${call(c.score && c.score.opener)} · Last: ${c.closer}${call(c.score && c.score.closer)} · Segues: ${c.segues}` }),
-      B.badgeList(HUB.sixerScore.badges(c.score, c.picks, v.prices))])));
+    B.redraw(v.boardEl, rows.map((c) => {
+      const score = B.scoreOf(c);
+      return B.row({ key: c.name, rank: c.rank, name: c.name, score, you: c === own }, [score ? B.line(B.playedWords(score.hits, score.of)) : null,
+        B.picksLine(c.picks, c.score, {}),
+        B.line(`First: ${c.opener}${call(c.score && c.score.opener)} · Last: ${c.closer}${call(c.score && c.score.closer)} · Segues: ${c.segues}`),
+        B.badgeList(HUB.sixerScore.badges(c.score, c.picks, v.prices))]);
+    }));
   }
 
   // Share is offered for the card as saved, never for changes not yet saved. Its picture is drawn as soon

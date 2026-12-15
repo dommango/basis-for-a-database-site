@@ -415,7 +415,7 @@ saved, changed and read back against the real game server, its share picture, a 
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
 Five suite (`tests/tonights-five.mjs`: a night waiting for the night before, a five picked, tagged, saved and shared,
 a name held by another device, a save after the night starts refused, fives scored once the setlist is in, last night's
-result above the entry, a player's own row marked and linked to on every board, the
+result above the entry, a player's own row marked and linked to on every board, a row opening its picks by tap or key, the
 Sixer Card's late-fan link and its scored board, and a copy with no game server). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes and What's new pages at desktop and 390 px phone width, lays the phone
@@ -928,9 +928,11 @@ sets, encore and segues (`server/game/setlist.js`), checked against the archive'
 scores from the confirmed nights (`hub/src/modules/sixer-score.js`): a card's songs earn
 their points on any night, its first-song call once Night 1 is in and its last-song call
 once Night 6 is in, ties going to the closer segue guess. Badges mark a call that came in,
-a 12-point bust-out caught and every pick played. On this board and Tonight's Five's, the
+a 12-point bust-out caught and every pick played. On this board and Tonight's Five's, each
+row is a place, a name and points, and pressing it opens that player's picks; a board is
+hidden until its picks lock, then sits above the picks form. The
 reader's own row is marked "you" with a link to it, and once a night is scored their points,
-place and songs played are shown above; the page finds the row from this device's own card and
+place and songs played are shown with it; the page finds the row from this device's own card and
 fives. After the lock the Sixer Card points late fans to Tonight's Five, and to Name That Jam
 when that view is on the site.
 
