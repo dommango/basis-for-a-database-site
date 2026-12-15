@@ -405,7 +405,7 @@ copied Phantasy Tour list and a search each taking three taps into the story, Cr
 the story's sound on inside the same press and asking only the two tape hosts, Crack it, without asking none, chips, a returning fan's
 Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
 Name That Jam suite (`tests/name-that-jam.mjs`: neither tape host asked before a length is pressed, a 1 s press
-fetching a byte-range slice and asking for a name, a wrong name needing a longer listen, points, a share text that
+fetching a byte-range slice and asking for a name, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
 names no song or night, the day kept on reload, a missing tape said plainly, and a lost day on a phone; with both
 tape hosts stubbed), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
