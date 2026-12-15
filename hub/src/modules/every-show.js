@@ -528,13 +528,12 @@
   // The newest night that can be scored, read against every scored night. It stops at that
   // frontier rather than the newest date, which may have no setlist or too little of one.
   function newestRarity(v, ctx) {
-    const { ranked, frontier: x } = ctx.derived.rarity();
+    const { ranked, rarerThan, frontier: x } = ctx.derived.rarity();
     setRated(v, false);
     if (!x) { light(v, null); draw(v, performance.now(), still()); return 'No night has enough of a setlist to be scored.'; }
     light(v, [x.show]); pick(v, x.show.i, 'try');
     draw(v, performance.now(), still());
-    const commoner = ranked.filter((r) => r.avg < x.avg).length;
-    return `The newest scored night, ${x.show.date} at ${place(x.show)}: its songs had gone ${x.avg.toFixed(1)} setlists unplayed on average, rarer than ${Math.round((100 * commoner) / ranked.length)}% of the ${HUB.fmt(ranked.length)} scored nights.`;
+    return `The newest scored night, ${x.show.date} at ${place(x.show)}: its songs had gone ${x.avg.toFixed(1)} setlists unplayed on average, rarer than ${rarerThan(x)}% of the ${HUB.fmt(ranked.length)} scored nights.`;
   }
 
   // The weekday whose nights hold the most all-timers, against the week's own rate. Like every

@@ -83,9 +83,8 @@
 
   function rareFact(ctx, f) {
     if (!f.rare) return null;
-    const { ranked } = ctx.derived.rarity(), under = ranked.filter((r) => r.avg < f.rare.avg).length;
     const gap = HUB.everyShowPanel.gapLine(f.rare);
-    return `${gap[0].toUpperCase()}${gap.slice(1)}: rarer than ${HUB.pct(under / ranked.length)} of scored nights`;
+    return `${gap[0].toUpperCase()}${gap.slice(1)}: rarer than ${ctx.derived.rarity().rarerThan(f.rare)}% of scored nights`;
   }
 
   // Night s's card. by: what Every show fills its discs with at the moment, when it is not setlist rarity.

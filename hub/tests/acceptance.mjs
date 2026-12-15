@@ -4073,6 +4073,28 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     }
     return 'a night by Back, a night by address, a song in three views';
   });
+
+  await r.check('FC7', 'The rarest night’s card never says it is rarer than every scored night, and Every show’s answer on the newest one agrees with its card', async () => {
+    const share = (text) => Number(/rarer than (\d+)% of/.exec(text)?.[1]);
+    const want = await page.evaluate(() => { const c = window.__hub.ctx(), rarity = c.derived.rarity();
+      const scored = c.data.shows.map((s) => rarity.of(s)).filter(Boolean), top = scored.reduce((a, b) => (b.avg > a.avg ? b : a));
+      window.HUB.hub.openShow(top.show.i);
+      return { date: top.show.date, share: Math.floor((100 * scored.filter((x) => x.avg < top.avg).length) / scored.length) }; });
+    await page.waitForFunction(() => window.__hub.active() === 'one-show', null, { timeout: 8000 });
+    await page.locator('#one-show .fp-ask').click();
+    const top = await card(page), topShare = share(top.facts.join(' | '));
+    await page.keyboard.press('Escape');
+    assert(top.title.startsWith(want.date) && topShare === want.share && topShare < 100, JSON.stringify([want, top]));
+
+    await go(page, 'every-show');
+    await page.locator('#every-show .try', { hasText: 'How rare was the newest night' }).click();
+    const said = await page.locator('#every-show .try-answer').textContent();
+    await page.locator('#every-show .legend button.link').click();
+    const newest = await card(page);
+    await page.keyboard.press('Escape');
+    assert(said.includes(newest.title.slice(0, 10)) && share(said) === share(newest.facts.join(' | ')), JSON.stringify([said, newest]));
+    return `${want.date}: rarer than ${topShare}%, the newest ${share(said)}%`;
+  });
   await ctx.close();
 
   const phone = await open('/', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });

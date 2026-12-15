@@ -36,6 +36,15 @@ test('a night scores the plain average of its songs\' gaps, and ranks the rarest
   assert.equal(r.of(D.shows[5]).avg, 0);
 });
 
+test('the rarest of many nights is rarer than 99% of them, never all of them, and the commonest than none', () => {
+  const spec = [night(day(0), ['Basis for a Day']), ...Array.from({ length: 249 }, (_, k) => night(day(k + 1))),
+    night(day(250), ['Basis for a Day'])];
+  const r = derive(spec).d.rarity();
+  assert.equal(r.ranked.length, 250);
+  assert.equal(r.rarerThan(r.ranked[0]), 99);
+  assert.equal(r.rarerThan(r.ranked.at(-1)), 0);
+});
+
 test('a song\'s first play has no gap and is left out of the average, so a night of debuts is not scored', () => {
   const { D, d } = derive([night(day(0)), night(day(1), ['Basis for a Day'])]);
   assert.equal(d.rarity().of(D.shows[0]), null);
