@@ -92,6 +92,7 @@ hub/            The page itself
   archive_diff.py                   Row-level markdown diff of two archive files (GitHub shows none)
   check_archive.py                  The archive's consistency checks (npm test runs them; allowlist
                                      in archive/check-allowlist.json)
+  archive_totals.py                 What the archive's rows add up to, for test_export.py to compare with
   fetch_upcoming.py                 The band's announced dates -> archive/upcoming.json
   upcoming.py                       When an announced date flips to played (export.py imports it)
   bot/          The archive bot, a Railway cron service: run.py clones main and runs refresh.py

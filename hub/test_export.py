@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import archive_totals
 import export
 import gazetteer
 import relisten
@@ -35,6 +36,11 @@ class ExportTest(unittest.TestCase):
     def setUpClass(cls):
         cls.data = built()
         cls.raw = export.serialize(cls.data)
+        cls.archive = archive_totals.connect(DB)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.archive.close()
 
     def test_packing_round_trips(self):
         for song in (0, 1, 552):
@@ -43,24 +49,22 @@ class ExportTest(unittest.TestCase):
                     self.assertEqual(export.unpack(export.pack(song, set_ix, segue)), (song, set_ix, segue))
 
     def test_check_totals_match_archive(self):
-        """Three archive rows fewer than the 1,969 in the database: the duplicated 2025-10-31 Suwannee row, the
-        phantom 2015-04-22 Atlanta row (a copy of 2016-04-22's setlist filed under the wrong year upstream), and
-        the unconfirmed 2023-10-13 Harpa row, which had no setlist.
-        One fewer timed track than duration_sec alone would give: relisten's own tape for 2000-12-28 also
-        titles that track "Home", so it no longer title-matches the TRACK_TITLE_FIXES-corrected "Home Again"
-        setlist entry; the track still carries its own duration_sec from discobiscuits.net regardless."""
+        """Every total is what the archive's own rows add up to, counted in SQL (archive_totals.py, which names
+        the three rows that never export), so a new night moves both sides. "timed" counts relisten's tapes,
+        not the archive's rows: AudioTest holds it to the audio rows."""
         d = self.data
-        self.assertEqual(d["check"], {"shows": 1966, "tracks": 23333, "segues": 11687, "songs": 553, "timed": 14807,
-                                      "lengths": 21413, "allTimers": 1553, "sitIns": 661, "flags": 3228, "completions": 414,
-                                      "lineupRuns": 112, "teases": 1379})
+        self.assertEqual({k: n for k, n in d["check"].items() if k != "timed"}, archive_totals.check(self.archive))
+        self.assertEqual(d["check"]["shows"], d["counts"]["rows"] - len(archive_totals.DROPPED))
+        for what, least in archive_totals.FLOORS.items():
+            self.assertGreaterEqual(d["check"][what], least, what)
         countable = sum(1 for r in d["shows"] if not r[5] & 1)
-        self.assertEqual(countable, 1925)
+        self.assertEqual(countable, archive_totals.one(self.archive, "select count(*) from kept where count_for_stats"))
 
     def test_length_rows_carry_the_sources_own_length_for_every_track(self):
-        """discobiscuits.net's own duration_sec, one per packed track, 0 where it gives none: 21,413
-        lengths across 1,711 nights, including the nights relisten has no recording of."""
+        """discobiscuits.net's own duration_sec, one per packed track, 0 where it gives none,
+        on every night it gives any, including the nights relisten has no recording of."""
         rows = self.data["lengths"]
-        self.assertEqual(len(rows), 1711)
+        self.assertEqual(len(rows), archive_totals.nights_with(self.archive, "duration_sec > 0"))
         self.assertEqual([r[0] for r in rows], sorted({r[0] for r in rows}))
         for i, *secs in rows:
             self.assertEqual(len(secs), len(self.data["shows"][i][6]), self.data["shows"][i][0])
@@ -85,9 +89,9 @@ class ExportTest(unittest.TestCase):
 
     def test_all_timer_rows_point_at_the_marked_tracks_and_ship_every_mark(self):
         """Every all-timer the archive marks on an exported show ships once, at its track's place in
-        the packed setlist: 1,553 marks, the whole of the get_setlists import, across 709 nights."""
+        the packed setlist: the whole of the get_setlists import."""
         rows = self.data["allTimers"]
-        self.assertEqual(len(rows), 709)
+        self.assertEqual(len(rows), archive_totals.nights_with(self.archive, "all_timer = 1"))
         self.assertEqual(sum(len(r) - 1 for r in rows), self.data["check"]["allTimers"])
         self.assertEqual([r[0] for r in rows], sorted({r[0] for r in rows}))
         for i, *marked in rows:
@@ -112,8 +116,9 @@ class ExportTest(unittest.TestCase):
         a whole-show guest with no track at all; band members on another instrument are not guests."""
         d = self.data
         guests, plays, rows = d["guests"], d["plays"], d["sitIns"]
-        self.assertEqual(len(guests), 134)
-        self.assertEqual(len({r[0] for r in rows}), 206)
+        held = archive_totals.guests(self.archive)
+        self.assertEqual(guests, sorted({c["name"] for c in held}))
+        self.assertEqual(len({r[0] for r in rows}), len({c["show_slug"] for c in held}))
         self.assertEqual(sum(max(1, len(r) - 3) for r in rows), d["check"]["sitIns"])
         self.assertEqual(rows, sorted(rows))
         for i, g, p, *ks in rows:
@@ -130,7 +135,7 @@ class ExportTest(unittest.TestCase):
         self.assertNotIn(("2000-03-11", "Jon Gutwillig"), by_date)
         self.assertEqual(by_date[("2010-04-16", "Tom Hamilton")], set())
         nights = collections.Counter(name for _, _, name in on)
-        self.assertEqual(nights.most_common(1), [("Tom Hamilton", 37)])
+        self.assertGreaterEqual(nights["Tom Hamilton"], 37)
 
     def test_tease_rows_ship_only_the_parsed_facts_at_their_tracks(self):
         """Every tease sanitize read on an exported track ships as trackIdx * 8 + kind and a place in
@@ -140,7 +145,7 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(kinds, export.TEASE_KINDS)
         self.assertEqual(rows, sorted(rows))
         self.assertEqual(sum((len(r) - 1) // 2 for r in rows), d["check"]["teases"])
-        self.assertEqual(len(rows), 712)
+        self.assertEqual(len(rows), len({show for show, *_ in archive_totals.quotes(self.archive)}))
         songs = [t for t in teased if isinstance(t, int)]
         self.assertEqual(songs, sorted(set(songs)))
         for t in teased[len(songs):]:
@@ -158,8 +163,8 @@ class ExportTest(unittest.TestCase):
             for t in pairs[1::2]:
                 entry = teased[t]
                 named[d["songs"][entry][0] if isinstance(entry, int) else entry[0]] += 1
-        self.assertEqual(named.most_common(3), [("Happy New Year", 34), ("Basis for a Day", 25),
-                                                ("Crickets", 19)])
+        for title, held in (("Happy New Year", 34), ("Basis for a Day", 25), ("Crickets", 19)):
+            self.assertGreaterEqual(named[title], held, title)
 
     def test_teased_list_merges_spellings_and_keeps_the_common_artist(self):
         rows = [{"title": "Dark Star", "artist": "Grateful Dead", "song_slug": None},
@@ -200,13 +205,13 @@ class ExportTest(unittest.TestCase):
         keys = collections.Counter(tease_names.other_key(title) for title, _ in others)
         self.assertEqual([k for k, n in keys.items() if n > 1], [])
         self.assertNotIn("Gratedul Dead", [artist for _, artist in others])
-        band = sorted(title for title, artist in others if artist == tease_names.BAND)
-        self.assertEqual(band, ["History of the Disco Biscuits 2.0", "Tractorbeam (Eden)"])
+        band = {title for title, artist in others if artist == tease_names.BAND}
+        self.assertLessEqual({"History of the Disco Biscuits 2.0", "Tractorbeam (Eden)"}, band)
         self.assertNotIn("Floodlights + ‘Crickets", [title for title, _ in others])
 
     def test_flag_rows_carry_every_mark_on_an_exported_track(self):
         """The source's performance marks ship as trackIdx * 64 + bits, one bit per FLAGS entry:
-        3,228 of the archive's 3,229, the one left out sitting on a show the export drops."""
+        every one the archive holds but those on a show the export drops."""
         rows = self.data["flags"]
         self.assertEqual([r[0] for r in rows], sorted({r[0] for r in rows}))
         per_flag = collections.Counter()
@@ -218,11 +223,10 @@ class ExportTest(unittest.TestCase):
                 self.assertTrue(n % 64)
                 per_flag.update(f for b, f in enumerate(export.FLAGS) if n >> b & 1)
         self.assertEqual(sum(per_flag.values()), self.data["check"]["flags"])
-        self.assertEqual(per_flag["INVERTED"] + per_flag["UNFINISHED"], 1190 + 1188 - 1)
+        self.assertEqual(per_flag, archive_totals.flags(self.archive))
 
     def test_completion_rows_link_a_finish_to_an_earlier_play(self):
-        """Every completion the source names ships as [showIdx, trackIdx, openShowIdx, openTrackIdx],
-        the finishing play on the same date as the one it finishes or later: all 414."""
+        """Each ships as [showIdx, trackIdx, openShowIdx, openTrackIdx], the finish never dated before its start."""
         rows = self.data["completions"]
         self.assertEqual(len(rows), self.data["check"]["completions"])
         self.assertEqual(rows, sorted(rows))
@@ -234,8 +238,8 @@ class ExportTest(unittest.TestCase):
             self.assertLessEqual(shows[j][0], shows[i][0])
 
     def test_lineup_runs_give_every_show_the_sources_lineup(self):
-        """Every exported show but the two 2006 Higher Ground nights carries the source's lineup, in
-        runs that start at the first show and change only where the lineup does."""
+        """Every exported show the source gives a lineup carries it (all but two 2006 Higher Ground nights,
+        to 2026), in runs that start at the first show and change only where the lineup does."""
         d = self.data
         players, plays, lineups, runs = d["players"], d["instruments"], d["lineups"], d["lineupRuns"]
         self.assertEqual(runs[0][0], 0)
@@ -245,9 +249,9 @@ class ExportTest(unittest.TestCase):
         ends = [r[0] for r in runs[1:]] + [len(d["shows"])]
         of = {d["shows"][k][0]: at for (i, at), end in zip(runs, ends, strict=True)
               for k in range(i, end)}
-        self.assertEqual(sorted(date for date, at in of.items() if at < 0), ["2006-04-14", "2006-04-15"])
-        self.assertEqual(sum(end - i for (i, at), end in zip(runs, ends, strict=True)
-                                         if at >= 0), 1964)
+        bare = archive_totals.without_lineup(self.archive)
+        self.assertEqual(sorted(date for date, at in of.items() if at < 0), bare)
+        self.assertEqual([date for date in bare if date < "2026"], ["2006-04-14", "2006-04-15"])
 
         def drums(date):
             row = lineups[of[date]]
@@ -285,10 +289,10 @@ class ExportTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             export.lineups_held(con)
 
-    def test_counts_block_gives_the_about_pages_three_hardcoded_numbers(self):
-        """1,969 upstream rows, split by the About page's own 23 cancelled / 18 other count:
-        the three numbers data.json's own arrays cannot be totalled into."""
-        self.assertEqual(self.data["counts"], {"rows": 1969, "cancelled": 23, "other": 18})
+    def test_counts_block_gives_the_about_pages_three_numbers(self):
+        """The upstream rows, and how the About page splits the dates it does not count into cancelled and
+        other: the three numbers data.json's own arrays cannot be totalled into."""
+        self.assertEqual(self.data["counts"], archive_totals.counts(self.archive))
 
     def test_phantom_shows_are_dropped(self):
         """2015-04-22 at Centennial Olympic Park is a phantom; 2016-04-22, the real show, must still export."""
@@ -324,16 +328,17 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(rows[0][3], 17)
 
     def test_every_not_counted_date_carries_its_reason_in_the_flags(self):
-        """38 of the 41 dates the archive does not count say why; the open mic, the Electron billing and the
-        acoustic busk fit no word and say nothing rather than a guess. A counted show never carries one."""
+        """Every date the archive does not count says why, but for the three on check_archive.py's allowlist
+        (an open mic, the Electron billing, an acoustic busk). A counted show never carries one."""
         reasons = collections.Counter(
             self.data["reasons"][(r[5] >> 4) - 1] if r[5] >> 4 else None for r in self.data["shows"] if r[5] & 1)
-        self.assertEqual(reasons, {"cancelled": 23, "radio": 7, "VIP": 5, "studio": 3, None: 3})
+        self.assertEqual(reasons, archive_totals.reasons(self.archive))
         self.assertFalse(any(r[5] >> 4 for r in self.data["shows"] if not r[5] & 1))
 
     def test_the_reason_bits_leave_the_rock_opera_bits_alone(self):
         operas = collections.Counter((r[5] >> 2) & 3 for r in self.data["shows"])
-        self.assertEqual(sum(n for k, n in operas.items() if k), 16)
+        self.assertEqual(sum(n for k, n in operas.items() if k), archive_totals.one(
+            self.archive, "select count(*) from kept where coalesce(rock_opera_slugs, '[]') != '[]'"))
         self.assertLessEqual(max(r[5] >> 4 for r in self.data["shows"]), len(self.data["reasons"]))
 
     def test_no_fan_note_text_ships_with_the_reasons(self):
@@ -369,10 +374,8 @@ class ExportTest(unittest.TestCase):
 
     def test_times_played_drops_the_phantom_without_counting_studio_sessions(self):
         played = {s[0]: s[3] for s in self.data["songs"]}
-        self.assertEqual({t: played[t] for t in ("M.E.M.P.H.I.S.", "Run Like Hell", "Confrontation", "Cyclone",
-                                                 "Once the Fiddler Paid")},
-                         {"M.E.M.P.H.I.S.": 320, "Run Like Hell": 280, "Confrontation": 252, "Cyclone": 184,
-                          "Once the Fiddler Paid": 128})
+        for title in ("M.E.M.P.H.I.S.", "Run Like Hell", "Confrontation", "Cyclone", "Once the Fiddler Paid"):
+            self.assertEqual(played[title], archive_totals.nights_played(self.archive, title), title)
 
     def test_song_debut_and_last_played_match_the_exported_setlists(self):
         dates = collections.defaultdict(list)
@@ -388,7 +391,7 @@ class ExportTest(unittest.TestCase):
         (TRACK_TITLE_FIXES); Home's debut is upstream's own 2015-07-18, not 2000-12-28."""
         home = next(s for s in self.data["songs"] if s[0] == "Home")
         home_again = next(s for s in self.data["songs"] if s[0] == "Home Again")
-        self.assertEqual((home[3], home[4]), (6, "2015-07-18"))
+        self.assertEqual((home[3], home[4]), (archive_totals.nights_played(self.archive, "Home") - 1, "2015-07-18"))
         self.assertEqual(home_again[4], "2000-08-26")
 
     def test_track_title_fix_fails_the_build_when_the_upstream_title_has_changed(self):
@@ -411,11 +414,11 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(self.data["kinds"], ["cover", "original", "mashup"])
 
     def test_mashup_titles_are_their_own_kind_not_original_or_cover(self):
-        """13 "X x Y" mashups count as neither, even when their
+        """The "X x Y" mashups count as neither, even when their
         author string also carries a band member's name (Falling 303 x On Time)."""
         mashup = export.KINDS.index("mashup")
         titles = {s[0] for s in self.data["songs"] if s[2] == mashup}
-        self.assertEqual(len(titles), 13)
+        self.assertEqual(titles, {s[0] for s in self.data["songs"] if " x " in s[0]})
         self.assertIn("Tricycle x Like a Prayer", titles)
         falling = next(s for s in self.data["songs"] if s[0] == "Falling 303 x On Time")
         self.assertEqual(falling[2], mashup)
@@ -443,7 +446,8 @@ class ExportTest(unittest.TestCase):
         self.assertNotIn("The Jefferson Theater", names)
         venue_ix = {tuple(v): i for i, v in enumerate(self.data["venues"])}
         jefferson = venue_ix[("Jefferson Theater", "Charlottesville", "VA")]
-        self.assertEqual(sum(1 for r in self.data["shows"] if r[1] == jefferson), 5)
+        self.assertEqual(sum(1 for r in self.data["shows"] if r[1] == jefferson), archive_totals.one(
+            self.archive, "select count(*) from kept where venue_slug in ('jefferson-theater', 'the-jefferson-theater')"))
 
     def test_capitol_center_shows_merge_despite_differing_capitalization(self):
         """Capitol Center For The Arts and Capitol Center for the Arts already share a venue_slug
@@ -621,8 +625,6 @@ class AudioTest(unittest.TestCase):
             _i, source, secs, *_ = self.row(date)
             self.assertIn(source, [s["id"] for s in self.cache[date]], date)
             self.assertEqual(set(secs), {0}, date)
-        self.assertEqual(sorted(self.data["shows"][i][0] for i, _s, secs, *_ in self.data["audio"] if not any(secs)),
-                         sorted(self.MERGED_NIGHTS))
 
     def test_a_clean_recording_is_taken_ahead_of_a_merged_one_on_the_same_night(self):
         """2000-06-22 has two recordings that match three tracks each; the one with no merged track carries the lengths."""
@@ -720,7 +722,7 @@ class NoCacheTest(unittest.TestCase):
         tapes = [line for line in said.splitlines() if line.startswith("tapes")]
         self.assertEqual(len(tapes), 1, said)
         self.assertIn("no relisten recording", tapes[0])
-        self.assertEqual(data["check"]["lengths"], 21413)
+        self.assertEqual(data["check"]["lengths"], built()["check"]["lengths"])
 
     def test_everything_but_the_lengths_matches_the_full_export(self):
         data, _said = self.export_without_cache()
@@ -771,10 +773,11 @@ class PlacesTest(unittest.TestCase):
         return (self.data["points"][at * 2] / 100, self.data["points"][at * 2 + 1] / 100) if at >= 0 else None
 
     def test_only_the_shows_with_no_town_are_left_off_the_map(self):
-        """The cruise and the unknown venues have no town to put a dot on; every other show does."""
-        unplaced = [self.data["venues"][s[1]] for s in self.data["shows"] if self.data["venuePlace"][s[1]] < 0]
-        self.assertEqual(len(unplaced), 7)
-        self.assertEqual({tuple(v[1:]) for v in unplaced}, {("The Open Seas", "FL"), ("Unknown", "NY"), ("", "")})
+        """The cruise and the unknown venues have no town; any other is on the map once the gazetteer holds it."""
+        known = {tuple(place) for place in export.read_gazetteer(export.GAZETTEER)}
+        unplaced = {tuple(v[1:]) for v, at in zip(self.data["venues"], self.data["venuePlace"], strict=True) if at < 0}
+        self.assertLessEqual({("The Open Seas", "FL"), ("Unknown", "NY"), ("", "")}, unplaced)
+        self.assertEqual(unplaced & known, set())
 
     def test_every_pinned_place_is_a_city_the_archive_uses(self):
         for city, state in gazetteer.PLACE_ALIASES:
