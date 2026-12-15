@@ -1,8 +1,9 @@
 // The Ardmore run on the home screen, told from one reading of where the run stands: the line next to the Live
 // games heading, the Sixer Card's and Tonight's Five's tiles, and on a phone one line under the title that leads to
 // that shelf. The clock says which night has started; the page's own server (server/game/nights.js) says which
-// setlists are in, which night is open and how many have entered: one fetch on the way in, not a poll, so
-// before it answers, or on a copy with no game server, the words claim only what the clock can tell.
+// setlists are in, which night is open and how many have entered. It is asked on the way in and again on each
+// return, to this screen or to its tab, never on a timer, so before it answers, or on a copy with no game
+// server, the words claim only what the clock can tell.
 (function () {
   const { el } = HUB;
   const UNDERWAY_MS = 5 * 3600_000; // how long after its start a night with no setlist yet is still being played
@@ -98,7 +99,7 @@
     return Object.freeze({ kind: s.kind, countdown: countdown(s, now), card: cardTile(s, game), five: fiveTile(s, game, now), tonight: tonight(s, game, now) });
   }
 
-  let game = null, home = null, countdownEl = null, timer = null;
+  let game = null, home = null, countdownEl = null, timer = null, pressed = false;
 
   function put(node, text) {
     if (!node) return;
@@ -116,8 +117,9 @@
 
   // The shelf takes the focus too, so the keyboard and a screen reader land where the eye does.
   function toShelf() {
-    const heading = home && home.querySelector('#group-games');
-    if (!heading) return;
+    if (!home) { pressed = true; return; }
+    if (HUB.hub.where().page !== 'home') HUB.hub.open('home');
+    const heading = home.querySelector('#group-games');
     heading.closest('.tile-group').scrollIntoView({ behavior: HUB.env.reducedMotion ? 'auto' : 'smooth', block: 'start' });
     heading.setAttribute('tabindex', '-1');
     heading.focus({ preventScroll: true });
@@ -134,18 +136,35 @@
     return countdownEl;
   }
 
-  // The home screen is built: ask the server where the run stands and say it.
-  async function fill(root) {
+  // The home screen is built: a press made while it loaded goes to its shelf once the first page is open.
+  function fill(root) {
     home = root;
+    if (pressed) requestAnimationFrame(toShelf);
+  }
+
+  // A failed ask, or one overtaken by a later answer, leaves the last good answer standing.
+  async function ask() {
     const r = await HUB.sixerApi.state();
-    if (r.ok && Array.isArray(r.data.nights)) game = r.data;
+    if (!r.ok || !Array.isArray(r.data.nights) || (game && r.data.now < game.now)) return;
+    game = r.data;
     update();
   }
-  // Kept current only while the home screen is on.
+  function refresh() {
+    update();
+    ask();
+  }
+  function onVisibility() {
+    if (!document.hidden) refresh();
+  }
+  // Kept current only while the home screen is on: asked for as it comes on and as its tab is returned to, and
+  // re-worded by the clock in between.
   function shown(on) {
     clearInterval(timer);
-    timer = on ? setInterval(update, TICK_MS) : null;
-    if (on) update();
+    document.removeEventListener('visibilitychange', onVisibility);
+    if (!on) return;
+    timer = setInterval(update, TICK_MS);
+    document.addEventListener('visibilitychange', onVisibility);
+    refresh();
   }
 
   HUB.homeGames = Object.freeze({ standing, words, line, countdownLine, fill, shown });

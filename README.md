@@ -411,7 +411,7 @@ names no song or night, the day kept on reload, a missing tape said plainly, and
 tape hosts stubbed), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
-the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run, and a copy of the page with no game server) and the Tonight's
+the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
 Five suite (`tests/tonights-five.mjs`: a night waiting for the night before, a five picked, tagged, saved and shared,
 a name held by another device, a save after the night starts refused, fives scored once the setlist is in, last night's
 result above the entry, a player's own row marked and linked to on every board, the
