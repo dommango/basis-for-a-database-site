@@ -13,7 +13,7 @@
     if (!BROWSES.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!KNOWS_OPEN || !pick.showPicker || pick.matches(':open')) return;
     e.preventDefault();
-    pick.showPicker();
+    try { pick.showPicker(); } catch {}
   }
 
   // The offered views only: a "Coming soon" teaser is a tile, not a place to go.

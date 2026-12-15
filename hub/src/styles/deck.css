@@ -29,9 +29,9 @@
    narrowest phones the word Home and at last its arrow, the mark beside them doing the same job. Words shed are
    still read out. */
 @media (max-width:960px){.deck .wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-@media (max-width:1100px){body:not([data-page="home"]) .deck .wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media (max-width:1100px){body[data-page]:not([data-page="home"]) .deck .wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:860px){.deck-here{display:none}.deck-left{gap:10px}}
-@media (max-width:760px){body:not([data-page="home"]) .about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media (max-width:760px){body[data-page]:not([data-page="home"]) .about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:520px){.motion-btn{padding:0 2px;font-size:11px;letter-spacing:0}}
 @media (max-width:374px){.deck-back .back-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:340px){.deck .deck-back{display:none}}

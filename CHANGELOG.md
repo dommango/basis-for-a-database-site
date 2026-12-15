@@ -11,7 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-15
-- New: Menu, in the bar at the top of every page. Tap it and pick any view to go straight there, with no trip back to the home screen.
+- New: Menu, in the top bar of every page but the home screen. Tap it and pick any view to go straight there, without going home first.
 - Play this night on the home screen now plays that night's tape right there, in the player at the foot of the page.
 - Live games now lead the home screen's tiles. Follow the Tour and Song connections come next, under Explore.
 - New: tap the big fingerprint on a show or a song, or What's this? beside it, for a small card on how to read it, with that night's or song's own facts.

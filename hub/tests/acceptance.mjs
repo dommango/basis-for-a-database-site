@@ -3206,6 +3206,65 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     });
     await ctx.close();
   }
+  {
+    const ctx = await b.newContext();
+    const page = await ctx.newPage();
+    r.setPage(page);
+    let release;
+    const held = new Promise((res) => { release = res; });
+    await page.route(base + '/data.json', async (route) => { await held; await route.continue(); });
+    const bar = () => page.evaluate(() => Object.fromEntries(['.wordmark', '.deck-about'].map((q) => [q, document.querySelector('.deck ' + q).getBoundingClientRect().width])));
+    const widths = [375, 740, 1000];
+    const atEach = async () => {
+      const seen = [];
+      for (const width of widths) { await page.setViewportSize({ width, height: 800 }); seen.push(await bar()); }
+      return JSON.stringify(seen);
+    };
+    await r.check('JM4', 'The home screen bar keeps its full words while the archive loads and when it fails to load', async () => {
+      await page.goto(base + '/', { waitUntil: 'load' });
+      await page.waitForSelector('.deck');
+      await page.evaluate(() => document.fonts.ready);
+      const loading = await atEach();
+      release();
+      await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+      const home = await atEach();
+      assert(loading === home, `loading ${loading}, loaded ${home}`);
+      await page.goto(base + '/nodata/', { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+      await page.evaluate(() => document.fonts.ready);
+      const failed = await atEach();
+      assert(failed === home, `failed ${failed}, loaded ${home}`);
+      return widths.join(', ') + ' px';
+    });
+    release();
+    await ctx.close();
+  }
+  {
+    const ctx = await b.newContext();
+    const page = await ctx.newPage();
+    r.setPage(page);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await r.check('JM5', 'Inside another site’s frame, where the browser refuses to open the Menu for a key, the key goes nowhere and throws nothing', async () => {
+      await page.goto(previewBase + '/favicon-32.png', { waitUntil: 'load' });
+      const holder = await page.evaluateHandle((src) => {
+        const f = Object.assign(document.createElement('iframe'), { src, width: 1000, height: 700 });
+        document.body.replaceChildren(f);
+        return f;
+      }, base + '/#timelines');
+      const frame = await holder.asElement().contentFrame();
+      await frame.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+      for (const key of ['ArrowDown', 's']) {
+        await frame.locator(menu).focus();
+        await page.keyboard.press(key);
+        await sleep(200);
+        const on = await frame.evaluate(() => window.__hub.active());
+        assert(on === 'timelines', `${key} left for ${on}`);
+      }
+      assert(!errors.length, errors.join(' | '));
+    });
+    await ctx.close();
+  }
 }
 
 // ---------- Ship 2: correctness & accessibility (findings #3, #4, #5) ----------
