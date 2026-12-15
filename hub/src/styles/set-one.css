@@ -16,7 +16,6 @@
 .inv-step{display:flex;align-items:center;gap:2px;flex:0 1 420px;min-width:0}
 .inv-step .pick{flex:1 1 auto;min-width:0}
 .inv-info .sn{font:12px var(--mono);color:var(--return)}
-.inv-play{will-change:transform;transition:transform var(--t-tick) var(--ease-out)}
 .inv-caption{font-family:var(--mono);font-size:var(--fs-mono-narration);min-height:1.6em;color:var(--text)}
 .inv-caption .hi{color:var(--text)}
 .inv-body{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
@@ -86,5 +85,5 @@
 /* Hear the tape: the way into the player bar, under the arcs' controls */
 .aud{display:grid;gap:10px}
 .aud-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-.aud-start:disabled,.inv-controls .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:inset 0 0 0 1px var(--rule)}
+.aud-start:disabled{opacity:.45;cursor:not-allowed;box-shadow:inset 0 0 0 1px var(--rule)}
 .aud-status{font-size:.85rem;max-width:var(--measure);flex:1 1 30ch}

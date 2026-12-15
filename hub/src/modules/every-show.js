@@ -133,7 +133,7 @@
   // Pick a show: the panel fills, the ring moves, and any highlight from a Try button clears.
   function pick(v, i, source) {
     userPicked = true;
-    v.ctx.store.set({ show: i, playing: false, cursor: 0 }, source);
+    v.ctx.store.set({ show: i, cursor: 0 }, source);
     renderPanel(v);
     HUB.clock.wake();
   }
@@ -636,7 +636,7 @@
   }
 
   HUB.register({ id: 'every-show', by: 'dommango', order: 3, group: 'shows', title: 'Every show',
-    does: (ctx) => `Every night they played, ${HUB.fmt(ctx.derived.totals().shows)} fingerprints in the mark. Pick one.`,
+    does: 'Every Biscuits show, visualized.',
     how: () => ['Each night a light in the mark, the years clockwise; up close, its fingerprint, filled by the ',
       HUB.term('adjusted-rating'), '. Point to read; click to keep; drag to turn.'],
     art, tries: tries.filter((t) => HUB.previewing || !t.alike), loop: true, reads: ['show'], poster, mount });

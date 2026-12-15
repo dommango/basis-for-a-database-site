@@ -245,7 +245,7 @@
       .on('end', (e) => { if (!e.active) v.sim.alphaTarget(0); e.subject.fx = null; e.subject.fy = null; });
     d3.select(v.cv).call(dragB);
     off.push(() => { d3.select(v.cv).on('.drag', null); v.sim.on('tick', null); v.sim.stop(); });
-    const unsub = ctx.store.subscribe(['song', 'cursor', 'playing', 'show'], (st, changed) => {
+    const unsub = ctx.store.subscribe(['song', 'cursor', 'show'], (st, changed) => {
       if (changed.includes('song')) renderEgo(v);
       if (changed.includes('show')) v.routeOn = false;
       if (HUB.env.reducedMotion) draw(v, 0, 0); else HUB.clock.wake();
@@ -373,7 +373,7 @@
     ]);
   }
 
-  HUB.register({ id: 'connections', by: 'dommango', order: 2, key: true, title: 'Song connections', does: 'Pick a song. See where it goes > next.',
+  HUB.register({ id: 'connections', by: 'dommango', order: 2, key: true, title: 'Song connections', does: 'Pick a song. See where it goes next.',
     how: () => ['Each line is a ', HUB.term('segue'), ' from one song into another. Click a song to see where it goes.'],
     art, tries, loop: true, reads: ['song'], poster, mount, explorable: true });
 })();

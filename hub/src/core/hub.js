@@ -346,7 +346,7 @@ HUB.tooThin = function tooThin(root, why) {
     // Open one night in Inside one show, with the playhead on song `cursor`. A night with no setlist has nothing to draw.
     openShow(i, named = -1) {
       if (!ctx.data.shows[i] || !ctx.data.shows[i].tracks.length) return;
-      HUB.store.set({ show: i, playing: false, cursor: Math.max(0, named), named }, 'open');
+      HUB.store.set({ show: i, cursor: Math.max(0, named), named }, 'open');
       this.open('one-show', { focus: true });
     },
     motionChanged() {

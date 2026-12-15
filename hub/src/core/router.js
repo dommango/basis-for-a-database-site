@@ -116,7 +116,7 @@
   // The address is then rewritten to the page actually shown, so an old name or a dead link does not linger.
   function apply(e) {
     const target = parse(location.hash);
-    if (target.show != null) HUB.store.set({ show: target.show, playing: false, cursor: 0 }, 'hash');
+    if (target.show != null) HUB.store.set({ show: target.show, cursor: 0 }, 'hash');
     if (target.year != null) HUB.store.set({ year: target.year }, 'hash');
     HUB.hub.show(target, { focus: !!e });
     write(target, false);
