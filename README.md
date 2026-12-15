@@ -411,8 +411,8 @@ feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, and a copy of the page with no game server) and the Tonight's
 Five suite (`tests/tonights-five.mjs`: a night waiting for the night before, a five picked, tagged, saved and shared,
-a name held by another device, a save after the night starts refused, fives scored once the setlist is in, the
-Sixer Card's late-fan link and its scored board, and a copy with no game server). `node
+a name held by another device, a save after the night starts refused, fives scored once the setlist is in, a player's
+own row marked and linked to on every board, the Sixer Card's late-fan link and its scored board, and a copy with no game server). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes and What's new pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
@@ -924,8 +924,11 @@ sets, encore and segues (`server/game/setlist.js`), checked against the archive'
 scores from the confirmed nights (`hub/src/modules/sixer-score.js`): a card's songs earn
 their points on any night, its first-song call once Night 1 is in and its last-song call
 once Night 6 is in, ties going to the closer segue guess. Badges mark a call that came in,
-a 12-point bust-out caught and every pick played. After the lock the Sixer Card points late
-fans to Tonight's Five, and to Name That Jam when that view is on the site.
+a 12-point bust-out caught and every pick played. On this board and Tonight's Five's, the
+reader's own row is marked "you" with a link to it, and once a night is scored their points,
+place and songs played are shown above; the page finds the row from this device's own card and
+fives. After the lock the Sixer Card points late fans to Tonight's Five, and to Name That Jam
+when that view is on the site.
 
 ## Tonight's Five
 
@@ -940,8 +943,9 @@ band's published start). Fives go to `POST
 /api/game/sixer/five`, under the same device key and validation as cards; a name belongs
 to one device across the whole run. Every five for a night stays private until that
 night starts, then shows under its name with a short player id (a hash of the key hash)
-so the run's board can add a player's nights together. A saved five shares as a picture
-too, scored once its night is in (`hub/src/modules/tonights-five-share.js`).
+so the run's board can add a player's nights together and mark the reader's own. A saved
+five shares as a picture too, scored once its night is in
+(`hub/src/modules/tonights-five-share.js`).
 
 A saved card can be shared as a picture: a story-sized PNG (1080 by 1920) of the name, the
 twelve songs and their points, both calls and the segue guess (and its score once nights are in), drawn in the page
