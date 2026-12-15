@@ -141,7 +141,7 @@
       return show ? `${nightName(i)}: ${ins} in so far. Picks lock at ${S.startWords(i)}.` : `${nightName(i)} is open for picks. Picks lock at ${S.startWords(i)}.`;
     }
     if (night.five === 'waiting' && i === S.FIVE_FROM) return `${nightName(i)} is open for picks until ${S.startWords(i)}.`;
-    if (night.five === 'waiting') return `${nightName(i)} opens as soon as ${nightName(i - 1)}’s setlist is in, usually by late morning. It locks at ${S.shortStart(i)}.`;
+    if (night.five === 'waiting') return `${nightName(i)} opens by noon ET on ${S.openingDay(i)}, as soon as ${nightName(i - 1)}’s setlist is in. It locks at ${S.shortStart(i)}.`;
     if (night.setlist) return show ? `${nightName(i)}’s setlist is in: ${ins} scored.` : `${nightName(i)}’s setlist is in.`;
     return show ? `${nightName(i)} has started: ${ins} locked in, scored once its setlist is in.` : `${nightName(i)} has started, scored once its setlist is in.`;
   }

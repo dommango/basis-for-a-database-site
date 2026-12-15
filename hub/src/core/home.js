@@ -127,14 +127,13 @@
   const UNDERWAY_MS = 5 * 3600_000;
   let countdownEl = null, countdownTimer = null, gameNights = null;
   const waiting = (i) => !!gameNights && !!gameNights[i] && gameNights[i].five === 'waiting';
-  const nextNight = () => HUB.sixer.RUN.starts.findIndex((t) => Date.parse(t) > Date.now());
   function countdownWords() {
     const run = HUB.sixer && HUB.sixer.RUN;
     if (!run) return null;
     const now = Date.now(), starts = run.starts.map(Date.parse);
     const underway = starts.findLastIndex((t) => t <= now && now < t + UNDERWAY_MS);
     if (underway >= 0) return `Night ${underway + 1} of the Ardmore run is underway.`;
-    const next = nextNight();
+    const next = starts.findIndex((t) => t > now);
     if (next < 0) return null;
     if (waiting(next)) return `Night ${next + 1} at ${HUB.sixer.shortStart(next)}. Picks open once Night ${next}’s setlist is in.`;
     const mins = Math.max(1, Math.round((starts[next] - now) / 60000));
@@ -173,23 +172,15 @@
   // It tells the countdown which nights are open, and Sixer Card's tile gets the run's entry count once
   // it reaches 10. The game page fetches it again after the reader's own save.
   function liveGame(root) {
-    readNights().then((r) => {
+    if (!HUB.sixerApi) return;
+    HUB.sixerApi.state().then((r) => {
+      if (!r.ok) return;
+      if (Array.isArray(r.data.nights)) { gameNights = r.data.nights; updateCountdown(); }
       const node = root.querySelector('a.tile[data-id="sixer-card"] .tile-does');
-      if (!r || !r.ok || !node) return;
+      if (!node) return;
       const n = r.data.cards.length || r.data.entries;
       if (n >= 10) node.textContent = `${HUB.fmt(n)} card${n === 1 ? '' : 's'} ${r.data.locked ? 'locked in' : 'in so far'}. ${node.textContent}`;
     });
-  }
-
-  async function readNights() {
-    if (!HUB.sixerApi) return null;
-    const r = await HUB.sixerApi.state();
-    if (r.ok && Array.isArray(r.data.nights)) { gameNights = r.data.nights; updateCountdown(); }
-    return r;
-  }
-  // Coming back to the home screen, or to the page, while the next night waits: it may be open by now.
-  function readAgain() {
-    if (countdownTimer && !document.hidden && gameNights && waiting(nextNight())) readNights();
   }
 
   let night = null, strip = null, home = null;
@@ -209,7 +200,6 @@
     root.querySelector('#home-strip-foot').replaceChildren(years);
     root.querySelector('#home-tiles').replaceWith(el('nav', { id: 'home-tiles', 'aria-label': 'Views' }, groups(ctx)));
     liveGame(root);
-    document.addEventListener('visibilitychange', readAgain);
     strip.enter();
   }
 
@@ -222,7 +212,7 @@
       if (on && home) placeFoot(home);
       if (strip) strip.show(on);
       if (on && night) night.resize();
-      if (on) { updateCountdown(); if (!countdownTimer) countdownTimer = setInterval(updateCountdown, 30000); readAgain(); }
+      if (on) { updateCountdown(); if (!countdownTimer) countdownTimer = setInterval(updateCountdown, 30000); }
       else if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
     },
     motionChanged() { if (strip) strip.motionChanged(); },

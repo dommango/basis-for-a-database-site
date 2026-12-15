@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { loadHub, fixture } from './derived-harness.mjs';
 
 const HUB = loadHub(['sixer-card-prices.js']);
-const { prices, ceiling, RUN, PICKS, CALL_POINTS, WINDOW, countdownWords, shortStart } = HUB.sixer;
+const { prices, ceiling, RUN, PICKS, CALL_POINTS, WINDOW, countdownWords, shortStart, openingDay } = HUB.sixer;
 
 // One setlist a day, ending the day before Night 1: night k (0 is the oldest) holds songsOn(k).
 const before = (n, songsOn) => Array.from({ length: n }, (_, k) => ({
@@ -76,6 +76,10 @@ test('a card can score at most its songs’ points plus ten for each call', () =
 test('a night’s lock told short is 7:00 pm ET on Night 1 and 8:00 pm ET on every later night', () => {
   assert.deepEqual(RUN.nights.map((_, i) => shortStart(i)), ['7:00 pm ET on Monday', '8:00 pm ET on Tuesday', '8:00 pm ET on Wednesday',
     '8:00 pm ET on Friday', '8:00 pm ET on Saturday', '8:00 pm ET on Sunday']);
+});
+
+test('a later night opens the day after the night before it, so Night 4 opens on the Thursday off', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(openingDay), ['Tuesday', 'Wednesday', 'Thursday', 'Saturday', 'Sunday']);
 });
 
 test('the lock countdown counts down in days, hours and minutes, and is null once the lock has passed', () => {
