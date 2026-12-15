@@ -1,4 +1,4 @@
-/* Home: the title and totals, three doors, every night as a strip with the disc, one night drawn, then the tiles under their headings.
+/* Home: the title and totals, two doors, every night as a strip with the disc, one night drawn, then the tiles under their headings.
    #top's own min-height, and each region's below, hold this page's shape from the very first paint,
    before any script has run, so nothing shifts once the archive fills them in. */
 #top{padding-block:40px 72px;min-height:2520px}
@@ -19,8 +19,8 @@
 .home-next{font-size:.9375rem;line-height:1.5;color:var(--text-muted)}
 .night + .home-next{margin-top:12px}
 
-/* The three doors: today's date in other years, the newest night, and search. */
-.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:72px}
+/* The two doors: today's date in other years, and the newest night. */
+.doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-height:72px}
 .door{display:grid;gap:4px;line-height:1.35;align-content:start;padding:12px 16px;min-width:0;text-align:left;text-decoration:none;color:var(--text);font:inherit;
   background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--t-tick) var(--ease-out)}
 .door:hover,.door:focus-visible{box-shadow:inset 0 0 0 1px var(--segue)}
@@ -33,8 +33,9 @@
 .strip-cv{display:block;width:100%;height:172px;touch-action:pan-y;cursor:crosshair}
 .strip-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .strip-stage:has(.strip-range:focus-visible){outline:2px solid var(--now);outline-offset:4px}
-.strip-foot{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:12px;min-height:56px;margin-top:calc(-1 * clamp(8px,2vw,20px))}
+.strip-foot{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:12px;min-height:77px;margin-top:calc(-1 * clamp(8px,2vw,20px))}
 .night-years{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-width:0}
+.year-doors-h{grid-column:1/-1;margin:0 0 -4px;color:var(--return)}
 .year-door{display:grid;gap:2px;align-content:center;padding:8px 12px;min-width:0;text-decoration:none;color:var(--text);font-size:.875rem;line-height:1.3;
   box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--t-tick) var(--ease-out)}
 .year-door:hover,.year-door:focus-visible{box-shadow:inset 0 0 0 1px var(--segue)}
@@ -94,13 +95,13 @@
   .home-tonight:not([hidden]){display:block;width:100%;min-height:44px;padding:6px 0;text-align:left;font-size:.875rem;line-height:1.4;color:var(--return)}
   .strip,.strip-stage,.strip-cv{min-height:0;height:114px}
   .strip-cv{cursor:grab}
-  .strip-foot{margin-top:0;min-height:131px}
+  .strip-foot{margin-top:0;min-height:158px}
 }
 @media (max-width:560px){
   #top{padding-block:24px 56px;min-height:3600px}
   .mq-title br{display:inline}
   .night-date{display:inline-flex;align-items:center;min-height:44px}
-  .doors{gap:8px;min-height:100px}
+  .doors{gap:8px;min-height:64px}
   .door{padding:10px;font-size:.8125rem}
   .door .label{font-size:.6875rem;letter-spacing:.04em}
   .night{padding:16px 14px;min-height:900px}

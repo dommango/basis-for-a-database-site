@@ -13,6 +13,9 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 ## 2026-12-15
 - Inside one show now has one play button, Hear the tape. The silent Play the show and its speed button are gone, and the home screen's Play this night now reads Open this night.
 - Simpler one-line descriptions on the home screen's tiles, starting with Follow the Tour and Every show.
+- The four boxes for a year on the home screen now say which year they're about, and it changes as you move to another night.
+- The home screen drops the Find your show box, which only opened search. Search is still at the top of every page.
+- Unfinished has a new, simpler picture on the home screen: one song left open, and the arc to the night it was finished.
 - The home screen now follows the Ardmore run: the game tiles and the countdown say whether a night is open, being played or scored, and on a phone a line under the title takes you to the games.
 - Name That Jam: pressing Enter or Go no longer spends your guess on the top song in the list. It names a song only when yours is the one match; otherwise, tap the song you mean.
 - Tonight's Five now opens on last night's result: the songs you called, your points and place, the run so far, and the night's setlist with your songs marked.

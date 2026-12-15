@@ -209,7 +209,7 @@ const OFFERED_TITLES = TITLES.filter((_, i) => !HELD.includes(VIEWS[i]));
 const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and records'];
 {
   const { page, log, ctx } = await open('/');
-  await r.check('H1', 'Home is the title, three doors, every night as a strip, one night and one plainly named tile per view under its heading', async () => {
+  await r.check('H1', 'Home is the title, two doors, every night as a strip, one night and one plainly named tile per view under its heading', async () => {
     const home = await page.evaluate(() => ({
       text: document.getElementById('top').innerText,
       // The night's own song names (drawn, and again in the setlist line) are the night, not the menu.
@@ -227,7 +227,7 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     assert(home.strip.canvas && home.strip.max === 1924, 'the strip does not hold every night: ' + JSON.stringify(home.strip));
     assert(JSON.stringify(home.strip.years) === JSON.stringify(['every-show', 'follow-the-tour', 'top-songs', 'segues-by-year']), 'year doors: ' + home.strip.years.join(', '));
     assert(home.lede && !/^1,925 shows/.test(home.lede), 'the repeated totals line is still on the home screen: ' + home.lede);
-    assert(home.doors.length === 3 && /^On \d+ [A-Z][a-z]+$/.test(home.doors[0]) && home.doors[1] === 'Newest night' && home.doors[2] === 'Find your show',
+    assert(home.doors.length === 2 && /^On \d+ [A-Z][a-z]+$/.test(home.doors[0]) && home.doors[1] === 'Newest night',
       'doors: ' + home.doors.join(', '));
     assert(JSON.stringify(home.groups) === JSON.stringify(GROUPS), 'headings: ' + home.groups.join(', '));
     assert(JSON.stringify(home.tiles.map((t) => t.name)) === JSON.stringify(OFFERED_TITLES), 'tiles read ' + home.tiles.map((t) => t.name).join(', '));
@@ -236,8 +236,8 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     assert(!thin.length, 'tiles without a picture or a short line: ' + thin.map((t) => t.id).join(', '));
     assert(!home.mounted.length && home.main, 'a view was mounted behind the home screen: ' + home.mounted.join(','));
     // A menu's words: twenty for the page around the tiles and ten a tile (160 when there were fourteen),
-    // plus eighty for the three doors, the five headings and the night's name, facts,
-    // buttons and two key doors, thirty for the four year doors, and ten for the band's next
+    // plus eighty for the two doors, the five headings and the night's name, facts,
+    // buttons and two key doors, thirty for the four year doors and their year, and ten for the band's next
     // announced show. The night's song names are counted apart: they are its setlist,
     // and its length is the band's. A separator like "·" or ">" is not a word.
     const count = (t) => t.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
@@ -1189,7 +1189,7 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     assert(at.active === 'one-show' && at.show === want.i, 'Open this night: ' + JSON.stringify(at));
     await home();
   });
-  await r.check('HN3', 'The three doors: tonight’s date lights its nights, the newest night opens, and Find your show focuses search', async () => {
+  await r.check('HN3', 'The two doors: tonight’s date lights its nights, and the newest night opens', async () => {
     await page.locator('.door[data-door="on-this-day"]').click();
     await sleep(500);
     let at = await page.evaluate(() => ({ active: window.__hub.active(), lit: window.__hub.view('every-show')?.lit?.size,
@@ -1202,10 +1202,6 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     at = await page.evaluate(() => ({ active: window.__hub.active(), date: window.__hub.view('one-show')?.show.date }));
     assert(at.active === 'one-show' && at.date === newest, `newest door opened ${JSON.stringify(at)}, wanted ${newest}`);
     await home();
-    await page.locator('.door[data-door="search"]').click();
-    await sleep(100);
-    assert((await page.evaluate(() => document.activeElement.id)) === 'search-input', 'Find your show did not put the cursor in search');
-    await page.keyboard.press('Escape');
   });
   await r.check('HN4', 'Deal another night draws a different night and says which', async () => {
     const before = await page.locator('.night-date').textContent();
@@ -1323,17 +1319,21 @@ const STEPS = 30; // the night the checks aim for: this many nights after the on
     assert(back.year < pointed.year && last.date === newest, `Page Down went to ${back.date}, End to ${last.date} (newest ${newest})`);
     return `${start.date} -> ${want.date} by keys and by pointer; Page Down ${back.date}; End ${last.date}`;
   });
-  await r.check('SC4', 'The year doors answer for the disc’s year and open their views on it', async () => {
+  await r.check('SC4', 'The year doors name the disc’s year, answer for it and open their views on it', async () => {
+    const heading = () => page.locator('.night-years .year-doors-h').textContent();
     await page.locator('#home-strip input[type="range"]').focus();
     await page.keyboard.press('Home');
+    await sleep(300);
+    const first = [await heading(), (await discAt(page)).year];
     for (let k = 0; k < 5; k++) await page.keyboard.press('PageUp');
     await sleep(300);
-    const at = await discAt(page);
+    const at = await discAt(page), named = await heading();
+    assert(first[0] === `In ${first[1]}` && named === `In ${at.year}` && at.year !== first[1], `the doors read ${first[0]} on ${first[1]}, then ${named} on ${at.year}`);
     const facts = await page.evaluate((y) => {
       const d = window.__hub.ctx().derived;
       return { nights: d.countable().filter((s) => s.year === y).length, line: document.querySelector('.year-door[data-id="every-show"]').textContent };
     }, at.year);
-    assert(facts.line.includes(`${facts.nights} night`) && facts.line.includes(String(at.year)), `${at.year}: ${facts.line}, wanted ${facts.nights}`);
+    assert(facts.line.includes(`${facts.nights} night`), `${at.year}: ${facts.line}, wanted ${facts.nights}`);
     await page.locator('.year-door[data-id="every-show"]').click();
     await sleep(500);
     const lit = await page.evaluate(() => [window.__hub.active(), window.__hub.view('every-show')?.lit?.size]);
