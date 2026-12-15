@@ -28,6 +28,7 @@
     v.ladder = el('div', { class: 'nj-ladder', role: 'group', 'aria-label': 'How many seconds you need' },
       G.LADDER.map((secs) => el('button', { type: 'button', class: 'nj-len', 'data-secs': secs }, [
         el('span', { class: 'nj-secs num', text: `${secs} s` }), el('span', { class: 'nj-pts mono', text: `${G.POINTS[secs]} pt${G.POINTS[secs] === 1 ? '' : 's'}` })])));
+    v.rule = el('p', { class: 'view-hint', text: 'Fewer seconds score more. A wrong name costs a longer listen.' });
     v.said = el('p', { class: 'nj-status mono muted', role: 'status' });
     v.box = el('input', { type: 'text', class: 'nj-find', autocomplete: 'off', 'aria-label': 'Name the song', 'aria-describedby': 'nj-hint', placeholder: 'Name the song' });
     v.hint = el('p', { class: 'nj-hint muted', id: 'nj-hint', text: 'One name per length. Tap a song to lock it in.' });
@@ -35,7 +36,7 @@
     v.ask = el('div', { class: 'nj-ask' }, [v.box, v.hint, v.opts]);
     v.tried = el('ol', { class: 'nj-tried', 'aria-label': 'Your names' });
     v.end = el('div', { class: 'nj-end', 'aria-live': 'polite' });
-    root.append(v.title, v.ladder, v.said, v.ask, v.tried, v.end);
+    root.append(v.title, v.ladder, v.rule, v.said, v.ask, v.tried, v.end);
     render(v);
     return v;
   }
@@ -49,6 +50,7 @@
     v.said.textContent = v.status || (done ? '' : !g.h ? 'Pick a length to hear the jam.' : can ? `Heard ${g.h} s. Name it for ${G.POINTS[g.h]} point${G.POINTS[g.h] === 1 ? '' : 's'}, or hear more.`
       : 'Not that one. Hear a longer stretch to name it again.');
     v.ask.hidden = !can;
+    v.rule.hidden = done;
     if (can) options(v);
     v.tried.replaceChildren(...g.g.filter(([, t], i) => !(g.r === 'won' && i === g.g.length - 1))
       .map(([secs, t]) => el('li', { class: 'nj-miss' }, [el('span', { class: 'mono muted', text: `${secs} s` }), el('s', { text: t })])));
@@ -188,6 +190,6 @@
 
   HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'games', title: 'Name That Jam', badge: 'New game each day', badgeTone: 'accent',
     does: 'Name the song from seconds of tape, daily.',
-    how: 'Pick how many seconds you need, listen, then name the song. Fewer seconds score more; a wrong name costs a longer listen.',
+    how: 'Name the song from seconds of tape, daily.',
     art, tries, poster, mount });
 })();

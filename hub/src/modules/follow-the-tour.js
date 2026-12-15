@@ -47,8 +47,9 @@
         el('option', { value: k, text: `${t.from} → ${t.to} · ${t.shows.length} shows` }))]);
     v.tourCtl = el('label', { class: 'ftt-jump ftt-tour' }, ['Tour ', v.tourPick]);
     v.states.controls.hidden = true;
+    v.lensHint = el('p', { class: 'view-hint', text: 'Switch to States to count where they played.' });
     return el('div', { class: 'ftt-modes' },
-      [el('div', { class: 'switch ftt-lens', role: 'group', 'aria-label': 'What the map shows' }, v.lensBtns), v.tourCtl, v.states.controls]);
+      [el('div', { class: 'switch ftt-lens', role: 'group', 'aria-label': 'What the map shows' }, v.lensBtns), v.tourCtl, v.states.controls, v.lensHint]);
   }
 
   function poster(root, ctx, opts = {}) {
@@ -326,7 +327,7 @@
     const states = lens === 'states';
     v.stageEl.classList.toggle('states', states);
     v.lensBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lens === lens)));
-    v.tourCtl.hidden = states;
+    v.tourCtl.hidden = v.lensHint.hidden = states;
     v.states.controls.hidden = v.states.panels.hidden = !states;
     v.hud.clear();
     if (!states) { picture(v, false); aimAt(v, frameUp(v)); return; }
@@ -581,6 +582,6 @@
 
   HUB.register({ id: 'follow-the-tour', by: 'dommango', order: 1, key: true, title: 'Follow the Tour',
     does: 'Follow the band show by show.',
-    how: 'Press play to follow the band show by show, on the beat of one long jam. Pick one tour, or switch to States to count where they played.',
+    how: 'Follow the band show by show.',
     art, tries, poster, mount });
 })();

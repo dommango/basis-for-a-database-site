@@ -30,7 +30,8 @@
     v.eraStrip = HUB.eraStrip(ctx);
     v.picked = el('div', { class: 'rot-picked' });
     root.append(
-      el('div', { class: 'rot-controls' }, [v.play, el('div', { class: 'rot-scrub' }, [v.scrub, v.eraStrip.root]), v.yearEl]), v.stage, v.picked);
+      el('div', { class: 'rot-controls' }, [v.play, el('div', { class: 'rot-scrub' }, [v.scrub, v.eraStrip.root]), v.yearEl]), v.stage,
+      el('p', { class: 'view-hint', text: 'Higher means played more that year. Click a bubble to trace it.' }), v.picked);
     size(v);
     draw(v, v.year);
     showPicked(v);
@@ -214,6 +215,6 @@
   }
 
   HUB.register({ id: 'top-songs', by: 'dommango', order: 10, group: 'songs', title: 'Top songs by year', does: 'Drag the year, watch the favourites change.',
-    how: 'Each bubble is a song: higher means played more that year. Drag the year or press play; click a bubble to trace it.',
+    how: 'Drag the year, watch the favourites change.',
     art, tries, loop: true, reads: ['song'], poster, mount, explorable: true });
 })();

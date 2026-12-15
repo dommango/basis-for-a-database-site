@@ -23,7 +23,7 @@
     v.more = el('button', { type: 'button', class: 'link rec-more' });
     root.append(
       el('div', { class: 'rec-controls' }, [el('span', { class: 'label', text: 'The board' }), v.pick, v.opts, v.findBox]),
-      v.note, v.listEl, v.empty, v.more);
+      v.note, el('p', { class: 'view-hint', text: 'Click a row to open that night.' }), v.listEl, v.empty, v.more);
     render(v);
     return v;
   }
@@ -175,6 +175,6 @@
   }
 
   HUB.register({ id: 'record-book', by: 'dommango', preview: true, order: 16, group: 'segues', title: 'Record book', does: 'The all-time records, board by board.',
-    how: 'Pick a board from the all-time records. Every row is a night: click one to open it.',
+    how: 'The all-time records, board by board.',
     art, tries, poster, mount });
 })();

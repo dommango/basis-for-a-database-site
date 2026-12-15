@@ -8,7 +8,8 @@
 //   does    one line for the tile: what you do there; a string, or (ctx) => string
 //   badge   optional short tag on the tile, next to its name (e.g. a run it belongs to, or its cadence)
 //   badgeTone  optional 'accent' to draw the badge in the accent colour; otherwise it is muted
-//   how     one line at the top of the page: what you are looking at and the first thing to try;
+//   how     one short sentence at the top of the page, usually the tile's line; an instruction goes in a
+//           .view-hint beside the control or picture it is about;
 //           a string, or () => [strings and nodes] to set HUB.term glossary buttons inside it
 //   order   position among the tiles
 //   key     true for the views the home screen leads with: first in the list, and doors on the drawn night

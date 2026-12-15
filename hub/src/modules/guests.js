@@ -22,7 +22,7 @@
     root.append(v.head, v.stage,
       el('div', { class: 'legend' }, [
         el('span', {}, [el('i', { class: 'line', style: { background: ctx.palette.return } }), 'a night this guest sat in']),
-        el('span', { text: 'taller tick · more guests that night' })]),
+        el('span', { text: 'taller tick · more guests that night · click one' })]),
       v.card, el('h2', { class: 'label gst-h', text: 'Most nights first · click one' }), v.listEl, v.more);
     renderList(v, SHOWN);
     pick(v, 0);
@@ -162,6 +162,6 @@
   }
 
   HUB.register({ id: 'guests', by: 'dommango', preview: true, order: 7, group: 'shows', title: 'Guests', does: 'Who sat in, how often, and on which songs.',
-    how: 'Each tick is a night someone sat in; a taller tick had more guests. Click a tick or a name.',
+    how: 'Who sat in, how often, and on which songs.',
     art, tries, poster, mount });
 })();

@@ -221,6 +221,6 @@
   }
 
   HUB.register({ id: 'bust-outs', by: 'dommango', order: 11, group: 'songs', title: 'Bust-outs', does: 'Songs that vanished, then busted out.',
-    how: 'Pick a song from the list, then scroll inside the strip to sit through every setlist it missed.',
+    how: 'Songs that vanished, then busted out.',
     art, tries, poster, mount });
 })();

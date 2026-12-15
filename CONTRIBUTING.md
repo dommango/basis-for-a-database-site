@@ -151,7 +151,7 @@ edited.
 
      HUB.register({
        id: 'your-view', by: 'your-name', order: 17, group: 'songs', title: 'Your view',
-       does: 'One line for the tile.', how: 'One line at the top of the page: what to look at, what to try first.',
+       does: 'One line for the tile.', how: 'One short sentence at the top of the page.',
        art: () => HUB.tileArt([['circle', { cx: 60, cy: 26, r: 8, fill: 'var(--segue)' }]]),
        tries: [{ label: 'Busiest year', run(v, ctx) { return `... a one-sentence answer with a number in it.`; } }],
        poster, mount, preview: true,

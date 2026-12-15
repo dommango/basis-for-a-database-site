@@ -214,6 +214,6 @@
   }
 
   HUB.register({ id: 'segue-chains', by: 'dommango', order: 15, group: 'segues', title: 'Segue chains', does: 'Pick an opener, follow what came next.',
-    how: 'Each song lists what the band played out of it, most often first. Click one to carry the chain on.',
+    how: 'Pick an opener, follow what came next.',
     art, tries, poster, mount });
 })();

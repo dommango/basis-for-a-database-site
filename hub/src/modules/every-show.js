@@ -72,6 +72,7 @@
     const stage = el('div', { class: 'stage dots-stage', 'data-tip-anchor': '' }, v.cv);
     const swatch = (c, t) => el('span', {}, [el('i', { style: { background: c } }), t]);
     v.legendRating = [
+      el('span', {}, ['fill · ', HUB.term('adjusted-rating')]),
       ...['3.0–3.4', '3.4–3.7', '3.7–4.0', '4.0–4.3', '≥ 4.3'].map((t, i) => swatch(P.rating[i + 1], t)),
       swatch(P.rating[0], 'under 3.0'),
       el('span', {}, [el('i', { style: { background: P.groundFill, opacity: 0.6 } }), 'no votes'])];
@@ -83,7 +84,7 @@
       el('span', { text: 'alike · each night joins the one whose songs and segues read most like it; a shaded strip per family' }),
       el('span', { text: 'alone · nights like no other' }), el('span', { text: 'none · no setlist to compare' }),
       el('span', { text: 'fill · drummer era:' }), ...HUB.lineup.eras.map((e, k) => swatch(G.eraColour(P, k), e.name))];
-    v.legendSolid = [el('span', { text: 'one light a night, in the mark · near enough to read, its fingerprint' })];
+    v.legendSolid = [el('span', { text: 'drag the mark to turn it' }), el('span', { text: 'one light a night, in the mark · near enough to read, its fingerprint' })];
     v.legendClock = [el('span', { text: 'clockwise from the top · the years, a slice each; hub to rim · the date within the year' }),
       el('span', { text: 'lines · the three nights it reads most like' })];
     v.legendEras = [el('span', { text: 'a piece per era, cut where the lineup changed; inside it, nights whose setlists read alike sit together' }),
@@ -637,7 +638,6 @@
 
   HUB.register({ id: 'every-show', by: 'dommango', order: 3, group: 'shows', title: 'Every show',
     does: 'Every Biscuits show, visualized.',
-    how: () => ['Each night a light in the mark, the years clockwise; up close, its fingerprint, filled by the ',
-      HUB.term('adjusted-rating'), '. Point to read; click to keep; drag to turn.'],
+    how: 'Every Biscuits show, visualized.',
     art, tries: tries.filter((t) => HUB.previewing || !t.alike), loop: true, reads: ['show'], poster, mount });
 })();
