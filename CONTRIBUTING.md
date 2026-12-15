@@ -205,8 +205,8 @@ in the tests. `hub/tests/acceptance.mjs` then checks, for every view:
   view on the page.
 - T1: every Try button moves the view and answers in one sentence of 40 words
   or fewer that holds a number, and the view stays open.
-- A1, A2: nothing runs wider than a 375 px phone, and text keeps a 16 px
-  margin.
+- A1, A2: nothing runs wider than a 375 px phone, text keeps a 16 px margin,
+  and a home tile's name, badge and line stay inside the tile.
 - A4, A8, A9, A14: no animation under reduced motion, no console errors or
   warnings, the view is gone once the reader leaves it, and it still opens
   when the archive gains a show in a new year.

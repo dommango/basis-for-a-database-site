@@ -2,8 +2,8 @@
 // Real archive only: many checks open the real archive's own nights, so npm test runs this and
 // test:fixture does not; tests/smoke.mjs is the browser suite that holds on any archive, the fixture
 // included. No check pins a total the next show would move: a total is read from the built data.json
-// (TOTAL) or recounted off its shows and tracks, a few of those also over a floor, the figure of
-// 2026-12-15 that a longer archive only passes.
+// (TOTAL) or recounted off its shows and tracks, a few of those also over a floor, at or just
+// under the figure of 2026-12-15, that a longer archive only passes.
 // Usage: node tests/acceptance.mjs   (after python3 -I export.py && node build.mjs)
 import { serve, browser, reporter, assert, sleep, silentAudio } from './harness.mjs';
 import { readFileSync } from 'node:fs';
