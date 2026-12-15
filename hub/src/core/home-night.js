@@ -103,12 +103,9 @@
     let show = null, width = 0;
 
     const openSong = (song) => plain(() => { HUB.store.set({ song }, 'home'); HUB.hub.open('connections', { focus: true }); });
-    const play = el('button', { type: 'button', class: 'pill night-play' }, [HUB.icon('play', 14, true), 'Play this night']);
+    const enter = el('button', { type: 'button', class: 'pill night-open', text: 'Open this night' });
     const again = el('button', { type: 'button', class: 'btn night-deal', text: 'Deal another night' });
-    play.addEventListener('click', () => {
-      HUB.store.set({ show: show.i, cursor: 0, named: -1, playing: true }, 'home');
-      HUB.hub.open('one-show', { focus: true });
-    });
+    enter.addEventListener('click', () => HUB.hub.openShow(show.i));
     parts.date.addEventListener('click', plain(() => HUB.hub.openShow(show.i)));
     again.addEventListener('click', () => {
       put(deal(ctx, show), 'Dealt from the archive', true);
@@ -144,7 +141,7 @@
       parts.where.textContent = where(s);
       parts.facts.textContent = facts(s, ctx);
       if (opts.years) opts.years.replaceChildren(...yearDoors(s, ctx, years));
-      play.hidden = !s.tracks.length;
+      enter.hidden = !s.tracks.length;
       parts.stage.classList.toggle('waiting', !!opts.wait && !landed);
       paint(animate && landed);
       parts.setlist.replaceChildren(...setlistLine(s, ctx, openSong));
@@ -154,7 +151,7 @@
     host.replaceChildren(
       el('div', { class: 'night-head' }, [
         el('div', { class: 'night-id' }, [parts.kicker, el('h2', { class: 'night-h' }, parts.date), parts.where, parts.facts]),
-        el('div', { class: 'night-acts' }, [play, again]),
+        el('div', { class: 'night-acts' }, [enter, again]),
       ]),
       parts.stage,
       parts.setlist,

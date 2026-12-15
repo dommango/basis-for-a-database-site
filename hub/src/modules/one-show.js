@@ -1,5 +1,5 @@
-// Inside one show: one show as an arc diagram with its setlist as tape beneath (one-show-tape.js),
-// played back song by song with a narrator line.
+// Inside one show: one show as an arc diagram with its setlist as tape beneath (one-show-tape.js)
+// and a narrator line for the song at the playhead, which a click, the arrow keys or the night's tape moves.
 (function () {
   const { el, fmt } = HUB;
 
@@ -42,33 +42,27 @@
   }
 
   function poster(root, ctx) {
-    const v = { ctx, cursor: -1, timer: 0, speed: 1 };
+    const v = { ctx, cursor: -1 };
     v.info = el('div', { class: 'inv-info' });
     v.badge = el('span', { class: 'inv-badge' });
     v.caption = el('p', { class: 'inv-caption', 'aria-live': 'polite' });
-    v.play = el('button', { type: 'button', class: 'pill inv-play' }, [HUB.icon('play', 14, true), 'Play the show']);
-    v.speedBtn = el('button', { type: 'button', class: 'btn' });
-    updateSpeedBtn(v, false);
     v.prev = el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Previous show' }, HUB.icon('prev'));
     v.next = el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Next show' }, HUB.icon('next'));
     v.pick = picker(ctx);
     v.wasThere = HUB.attended.button('');
     v.listen = el('a', { class: 'link', target: '_blank', rel: 'noopener', text: 'Listen to this show' });
     v.site = el('a', { class: 'link inv-site', target: '_blank', rel: 'noopener', text: 'Notes and reviews on discobiscuits.net' });
-    v.stage = el('div', { class: 'stage scroll-x inv-stage', tabindex: '0', 'aria-label': 'Arc diagram. Space plays, arrow keys step through songs.', 'data-tip-anchor': '' });
+    v.stage = el('div', { class: 'stage scroll-x inv-stage', tabindex: '0', 'aria-label': 'Arc diagram. Arrow keys step through songs.', 'data-tip-anchor': '' });
     v.setlist = el('pre', { class: 'inv-setlist mono' });
     v.near = el('div', { class: 'inv-near' });
     v.draw = HUB.arcDraw(v.stage, ctx);
     v.body = el('div', { class: 'inv-body' }, [v.stage]);
     v.tapeHost = el('div', { class: 'inv-tape', 'data-tip-anchor': '' });
     v.tape = HUB.tapeDraw(v.tapeHost, ctx);
-    v.audio = HUB.showAudio(ctx, {
-      onTrack: (k) => stepTo(v, k, true),
-      onOpen: () => ctx.store.set({ playing: false }, 'one-show'),
-    });
+    v.audio = HUB.showAudio(ctx, { onTrack: (k) => stepTo(v, k, true) });
     root.append(
       el('div', { class: 'inv-head' }, [v.badge, v.info]),
-      el('div', { class: 'inv-controls' }, [v.play, v.speedBtn, el('div', { class: 'inv-step' }, [v.prev, v.pick, v.next]), v.wasThere, v.listen, v.site]),
+      el('div', { class: 'inv-controls' }, [el('div', { class: 'inv-step' }, [v.prev, v.pick, v.next]), v.wasThere, v.listen, v.site]),
       v.audio.root,
       v.caption,
       v.body,
@@ -114,7 +108,7 @@
     v.draw.render(s, v.stage.clientWidth || 900, { animate });
     v.tape.render(s, tapeWidth(v));
     v.setlist.textContent = HUB.setlistText(s, ctx);
-    v.caption.textContent = arcs.length ? `Press play to walk through the show. ${arcs.length} song${arcs.length === 1 ? ' comes' : 's come'} back.` : 'Press play to walk through the show.';
+    v.caption.textContent = arcs.length ? `Click a song to see where it fits. ${arcs.length} song${arcs.length === 1 ? ' comes' : 's come'} back.` : 'Click a song to see where it fits.';
     showNear(v, s);
     v.audio.reset(s);
   }
@@ -178,27 +172,6 @@
     if (!v.draw.G.vertical && v.stage.scrollWidth > v.stage.clientWidth) v.stage.scrollTo({ left: x - v.stage.clientWidth / 2, behavior: HUB.env.reducedMotion ? 'auto' : 'smooth' });
   }
 
-  // Speeding up only changes the pace of "Play the show", so the button stays disabled until that's
-  // running, and its own text says what pressing it does.
-  function updateSpeedBtn(v, playing) {
-    v.speedBtn.disabled = !playing;
-    v.speedBtn.textContent = !playing ? '2x speed' : v.speed === 2 ? 'Back to normal speed' : 'Play twice as fast';
-  }
-
-  function setPlaying(v, on) {
-    clearTimeout(v.timer);
-    v.play.replaceChildren(HUB.icon(on ? 'pause' : 'play', 14, true), on ? 'Pause' : 'Play the show');
-    updateSpeedBtn(v, on);
-    if (!on) return;
-    const tick = () => {
-      if (v.cursor >= v.show.tracks.length - 1) { v.ctx.store.set({ playing: false }, 'one-show'); return; }
-      stepTo(v, v.cursor + 1, true);
-      v.timer = setTimeout(tick, HUB.motion.T.bar / v.speed);
-    };
-    if (v.cursor >= v.show.tracks.length - 1) v.cursor = -1;
-    tick();
-  }
-
   // Songs on the arcs and on the tape answer alike: click one to move the playhead, hover for its
   // tooltip.
   function wireSongs(v, ctx, on, host) {
@@ -240,7 +213,7 @@
     };
     on(v.near, 'click', (e) => {
       const n = rowAt(e);
-      if (n) ctx.store.set({ show: n.show.i, playing: false, cursor: 0 }, 'one-show');
+      if (n) ctx.store.set({ show: n.show.i, cursor: 0 }, 'one-show');
     });
     on(v.near, 'pointermove', (e) => {
       const n = HUB.env.finePointer ? rowAt(e) : null;
@@ -254,8 +227,6 @@
     const off = [];
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
     if (!v.show || v.show.i !== ctx.store.get().show) load(v, false);
-    on(v.play, 'click', () => ctx.store.set({ playing: !ctx.store.get().playing }, 'one-show'));
-    on(v.speedBtn, 'click', () => { v.speed = v.speed === 1 ? 2 : 1; updateSpeedBtn(v, ctx.store.get().playing); });
     on(v.wasThere, 'click', () => HUB.attended.press(v.wasThere));
     const step = (dir) => {
       const list = ctx.derived.setlists(), cur = list.findIndex((s) => s.i === ctx.store.get().show);
@@ -263,28 +234,18 @@
     };
     on(v.prev, 'click', () => { HUB.hub.clearTry(); step(-1); });
     on(v.next, 'click', () => { HUB.hub.clearTry(); step(1); });
-    on(v.pick, 'change', () => { HUB.hub.clearTry(); ctx.store.set({ show: +v.pick.value, playing: false, cursor: 0 }, 'one-show'); });
+    on(v.pick, 'change', () => { HUB.hub.clearTry(); ctx.store.set({ show: +v.pick.value, cursor: 0 }, 'one-show'); });
     on(v.stage, 'keydown', (e) => {
-      if (e.key === ' ') { e.preventDefault(); ctx.store.set({ playing: !ctx.store.get().playing }, 'one-show'); }
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); stepTo(v, v.cursor + 1, true); }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); stepTo(v, v.cursor - 1, true); }
     });
     wireSongs(v, ctx, on, v.stage);
     wireSongs(v, ctx, on, v.tapeHost);
-    // Magnetic Play: the one main action leans toward a nearby pointer.
-    on(document, 'pointermove', (e) => {
-      if (!HUB.env.finePointer || HUB.env.reducedMotion) return;
-      const b = v.play.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
-      const dx = e.clientX - cx, dy = e.clientY - cy, d = Math.hypot(dx, dy);
-      const f = d < 90 ? (1 - d / 90) * 0.25 : 0;
-      v.play.style.transform = `translate(${dx * f}px, ${dy * f}px)`;
-    });
     wireNear(v, ctx, on);
-    const unsub = ctx.store.subscribe(['show', 'playing'], (st, changed) => {
-      if (changed.includes('show')) { setPlaying(v, false); load(v, true); if (v.audio.row() >= 0) stepTo(v, v.audio.row(), false); }
-      if (changed.includes('playing')) setPlaying(v, st.playing);
+    const unsub = ctx.store.subscribe(['show'], () => {
+      load(v, true);
+      if (v.audio.row() >= 0) stepTo(v, v.audio.row(), false);
     });
-    if (ctx.store.get().playing) setPlaying(v, true);
     // A link from another view may name a song, the first included: put the playhead on it, once. Otherwise, with
     // this night playing in the bar, the playhead is on the song the tape is on; else a playhead past the first song,
     // left from an earlier visit, stays where it was.
@@ -299,11 +260,11 @@
         v.draw.render(v.show, v.stage.clientWidth || 900); v.tape.render(v.show, tapeWidth(v));
         if (v.cursor >= 0) { v.draw.setCursor(v.cursor); v.tape.setCursor(v.cursor); }
       },
-      destroy() { off.forEach((f) => f()); unsub(); clearTimeout(v.timer); v.audio.destroy(); HUB.preview.hide(); v.play.style.transform = ''; if (ctx.store.get().playing) ctx.store.set({ playing: false }, 'one-show'); },
+      destroy() { off.forEach((f) => f()); unsub(); v.audio.destroy(); HUB.preview.hide(); },
     };
   }
 
-  const go = (ctx, s) => ctx.store.set({ show: s.i, playing: false, cursor: 0 }, 'one-show');
+  const go = (ctx, s) => ctx.store.set({ show: s.i, cursor: 0 }, 'one-show');
   const place = (s) => [s.venue.name, s.venue.city].filter(Boolean).join(', ');
   const most = (list, score) => list.reduce((a, b) => (score(b) > score(a) ? b : a));
 
@@ -389,7 +350,7 @@
     ]);
   }
 
-  HUB.register({ id: 'one-show', by: 'dommango', order: 4, group: 'shows', title: 'Inside one show', does: 'One night’s setlist, drawn. Play it through.',
-    how: 'An arc joins a song to its reprise; the line runs unbroken while the band segues. Press play, or click a song.',
+  HUB.register({ id: 'one-show', by: 'dommango', order: 4, group: 'shows', title: 'Inside one show', does: 'See how one night’s setlist fits together.',
+    how: 'An arc joins a song to its reprise; the line runs unbroken while the band segues. Hear the tape, or click a song.',
     art, tries, loop: true, reads: ['show'], poster, mount });
 })();

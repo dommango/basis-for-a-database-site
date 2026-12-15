@@ -566,7 +566,7 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     assert(!after.jams && after.pressed === 'false', 'the all-timer switch stayed on under the next Try: ' + JSON.stringify(after));
     return `${tk.n} timed all-timer takes | ${rb.said} | ${es.said}`;
   });
-  await r.check('A12', 'Keyboard: Tab reaches controls with a visible focus ring; Space plays; arrows step', async () => {
+  await r.check('A12', 'Keyboard: Tab reaches controls with a visible focus ring; arrows step through one show, where Hear the tape is the only play button', async () => {
     const noRing = [];
     for (const [id, tabs] of [['home', 16], ['every-show', 22], ['one-show', 22]]) {
       await go(page, id);
@@ -591,21 +591,11 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     assert((await hub(page, () => window.__hub.active())) === 'follow-the-tour', 'Enter on a tile did not open its view');
     await go(page, 'one-show');
     await sleep(500);
-    const speed = () => hub(page, () => { const b = window.__hub.view('one-show').speedBtn; return { off: b.disabled, text: b.textContent }; });
-    const idle = await speed();
-    assert(idle.off && idle.text === '2x speed', 'the speed button is live before Play the show: ' + JSON.stringify(idle));
+    const plays = await page.evaluate(() => [...document.querySelectorAll('#one-show button')].map((b) => b.textContent.trim()).filter((t) => /play|speed|hear/i.test(t)));
+    assert(JSON.stringify([...new Set(plays)]) === JSON.stringify(['Hear the tape']), 'Hear the tape is not the one way to play the show: ' + plays.join(', '));
     await page.locator('.inv-stage').focus();
-    await page.keyboard.press(' ');
-    await sleep(300);
-    assert(await hub(page, () => window.__hub.state().playing), 'Space did not start playback');
-    const live = await speed();
-    assert(!live.off && live.text === 'Play twice as fast', 'the speed button did not turn on with playback: ' + JSON.stringify(live));
-    await hub(page, () => window.__hub.view('one-show').speedBtn.click());
-    const fast = await speed();
-    assert(!fast.off && fast.text === 'Back to normal speed', 'the speed button does not say how to undo 2x: ' + JSON.stringify(fast));
-    await page.keyboard.press(' ');
-    const paused = await speed();
-    assert(paused.off && paused.text === '2x speed', 'the speed button stayed live after the pause: ' + JSON.stringify(paused));
+    await page.keyboard.press('ArrowRight');
+    await sleep(200);
     const c0 = await hub(page, () => window.__hub.state().cursor);
     await page.keyboard.press('ArrowRight');
     await sleep(200);
@@ -1173,7 +1163,7 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     assert(at.day.includes(`${want.days} nights`), 'on-this-day door: ' + at.day);
     return `${at.date}, ${want.n} songs`;
   });
-  await r.check('HN2', 'Each part of the night is a door: a song, the date, and Play this night', async () => {
+  await r.check('HN2', 'Each part of the night is a door: a song, the date, and Open this night', async () => {
     const song = await page.evaluate(() => { const a = document.querySelector('#home-night .night-setlist a[data-k="1"]');
       return { k: +a.dataset.k, title: a.textContent }; });
     await page.locator('#home-night .night-setlist a[data-k="1"]').click();
@@ -1193,10 +1183,10 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     at = await page.evaluate(() => ({ active: window.__hub.active(), show: window.__hub.state().show, hash: location.hash }));
     assert(at.active === 'one-show' && at.show === want.i && at.hash === '#one-show-' + want.date, 'the date opened ' + JSON.stringify(at));
     await home();
-    await page.locator('.night-play').click();
+    await page.locator('.night-open').click();
     await sleep(400);
-    at = await page.evaluate(() => ({ active: window.__hub.active(), show: window.__hub.state().show, playing: window.__hub.state().playing }));
-    assert(at.active === 'one-show' && at.show === want.i && at.playing, 'Play this night: ' + JSON.stringify(at));
+    at = await page.evaluate(() => ({ active: window.__hub.active(), show: window.__hub.state().show }));
+    assert(at.active === 'one-show' && at.show === want.i, 'Open this night: ' + JSON.stringify(at));
     await home();
   });
   await r.check('HN3', 'The three doors: tonight’s date lights its nights, the newest night opens, and Find your show focuses search', async () => {
@@ -1962,7 +1952,7 @@ const wholeTape = (page) => page.evaluate(() => {
   await r.check('P5-durations', 'Lengths ride the setlist: the info line totals the tape, the tooltip reads mm:ss', async () => {
     const i = await wholeTape(page);
     assert(i >= 0, 'no show has a length for every one of ten or more tracks');
-    await page.evaluate((ix) => window.HUB.store.set({ show: ix, playing: false, cursor: 0 }, 'test'), i);
+    await page.evaluate((ix) => window.HUB.store.set({ show: ix, cursor: 0 }, 'test'), i);
     await mountArcs(page);
     const show = await loadedShow(page);
     const info = await page.locator('#one-show .inv-info').innerText();
@@ -1987,7 +1977,7 @@ const wholeTape = (page) => page.evaluate(() => {
       return s ? s.i : -1;
     });
     assert(i >= 0, 'every setlist has a recording or a length, so this case cannot be checked');
-    await page.evaluate((ix) => window.HUB.store.set({ show: ix, playing: false, cursor: 0 }, 'test'), i);
+    await page.evaluate((ix) => window.HUB.store.set({ show: ix, cursor: 0 }, 'test'), i);
     await sleep(600);
     const info = await page.locator('#one-show .inv-info').innerText();
     assert(!info.includes('on tape'), 'untimed show still claims a running time: ' + info);
@@ -2194,7 +2184,7 @@ const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
   const { page, ctx, log } = await open('/', { browser: ab });
   await r.check('A7-play', 'Hear the tape reaches exactly api.relisten.net and archive.org, after a click and not before', async () => {
     const i = await wholeTape(page);
-    await page.evaluate((ix) => window.HUB.store.set({ show: ix, playing: false, cursor: 3 }, 'test'), i);
+    await page.evaluate((ix) => window.HUB.store.set({ show: ix, cursor: 3 }, 'test'), i);
     await mountArcs(page);
     const show = await loadedShow(page);
     assert(show.source, 'the show under test has no recording id baked in');
@@ -2270,7 +2260,7 @@ const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
   const { page, ctx, log } = await open('/');
   await r.check('P5-blocked', 'A blocked request degrades to a quiet notice and a link to relisten.net', async () => {
     const i = await wholeTape(page);
-    await page.evaluate((ix) => window.HUB.store.set({ show: ix, playing: false, cursor: 0 }, 'test'), i);
+    await page.evaluate((ix) => window.HUB.store.set({ show: ix, cursor: 0 }, 'test'), i);
     await mountArcs(page);
     const show = await loadedShow(page);
     await page.route(RELISTEN, (route) => route.abort('blockedbyclient'));
@@ -2304,7 +2294,7 @@ const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
   async function tapeNight(delayed, reply = tapeFixture, pick = wholeTape) {
     const t = await open('/', { browser: ab });
     const i = await pick(t.page);
-    await t.page.evaluate((ix) => window.HUB.store.set({ show: ix, playing: false, cursor: 0 }, 'test'), i);
+    await t.page.evaluate((ix) => window.HUB.store.set({ show: ix, cursor: 0 }, 'test'), i);
     await mountArcs(t.page);
     const show = await loadedShow(t.page);
     let release = () => {};
@@ -2340,7 +2330,7 @@ const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
       await t.page.waitForFunction(() => /^Asking api\.relisten\.net/.test(document.querySelector('#one-show .aud-status').textContent));
       const other = await t.page.evaluate((a) => {
         const s = window.__hub.ctx().derived.setlists().find((x) => x.i !== a && x.source);
-        window.HUB.store.set({ show: s.i, playing: false, cursor: 0 }, 'test');
+        window.HUB.store.set({ show: s.i, cursor: 0 }, 'test');
         return s.i;
       }, asked);
       await t.page.waitForFunction((i) => window.__hub.view('one-show').show.i === i, other);
@@ -3560,7 +3550,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     // Load a night with another beside it on its row, so the second arrow has somewhere to go.
     await page.evaluate(() => {
       const v = window.__hub.view('every-show'), i = v.ctx.data.shows.findIndex((s, k) => s.tracks.length && v.L.y[k] === v.L.y[k + 1]);
-      window.HUB.store.set({ show: i, playing: false, cursor: 0 }, 'test');
+      window.HUB.store.set({ show: i, cursor: 0 }, 'test');
     });
     await page.locator('#every-show canvas').first().focus();
     await page.keyboard.press('ArrowRight');
@@ -3703,7 +3693,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
 
   await r.check('ES3D-5', 'In the solid, left and right walk the nights in date order and read each; Enter keeps one; ] turns it', async () => {
     await go(page, 'every-show');
-    await page.evaluate(() => window.HUB.store.set({ show: window.__hub.ctx().data.shows.find((s) => s.date === '2001-12-31').i, playing: false, cursor: 0 }, 'test'));
+    await page.evaluate(() => window.HUB.store.set({ show: window.__hub.ctx().data.shows.find((s) => s.date === '2001-12-31').i, cursor: 0 }, 'test'));
     await page.locator('#every-show canvas').first().focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
@@ -4169,7 +4159,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     // Loading one night inside the same view (as a deep link does) must not count again:
     // the path carries the view id only, store.set never goes through the router.
     const i = await page.evaluate(() => window.__hub.ctx().derived.setlists()[0].i);
-    await page.evaluate((ix) => window.HUB.store.set({ show: ix, playing: false, cursor: 0 }, 'test'), i);
+    await page.evaluate((ix) => window.HUB.store.set({ show: ix, cursor: 0 }, 'test'), i);
     await sleep(300);
     assert(hits().length === 2, `picking a night counted again: ${hits().length}`);
 

@@ -580,7 +580,7 @@
   }
 
   HUB.register({ id: 'follow-the-tour', by: 'dommango', order: 1, key: true, title: 'Follow the Tour',
-    does: 'Follow the band from one city to the world, show by show.',
+    does: 'Follow the band show by show.',
     how: 'Press play to follow the band show by show, on the beat of one long jam. Pick one tour, or switch to States to count where they played.',
     art, tries, poster, mount });
 })();

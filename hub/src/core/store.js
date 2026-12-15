@@ -1,6 +1,6 @@
 // One store, immutable updates. Modules subscribe only to the keys they read.
 (function () {
-  let state = Object.freeze({ show: -1, song: null, year: null, playing: false, cursor: 0, named: -1 });
+  let state = Object.freeze({ show: -1, song: null, year: null, cursor: 0, named: -1 });
   const subs = new Set();
 
   function set(patch, source) {
