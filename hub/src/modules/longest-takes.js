@@ -35,7 +35,7 @@
       rows = named ? ctx.derived.longest(song, ROWS) : ctx.derived.records.longestVersions().slice(0, ROWS);
       heading.textContent = named ? `The longest ${ctx.data.songs[song].title} on tape` : 'The longest versions on tape';
       debutLine.textContent = named ? debutText(song) : '';
-      disc.replaceChildren(...(named ? [HUB.songDisc.make(ctx, song, HUB.songDisc.SIZE.header, true)] : []));
+      disc.replaceChildren(...(named ? [HUB.fingerprintCard.song(ctx, song)] : []));
       site.hidden = !named;
       if (named) site.href = ctx.data.songs[song].page;
       const t = ctx.derived.timed();

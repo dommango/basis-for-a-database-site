@@ -527,15 +527,15 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     await page.locator('#every-show .try', { hasText: 'How rare was the newest night' }).click();
     await sleep(300);
     const es = await page.evaluate(() => { const v = window.__hub.view('every-show');
-      return { said: document.querySelector('#every-show .try-answer').textContent, rare: v.rare, pressed: v.rareBtn.getAttribute('aria-pressed'),
+      return { said: document.querySelector('#every-show .try-answer').textContent, rated: v.rated, pressed: v.ratedBtn.getAttribute('aria-pressed'),
         lit: [...v.lit].map((i) => v.ctx.data.shows[i].date), legend: [...document.querySelectorAll('#every-show .legend span')].filter((x) => !x.hidden).map((x) => x.textContent).join(' | '),
         label: v.cv.getAttribute('aria-label') }; });
-    assert(es.rare && es.pressed === 'true' && /rare/.test(es.label) && es.legend.includes('50 or more') && !es.legend.includes('no votes'), JSON.stringify(es));
+    assert(!es.rated && es.pressed === 'false' && /rare/.test(es.label) && es.legend.includes('50 or more') && !es.legend.includes('no votes'), JSON.stringify(es));
     assert(es.lit.length === 1 && es.lit[0] === want.newest && es.said.startsWith(`The newest scored night, ${want.newest} at `) && es.said.includes(`${want.newestAvg} setlists`), JSON.stringify(es));
-    await page.locator('#every-show .switch button', { hasText: 'colour by setlist rarity' }).click();
+    await page.locator('#every-show .switch button', { hasText: 'colour by fan rating' }).click();
     const off = await page.evaluate(() => { const v = window.__hub.view('every-show');
-      return { rare: v.rare, legend: [...document.querySelectorAll('#every-show .legend span')].filter((x) => !x.hidden).map((x) => x.textContent).join(' | ') }; });
-    assert(!off.rare && off.legend.includes('no votes') && !off.legend.includes('50 or more'), JSON.stringify(off));
+      return { rated: v.rated, legend: [...document.querySelectorAll('#every-show .legend span')].filter((x) => !x.hidden).map((x) => x.textContent).join(' | ') }; });
+    assert(off.rated && off.legend.includes('no votes') && !off.legend.includes('50 or more'), JSON.stringify(off));
     return `${rb.said} | ${es.said}${want.newest === want.lastSetlist ? '' : ` (newest setlist ${want.lastSetlist} is too thin to score)`}`;
   });
   await r.check('P7-all-timers', 'All-timers: Longest takes ranks only marked takes, Deepest rooms and the hottest weekday stop at the charted frontier, and Every show dims the rest', async () => {
@@ -3954,6 +3954,97 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await ctx.close();
 }
 
+// ---------- The fingerprint card: what a large fingerprint shows, opened from it or from "What's this?" ----------
+{
+  const card = (page) => page.evaluate(() => { const d = document.querySelector('dialog.fp-sheet'), b = d && d.getBoundingClientRect();
+    return d && { open: d.open, title: d.querySelector('h2').textContent, parts: [...d.querySelectorAll('.fp-parts li > span:last-child')].map((n) => n.textContent),
+      facts: [...d.querySelectorAll('.fp-facts li')].map((n) => n.textContent), chips: d.querySelectorAll('.fp-art [data-part]').length,
+      fits: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && d.scrollWidth <= d.clientWidth }; });
+  const show = (page, date) => page.evaluate((d) => window.HUB.hub.openShow(window.__hub.ctx().data.shows.find((s) => s.date === d).i), date);
+  const { page, ctx } = await open('/');
+
+  await r.check('FC1', 'The fingerprint in Inside one show opens its card by keyboard, says that night’s own facts, and Escape gives focus back', async () => {
+    await show(page, '2001-09-01');
+    await page.waitForFunction(() => window.__hub.active() === 'one-show', null, { timeout: 8000 });
+    const ask = page.getByRole('button', { name: "What's this? The fingerprint for 2001-09-01" });
+    await ask.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog', { name: /^2001-09-01, Wetlands/ }).waitFor({ timeout: 3000 });
+    const got = await card(page);
+    const want = await page.evaluate(() => { const s = window.__hub.ctx().data.shows.find((x) => x.date === '2001-09-01'), d = window.__hub.ctx().derived;
+      return { songs: s.tracks.length, segued: s.tracks.filter((t, k) => d.segueAt(s, k)).length, allTimers: s.allTimers, gap: d.rarity().of(s).avg.toFixed(1) }; });
+    assert(got.parts.length === 4 && got.chips === 4 && /clockwise/.test(got.parts[0]) && /stopped/.test(got.parts[1]) && /all-timer/.test(got.parts[2]) && /rare/.test(got.parts[3]), JSON.stringify(got));
+    assert(got.facts[0] === `${want.songs} songs, ${want.segued} segued into the next` && got.facts[1].startsWith(`${want.allTimers} all-timers: `) && got.facts[2].includes(`${want.gap} setlists`), JSON.stringify([got.facts, want]));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('dialog.fp-sheet'), null, { timeout: 3000 });
+    assert(await ask.evaluate((n) => n === document.activeElement), 'focus did not go back to the fingerprint');
+    return got.facts.join(' | ');
+  });
+
+  await r.check('FC2', 'A song’s fingerprint opens its card in Top songs, Song connections and Longest takes, and leaving the page closes it', async () => {
+    const song = await page.evaluate(() => window.__hub.ctx().data.songs.findIndex((s) => s.title === 'Basis for a Day'));
+    for (const id of ['top-songs', 'connections', 'timelines']) {
+      await go(page, id);
+      await page.evaluate((i) => window.__hub.ctx().store.set({ song: i }, 'test'), song);
+      await page.locator(`#${id} .fp-ask`).click();
+      const got = await card(page);
+      const want = await page.evaluate((i) => { const x = window.__hub.ctx().derived.songSegues().get(i); return `${x.segued} of ${x.plays} plays`; }, song);
+      assert(got && got.open && got.title === 'Basis for a Day' && got.parts.length === 4 && got.chips === 4 && /Sammy, then Allen, then Marlon/.test(got.parts[2]), id + ': ' + JSON.stringify(got));
+      assert(got.facts.some((t) => t.includes(want)), `${id}: ${want} is not in ${JSON.stringify(got.facts)}`);
+      await page.evaluate(() => window.__hub.open('home'));
+      await page.waitForFunction(() => !document.querySelector('dialog.fp-sheet'), null, { timeout: 3000 });
+    }
+    return 'three views, one card';
+  });
+
+  await r.check('FC3', 'Every show opens coloured by setlist rarity; its "What\'s this?" opens the card, which says so when fan rating is on', async () => {
+    await go(page, 'every-show');
+    const legend = () => page.evaluate(() => [...document.querySelectorAll('#every-show .legend > span')].filter((x) => !x.hidden).map((x) => x.textContent).join(' | '));
+    const first = await legend();
+    assert(/setlist rarity/.test(first) && /What's this\?/.test(first) && !/one arc a song/.test(first), 'the legend reads ' + first);
+    const ask = page.locator('#every-show .legend button.link');
+    await ask.click();
+    const plain = await card(page);
+    await page.keyboard.press('Escape');
+    await page.locator('#every-show .switch button', { hasText: 'colour by fan rating' }).click();
+    await ask.click();
+    const rated = await card(page);
+    await page.keyboard.press('Escape');
+    assert(plain.parts.length === 4 && !plain.facts.some((t) => /fan rating/.test(t)) && rated.facts.some((t) => /coloured by fan rating/.test(t)), JSON.stringify([plain, rated]));
+    return first;
+  });
+
+  await r.check('FC4', 'No night or song in the archive puts two of its card’s numbers on top of one another', async () => {
+    const got = await page.evaluate(() => {
+      const c = window.__hub.ctx(), F = window.HUB.fingerprintCard, S = window.HUB.songDisc, scale = S.scale(c.derived);
+      const near = (spots) => { const a = Object.entries(spots).filter(([k, v]) => k !== 'big' && v !== null).map(([, v]) => v); let least = Infinity;
+        a.forEach((p, i) => a.slice(i + 1).forEach((q) => { const d = Math.abs(p - q) % (2 * Math.PI); least = Math.min(least, d, 2 * Math.PI - d); })); return least; };
+      const nights = c.data.shows.filter((s) => s.tracks.length).map((s) => near(F.nightSpots(c.derived.fingerprints().of(s))));
+      const songs = c.data.songs.map((_, i) => near(F.songSpots(S.layout(c.derived.songYearly().get(i) || new Map(), 0, scale, 200), scale)));
+      return { nights: nights.length, songs: songs.length, least: Math.min(...nights, ...songs) };
+    });
+    // Two numbers 20 px across, 112 px out from the middle, touch at 0.18 radians.
+    assert(got.least >= 0.18, JSON.stringify(got));
+    return JSON.stringify(got);
+  });
+  await ctx.close();
+
+  const phone = await open('/', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+  await r.check('FC5', 'On a phone the fingerprint is a thumb-sized target and its card stays on the screen, closed by a tap outside it', async () => {
+    await show(phone.page, '2001-09-01');
+    await phone.page.waitForFunction(() => window.__hub.active() === 'one-show', null, { timeout: 8000 });
+    const ask = phone.page.locator('#one-show .fp-ask'), box = await ask.boundingBox();
+    assert(box.width >= 44 && box.height >= 44, 'the target is ' + JSON.stringify(box));
+    await ask.tap();
+    const got = await card(phone.page);
+    assert(got.open && got.fits, JSON.stringify(got));
+    await phone.page.touchscreen.tap(4, 400);
+    await phone.page.waitForFunction(() => !document.querySelector('dialog.fp-sheet'), null, { timeout: 3000 });
+    return `${Math.round(box.width)} × ${Math.round(box.height)} px`;
+  });
+  await phone.ctx.close();
+}
+
 // ---------- Credit: a view an outside contributor had a hand in names its makers, and About names everyone ----------
 {
   const { page, ctx } = await open('/');
@@ -4670,6 +4761,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const read = async (id, label) => {
       await go(page, id);
       await sleep(200);
+      if (id === 'every-show') await page.locator('#every-show .switch button', { hasText: 'colour by fan rating' }).click();
       await page.locator(`#${id} .term`, { hasText: label }).first().click();
       await page.waitForFunction(() => document.querySelector('.term-pop.on'));
       return page.evaluate(() => document.querySelector('.term-pop p').textContent);

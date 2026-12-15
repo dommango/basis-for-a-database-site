@@ -11,6 +11,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-15
+- New: tap the big fingerprint on a show or a song, or What's this? beside it, for a small card on how to read it, with that night's or song's own facts.
+- A show fingerprint's centre now always means how rare the setlist was. Every show opens coloured that way too, with fan rating one tap away.
 - The boards on Sixer Card and Tonight's Five are easier to read: just place, name and points. Tap a player to see their picks. Once picks lock, the board moves to the top of the page.
 - Fixed: on phones, the small tags on Tonight's Five and Bisco Cracked no longer run past the edge of their tiles, and the home screen no longer scrolls sideways on the narrowest ones.
 - Inside one show now has one play button, Hear the tape. The silent Play the show and its speed button are gone, and the home screen's Play this night now reads Open this night.

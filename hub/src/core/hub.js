@@ -110,6 +110,7 @@ HUB.tooThin = function tooThin(root, why) {
     HUB.clock.setActive(null, null);
     HUB.tip.hide(true);
     HUB.term.close();
+    HUB.fingerprintCard.close();
     HUB.preview.hide();
     open.section.remove();
     open = null;
