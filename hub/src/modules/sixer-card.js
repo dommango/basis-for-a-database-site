@@ -362,7 +362,7 @@
   }
 
   HUB.register({ id: 'sixer-card', by: 'dommango', order: 2.5, group: 'games', title: 'Sixer Card', badge: 'Ardmore run', badgeTone: 'accent',
-    does: 'Call the Ardmore run’s songs before Night 1.',
+    does: () => HUB.homeGames.words().card,
     how: 'Guess what the Disco Biscuits play at their six Ardmore shows: pick twelve songs, score when they play them. Most points wins. Locks 7:00 pm Eastern, 14 December.',
     art, tries, poster, mount });
 })();

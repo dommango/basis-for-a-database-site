@@ -11,6 +11,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-15
+- The home screen now follows the Ardmore run: the game tiles and the countdown say whether a night is open, being played or scored, and on a phone a line under the title takes you to the games.
+- Name That Jam: pressing Enter or Go no longer spends your guess on the top song in the list. It names a song only when yours is the one match; otherwise, tap the song you mean.
 - Tonight's Five now opens on last night's result: the songs you called, your points and place, the run so far, and the night's setlist with your songs marked.
 - Tonight's Five and the home screen now say plainly when a night isn't open for picks yet, and what it's waiting for.
 - Sixer Card and Tonight's Five now show your own score and place once a night is scored, tick the songs that were played, and mark your row on the board with a link to it.

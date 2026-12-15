@@ -146,6 +146,7 @@ hub/            The page itself
                  the video's tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
                  on derived-harness.mjs; sixer-prices.test.mjs: the Sixer Card's song prices, and the words for when each night
                  opens and locks, from modules/sixer-card-prices.js, on that harness; sixer-run.test.mjs: the page's run and the server's (server/game/run.js) held equal;
+                 home-games.test.mjs: what the home screen says of the run at each moment, from core/home-games.js;
                  sixer-score.test.mjs: the Sixer Card's and Tonight's Five's scores, boards and badges from modules/sixer-score.js,
                  and the newest night's result from modules/tonights-five-result.js;
                  cracked-soundtrack.test.mjs: Bisco Cracked's six-song soundtrack, the kind of
@@ -405,12 +406,12 @@ copied Phantasy Tour list and a search each taking three taps into the story, Cr
 the story's sound on inside the same press and asking only the two tape hosts, Crack it, without asking none, chips, a returning fan's
 Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
 Name That Jam suite (`tests/name-that-jam.mjs`: neither tape host asked before a length is pressed, a 1 s press
-fetching a byte-range slice and asking for a name, a wrong name needing a longer listen, points, a share text that
+fetching a byte-range slice and asking for a name, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
 names no song or night, the day kept on reload, a missing tape said plainly, and a lost day on a phone; with both
 tape hosts stubbed), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
-the lock refused and every card public once locked, and a copy of the page with no game server) and the Tonight's
+the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
 Five suite (`tests/tonights-five.mjs`: a night waiting for the night before, a five picked, tagged, saved and shared,
 a name held by another device, a save after the night starts refused, fives scored once the setlist is in, last night's
 result above the entry, a player's own row marked and linked to on every board, the

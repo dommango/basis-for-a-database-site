@@ -23,15 +23,16 @@
     if (!p) return HUB.tooThin(root, 'No take on record is on tape and long enough to play, so there is no jam to name.');
     const songs = ctx.data.songs.filter((s) => !/^unknown$/.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed)
       .map((s) => Object.freeze({ s, hay: fold(s.title) }));
-    const v = { ctx, p, songs, record: G.readRecord(HUB.storage.get(STORE)), status: '' };
+    const v = { ctx, p, songs, only: null, record: G.readRecord(HUB.storage.get(STORE)), status: '' };
     v.title = el('p', { class: 'lede nj-title' });
     v.ladder = el('div', { class: 'nj-ladder', role: 'group', 'aria-label': 'How many seconds you need' },
       G.LADDER.map((secs) => el('button', { type: 'button', class: 'nj-len', 'data-secs': secs }, [
         el('span', { class: 'nj-secs num', text: `${secs} s` }), el('span', { class: 'nj-pts mono', text: `${G.POINTS[secs]} pt${G.POINTS[secs] === 1 ? '' : 's'}` })])));
     v.said = el('p', { class: 'nj-status mono muted', role: 'status' });
-    v.box = el('input', { type: 'text', class: 'nj-find', autocomplete: 'off', 'aria-label': 'Name the song', placeholder: 'Name the song' });
+    v.box = el('input', { type: 'text', class: 'nj-find', autocomplete: 'off', 'aria-label': 'Name the song', 'aria-describedby': 'nj-hint', placeholder: 'Name the song' });
+    v.hint = el('p', { class: 'nj-hint muted', id: 'nj-hint', text: 'One name per length. Tap a song to lock it in.' });
     v.opts = el('div', { class: 'nj-opts', role: 'group', 'aria-label': 'Songs that match' });
-    v.ask = el('div', { class: 'nj-ask' }, [v.box, v.opts]);
+    v.ask = el('div', { class: 'nj-ask' }, [v.box, v.hint, v.opts]);
     v.tried = el('ol', { class: 'nj-tried', 'aria-label': 'Your names' });
     v.end = el('div', { class: 'nj-end', 'aria-live': 'polite' });
     root.append(v.title, v.ladder, v.said, v.ask, v.tried, v.end);
@@ -54,11 +55,15 @@
     renderEnd(v, g);
   }
 
+  // The songs the typed text matches, first OPTIONS of them listed. With more than one, the first says how to name it:
+  // Enter (a phone's Go) names a song only when it is the only match, so a slip never spends the length's one name.
   function options(v) {
     const tokens = fold(v.box.value).trim().split(/\s+/).filter(Boolean);
     const taken = new Set(game(v).g.map(([, t]) => t));
-    const found = tokens.length ? v.songs.filter((x) => !taken.has(x.s.title) && tokens.every((t) => x.hay.includes(t))).slice(0, OPTIONS) : [];
-    v.opts.replaceChildren(...found.map((x) => el('button', { type: 'button', class: 'nj-opt', 'data-i': x.s.i, text: x.s.title })));
+    const found = tokens.length ? v.songs.filter((x) => !taken.has(x.s.title) && tokens.every((t) => x.hay.includes(t))) : [];
+    v.only = found.length === 1 ? found[0].s.i : null;
+    v.opts.replaceChildren(...found.slice(0, OPTIONS).map((x, k) => el('button', { type: 'button', class: 'nj-opt', 'data-i': x.s.i }, [
+      el('span', { text: x.s.title }), k === 0 && found.length > 1 ? el('span', { class: 'nj-tap mono muted', text: 'Tap to name it' }) : null])));
     if (tokens.length && !found.length) v.opts.append(el('p', { class: 'muted', text: 'No song by that name.' }));
   }
 
@@ -136,8 +141,9 @@
     on(v.ladder, 'click', (e) => { const b = e.target.closest('.nj-len'); if (b) listen(v, +b.dataset.secs); });
     on(v.box, 'input', () => options(v));
     on(v.box, 'keydown', (e) => {
-      const top = v.opts.querySelector('.nj-opt');
-      if (e.key === 'Enter' && top) { e.preventDefault(); name(v, +top.dataset.i); }
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      if (v.only !== null) name(v, v.only);
     });
     on(v.opts, 'click', (e) => { const b = e.target.closest('.nj-opt'); if (b) name(v, +b.dataset.i); });
     on(v.end, 'click', (e) => {

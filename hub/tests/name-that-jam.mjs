@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ6. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ7. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
@@ -131,6 +131,40 @@ await r.check('NJ6', 'On a phone, a wrong name at every length loses the day and
   assert(wide <= 1 && !log.errors.length, `${wide} px too wide; ${log.errors.slice(0, 2).join('; ')}`);
   await ctx.close();
   return s.verdict;
+});
+
+await r.check('NJ7', 'Enter names a song only when it is the one match; with several it spends nothing, keeps the list open and marks the first Tap to name it', async () => {
+  const ctx = await b.newContext(PHONE);
+  const { page, log } = await open(ctx);
+  const t = await today(page);
+  // A title no other holds, so typing it whole leaves one match.
+  const sole = await page.evaluate((song) => {
+    const { songs } = window.__hub.view('name-that-jam');
+    const x = songs.find((y) => y.s.i !== song && /^[a-z]{6,}$/.test(y.hay) && songs.filter((z) => z.hay.includes(y.hay)).length === 1);
+    return { i: x.s.i, title: x.s.title };
+  }, t.song);
+  await listen(page, 1);
+  const box = () => page.evaluate(() => ({ named: window.__hub.view('name-that-jam').record, text: document.querySelector('.nj-find').value,
+    opts: [...document.querySelectorAll('.nj-opt')].map((o) => !!o.querySelector('.nj-tap')), tap: document.querySelector('.nj-tap')?.textContent, hint: document.querySelector('.nj-hint').textContent }));
+  const guesses = (s) => Object.values(s.named.days)[0].g.length;
+  await page.fill('.nj-find', 'sp');
+  await page.press('.nj-find', 'Enter');
+  const several = await box();
+  assert(guesses(several) === 0 && several.text === 'sp' && several.opts.length > 1, 'Enter on several matches: ' + JSON.stringify(several));
+  assert(several.tap === 'Tap to name it' && several.opts[0] && !several.opts.slice(1).some(Boolean), 'the first option is not the one marked: ' + JSON.stringify(several));
+  assert(several.hint === 'One name per length. Tap a song to lock it in.', several.hint);
+  await page.fill('.nj-find', 'zzzz');
+  await page.press('.nj-find', 'Enter');
+  assert(guesses(await box()) === 0, 'Enter on no match spent the name');
+  await page.fill('.nj-find', sole.title);
+  const one = await box();
+  assert(one.opts.length === 1 && !one.opts[0], 'one match: ' + JSON.stringify(one.opts));
+  await page.press('.nj-find', 'Enter');
+  const after = await box();
+  assert(guesses(after) === 1 && Object.values(after.named.days)[0].g[0][1] === sole.title, 'Enter on the one match did not name it: ' + JSON.stringify(after.named));
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+  return `${several.opts.length} listed for "sp", then ${sole.title} by Enter`;
 });
 
 await desk.close();
