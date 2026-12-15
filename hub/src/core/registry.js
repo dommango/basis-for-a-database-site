@@ -13,7 +13,7 @@
 //           its tile; a string, or (ctx) => string. Left out, the page opens with `does`. An instruction
 //           goes in a .view-hint beside the control or picture it is about
 //   order   position among the tiles
-//   key     true for the views the home screen leads with: first in the list, and doors on the drawn night
+//   key     true for the views the home screen features: larger tiles under Explore, right after the live games
 //   group   for every other view, the heading its tile sits under: 'games', 'shows', 'songs' or 'segues' (HUB.GROUPS)
 //   art     (ctx) => Node, the tile's picture
 //   tries   optional [{ label, run(view, ctx) }]; run moves the chart and may return a one-line answer
@@ -48,8 +48,8 @@
     views.push(Object.freeze({ how: def.does, tries: [], loop: false, order: 0, key: false, group: null, preview: false, teaser: false, ...def, by: credit(def) }));
   };
 
-  // The headings the home screen sorts its tiles under, in order. Key views lead, under the first.
-  HUB.GROUPS = Object.freeze([['key', 'Start here'], ['games', 'Live games'], ['shows', 'Shows'], ['songs', 'Songs'], ['segues', 'Segues and records']]);
+  // The headings the home screen sorts its tiles under, in order. The live games lead; the key views come next, under Explore.
+  HUB.GROUPS = Object.freeze([['games', 'Live games'], ['key', 'Explore'], ['shows', 'Shows'], ['songs', 'Songs'], ['segues', 'Segues and records']]);
   // The shelf after them, for the held-back views on a page that shows them: views still being tried out.
   HUB.WORKSHOP = Object.freeze(['workshop', 'Workshop']);
 

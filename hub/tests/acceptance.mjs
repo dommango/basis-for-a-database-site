@@ -40,8 +40,8 @@ const b = await browser();
 const r = reporter();
 // The views come from where the build finds them (build-views.mjs) and from the page's own registry,
 // so a new view is opened, drawn and has its Try buttons pressed by every check below with no list here
-// to edit. The preview page offers every view, held-back ones included, in tile order: the key views
-// first (Start here), then Shows, Songs, and Segues and records, each by its own `order`, then the
+// to edit. The preview page offers every view, held-back ones included, in tile order: Live games
+// first, then the key views (Explore), Shows, Songs, and Segues and records, each by its own `order`, then the
 // held-back views on the Workshop shelf.
 const FOUND = discoverViews(join(dirname(fileURLToPath(import.meta.url)), '..', 'src')).views;
 const REGISTRY = await (async () => {
@@ -49,9 +49,9 @@ const REGISTRY = await (async () => {
   const list = await page.evaluate(() => {
     const { registry, GROUPS } = window.HUB;
     // Every view also needs a heading of its own to go to once it leaves the Workshop.
-    const heading = (m) => (m.key ? 0 : GROUPS.findIndex(([id]) => id === m.group));
+    const heading = (m) => GROUPS.findIndex(([id]) => id === (m.key ? 'key' : m.group));
     return registry.shelves().flatMap((s) => s.views.map((m) => ({ m, shelf: s.id }))).map(({ m, shelf }) => ({
-      id: m.id, title: m.title, preview: m.preview, teaser: m.teaser, group: m.group, shelf, heading: heading(m) > 0 || (heading(m) === 0 && m.key), by: m.by,
+      id: m.id, title: m.title, preview: m.preview, teaser: m.teaser, group: m.group, shelf, heading: heading(m) >= 0, by: m.by,
       does: ['string', 'function'].includes(typeof m.does), how: ['string', 'function'].includes(typeof m.how), parts: ['art', 'poster', 'mount'].filter((k) => typeof m[k] === 'function'),
       tries: m.tries.map((t) => ({ label: t.label, run: typeof t.run === 'function' })) }));
   });
@@ -240,7 +240,7 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
 
 // ---------- Desktop run: the home screen, opening views, and the checks that hold across all of them ----------
 const OFFERED_TITLES = TITLES.filter((_, i) => !HELD.includes(VIEWS[i]));
-const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and records'];
+const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records'];
 {
   const { page, log, ctx } = await open('/');
   await r.check('H1', 'Home is the title, two doors, every night as a strip, one night and one plainly named tile per view under its heading', async () => {
@@ -620,10 +620,11 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     }
     assert(!noRing.length, 'no focus ring on ' + [...new Set(noRing)].join(', '));
     await go(page, 'home');
-    await page.locator('.tile').first().focus();
+    const tile = page.locator('.tile').first(), opens = await tile.getAttribute('data-id');
+    await tile.focus();
     await page.keyboard.press('Enter');
     await sleep(300);
-    assert((await hub(page, () => window.__hub.active())) === 'follow-the-tour', 'Enter on a tile did not open its view');
+    assert((await hub(page, () => window.__hub.active())) === opens, 'Enter on a tile did not open its view');
     await go(page, 'one-show');
     await sleep(500);
     const plays = await page.evaluate(() => [...document.querySelectorAll('#one-show button')].map((b) => b.textContent.trim()).filter((t) => /play|speed|hear/i.test(t)));
@@ -1139,7 +1140,7 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
   await ctx.close();
 }
 
-// ---------- HN: the home screen's drawn night, its doors, and the key views on the first screen ----------
+// ---------- HN: the home screen's drawn night, its doors, and the shelves that lead the tiles ----------
 // A page whose clock reads a fixed day, so the night on this day is the same on every run.
 async function openOn(day, opts = {}) {
   const ctx = await b.newContext({ viewport: opts.viewport || { width: 1280, height: 800 }, reducedMotion: opts.reducedMotion || 'no-preference',
@@ -1166,14 +1167,16 @@ const NEVER = (() => {
 })();
 for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height: 800 }, false], ['375 by 812', { width: 375, height: 812 }, true]]) {
   const { ctx, page } = await openOn('2026-12-08', { viewport, isMobile });
-  await r.check('K1 ' + label, 'Follow the Tour and Song connections lead the tiles, with no duplicate doors on the night above them', async () => {
+  await r.check('K1 ' + label, 'The live games lead the tiles, Follow the Tour and Song connections follow under Explore, with no duplicate doors on the night above them', async () => {
     const at = await page.evaluate(() => ({
       doors: document.querySelectorAll('#home-night .key-door').length,
-      first: [...document.querySelectorAll('.tile')].slice(0, 2).map((t) => t.dataset.id), y: scrollY }));
+      shelves: [...document.querySelectorAll('.tile-group')].slice(0, 2).map((g) => g.querySelector('h2').textContent),
+      explore: [...document.querySelectorAll('[aria-labelledby="group-key"] .tile')].map((t) => t.dataset.id), y: scrollY }));
     assert(at.y === 0, 'the page opened scrolled to ' + at.y);
     assert(at.doors === 0, 'the night still carries key-door tiles: ' + at.doors);
-    assert(JSON.stringify(at.first) === JSON.stringify(['follow-the-tour', 'connections']), 'first tiles: ' + at.first.join(', '));
-    return at.first.join(', ');
+    assert(JSON.stringify(at.shelves) === JSON.stringify(['Live games', 'Explore']), 'first shelves: ' + at.shelves.join(', '));
+    assert(JSON.stringify(at.explore) === JSON.stringify(['follow-the-tour', 'connections']), 'Explore holds ' + at.explore.join(', '));
+    return at.shelves.join(', ');
   });
   await ctx.close();
 }
@@ -1198,7 +1201,7 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     assert(at.day.includes(`${want.days} nights`), 'on-this-day door: ' + at.day);
     return `${at.date}, ${want.n} songs`;
   });
-  await r.check('HN2', 'Each part of the night is a door: a song, the date, and Open this night', async () => {
+  await r.check('HN2', 'Each part of the night is a door: a song and the date', async () => {
     const song = await page.evaluate(() => { const a = document.querySelector('#home-night .night-setlist a[data-k="1"]');
       return { k: +a.dataset.k, title: a.textContent }; });
     await page.locator('#home-night .night-setlist a[data-k="1"]').click();
@@ -1217,11 +1220,6 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     await sleep(400);
     at = await page.evaluate(() => ({ active: window.__hub.active(), show: window.__hub.state().show, hash: location.hash }));
     assert(at.active === 'one-show' && at.show === want.i && at.hash === '#one-show-' + want.date, 'the date opened ' + JSON.stringify(at));
-    await home();
-    await page.locator('.night-open').click();
-    await sleep(400);
-    at = await page.evaluate(() => ({ active: window.__hub.active(), show: window.__hub.state().show }));
-    assert(at.active === 'one-show' && at.show === want.i, 'Open this night: ' + JSON.stringify(at));
     await home();
   });
   await r.check('HN3', 'The two doors: tonight’s date lights its nights, and the newest night opens', async () => {
@@ -2232,8 +2230,147 @@ const bar = (page) => page.evaluate(() => {
 });
 const barReady = (page) => page.waitForFunction(() => window.HUB.player.state().state === 'ready' && !document.querySelector('.pb').hidden,
   null, { timeout: 10000 });
+// Hand the home screen a night through the strip's slider, as a reader does.
+async function putNight(page, i) {
+  await page.evaluate((ix) => {
+    const range = document.querySelector('#home-strip input[type="range"]');
+    range.value = window.__hub.ctx().derived.countable().findIndex((s) => s.i === ix);
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+  }, i);
+  await page.waitForFunction((ix) => document.querySelector('.night-date').textContent === window.__hub.ctx().data.shows[ix].date, i, { timeout: 10000 });
+}
 // The pages a reader can walk to: every view, the notes on the data, What's new and the home screen.
 const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
+{
+  const ab = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const phone = { browser: ab, viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true };
+  const { page, ctx, log } = await open('/', phone);
+  await r.check('HN-play', 'On a phone Play this night plays the night’s tape in the bar without leaving home, after the press and not before, and it plays on elsewhere', async () => {
+    const i = await wholeTape(page);
+    await putNight(page, i);
+    const show = await page.evaluate((ix) => { const s = window.__hub.ctx().data.shows[ix];
+      return { date: s.date, source: s.source, tape: s.tracks.map((t) => t.tapeSecs) }; }, i);
+    await page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(show)) }));
+    await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio() }));
+    assert(!log.requests.some((q) => TAPE.some((re) => re.test(q.url))) && !(await bar(page)).shown, 'the tape or the bar came before the press');
+    const press = page.locator('.night-play');
+    assert((await press.textContent()) === 'Play this night', 'the button reads ' + (await press.textContent()));
+    await press.tap();
+    await page.waitForFunction(() => window.HUB.player.state().playing, null, { timeout: 10000 });
+    const at = await page.evaluate(() => { const b = document.querySelector('.pb').getBoundingClientRect();
+      return { page: window.__hub.page(), hash: location.hash, mounted: window.__hub.mounted().length, top: b.top, bottom: b.bottom, right: b.right, h: innerHeight, w: innerWidth }; });
+    assert(at.page === 'home' && at.hash === '' && !at.mounted, 'the press left home: ' + JSON.stringify(at));
+    assert(at.top > 0 && at.bottom <= at.h + 1 && at.right <= at.w + 1, 'the bar is not on the screen: ' + JSON.stringify(at));
+    const playing = await bar(page);
+    assert(playing.shown && playing.i === i && playing.j === 0, 'the bar holds ' + JSON.stringify(playing));
+    const other = outside(log, base, TAPE);
+    assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
+    await go(page, 'segue-chains');
+    const away = await bar(page);
+    assert(away.shown && away.playing && away.i === i, 'the tape stopped on another page: ' + JSON.stringify(away));
+    await go(page, 'home');
+    return show.date;
+  });
+  await r.check('HN-play-again', 'Play this night pressed again leaves a playing tape alone and picks a paused one up where it stopped', async () => {
+    const press = page.locator('.night-play');
+    const into = (j) => page.waitForFunction((n) => { const p = window.HUB.player.state(); return p.playing && p.j === n && p.at > 1; }, j, { timeout: 10000 });
+    const held = () => page.evaluate(() => { const { playing, j, at } = window.HUB.player.state(); return { playing, j, at }; });
+    await page.locator('.pb button[aria-label="Next track"]').tap();
+    await into(1);
+    const before = await held();
+    await press.tap();
+    await sleep(300);
+    const on = await held();
+    assert(on.playing && on.j === 1 && on.at >= before.at, `a press while playing moved the tape from ${JSON.stringify(before)} to ${JSON.stringify(on)}`);
+    await page.locator('.pb-toggle').tap();
+    await page.waitForFunction(() => !window.HUB.player.state().playing, null, { timeout: 10000 });
+    const paused = await held();
+    await press.tap();
+    await page.waitForFunction(() => window.HUB.player.state().playing, null, { timeout: 10000 });
+    const back = await held();
+    assert(back.j === 1 && back.at >= paused.at, `a press on the paused tape moved it from ${JSON.stringify(paused)} to ${JSON.stringify(back)}`);
+    assert((await page.evaluate(() => window.__hub.page())) === 'home', 'the press left home');
+    assert((await press.textContent()) === 'Play this night' && await press.isVisible(), 'the button changed');
+    return `track 2 held at ${paused.at.toFixed(1)} s`;
+  });
+  await r.check('HN-no-tape', 'A night with no recording offers no Play this night, and its date still opens it', async () => {
+    const i = await page.evaluate(() => { const s = window.__hub.ctx().derived.setlists().find((x) => x.countable && !x.source); return s ? s.i : -1; });
+    if (i < 0) return 'every night has a recording';
+    await putNight(page, i);
+    assert(!(await page.locator('.night-play').isVisible()), 'Play this night is offered with nothing to play');
+    await page.locator('.night-date').tap();
+    await page.waitForFunction(() => window.__hub.active() === 'one-show', null, { timeout: 10000 });
+    const show = await page.evaluate(() => window.__hub.state().show);
+    assert(show === i, `the date opened show ${show}, wanted ${i}`);
+    return 'hidden, and the date opens it';
+  });
+  await ctx.close();
+  const later = await open('/', phone);
+  await r.check('HN-play-kept', 'Play this night on a night with a kept place continues it from where it stopped, and a second press while the tape is found does not lose it', async () => {
+    const kept = await keepPlace(later.page);
+    await putNight(later.page, kept.i);
+    let found;
+    const finding = new Promise((done) => { found = done; });
+    await later.page.route(RELISTEN, async (route) => {
+      await finding;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(kept)) });
+    });
+    await later.page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio(90) }));
+    assert((await bar(later.page)).state === 'saved', 'no kept place to continue');
+    await later.page.locator('.night-play').tap();
+    await later.page.waitForFunction(() => window.HUB.player.state().state === 'finding', null, { timeout: 10000 });
+    await later.page.locator('.night-play').tap();
+    found();
+    await barReady(later.page);
+    const got = await bar(later.page);
+    assert(got.i === kept.i && got.j === 5 && got.k === 4 && got.src === 'https://archive.org/download/test/t4.mp3#t=40.00', 'continued at ' + JSON.stringify(got));
+    assert((await later.page.evaluate(() => window.__hub.page())) === 'home', 'the press left home');
+    return `${got.song} from 0:40`;
+  });
+  await later.ctx.close();
+  const weak = await open('/', phone);
+  await r.check('HN-play-no-answer', 'Play this night pressed again after its tape could not be found continues the kept place, not the top', async () => {
+    const kept = await keepPlace(weak.page);
+    await putNight(weak.page, kept.i);
+    let answers = false;
+    await weak.page.route(RELISTEN, (route) => (answers
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(kept)) }) : route.abort()));
+    await weak.page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio(90) }));
+    await weak.page.locator('.night-play').tap();
+    await weak.page.waitForFunction(() => window.HUB.player.state().state === 'failed', null, { timeout: 10000 });
+    answers = true;
+    await weak.page.locator('.night-play').tap();
+    await barReady(weak.page);
+    const got = await bar(weak.page);
+    assert(got.i === kept.i && got.j === 5 && got.k === 4 && got.src === 'https://archive.org/download/test/t4.mp3#t=40.00', 'continued at ' + JSON.stringify(got));
+    return `${got.song} from 0:40`;
+  });
+  await weak.ctx.close();
+  const lost = await open('/', phone);
+  await r.check('HN-play-no-load', 'Play this night pressed again after a track would not load plays that track once archive.org answers', async () => {
+    const i = await wholeTape(lost.page);
+    await putNight(lost.page, i);
+    const show = await lost.page.evaluate((ix) => { const s = window.__hub.ctx().data.shows[ix];
+      return { source: s.source, tape: s.tracks.map((t) => t.tapeSecs) }; }, i);
+    let answers = false;
+    await lost.page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(show)) }));
+    await lost.page.route(ARCHIVE, (route) => (answers || route.request().url().endsWith('/filler.mp3')
+      ? route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio() }) : route.fulfill({ status: 503, body: '' })));
+    const press = lost.page.locator('.night-play');
+    await press.tap();
+    await lost.page.waitForFunction(() => window.HUB.player.state().at > 0, null, { timeout: 10000 });
+    await lost.page.locator('.pb button[aria-label="Next track"]').tap();
+    await lost.page.locator('.pb-note').waitFor({ state: 'visible', timeout: 10000 });
+    answers = true;
+    await press.tap();
+    await lost.page.waitForFunction(() => { const p = window.HUB.player.state(); return p.playing && p.at > 0.5; }, null, { timeout: 10000 });
+    const got = await bar(lost.page);
+    assert(got.i === i && got.j === 1 && !got.note, 'the press after the failure left ' + JSON.stringify(got));
+    return `${got.song} plays`;
+  });
+  await lost.ctx.close();
+  await ab.close();
+}
 {
   // Autoplay is relaxed in this one browser so the archive.org request really happens: the
   // page calls play() after an await, which a strict autoplay policy would refuse.
@@ -2926,8 +3063,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(first.cls === 'skip' && first.onScreen, 'the first stop is .' + first.cls + (first.onScreen ? '' : ', off screen'));
     await page.keyboard.press('Enter');
     await sleep(200);
-    const home = await page.evaluate(() => document.activeElement.dataset.id);
-    assert(home === 'follow-the-tour', 'on the home screen the skip link landed on ' + home + ', not the first tile');
+    const [home, lead] = await page.evaluate(() => [document.activeElement.dataset.id, document.querySelector('.tile').dataset.id]);
+    assert(home && home === lead, 'on the home screen the skip link landed on ' + home + ', not the first tile');
     await go(page, 'bust-outs');
     await page.locator('.skip').focus();
     await page.keyboard.press('Enter');
@@ -4193,7 +4330,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       under: t.closest('.tile-group').querySelector('h2').textContent, linked: !!t.closest('a') || !!t.querySelector('a'),
       attrs: ['href', 'tabindex', 'role', 'onclick'].filter((a) => t.hasAttribute(a)), tab: t.tabIndex, style: getComputedStyle(t).borderTopStyle })));
     assert(JSON.stringify(found.map((t) => t.id)) === JSON.stringify(TEASERS.map((m) => m.id)), 'teaser tiles: ' + found.map((t) => t.id).join(', '));
-    const heading = (group) => GROUPS[1 + ['games', 'shows', 'songs', 'segues'].indexOf(group)];
+    const heading = (group) => GROUPS[['games', 'key', 'shows', 'songs', 'segues'].indexOf(group)];
     for (const t of found) {
       const m = TEASERS.find((x) => x.id === t.id);
       assert(t.tag === 'DIV' && !t.linked && !t.attrs.length && t.tab === -1, `${t.id} is not inert: ` + JSON.stringify(t));

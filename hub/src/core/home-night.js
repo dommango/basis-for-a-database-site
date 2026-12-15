@@ -1,8 +1,10 @@
 // The home screen's first picture: one real night, drawn the way Inside one show draws it, with
-// every part a door. A night played on today's date leads; failing that, the top-rated night.
-// Deal another night draws a different one, and the strip above (core/home-strip.js) can hand it any
-// night. Under the drawing the same night prints as a plain setlist line whose songs are links, so the
-// keyboard and a screen reader get every door too. Four more doors answer for the night's year.
+// every part a door. Play this night plays its tape in the player bar without leaving home, picking it up
+// where it stopped if the player already holds the night. A night played on today's date leads; failing
+// that, the top-rated night. Deal another night draws a different one, and the strip above
+// (core/home-strip.js) can hand it any night. Under the drawing the same night prints as a plain setlist
+// line whose songs are links, so the keyboard and a screen reader get every door too. Four more doors
+// answer for the night's year.
 (function () {
   const { el, fmt } = HUB;
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -103,9 +105,16 @@
     let show = null, width = 0;
 
     const openSong = (song) => plain(() => { HUB.store.set({ song }, 'home'); HUB.hub.open('connections', { focus: true }); });
-    const enter = el('button', { type: 'button', class: 'pill night-open', text: 'Open this night' });
+    const play = el('button', { type: 'button', class: 'pill night-play' }, [HUB.icon('play', 14, true), 'Play this night']);
     const again = el('button', { type: 'button', class: 'btn night-deal', text: 'Deal another night' });
-    enter.addEventListener('click', () => HUB.hub.openShow(show.i));
+    play.addEventListener('click', () => {
+      const { state, playing, note } = HUB.player.state(), held = HUB.player.holds(show);
+      if (held && (state === 'finding' || (playing && !note))) return;
+      HUB.visits.event('tape/play');
+      // A track that would not load still reads as playing, with a note: the first toggle pauses it, the second loads it again.
+      if (held && playing) HUB.player.toggle();
+      if (held) HUB.player.toggle(); else HUB.player.play(show);
+    });
     parts.date.addEventListener('click', plain(() => HUB.hub.openShow(show.i)));
     again.addEventListener('click', () => {
       put(deal(ctx, show), 'Dealt from the archive', true);
@@ -141,7 +150,7 @@
       parts.where.textContent = where(s);
       parts.facts.textContent = facts(s, ctx);
       if (opts.years) opts.years.replaceChildren(...yearDoors(s, ctx, years));
-      enter.hidden = !s.tracks.length;
+      play.hidden = !s.tracks.length || !s.source; // no recording, nothing to play; the date still opens the night
       parts.stage.classList.toggle('waiting', !!opts.wait && !landed);
       paint(animate && landed);
       parts.setlist.replaceChildren(...setlistLine(s, ctx, openSong));
@@ -151,7 +160,7 @@
     host.replaceChildren(
       el('div', { class: 'night-head' }, [
         el('div', { class: 'night-id' }, [parts.kicker, el('h2', { class: 'night-h' }, parts.date), parts.where, parts.facts]),
-        el('div', { class: 'night-acts' }, [enter, again]),
+        el('div', { class: 'night-acts' }, [play, again]),
       ]),
       parts.stage,
       parts.setlist,
