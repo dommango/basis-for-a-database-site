@@ -120,7 +120,7 @@
     ]));
   }
 
-  // One row per shelf: key views under Start here, then each view's own group, in tile order, then the
+  // One row per shelf: the live games, the key views under Explore, then each other view's own group, in tile order, then the
   // Workshop's held-back views where the page shows them. The Live games shelf also says where the
   // Ardmore run stands, next to its heading (core/home-games.js).
   function groups(ctx) {
