@@ -92,10 +92,10 @@
     const f = ctx.derived.fingerprints().of(s), at = nightSpots(f), R = ART / 2, edge = R * 0.89;
     const other = { rating: 'fan rating', era: 'drummer era' }[by];
     open(`${s.date}, ${s.venue.name}`, body(HUB.nightBadge.make(ctx, s, ART), [
-      { text: 'The ring is the setlist, clockwise from the top. One arc, one song.', angle: at.ring, to: edge },
-      { text: 'A gap is where the band stopped. No gap means they segued.', angle: at.stop, to: R * 0.76 },
+      { text: 'The ring is the setlist, clockwise from the top. An unbroken stretch is songs played straight through.', angle: at.ring, to: edge },
+      { text: 'A gap is where the band stopped.', angle: at.stop, to: R * 0.76 },
       { text: f.allTimers ? 'Blue is an all-timer.' : 'Blue is an all-timer. This night has none marked.', angle: at.allTimer, to: edge },
-      { text: f.rare ? 'The centre is how rare the setlist was, from grey (songs in heavy rotation) to amber (songs long gone).'
+      { text: f.rare ? 'The centre is how rare the setlist was: grey (heavy rotation), purple, pink, orange, then amber (long gone).'
         : `The centre is how rare the setlist was. This night isn’t scored, so it stays grey: under ${ctx.derived.RARITY_MIN} songs played before, only one set, or not a counted show.`, centre: true },
     ], [
       `${plural(f.songs, 'song')}, ${fmt(f.segues)} segued into the next`,
