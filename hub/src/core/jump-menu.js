@@ -26,7 +26,7 @@
   function make() {
     const groups = shelves();
     const offered = new Set(groups.flatMap((s) => s.views.map((m) => m.id)));
-    const pick = el('select', { 'aria-label': 'Menu: jump to a view', disabled: true, onkeydown: onKeydown,
+    const pick = el('select', { 'aria-label': 'Menu: jump to a view', onkeydown: onKeydown,
       onchange: () => { if (pick.value) HUB.hub.open(pick.value, { focus: true }); } }, [
       el('option', { value: '', hidden: true, text: 'Pick a view…' }),
       ...groups.map((s) => el('optgroup', { label: s.name }, s.views.map((m) => el('option', { value: m.id, text: m.title })))),
@@ -34,8 +34,6 @@
     const node = el('label', { class: 'deck-jump', hidden: true }, [el('span', { 'aria-hidden': 'true', text: 'Menu' }), pick]);
     return Object.freeze({
       node,
-      // Once the archive is in, there is something to jump to.
-      enable() { pick.disabled = false; },
       // The home screen is this same list as tiles, so the menu shows everywhere else, on the page the reader is on.
       setPage(where) {
         node.hidden = where.page === 'home';

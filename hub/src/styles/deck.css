@@ -25,12 +25,13 @@
 .motion-btn{min-height:44px;padding:0 6px;font:12px var(--mono);color:var(--text-muted);letter-spacing:.04em}
 .motion-btn:hover{color:var(--text)}
 /* Tighter bars shed the wordmark's words (the mark stays as the way home; they go sooner off the home screen, where
-   the way back and the Menu need the room), then the name of the page, then the end of "About the data", and on the
-   narrowest phones the word Home and at last its arrow, the mark beside them doing the same job. Words shed are
-   still read out. */
+   the way back and the Menu need the room), then the name of the page (it shows again from 700px down to 521px, where
+   search is only an icon), then the end of "About the data", and on the narrowest phones the word Home and at last its
+   arrow, the mark beside them doing the same job. Words shed are still read out. */
 @media (max-width:960px){.deck .wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:1100px){body[data-page]:not([data-page="home"]) .deck .wordmark span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-@media (max-width:860px){.deck-here{display:none}.deck-left{gap:10px}}
+@media (max-width:860px){.deck-left{gap:10px}}
+@media (max-width:520px),(min-width:701px) and (max-width:860px){.deck-here{display:none}}
 @media (max-width:760px){body[data-page]:not([data-page="home"]) .about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:520px){.motion-btn{padding:0 2px;font-size:11px;letter-spacing:0}}
 @media (max-width:374px){.deck-back .back-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}

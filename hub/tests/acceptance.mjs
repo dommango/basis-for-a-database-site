@@ -3074,7 +3074,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await ctx.close();
 }
 {
-  const widths = [320, 341, 360, 375, 520, 600, 701, 761, 961, 1001, 1181, 1440, 1680];
+  const widths = [320, 341, 360, 375, 520, 521, 600, 700, 701, 761, 860, 861, 961, 1001, 1181, 1440, 1680];
   await r.check('W6', 'At every width the top bar fits on one line and the page does not scroll sideways', async () => {
     const bad = [];
     for (const width of widths) {
@@ -3262,6 +3262,24 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
         assert(on === 'timelines', `${key} left for ${on}`);
       }
       assert(!errors.length, errors.join(' | '));
+    });
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await open('/', { viewport: { width: 667, height: 375 } });
+    await r.check('JM6', 'Beside the Menu the bar names the view wherever there is room: in full from 600 to 700 px, and not where search or a narrow phone needs the space', async () => {
+      const bad = [];
+      for (const id of OFFERED) {
+        await go(page, id);
+        for (const [width, shown] of [[520, false], [521, true], [600, true], [667, true], [700, true], [701, false], [860, false], [861, true]]) {
+          await page.setViewportSize({ width, height: 375 });
+          const at = await page.evaluate(() => { const h = document.querySelector('.deck-here'); return { w: h.clientWidth, cut: h.scrollWidth > h.clientWidth }; });
+          if ((at.w > 0) !== shown) bad.push(`${id} at ${width}: the name is ${shown ? 'missing' : 'showing'}`);
+          if (width >= 600 && width <= 700 && at.cut) bad.push(`${id} at ${width}: the name is cut short`);
+        }
+      }
+      assert(!bad.length, bad.join('; '));
+      return `${OFFERED.length} views`;
     });
     await ctx.close();
   }

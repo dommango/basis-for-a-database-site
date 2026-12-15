@@ -48,10 +48,9 @@
     document.getElementById('deck-spacer').replaceWith(deck);
   }
 
-  // Called once the archive is in: swaps the disabled search box for the working one and lets the Menu open.
+  // Called once the archive is in: swaps the disabled search box for the working one.
   function build(ctx) {
     searchSlot.replaceWith(HUB.search.build(ctx));
-    jump.enable();
   }
 
   // Called by the hub whenever the page changes.
