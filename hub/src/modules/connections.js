@@ -373,7 +373,7 @@
     ]);
   }
 
-  HUB.register({ id: 'connections', by: 'dommango', order: 2, key: true, title: 'Song connections', does: 'Pick a song. See where it goes next.',
+  HUB.register({ id: 'connections', by: 'dommango', order: 2, key: true, title: 'Song connections', does: 'See where each song goes next.',
     how: () => ['Each line is a ', HUB.term('segue'), ' from one song into another. Click a song to see where it goes.'],
     art, tries, loop: true, reads: ['song'], poster, mount, explorable: true });
 })();
