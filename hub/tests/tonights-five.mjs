@@ -368,11 +368,6 @@ await r.check('TF18', 'Once scored, the reader’s result heads each board, thei
   await jumpTo(E.page, 'sixer-card', '#sixer-card .sx-jump', '#sixer-card .sx-you');
   const errors = ours([...D.log.errors, ...E.log.errors]);
   assert(!errors.length, errors.join(' | '));
-  if (process.env.SHOTS) {
-    await D.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
-    await D.page.screenshot({ path: `${process.env.SHOTS}/five.png`, fullPage: true });
-    await E.page.screenshot({ path: `${process.env.SHOTS}/card.png`, fullPage: true });
-  }
   return own.head;
 });
 await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
