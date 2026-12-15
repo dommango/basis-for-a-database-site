@@ -10,8 +10,12 @@
 // Nothing here reaches the network. The map ships inside the page, and this suite's harness sets
 // no GOATCOUNTER_CODE, so visits.js makes no counts either; the only outside calls the view can
 // make are the jam's, and both of those hosts are answered locally by a route.
+import { readFileSync } from 'node:fs';
 import { serve, browser, reporter, assert, sleep } from './harness.mjs';
 import { RELISTEN, ARCHIVE, JAM_MP3, jamPick, routeTape } from './jam-fixture.mjs';
+
+// What the built page has to count, so the next show edits nothing here.
+const COUNTED = JSON.parse(readFileSync(new URL('../dist/data.json', import.meta.url), 'utf8')).shows.filter((row) => !(row[5] & 1)).length.toLocaleString('en-US');
 
 const { server, base } = await serve();
 const r = reporter();
@@ -513,7 +517,7 @@ const jump = (page, year) => page.evaluate((y) => {
         route: getComputedStyle(root.querySelector('.ftt-route')).display, hash: location.hash, panels: !root.querySelector('.ftt-panels').hidden };
     });
     const all = await read();
-    assert(all.lens === 'states' && all.year === '1995–2026' && /^1,925 shows · \d+ states and provinces$/.test(all.count), 'States on open: ' + JSON.stringify(all));
+    assert(all.lens === 'states' && all.year === '1995–2026' && /^\d+ states and provinces$/.test(all.count.replace(`${COUNTED} shows · `, '')), 'States on open: ' + JSON.stringify(all));
     assert(all.rows === all.places && all.shaded > 40 && all.route === 'none' && all.panels && all.hash === '#follow-the-tour', 'the lens: ' + JSON.stringify(all));
     // No outline is shaded for two places at once: BC and ON share Canada, so they are picked from the list only.
     const outlines = await page.evaluate(() => {

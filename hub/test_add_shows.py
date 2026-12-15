@@ -293,7 +293,8 @@ class AddShows(unittest.TestCase):
 
     def test_meta_counts_follow_but_the_build_date_waits_for_stamp(self):
         meta = dict(rows(self.path, "select key, value from meta"))
-        self.assertEqual(meta["shows_count"], "1970")
+        (held,), = rows(DB, "select count(*) from shows")
+        self.assertEqual(meta["shows_count"], str(held + 1))
         self.assertEqual([(meta["build_date"],)],
                          rows(DB, "select value from meta where key = 'build_date'"))
         path = archive_copy()

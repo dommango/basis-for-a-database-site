@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-15
+- Fixed: on phones, the small tags on Tonight's Five and Bisco Cracked no longer run past the edge of their tiles, and the home screen no longer scrolls sideways on the narrowest ones.
 - Inside one show now has one play button, Hear the tape. The silent Play the show and its speed button are gone, and the home screen's Play this night now reads Open this night.
 - Simpler one-line descriptions on the home screen's tiles, starting with Follow the Tour and Every show.
 - Each page now opens with one short line too. Tips like Drag the mark to turn it sit next to the thing they're about.
