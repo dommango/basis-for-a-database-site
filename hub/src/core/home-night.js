@@ -106,11 +106,11 @@
     const play = el('button', { type: 'button', class: 'pill night-play' }, [HUB.icon('play', 14, true), 'Play this night']);
     const again = el('button', { type: 'button', class: 'btn night-deal', text: 'Deal another night' });
     play.addEventListener('click', () => {
-      const { state, playing } = HUB.player.state(), held = HUB.player.holds(show);
-      if (held && (playing || state === 'finding')) return;
+      const { state, playing, note } = HUB.player.state(), held = HUB.player.holds(show);
+      if (held && (state === 'finding' || (playing && !note))) return;
       HUB.visits.event('tape/play');
-      if (held && (state === 'ready' || state === 'saved')) HUB.player.toggle();
-      else HUB.player.play(show);
+      if (held && playing) HUB.player.toggle();
+      if (held) HUB.player.toggle(); else HUB.player.play(show);
     });
     parts.date.addEventListener('click', plain(() => HUB.hub.openShow(show.i)));
     again.addEventListener('click', () => {

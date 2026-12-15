@@ -2243,7 +2243,8 @@ async function putNight(page, i) {
 const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
 {
   const ab = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
-  const { page, ctx, log } = await open('/', { browser: ab, viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+  const phone = { browser: ab, viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true };
+  const { page, ctx, log } = await open('/', phone);
   await r.check('HN-play', 'On a phone Play this night plays the night’s tape in the bar without leaving home, after the press and not before, and it plays on elsewhere', async () => {
     const i = await wholeTape(page);
     await putNight(page, i);
@@ -2304,7 +2305,7 @@ const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
     return 'hidden, and the date opens it';
   });
   await ctx.close();
-  const later = await open('/', { browser: ab, viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+  const later = await open('/', phone);
   await r.check('HN-play-kept', 'Play this night on a night with a kept place continues it from where it stopped, and a second press while the tape is found does not lose it', async () => {
     const kept = await keepPlace(later.page);
     await putNight(later.page, kept.i);
@@ -2327,6 +2328,47 @@ const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
     return `${got.song} from 0:40`;
   });
   await later.ctx.close();
+  const weak = await open('/', phone);
+  await r.check('HN-play-no-answer', 'Play this night pressed again after its tape could not be found continues the kept place, not the top', async () => {
+    const kept = await keepPlace(weak.page);
+    await putNight(weak.page, kept.i);
+    let answers = false;
+    await weak.page.route(RELISTEN, (route) => (answers
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(kept)) }) : route.abort()));
+    await weak.page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio(90) }));
+    await weak.page.locator('.night-play').tap();
+    await weak.page.waitForFunction(() => window.HUB.player.state().state === 'failed', null, { timeout: 10000 });
+    answers = true;
+    await weak.page.locator('.night-play').tap();
+    await barReady(weak.page);
+    const got = await bar(weak.page);
+    assert(got.i === kept.i && got.j === 5 && got.k === 4 && got.src === 'https://archive.org/download/test/t4.mp3#t=40.00', 'continued at ' + JSON.stringify(got));
+    return `${got.song} from 0:40`;
+  });
+  await weak.ctx.close();
+  const lost = await open('/', phone);
+  await r.check('HN-play-no-load', 'Play this night pressed again after a track would not load plays that track once archive.org answers', async () => {
+    const i = await wholeTape(lost.page);
+    await putNight(lost.page, i);
+    const show = await lost.page.evaluate((ix) => { const s = window.__hub.ctx().data.shows[ix];
+      return { source: s.source, tape: s.tracks.map((t) => t.tapeSecs) }; }, i);
+    let answers = false;
+    await lost.page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(show)) }));
+    await lost.page.route(ARCHIVE, (route) => (answers || route.request().url().endsWith('/filler.mp3')
+      ? route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio() }) : route.fulfill({ status: 503, body: '' })));
+    const press = lost.page.locator('.night-play');
+    await press.tap();
+    await lost.page.waitForFunction(() => window.HUB.player.state().at > 0, null, { timeout: 10000 });
+    await lost.page.locator('.pb button[aria-label="Next track"]').tap();
+    await lost.page.locator('.pb-note').waitFor({ state: 'visible', timeout: 10000 });
+    answers = true;
+    await press.tap();
+    await lost.page.waitForFunction(() => { const p = window.HUB.player.state(); return p.playing && p.at > 0.5; }, null, { timeout: 10000 });
+    const got = await bar(lost.page);
+    assert(got.i === i && got.j === 1 && !got.note, 'the press after the failure left ' + JSON.stringify(got));
+    return `${got.song} plays`;
+  });
+  await lost.ctx.close();
   await ab.close();
 }
 {
