@@ -33,9 +33,17 @@ def bundle():
 
 
 def archive_copy():
+    """A copy of the archive as it stood before 2026-12-14, the night the fixture invents a
+    setlist for: the real one is taken out, so the fixture's is always a show to add."""
     fd, path = tempfile.mkstemp(suffix=".sqlite")
     os.close(fd)
     shutil.copyfile(DB, path)
+    con = sqlite3.connect(path)
+    with con:
+        for table in (*archive_diff.SHOW_KEYED, "shows"):
+            column = "slug" if table == "shows" else "show_slug"
+            con.execute(f"delete from {table} where {column} = ?", (ARDMORE,))
+    con.close()
     return path
 
 
@@ -286,7 +294,8 @@ class AddShows(unittest.TestCase):
     def test_meta_counts_follow_but_the_build_date_waits_for_stamp(self):
         meta = dict(rows(self.path, "select key, value from meta"))
         self.assertEqual(meta["shows_count"], "1970")
-        self.assertTrue(meta["build_date"].startswith("2026-11-30"))
+        self.assertEqual([(meta["build_date"],)],
+                         rows(DB, "select value from meta where key = 'build_date'"))
         path = archive_copy()
         try:
             add_shows.stamp(path, "2026-12-16T14:00:00+00:00")

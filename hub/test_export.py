@@ -43,18 +43,18 @@ class ExportTest(unittest.TestCase):
                     self.assertEqual(export.unpack(export.pack(song, set_ix, segue)), (song, set_ix, segue))
 
     def test_check_totals_match_archive(self):
-        """Three archive rows fewer than the 1,968 in the database: the duplicated 2025-10-31 Suwannee row, the
+        """Three archive rows fewer than the 1,969 in the database: the duplicated 2025-10-31 Suwannee row, the
         phantom 2015-04-22 Atlanta row (a copy of 2016-04-22's setlist filed under the wrong year upstream), and
         the unconfirmed 2023-10-13 Harpa row, which had no setlist.
         One fewer timed track than duration_sec alone would give: relisten's own tape for 2000-12-28 also
         titles that track "Home", so it no longer title-matches the TRACK_TITLE_FIXES-corrected "Home Again"
         setlist entry; the track still carries its own duration_sec from discobiscuits.net regardless."""
         d = self.data
-        self.assertEqual(d["check"], {"shows": 1965, "tracks": 23321, "segues": 11680, "songs": 553, "timed": 14807,
-                                      "lengths": 21413, "allTimers": 1553, "sitIns": 661, "flags": 3225, "completions": 414,
+        self.assertEqual(d["check"], {"shows": 1966, "tracks": 23333, "segues": 11687, "songs": 553, "timed": 14807,
+                                      "lengths": 21413, "allTimers": 1553, "sitIns": 661, "flags": 3228, "completions": 414,
                                       "lineupRuns": 112, "teases": 1379})
         countable = sum(1 for r in d["shows"] if not r[5] & 1)
-        self.assertEqual(countable, 1924)
+        self.assertEqual(countable, 1925)
 
     def test_length_rows_carry_the_sources_own_length_for_every_track(self):
         """discobiscuits.net's own duration_sec, one per packed track, 0 where it gives none: 21,413
@@ -206,7 +206,7 @@ class ExportTest(unittest.TestCase):
 
     def test_flag_rows_carry_every_mark_on_an_exported_track(self):
         """The source's performance marks ship as trackIdx * 64 + bits, one bit per FLAGS entry:
-        3,225 of the archive's 3,226, the one left out sitting on a show the export drops."""
+        3,228 of the archive's 3,229, the one left out sitting on a show the export drops."""
         rows = self.data["flags"]
         self.assertEqual([r[0] for r in rows], sorted({r[0] for r in rows}))
         per_flag = collections.Counter()
@@ -218,7 +218,7 @@ class ExportTest(unittest.TestCase):
                 self.assertTrue(n % 64)
                 per_flag.update(f for b, f in enumerate(export.FLAGS) if n >> b & 1)
         self.assertEqual(sum(per_flag.values()), self.data["check"]["flags"])
-        self.assertEqual(per_flag["INVERTED"] + per_flag["UNFINISHED"], 1188 + 1187 - 1)
+        self.assertEqual(per_flag["INVERTED"] + per_flag["UNFINISHED"], 1190 + 1188 - 1)
 
     def test_completion_rows_link_a_finish_to_an_earlier_play(self):
         """Every completion the source names ships as [showIdx, trackIdx, openShowIdx, openTrackIdx],
@@ -247,7 +247,7 @@ class ExportTest(unittest.TestCase):
               for k in range(i, end)}
         self.assertEqual(sorted(date for date, at in of.items() if at < 0), ["2006-04-14", "2006-04-15"])
         self.assertEqual(sum(end - i for (i, at), end in zip(runs, ends, strict=True)
-                                         if at >= 0), 1963)
+                                         if at >= 0), 1964)
 
         def drums(date):
             row = lineups[of[date]]
@@ -286,9 +286,9 @@ class ExportTest(unittest.TestCase):
             export.lineups_held(con)
 
     def test_counts_block_gives_the_about_pages_three_hardcoded_numbers(self):
-        """1,968 upstream rows, split by the About page's own 23 cancelled / 18 other count:
+        """1,969 upstream rows, split by the About page's own 23 cancelled / 18 other count:
         the three numbers data.json's own arrays cannot be totalled into."""
-        self.assertEqual(self.data["counts"], {"rows": 1968, "cancelled": 23, "other": 18})
+        self.assertEqual(self.data["counts"], {"rows": 1969, "cancelled": 23, "other": 18})
 
     def test_phantom_shows_are_dropped(self):
         """2015-04-22 at Centennial Olympic Park is a phantom; 2016-04-22, the real show, must still export."""
@@ -371,7 +371,7 @@ class ExportTest(unittest.TestCase):
         played = {s[0]: s[3] for s in self.data["songs"]}
         self.assertEqual({t: played[t] for t in ("M.E.M.P.H.I.S.", "Run Like Hell", "Confrontation", "Cyclone",
                                                  "Once the Fiddler Paid")},
-                         {"M.E.M.P.H.I.S.": 320, "Run Like Hell": 279, "Confrontation": 251, "Cyclone": 184,
+                         {"M.E.M.P.H.I.S.": 320, "Run Like Hell": 280, "Confrontation": 252, "Cyclone": 184,
                           "Once the Fiddler Paid": 128})
 
     def test_song_debut_and_last_played_match_the_exported_setlists(self):

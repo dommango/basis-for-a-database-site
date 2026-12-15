@@ -224,9 +224,9 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
       strip: { canvas: !!document.querySelector('#home-strip canvas'), max: +document.querySelector('#home-strip input[type="range"]')?.max,
         years: [...document.querySelectorAll('.night-years .year-door')].map((a) => a.dataset.id) },
     }));
-    assert(home.strip.canvas && home.strip.max === 1923, 'the strip does not hold every night: ' + JSON.stringify(home.strip));
+    assert(home.strip.canvas && home.strip.max === 1924, 'the strip does not hold every night: ' + JSON.stringify(home.strip));
     assert(JSON.stringify(home.strip.years) === JSON.stringify(['every-show', 'follow-the-tour', 'top-songs', 'segues-by-year']), 'year doors: ' + home.strip.years.join(', '));
-    assert(home.lede && !/^1,924 shows/.test(home.lede), 'the repeated totals line is still on the home screen: ' + home.lede);
+    assert(home.lede && !/^1,925 shows/.test(home.lede), 'the repeated totals line is still on the home screen: ' + home.lede);
     assert(home.doors.length === 3 && /^On \d+ [A-Z][a-z]+$/.test(home.doors[0]) && home.doors[1] === 'Newest night' && home.doors[2] === 'Find your show',
       'doors: ' + home.doors.join(', '));
     assert(JSON.stringify(home.groups) === JSON.stringify(GROUPS), 'headings: ' + home.groups.join(', '));
@@ -365,7 +365,7 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     const arcs = await page.evaluate(() => ({ active: window.__hub.active(), date: document.querySelector('.inv-info .num')?.textContent, hash: location.hash }));
     assert(arcs.active === 'one-show' && arcs.date === '1999-05-11' && arcs.hash === '#one-show-1999-05-11', JSON.stringify(arcs));
   });
-  await r.check('P1-layouts', 'All five public flat Every show walls keep 1,965 nights', async () => {
+  await r.check('P1-layouts', 'All five public flat Every show walls keep 1,966 nights', async () => {
     await go(page, 'every-show');
     const counts = [];
     for (const name of ['date', 'rating', 'tapes', 'place', 'day']) {
@@ -378,7 +378,7 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
         return n;
       }));
     }
-    assert(counts.length === 5 && counts.every((c) => c === 1965), counts.join(','));
+    assert(counts.length === 5 && counts.every((c) => c === 1966), counts.join(','));
     return counts.join(',');
   });
   await r.check('P1-silence', 'Bust-outs counts 1,289 at the return of the longest one', async () => {
@@ -1468,7 +1468,7 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
     const g = await page.evaluate(() => { const v = window.__hub.view('connections'); return { min: v.min, links: v.links.length, nodes: v.nodes.length, parts: v.parts.length }; });
     assert(g.min === 3, 'threshold ' + g.min);
-    assert(g.links === 1045 && g.nodes === 154, `graph ${g.links} links, ${g.nodes} songs`);
+    assert(g.links === 1046 && g.nodes === 154, `graph ${g.links} links, ${g.nodes} songs`);
     assert(g.parts <= 400, `${g.parts} particles over the cap`);
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -2697,12 +2697,12 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
           + R.rarestSandwiches().filter((x) => R.isVehicle(x.bread)).length,
         fewestSets: Math.min(...R.fewestSongs().map((s) => sets(s))) };
     });
-    assert(got.strict === 1230 && got.strictShows === 848, `strict A > B > A: ${got.strict} in ${got.strictShows} shows`);
+    assert(got.strict === 1231 && got.strictShows === 849, `strict A > B > A: ${got.strict} in ${got.strictShows} shows`);
     assert(got.counts.sandwiches === got.strict && got.counts.sandwichShows === got.strictShows,
       'the headline count is not the strict count: ' + JSON.stringify(got.counts));
     assert(got.counts.nested > got.strict, 'the chain-wide count should be the wider one: ' + JSON.stringify(got.counts));
     assert(got.counts.timedNights === got.timed && got.timed === 1562, `fully timed nights: ${got.timed}`);
-    assert(got.counts.complete === got.complete && got.complete === 1512, `complete setlists: ${got.complete}`);
+    assert(got.counts.complete === got.complete && got.complete === 1513, `complete setlists: ${got.complete}`);
     assert(got.fewestSets >= 2, 'a partial setlist reached Fewest songs');
     assert(got.run.n === 15 && got.run.inOneSet, 'longest run: ' + JSON.stringify(got.run));
     assert(got.big.fill === 12 && got.big.date === '1999-05-11', 'biggest sandwich: ' + JSON.stringify(got.big));
@@ -2799,7 +2799,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(at.alone && at.hash === '#about', 'the notes are not a page of their own: ' + JSON.stringify(at));
     return at.groups.join(' / ');
   });
-  await r.check('W3-counts', 'The 1,968 vs 1,924 note reconciles the archive and the page in one place, from exported numbers', async () => {
+  await r.check('W3-counts', 'The 1,969 vs 1,925 note reconciles the archive and the page in one place, from exported numbers', async () => {
     const at = await page.evaluate(() => {
       const about = document.getElementById('about');
       const note = [...about.querySelectorAll('.about-group li')].find((li) => li.textContent.includes('discobiscuits.net lists'));
@@ -2807,10 +2807,10 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       return { text: note ? note.textContent : '', rows: data.counts.rows, shows: derived.totals().shows,
         cancelled: data.counts.cancelled, other: data.counts.other };
     });
-    assert(at.rows === 1968 && at.shows === 1924 && at.cancelled === 23 && at.other === 18, JSON.stringify(at));
-    assert(at.text.includes('1,968 dates') && at.text.includes('1,924 shows') && at.text.includes('44 dates')
+    assert(at.rows === 1969 && at.shows === 1925 && at.cancelled === 23 && at.other === 18, JSON.stringify(at));
+    assert(at.text.includes('1,969 dates') && at.text.includes('1,925 shows') && at.text.includes('44 dates')
       && at.text.includes('23 shows that were cancelled') && at.text.includes('18 that were not public concerts')
-      && at.text.includes('72 of the 1,924 shows have no setlist'), 'the note: ' + at.text);
+      && at.text.includes('72 of the 1,925 shows have no setlist'), 'the note: ' + at.text);
     return at.text;
   });
   await r.check('W3-rings', 'The notes open on the tree rings: every night drawn on its year’s ring, the drummer changes stepping across 2005 and 2025', async () => {
@@ -3508,7 +3508,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       const cells = new Set(ids.map((i) => v.L.x[i] + ':' + v.L.y[i]));
       return { n, out: out.length, inOrder: read.every((i, k) => i === k), cells: cells.size, whole: v.L.pitch * 0.48 >= window.HUB.fingerprintGlyph.SMALL_BELOW, pitch: v.L.pitch };
     });
-    assert(got.n === 1965 && !got.out && got.inOrder && got.cells === got.n && got.whole, JSON.stringify(got));
+    assert(got.n === 1966 && !got.out && got.inOrder && got.cells === got.n && got.whole, JSON.stringify(got));
     return `${got.n} discs at ${got.pitch} px by date`;
   });
 
@@ -3741,7 +3741,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const flat = await page.evaluate(() => { const v = window.__hub.view('every-show'); return { layout: v.layout, n: v.L.x.length }; });
     await arrange('clock');
     const back = await page.evaluate(() => window.__hub.view('every-show').layout);
-    assert(flat.layout === 'date' && flat.n === 1965 && back === 'clock' && !log.errors.length, JSON.stringify({ flat, back, errors: log.errors }));
+    assert(flat.layout === 'date' && flat.n === 1966 && back === 'clock' && !log.errors.length, JSON.stringify({ flat, back, errors: log.errors }));
     return 'date and back';
   });
   await ctx.close();
@@ -3749,6 +3749,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
 
 {
   // A night the kept arrangement does not name (here one dated into next year) still gets its own place.
+  // The kept arrangement runs to 2026-10-31, so every real night added since is unnamed too.
   const { page, ctx, log } = await open('/nextyear/');
   await r.check('ES3D-8', 'A night newer than constellation.json still gets its own place on the clock and in the eras', async () => {
     await go(page, 'every-show');
@@ -3761,7 +3762,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
         eras: new Set([...Array(n).keys()].map((j) => key(eras, j))).size,
         inside: window.HUB.markSolid.pieceAt(eras[3 * (n - 1)], eras[3 * (n - 1) + 1]) === window.HUB.markSolid.LEFT };
     });
-    assert(got.missing.length === 1 && got.missing[0] === got.last && got.clock === got.n && got.eras === got.n && got.inside && !log.errors.length, JSON.stringify(got));
+    assert(got.missing.includes(got.last) && got.missing.every((d) => d > '2026-10-31') && got.clock === got.n && got.eras === got.n && got.inside && !log.errors.length, JSON.stringify(got));
     return got.last;
   });
   await ctx.close();

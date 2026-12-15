@@ -102,12 +102,13 @@ class Export(unittest.TestCase):
         fd, path = tempfile.mkstemp(suffix=".json")
         os.close(fd)
         played = ["2026-10-31", "2026-10-31", "The Palladium", "Worcester", "MA"]
+        ahead = ["2099-01-01", "2099-01-01", "The Ardmore Music Hall", "Ardmore", "PA"]
         held = export.UPCOMING
         try:
-            fetch_upcoming.write(path, [played, ARDMORE])
+            fetch_upcoming.write(path, [played, ahead])
             export.UPCOMING = path
             data = export.build(os.path.join(export.HERE, "..", "archive", "db.sqlite"))
-            self.assertEqual(data["upcoming"], [["2026-12-14", "The Ardmore Music Hall",
+            self.assertEqual(data["upcoming"], [["2099-01-01", "The Ardmore Music Hall",
                                                  "Ardmore", "PA"]])
             export.UPCOMING = path + ".missing"
             self.assertEqual(export.build(os.path.join(export.HERE, "..", "archive",
