@@ -1,8 +1,10 @@
 // The home screen's first picture: one real night, drawn the way Inside one show draws it, with
-// every part a door, and Play this night starts its tape in the player bar without leaving home. A night played on today's date leads; failing that, the top-rated night.
-// Deal another night draws a different one, and the strip above (core/home-strip.js) can hand it any
-// night. Under the drawing the same night prints as a plain setlist line whose songs are links, so the
-// keyboard and a screen reader get every door too. Four more doors answer for the night's year.
+// every part a door. Play this night plays its tape in the player bar without leaving home, picking it up
+// where it stopped if the player already holds the night. A night played on today's date leads; failing
+// that, the top-rated night. Deal another night draws a different one, and the strip above
+// (core/home-strip.js) can hand it any night. Under the drawing the same night prints as a plain setlist
+// line whose songs are links, so the keyboard and a screen reader get every door too. Four more doors
+// answer for the night's year.
 (function () {
   const { el, fmt } = HUB;
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -109,6 +111,7 @@
       const { state, playing, note } = HUB.player.state(), held = HUB.player.holds(show);
       if (held && (state === 'finding' || (playing && !note))) return;
       HUB.visits.event('tape/play');
+      // A track that would not load still reads as playing, with a note: the first toggle pauses it, the second loads it again.
       if (held && playing) HUB.player.toggle();
       if (held) HUB.player.toggle(); else HUB.player.play(show);
     });

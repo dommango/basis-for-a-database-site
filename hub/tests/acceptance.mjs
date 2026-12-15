@@ -1140,7 +1140,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
   await ctx.close();
 }
 
-// ---------- HN: the home screen's drawn night, its doors, and the key views on the first screen ----------
+// ---------- HN: the home screen's drawn night, its doors, and the shelves that lead the tiles ----------
 // A page whose clock reads a fixed day, so the night on this day is the same on every run.
 async function openOn(day, opts = {}) {
   const ctx = await b.newContext({ viewport: opts.viewport || { width: 1280, height: 800 }, reducedMotion: opts.reducedMotion || 'no-preference',
