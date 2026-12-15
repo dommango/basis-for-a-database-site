@@ -234,7 +234,7 @@ const playing = (page) => page.waitForFunction(() => {
       .map((q) => new URL(q.url).host))].sort();
     assert(String(hosts) === 'api.relisten.net,archive.org', 'tape hosts: ' + hosts.join(', '));
     const local = [...new Set(log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length)))];
-    assert(local.every((u) => u === '/' || u === '/data.json' || ICONS.includes(u)), 'local: ' + local.join(', '));
+    assert(local.every((u) => u === '/' || u === '/data.json' || u === '/api/game/sixer' || ICONS.includes(u)), 'local: ' + local.join(', '));
     return hosts.join(' and ');
   });
   await ctx.close();

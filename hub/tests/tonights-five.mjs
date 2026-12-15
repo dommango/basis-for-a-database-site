@@ -102,6 +102,8 @@ const NIGHT_1 = night(N1, [[T[0], T[3]], [T[5]]], [T[7]], 2);
 // ---------- TF1–TF4: Night 1 itself - open immediately, no night before it to wait on ----------
 const P = await open('tonights-five');
 await r.check('TF1', 'Night 1 opens for picks before it even starts, with the whole archive on offer since nothing has been played yet', async () => {
+  const more = P.page.locator('#tonights-five .sx-more');
+  if (await more.isVisible()) await more.click();
   const s = await five(P.page);
   assert(s.i === 0 && !s.entryHidden, JSON.stringify(s));
   assert(/^Night 1 is open for picks\. Picks lock at 7:00 pm Eastern on Monday 14 December\.$/.test(s.note), 'note: ' + s.note);

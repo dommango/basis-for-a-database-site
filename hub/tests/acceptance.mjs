@@ -134,7 +134,7 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
       assert(!covered.length, `${id}: covered: ${covered.join(', ')}`);
     }
   });
-  await r.check('A2', 'Side gutter of at least 16 px at 375 px', async () => {
+  await r.check('A2', 'Side gutter of at least 16 px at 375 px, and every home tile holds its own text', async () => {
     for (const id of everyPage) {
       await go(page, id);
       await sleep(150);
@@ -153,6 +153,14 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
       });
       assert(!bad.length, id + ': ' + bad.slice(0, 5).join('; '));
     }
+    // A tile in the left column can run past its own edge and still clear the screen's gutter.
+    await go(page, 'home');
+    const past = await page.evaluate(() => [...document.querySelectorAll('.tile, .tile-soon')].flatMap((t) => {
+      const edge = t.getBoundingClientRect().right;
+      return [...t.querySelectorAll('.tile-name, .tile-badge, .tile-does')].map((n) => [n, n.getBoundingClientRect().right])
+        .filter(([, right]) => right > edge + 0.5).map(([n, right]) => `${t.dataset.id} .${n.className} ${Math.round(right)} past ${Math.round(edge)}`);
+    }));
+    assert(!past.length, 'text past its own tile: ' + past.join('; '));
   });
   await r.check('A1-tries', 'At 375 px each view’s Tries are one dropdown in place of the row, and picking one answers as its button does', async () => {
     let picked = 0;
@@ -2759,7 +2767,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const other = outside(log, base);
     assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
     const local = log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
-    assert(local.every((u) => u === '/' || u === '/data.json'), 'local: ' + local.join(', '));
+    assert(local.every((u) => u === '/' || u === '/data.json' || u === '/api/game/sixer'), 'local: ' + local.join(', '));
   });
   await ctx.close();
 }
@@ -2885,7 +2893,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       const at = await page.evaluate(() => {
         const rc = (q) => document.querySelector(q).getBoundingClientRect();
         const kids = [...document.querySelectorAll('.deck-left > *, .deck-right > *')].filter((k) => k.getClientRects().length).map((k) => k.getBoundingClientRect());
-        const lefts = [...document.querySelectorAll('.deck-left > *')].filter((k) => k.getClientRects().length).map((k) => k.getBoundingClientRect().right);
+        // The page's name may shrink to nothing in a tight bar; a box with no width covers nothing.
+        const lefts = [...document.querySelectorAll('.deck-left > *')].filter((k) => k.getBoundingClientRect().width > 0).map((k) => k.getBoundingClientRect().right);
         return { left: Math.max(rc('.deck-left').right, ...lefts), right: rc('.deck-right').left, end: Math.max(...kids.map((k) => k.right)),
           rows: new Set(kids.map((k) => Math.round(k.top + k.height / 2))).size, tall: rc('.deck').height,
           scroll: document.documentElement.scrollWidth, inner: innerWidth };
