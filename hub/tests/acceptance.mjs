@@ -2230,23 +2230,23 @@ const bar = (page) => page.evaluate(() => {
 });
 const barReady = (page) => page.waitForFunction(() => window.HUB.player.state().state === 'ready' && !document.querySelector('.pb').hidden,
   null, { timeout: 10000 });
+// Hand the home screen a night through the strip's slider, as a reader does.
+async function putNight(page, i) {
+  await page.evaluate((ix) => {
+    const range = document.querySelector('#home-strip input[type="range"]');
+    range.value = window.__hub.ctx().derived.countable().findIndex((s) => s.i === ix);
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+  }, i);
+  await page.waitForFunction((ix) => document.querySelector('.night-date').textContent === window.__hub.ctx().data.shows[ix].date, i, { timeout: 10000 });
+}
 // The pages a reader can walk to: every view, the notes on the data, What's new and the home screen.
 const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
 {
   const ab = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const { page, ctx, log } = await open('/', { browser: ab, viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
-  // Hand the home screen a night through the strip's slider, as a reader does.
-  const putNight = async (i) => {
-    await page.evaluate((ix) => {
-      const range = document.querySelector('#home-strip input[type="range"]');
-      range.value = window.__hub.ctx().derived.countable().findIndex((s) => s.i === ix);
-      range.dispatchEvent(new Event('input', { bubbles: true }));
-    }, i);
-    await page.waitForFunction((ix) => document.querySelector('.night-date').textContent === window.__hub.ctx().data.shows[ix].date, i, { timeout: 10000 });
-  };
   await r.check('HN-play', 'On a phone Play this night plays the night’s tape in the bar without leaving home, after the press and not before, and it plays on elsewhere', async () => {
     const i = await wholeTape(page);
-    await putNight(i);
+    await putNight(page, i);
     const show = await page.evaluate((ix) => { const s = window.__hub.ctx().data.shows[ix];
       return { date: s.date, source: s.source, tape: s.tracks.map((t) => t.tapeSecs) }; }, i);
     await page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(show)) }));
@@ -2270,15 +2270,63 @@ const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
     await go(page, 'home');
     return show.date;
   });
+  await r.check('HN-play-again', 'Play this night pressed again leaves a playing tape alone and picks a paused one up where it stopped', async () => {
+    const press = page.locator('.night-play');
+    const into = (j) => page.waitForFunction((n) => { const p = window.HUB.player.state(); return p.playing && p.j === n && p.at > 1; }, j, { timeout: 10000 });
+    const held = () => page.evaluate(() => { const { playing, j, at } = window.HUB.player.state(); return { playing, j, at }; });
+    await page.locator('.pb button[aria-label="Next track"]').tap();
+    await into(1);
+    const before = await held();
+    await press.tap();
+    await sleep(300);
+    const on = await held();
+    assert(on.playing && on.j === 1 && on.at >= before.at, `a press while playing moved the tape from ${JSON.stringify(before)} to ${JSON.stringify(on)}`);
+    await page.locator('.pb-toggle').tap();
+    await page.waitForFunction(() => !window.HUB.player.state().playing, null, { timeout: 10000 });
+    const paused = await held();
+    await press.tap();
+    await page.waitForFunction(() => window.HUB.player.state().playing, null, { timeout: 10000 });
+    const back = await held();
+    assert(back.j === 1 && back.at >= paused.at, `a press on the paused tape moved it from ${JSON.stringify(paused)} to ${JSON.stringify(back)}`);
+    assert((await page.evaluate(() => window.__hub.page())) === 'home', 'the press left home');
+    assert((await press.textContent()) === 'Play this night' && await press.isVisible(), 'the button changed');
+    return `track 2 held at ${paused.at.toFixed(1)} s`;
+  });
   await r.check('HN-no-tape', 'A night with no recording offers no Play this night, and its date still opens it', async () => {
     const i = await page.evaluate(() => { const s = window.__hub.ctx().derived.setlists().find((x) => x.countable && !x.source); return s ? s.i : -1; });
     if (i < 0) return 'every night has a recording';
-    await putNight(i);
+    await putNight(page, i);
     assert(!(await page.locator('.night-play').isVisible()), 'Play this night is offered with nothing to play');
-    assert(await page.locator('.night-date').isVisible(), 'the date is gone');
-    return 'hidden';
+    await page.locator('.night-date').tap();
+    await page.waitForFunction(() => window.__hub.active() === 'one-show', null, { timeout: 10000 });
+    const show = await page.evaluate(() => window.__hub.state().show);
+    assert(show === i, `the date opened show ${show}, wanted ${i}`);
+    return 'hidden, and the date opens it';
   });
   await ctx.close();
+  const later = await open('/', { browser: ab, viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+  await r.check('HN-play-kept', 'Play this night on a night with a kept place continues it from where it stopped, and a second press while the tape is found does not lose it', async () => {
+    const kept = await keepPlace(later.page);
+    await putNight(later.page, kept.i);
+    let found;
+    const finding = new Promise((done) => { found = done; });
+    await later.page.route(RELISTEN, async (route) => {
+      await finding;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(kept)) });
+    });
+    await later.page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio(90) }));
+    assert((await bar(later.page)).state === 'saved', 'no kept place to continue');
+    await later.page.locator('.night-play').tap();
+    await later.page.waitForFunction(() => window.HUB.player.state().state === 'finding', null, { timeout: 10000 });
+    await later.page.locator('.night-play').tap();
+    found();
+    await barReady(later.page);
+    const got = await bar(later.page);
+    assert(got.i === kept.i && got.j === 5 && got.k === 4 && got.src === 'https://archive.org/download/test/t4.mp3#t=40.00', 'continued at ' + JSON.stringify(got));
+    assert((await later.page.evaluate(() => window.__hub.page())) === 'home', 'the press left home');
+    return `${got.song} from 0:40`;
+  });
+  await later.ctx.close();
   await ab.close();
 }
 {
