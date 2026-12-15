@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five, and the Sixer Card's board once nights are confirmed, played end
-// to end against the real game server: TF1 to TF20.
+// to end against the real game server: TF1 to TF22.
 // Usage: node tests/tonights-five.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -382,17 +382,17 @@ const jumpTo = async (page, view, link, row) => {
   await page.waitForFunction((sel) => { const n = document.querySelector(sel), b = n.getBoundingClientRect(); return document.activeElement === n && b.top >= 0 && b.bottom <= innerHeight; }, row, { timeout: 5000 });
   assert(await page.evaluate(([h, v]) => location.hash === h && window.__hub.active() === v, [hash, view]), 'the link left the view');
 };
-await r.check('TF18', 'Once scored, the reader’s result heads each board, their row is marked and linked to, and every row counts its songs played', async () => {
+await r.check('TF18', 'Once scored, the reader’s result heads each board, their row is marked and linked to, and every row gives its points', async () => {
   const D = await open('tonights-five', A2.ctx), NIGHT = '#tonights-five section[aria-label="Every five for the night"]', RUN = '#tonights-five section[aria-label="The run so far"]';
   await D.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
   const pts = (t) => rows.find((x) => x.title === t).points, want = pts(opener) + pts(also()) + pts(encore) + 5 + 3;
   const n = await marked(D.page, NIGHT), run = await marked(D.page, RUN);
   assert(JSON.stringify(n.heads) === JSON.stringify([`Your five for Night 2 · ${want} points · 1st of 2 · 3 of 5 played`, 'Every five for Night 2 · 2']), 'night heads: ' + n.heads.join(' | '));
   assert(n.you.join() === 'Tractorbeam' && n.tags === 1 && n.jumps.length === 1, 'night: ' + JSON.stringify(n));
-  assert(n.scores.length === 2 && n.scores.every((t) => /^\d+ points? · \d of 5 played$/.test(t)), 'night scores: ' + n.scores.join(' | '));
+  assert(n.scores.length === 2 && n.scores.every((t) => /^\d+ points?$/.test(t)), 'night scores: ' + n.scores.join(' | '));
   assert(n.ticked.length === 3 && n.ticked.every((t) => t.startsWith('✓\u00a0')), 'ticked: ' + n.ticked.join(' | '));
   assert(run.heads[0] === `Your run so far · ${want} points after 1 night · 1st of 4 · 3 of 5 played` && run.you.join() === 'Tractorbeam', 'run: ' + JSON.stringify(run));
-  assert(run.scores.length === 4 && run.scores.every((t) => / of 5 played$/.test(t)), 'run scores: ' + run.scores.join(' | '));
+  assert(run.scores.length === 4 && run.scores.every((t) => /^\d+ points?$/.test(t)), 'run scores: ' + run.scores.join(' | '));
   await jumpTo(D.page, 'tonights-five', `${NIGHT} .sx-jump`, `${NIGHT} .sx-you`);
   await jumpTo(D.page, 'tonights-five', `${RUN} .sx-jump`, `${RUN} .sx-you`);
   // A night the reader sat out has no result, link or marked row on its board.
@@ -412,7 +412,7 @@ await r.check('TF18', 'Once scored, the reader’s result heads each board, thei
   const played = new Set([...NIGHT_1.sets.flat(), ...NIGHT_1.encore, ...NIGHT_2.sets.flat(), ...NIGHT_2.encore]), hit = T.slice(0, 12).filter((t) => played.has(t));
   const points = hit.reduce((a, t) => a + pts(t), 0) + 10, suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[own.place];
   assert(own.head === `Your card · ${points} points after Night 2 · ${own.place}${suffix} of 3 · ${hit.length} of 12 played`, 'card head: ' + own.head);
-  assert(own.row === `${points} points · ${hit.length} of 12 played`, 'card row: ' + own.row);
+  assert(own.row === `${points} points`, 'card row: ' + own.row);
   assert(JSON.stringify(own.ticked) === JSON.stringify(hit), 'card ticks: ' + own.ticked.join(', '));
   assert(own.calls[0] === ' · ✓ called' && own.calls[1] === '', 'calls: ' + JSON.stringify(own.calls));
   assert(c.you.join() === 'Tractorbeam' && c.tags === 1 && c.scores.length === 3, 'cards: ' + JSON.stringify(c));
@@ -421,6 +421,56 @@ await r.check('TF18', 'Once scored, the reader’s result heads each board, thei
   const errors = ours([...D.log.errors, ...E.log.errors]);
   assert(!errors.length, errors.join(' | '));
   return own.head;
+});
+
+// ---------- TF21, TF22: a row is a place, a name and points until it is opened, and a board leads the page once its picks lock ----------
+const shown = (page, sel) => page.locator(sel).evaluate((n) => ({ text: n.innerText.replace(/\s+/g, ' ').trim(), open: n.querySelector('.sx-entry-head').getAttribute('aria-expanded') }));
+const top = (page, sel) => page.locator(sel).evaluate((n) => n.getBoundingClientRect().top);
+await r.check('TF21', 'On a phone each row shows a place, a name and points; a tap, Enter or Space opens that player’s picks and closes them again, on every board, and an open row stays open on another night’s tab', async () => {
+  const D = await open('tonights-five', A2.ctx), E = await open('sixer-card', A2.ctx);
+  await E.page.waitForFunction(() => window.__hub.view('sixer-card').saved, null, { timeout: 5000 });
+  await D.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
+  for (const [page, board, song] of [[D.page, '#tonights-five section[aria-label="Every five for the night"]', opener],
+    [D.page, '#tonights-five section[aria-label="The run so far"]', opener], [E.page, '#sixer-card section[aria-label="Every card"]', T[0]]]) {
+    const own = `${board} .sx-you`, button = page.locator(`${own} .sx-entry-head`);
+    const shut = await shown(page, own);
+    assert(shut.open === 'false' && /^\d+ Tractorbeam you \d+ points$/i.test(shut.text), `${board} shut: ${JSON.stringify(shut)}`);
+    assert(await page.locator(`${board} .sx-detail:visible`).count() === 0, `${board}: picks shown before a tap`);
+    assert((await button.boundingBox()).height >= 44, `${board}: the row is under 44 px tall`);
+    await button.tap();
+    const opened = await shown(page, own);
+    assert(opened.open === 'true' && opened.text.includes(song) && /of \d+ played/.test(opened.text), `${board} opened: ${JSON.stringify(opened)}`);
+    assert(await button.evaluate((b) => document.getElementById(b.getAttribute('aria-controls')) === b.nextElementSibling), `${board}: aria-controls names another element`);
+    assert(await page.locator(`${board} .sx-detail:visible`).count() === 1, `${board}: a tap opened more than one row`);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    assert((await shown(page, own)).open === 'false', `${board}: Enter did not close the row`);
+    await page.keyboard.press('Space');
+    assert((await shown(page, own)).open === 'true', `${board}: Space did not open the row`);
+  }
+  // Another night's tab draws the run so far again: the row opened there stays open, and only that one.
+  const ownRun = '#tonights-five section[aria-label="The run so far"] .sx-you', before = await D.page.locator(ownRun).elementHandle();
+  await D.page.locator('#tonights-five .sx-nights button[data-i="2"]').tap();
+  assert((await five(D.page)).i === 2 && await before.evaluate((n) => !n.isConnected), 'another night’s tab did not draw the run so far again');
+  const again = await shown(D.page, ownRun);
+  assert(again.open === 'true' && again.text.includes(opener), 'drawn again: ' + JSON.stringify(again));
+  assert(await D.page.locator('#tonights-five section[aria-label="The run so far"] .sx-detail:visible').count() === 1, 'drawing the run so far again opened another row');
+  const errors = ours([...D.log.errors, ...E.log.errors]);
+  assert(!errors.length, errors.join(' | '));
+  await Promise.all([D.page.close(), E.page.close()]);
+});
+await r.check('TF22', 'Once picks lock the board leads the page: above the card on Sixer Card, above last night’s result and the run so far on a locked night; an open night has last night’s result, its picks, then the run so far', async () => {
+  const D = await open('tonights-five', A2.ctx), E = await open('sixer-card', A2.ctx);
+  const NIGHT = '#tonights-five section[aria-label="Every five for the night"]', RUN = '#tonights-five section[aria-label="The run so far"]';
+  assert(await D.page.locator(NIGHT).isHidden(), 'an open night shows a board');
+  const [last, entry, run] = [await top(D.page, '#tonights-five .sx-last'), await top(D.page, '#tonights-five .sx-grid'), await top(D.page, RUN)];
+  assert(last < entry && entry < run, `open night: result ${last}, entry ${entry}, run ${run}`);
+  await D.page.locator('#tonights-five .sx-nights button[data-i="1"]').click();
+  const [board, result, after] = [await top(D.page, NIGHT), await top(D.page, '#tonights-five .sx-last'), await top(D.page, RUN)];
+  assert(board < result && result < after, `locked night: board ${board}, result ${result}, run ${after}`);
+  const [cards, card] = [await top(E.page, '#sixer-card .sx-cards'), await top(E.page, '#sixer-card .sx-grid')];
+  assert(cards < card, `cards ${cards}, the reader’s own ${card}`);
+  await Promise.all([D.page.close(), E.page.close()]);
 });
 await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
 
@@ -436,7 +486,7 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
     const entry = await page.locator('#sixer-card .sx-entry', { hasText: 'Tractorbeam' }).textContent();
     const played = new Set([...NIGHT_1.sets.flat(), ...NIGHT_1.encore, ...NIGHT_2.sets.flat(), ...NIGHT_2.encore]);
     const want = T.slice(0, 12).filter((t) => played.has(t)).reduce((a, t) => a + rows.find((x) => x.title === t).points, 0) + 10;
-    assert(entry.includes(`Tractorbeam${want} points · `) && /First: .* \(called\)/.test(entry) && /Called the opener/.test(entry), `want ${want}: ${entry}`);
+    assert(entry.includes(`Tractorbeam${want} points`) && entry.includes(' of 12 played') && /First: .* \(called\)/.test(entry) && /Called the opener/.test(entry), `want ${want}: ${entry}`);
     const card = (closer) => ({ name: 'Tractorbeam', picks: T.slice(0, 12).map((title) => ({ title, points: 1 })), opener: T[0], closer: T[1], segues: 3, most: 50,
       window: 60, locked: true, score: { points: 7, hits: [T[0]], opener: true, closer }, after: closer == null ? 2 : 6 });
     const early = await drawn(page, 'sixerShare', card(null)), done = await drawn(page, 'sixerShare', card(false));
