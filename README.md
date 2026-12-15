@@ -144,9 +144,10 @@ hub/            The page itself
                  shows step reads out of a pasted list (12/31/99, Dec 31 1999, a copied Phantasy Tour list, other text
                  around them) from core/paste-dates.js; cracked-facts.test.mjs: Bisco Cracked's cards,
                  the video's tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
-                 on derived-harness.mjs; sixer-prices.test.mjs: the Sixer Card's song prices from modules/sixer-card-prices.js,
-                 on that harness; sixer-run.test.mjs: the page's run and the server's (server/game/run.js) held equal;
-                 sixer-score.test.mjs: the Sixer Card's and Tonight's Five's scores, boards and badges from modules/sixer-score.js;
+                 on derived-harness.mjs; sixer-prices.test.mjs: the Sixer Card's song prices, and the words for when each night
+                 opens and locks, from modules/sixer-card-prices.js, on that harness; sixer-run.test.mjs: the page's run and the server's (server/game/run.js) held equal;
+                 sixer-score.test.mjs: the Sixer Card's and Tonight's Five's scores, boards and badges from modules/sixer-score.js,
+                 and the newest night's result from modules/tonights-five-result.js;
                  cracked-soundtrack.test.mjs: Bisco Cracked's six-song soundtrack, the kind of
                  fan that picks two of its songs, the spare, the pinned takes and their stand-ins, which card brings each
                  song in, and the backup takes, from modules/biscuits-cracked-soundtrack.js; cracked-fans.test.mjs: the same
@@ -938,9 +939,11 @@ night, picked from the songs the run hasn't played yet at their Sixer Card point
 one tagged as the opener (5 more if it opens the night) and one as the encore (3 more if
 it's played in the encore). Night 1 opens as soon as the run does, with the archive's
 full pool, since nothing has been played yet; every night after it opens for picks once
-the night before has a confirmed setlist. Above the entry the page shows the newest scored
-night (`hub/src/modules/tonights-five-result.js`): the player's own result and the setlist, or who
-took it for a visitor who sat it out. Each night locks at 8:00 pm Eastern, 7:00 on
+the night before has a confirmed setlist. Until then its screen promises picks by noon Eastern
+the day after that earlier night (`openingDay` in `hub/src/modules/sixer-card-prices.js`). That
+is wording only: nothing opens by the clock, so the setlist has to be confirmed by then. Above
+the entry the page shows the newest scored night (`hub/src/modules/tonights-five-result.js`): a
+player who entered it gets their own result and the setlist, anyone else one line on who won it. Each night locks at 8:00 pm Eastern, 7:00 on
 Night 1 (`starts` in `server/game/run.js`; 8:00 is the game's own lock time, not the
 band's published start). Fives go to `POST
 /api/game/sixer/five`, under the same device key and validation as cards; a name belongs
