@@ -1,8 +1,8 @@
-// The top bar: the way home on the left, What's new, the notes on the data and the Motion control
+// The top bar: the way home and the Menu of every view on the left, What's new, the notes on the data and the Motion control
 // on the right. Inside a view the bar also names it, so the reader always knows where they are.
 (function () {
   const { el } = HUB;
-  let back, here, motionBtn, searchSlot, whatsNewDot;
+  let back, jump, here, motionBtn, searchSlot, whatsNewDot;
 
   const motionLabel = () => `Motion: ${HUB.env.reducedMotion ? 'off' : 'on'}`;
 
@@ -29,7 +29,8 @@
 
   // Built once, before the archive loads, so the top bar never arrives late and nothing below it shifts.
   function shell() {
-    back = el('a', { class: 'deck-back', href: '#', hidden: true, text: '← Home', onclick: HUB.hub.go('home') });
+    back = el('a', { class: 'deck-back', href: '#', hidden: true, onclick: HUB.hub.go('home') }, el('span', {}, ['←', el('span', { class: 'back-word', text: ' Home' })]));
+    jump = HUB.jumpMenu.make();
     here = el('span', { class: 'deck-here', 'aria-hidden': 'true' });
     searchSlot = disabledSearch();
     whatsNewDot = el('span', { class: 'dot', 'aria-hidden': 'true', hidden: true });
@@ -38,23 +39,25 @@
       el('nav', { class: 'deck-left', 'aria-label': 'Site' }, [
         el('a', { class: 'wordmark', href: '#', 'aria-label': 'Basis for a Database, home', onclick: HUB.hub.go('home') },
           [HUB.mark.make(22, null).root, el('span', { text: 'Basis for a Database' })]),
-        back, here]),
+        back, jump.node, here]),
       el('div', { class: 'deck-right' }, [searchSlot, whatsNew,
-        el('a', { class: 'deck-about', href: '#about', text: 'About the data', onclick: HUB.hub.go('about') }), motionButton()]),
+        el('a', { class: 'deck-about', href: '#about', onclick: HUB.hub.go('about') }, el('span', {}, ['About', el('span', { class: 'about-rest', text: ' the data' })])), motionButton()]),
     ]));
     // The shell reserves the bar's height with a static spacer; swapping it for the real
     // bar here moves nothing below it.
     document.getElementById('deck-spacer').replaceWith(deck);
   }
 
-  // Called once the archive is in: swaps the disabled search box for the working one.
+  // Called once the archive is in: swaps the disabled search box for the working one and lets the Menu open.
   function build(ctx) {
     searchSlot.replaceWith(HUB.search.build(ctx));
+    jump.enable();
   }
 
   // Called by the hub whenever the page changes.
   function setPage(where, def) {
     back.hidden = where.page === 'home';
+    jump.setPage(where);
     here.textContent = def ? def.title : where.page === 'about' ? 'About the data' : where.page === 'whats-new' ? "What's new"
       : where.page === 'sixer-card-rules' ? 'Sixer Card rules' : '';
     whatsNewDot.hidden = !HUB.changelog.hasUnseen();
