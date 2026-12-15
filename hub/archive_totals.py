@@ -92,9 +92,10 @@ def lineup_runs(con):
 
 
 def without_lineup(con):
-    """The dates of the kept shows the source gives no lineup for."""
-    return sorted(r[0] for r in con.execute(
-        "select date from kept where slug not in (select show_slug from show_lineup)"))
+    """The kept shows the source gives no lineup for, each as (its place in show order, its date)."""
+    nights = con.execute("select date, slug in (select show_slug from show_lineup) as held from kept "
+                         "order by date, coalesce(day_order, 0), slug")
+    return [(i, r["date"]) for i, r in enumerate(nights) if not r["held"]]
 
 
 def check(con):

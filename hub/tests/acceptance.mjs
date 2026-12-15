@@ -16,7 +16,7 @@ const TOTAL = (() => {
   const { shows, check, counts } = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'data.json'), 'utf8'));
   const counted = shows.filter((row) => !(row[5] & 1));
   return { ...counts, shows: check.shows, counted: counted.length, allTimers: check.allTimers, bare: counted.filter((row) => !row[6].length).length,
-    nye: shows.filter((row) => row[0].endsWith('-12-31')).length };
+    nye: counted.filter((row) => row[0].endsWith('-12-31')).length };
 })();
 const commas = (n) => n.toLocaleString('en-US');
 // Bust-outs counted off the raw setlists, never through derived.gaps(): a play `line` setlists or more

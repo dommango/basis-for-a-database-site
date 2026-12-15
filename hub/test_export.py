@@ -247,11 +247,12 @@ class ExportTest(unittest.TestCase):
         self.assertTrue(all(a[1] != b[1] for a, b in zip(runs, runs[1:], strict=False)))
         self.assertEqual(len(runs), d["check"]["lineupRuns"])
         ends = [r[0] for r in runs[1:]] + [len(d["shows"])]
-        of = {d["shows"][k][0]: at for (i, at), end in zip(runs, ends, strict=True)
-              for k in range(i, end)}
+        nights = [(k, d["shows"][k][0], at) for (i, at), end in zip(runs, ends, strict=True)
+                  for k in range(i, end)]
+        of = {date: at for _, date, at in nights}
         bare = archive_totals.without_lineup(self.archive)
-        self.assertEqual(sorted(date for date, at in of.items() if at < 0), bare)
-        self.assertEqual([date for date in bare if date < "2026"], ["2006-04-14", "2006-04-15"])
+        self.assertEqual([(k, date) for k, date, at in nights if at < 0], bare)
+        self.assertEqual([date for _, date in bare if date < "2026"], ["2006-04-14", "2006-04-15"])
 
         def drums(date):
             row = lineups[of[date]]
