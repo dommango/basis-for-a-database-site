@@ -104,7 +104,7 @@ let allTitles = [];
     await saveAndWait(page);
     assert(await page.evaluate(() => window.__pwaEngaged), 'saving a card did not engage the pwa hint');
     const v = await view(page);
-    assert(/^Saved in this browser\. Come back in this same browser to change it, until 8:00 pm Eastern on Monday 14 December\.$/.test(v.status), 'status: ' + v.status);
+    assert(/^Saved in this browser\. Come back in this same browser to change it, until 7:00 pm Eastern on Monday 14 December\.$/.test(v.status), 'status: ' + v.status);
     assert(/12 of 12 songs · up to \d+ points · saved$/.test(v.head), 'head: ' + v.head);
     const kept = await store.list(SIXER.id);
     assert(kept.length === 1 && kept[0].name === 'Tractorbeam' && kept[0].picks.length === 12 && kept[0].segues === 37, JSON.stringify(kept));
@@ -213,7 +213,7 @@ let allTitles = [];
 // ---------- SX8: a copy of the page with no game behind it ----------
 {
   clock.at = LOCK - 3600_000;
-  const { ctx, page } = await open(null, { offline: true });
+  const { ctx, page } = await open(null, { offline: true, at: clock.at });
   await r.check('SX8', 'With no game server to reach, the card still fills and says it can’t be saved here', async () => {
     const v = await view(page);
     assert(/can’t reach the game/.test(v.count), 'count: ' + v.count);

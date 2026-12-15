@@ -103,7 +103,7 @@ const P = await open('tonights-five');
 await r.check('TF1', 'Night 1 opens for picks before it even starts, with the whole archive on offer since nothing has been played yet', async () => {
   const s = await five(P.page);
   assert(s.i === 0 && !s.entryHidden, JSON.stringify(s));
-  assert(/^Night 1 is open for picks\. Picks lock at 8:00 pm Eastern on Monday 14 December\.$/.test(s.note), 'note: ' + s.note);
+  assert(/^Night 1 is open for picks\. Picks lock at 7:00 pm Eastern on Monday 14 December\.$/.test(s.note), 'note: ' + s.note);
   assert(s.tabs.length === 6 && s.tabs[0][1] === 'true', 'tabs: ' + JSON.stringify(s.tabs));
   assert(T.every((t) => s.listed.includes(t)), 'Night 1 does not offer the whole archive before anything has been played');
   const outside = P.log.requests.filter((u) => !u.startsWith(base) && u !== D3 && !FONTS.test(u));
@@ -120,7 +120,7 @@ await r.check('TF2', 'A whole five for Night 1 saves under a name; a tag moves r
   await P.page.locator('#tonights-five .sx-name').fill('Night Owl');
   await saveAndWait(P.page);
   const after = await five(P.page);
-  assert(/^Saved\. You can change it until 8:00 pm Eastern on Monday 14 December\.$/.test(after.status), 'status: ' + after.status);
+  assert(/^Saved\. You can change it until 7:00 pm Eastern on Monday 14 December\.$/.test(after.status), 'status: ' + after.status);
   assert(/^Your five for Night 1 · 5 of 5 songs · up to \d+ points · saved$/.test(after.head), 'head: ' + after.head);
   const kept = await store.fives(SIXER.id);
   assert(kept.length === 1 && kept[0].night === N1 && kept[0].name === 'Night Owl' && kept[0].opener === opener1 && kept[0].encore === encore1, JSON.stringify(kept));
