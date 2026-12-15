@@ -14,6 +14,8 @@
 .home-lede{font-size:.9375rem;line-height:1.5;min-height:1.5em;color:var(--text-muted)}
 /* The band's next announced show, under the title; a whole row of its own on any width. */
 .home-sub{display:grid;min-width:0}
+/* Where the Ardmore run stands, on a phone only: there the shelf is screens away. */
+.home-tonight{display:none}
 .home-next{font-size:.9375rem;line-height:1.5;color:var(--text-muted)}
 .night + .home-next{margin-top:12px}
 
@@ -57,8 +59,9 @@
 /* The tiles: one row per heading, the heading in a narrow column at its left. */
 #home-tiles{display:grid;gap:22px;min-height:1340px}
 .tile-group{display:grid;grid-template-columns:150px 1fr;gap:12px 20px;padding-top:14px;border-top:1px solid var(--rule)}
+.tile-group{scroll-margin-top:calc(var(--deck-h) + 12px)}
 .tile-group-h{font-size:var(--fs-label);padding-top:4px}
-.tile-group-head{display:grid;gap:6px}
+.tile-group-head{display:grid;align-content:start;gap:6px}
 .games-countdown{font-size:.8125rem;line-height:1.35;color:var(--return)}
 .tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}
 .tiles-key{grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr))}
@@ -88,6 +91,7 @@
 }
 /* A phone keeps the disc in the middle and drags the strip through it; the year doors wait under the night. */
 @media (max-width:760px){
+  .home-tonight:not([hidden]){display:block;width:100%;min-height:44px;padding:6px 0;text-align:left;font-size:.875rem;line-height:1.4;color:var(--return)}
   .strip,.strip-stage,.strip-cv{min-height:0;height:114px}
   .strip-cv{cursor:grab}
   .strip-foot{margin-top:0;min-height:131px}

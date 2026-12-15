@@ -1,4 +1,4 @@
-// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX15.
+// Acceptance checks for the Sixer Card, played end to end against the real game server: SX1 to SX16.
 // Usage: node tests/sixer-card.mjs   (after the export and build; holds on the fixture archive too)
 //
 // The page is served by the site's own express app (server/app.js) with the game's file store in a
@@ -230,7 +230,7 @@ let allTitles = [];
   for (let k = 0; k < 7; k++) {
     await store.save(SIXER.id, { picks: allTitles.slice(0, 12), opener: allTitles[0], closer: allTitles[1], segues: k, name: `Filler ${k}`, keyHash: `filler-key-${k}` });
   }
-  const { ctx, page, log } = await open();
+  const { ctx, page, log } = await open(null, { at: clock.at });
   await r.check('SX13', 'Before the lock, the save that makes ten cards shows the count without a reload, and the tile says in so far', async () => {
     assert((await view(page)).count === '', 'count before the tenth card: ' + (await view(page)).count);
     await fillCard(page, 'Tenth Card');
@@ -260,7 +260,7 @@ let allTitles = [];
 // ---------- SX12: once entries reach ten, the live count appears on the game page and the home tile ----------
 {
   clock.at = LOCK;
-  const { ctx, page, log } = await open();
+  const { ctx, page, log } = await open(null, { at: clock.at });
   await r.check('SX12', 'Once entries reach ten, the game page and the home-screen tile both show the live count', async () => {
     const v = await view(page);
     assert(v.count === '10 cards locked in.', 'count: ' + v.count);
@@ -274,39 +274,68 @@ let allTitles = [];
   await ctx.close();
 }
 
-// ---------- SX11: the home screen's countdown follows the run night by night ----------
+// ---------- SX11, SX16: the home screen follows the run night by night ----------
 {
   const HOUR = 3600_000, starts = SIXER.starts.map(Date.parse);
-  const CONFIRMED = { sets: [['Helicopters']], encore: [], segues: 0, text: '' };
-  const countdownAt = async (at, words) => {
-    const context = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  const confirm = (i) => store.saveNight(SIXER.id, { night: SIXER.nights[i], sets: [['Helicopters']], encore: [], segues: 0, text: '' });
+  // The home screen with the page's clock and the server's both at `at`, read once the server has answered.
+  const homeAt = async (at, opts = {}) => {
+    clock.at = at;
+    const context = await b.newContext({ viewport: { width: 1280, height: 900 }, ...opts });
     const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.clock.setFixedTime(new Date(at));
     const told = page.waitForResponse(base + '/api/game/sixer');
     await page.goto(base + '/', { waitUntil: 'load' });
     await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('#group-games'), null, { timeout: 15000 });
     await (await told).finished();
-    if (words) await page.waitForFunction((w) => document.querySelector('.games-countdown').textContent === w, words, { timeout: 5000 }).catch(() => {});
-    const text = await page.evaluate(() => { const n = document.querySelector('.games-countdown'); return n ? n.textContent : null; });
-    await context.close();
-    return text;
+    await sleep(100);
+    const seen = await page.evaluate(() => {
+      const text = (sel) => { const n = document.querySelector(sel); return n && n.getClientRects().length ? n.textContent : null; };
+      return { countdown: text('.games-countdown'), card: text('a.tile[data-id="sixer-card"] .tile-does'), five: text('a.tile[data-id="tonights-five"] .tile-does'), line: text('.home-tonight') };
+    });
+    return { context, page, seen, errors };
   };
-  await r.check('SX11', 'The Live games countdown names the next night, says a night is underway, waits on a missing setlist rather than counting down, and is gone after the run', async () => {
-    const WAITING = 'Night 4 at 8:00 pm ET on Friday. Picks open once Night 3’s setlist is in.', OPEN = 'Night 4 of the Ardmore run in 1 day, 12 hr, 0 min.';
-    const seen = {
-      before: await countdownAt(starts[0] - 26 * HOUR - 5 * 60_000),
-      night1: await countdownAt(starts[0] + HOUR),
-      night3: await countdownAt(starts[2] + 2 * HOUR),
-      waiting: await countdownAt(starts[2] + 12 * HOUR, WAITING),
-      between: await store.saveNight(SIXER.id, { night: SIXER.nights[2], ...CONFIRMED }).then(() => countdownAt(starts[2] + 12 * HOUR, OPEN)),
-      after: await countdownAt(starts[5] + 12 * HOUR),
+  const read = async (at) => { const { context, seen } = await homeAt(at); await context.close(); return seen; };
+  await r.check('SX11', 'The Live games shelf follows the run: before the lock, a night on, the next night waiting, then open, and after the run', async () => {
+    const seen = { before: await read(starts[0] - 26 * HOUR - 5 * 60_000), on: await read(starts[0] + HOUR), waiting: await read(starts[0] + 12 * HOUR) };
+    await confirm(0);
+    seen.open = await read(starts[0] + 12 * HOUR);
+    for (const i of [1, 2, 3, 4, 5]) await confirm(i);
+    seen.after = await read(starts[5] + 12 * HOUR);
+    const want = {
+      before: ['Cards and Night 1’s five lock in 1 day, 2 hr, 5 min.', '10 cards in so far. Call twelve songs by 7 pm ET.', 'Night 1 is open. Call five before Mon 7 pm ET.'],
+      on: ['Night 1 is on. Scores land once the setlist’s in.', '10 cards locked in. Scores land after each night.', 'Night 1 is on. Fives are locked.'],
+      waiting: ['Night 2 at 8:00 pm ET on Tuesday. Picks open once Night 1’s setlist is in.', '10 cards locked in. Scores land after each night.', 'Night 2 opens once Night 1’s setlist is in.'],
+      open: ['Night 2’s five locks in 13 hr, 0 min.', 'Scores after Night 1. See where your card stands.', 'Night 2 is open. Call five before 8 pm ET.'],
+      after: [null, 'Final board: all six nights scored.', 'Final: six nights of fives, scored.'],
     };
-    assert(seen.before === 'Night 1 of the Ardmore run in 1 day, 2 hr, 5 min.', 'before: ' + seen.before);
-    assert(seen.night1 === 'Night 1 of the Ardmore run is underway.', 'night 1: ' + seen.night1);
-    assert(seen.night3 === 'Night 3 of the Ardmore run is underway.', 'night 3: ' + seen.night3);
-    assert(seen.waiting === WAITING, 'waiting: ' + seen.waiting);
-    assert(seen.between === OPEN, 'between: ' + seen.between);
-    assert(seen.after === null, 'after the run: ' + seen.after);
+    for (const [k, w] of Object.entries(want)) assert(JSON.stringify([seen[k].countdown, seen[k].card, seen[k].five]) === JSON.stringify(w), `${k}: ${JSON.stringify(seen[k])}`);
+    assert(Object.values(seen).every((s) => s.line === null), 'the phone’s line shows on a desktop');
+  });
+  await r.check('SX16', 'On a phone one line under the title says where the run stands, and pressing it lands on the Live games shelf', async () => {
+    const { context, page, seen, errors } = await homeAt(starts[1] - 5 * HOUR, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+    r.setPage(page);
+    assert(seen.line === 'Tonight at Ardmore: call your five before 8 pm ET →', 'the line: ' + seen.line);
+    const box = await page.evaluate(() => {
+      const at = (sel) => document.querySelector(sel).getBoundingClientRect(), n = at('.home-tonight');
+      return { top: n.top, bottom: n.bottom, h: n.height, title: at('.mq-title .main').bottom, doors: at('#home-doors').top, wide: document.documentElement.scrollWidth - innerWidth };
+    });
+    assert(box.top >= box.title - 8 && box.bottom <= box.doors && box.h >= 44 && box.wide <= 1, JSON.stringify(box));
+    await page.tap('.home-tonight');
+    await page.waitForFunction(() => {
+      const top = document.querySelector('#group-games').getBoundingClientRect().top;
+      return top >= document.querySelector('.deck').getBoundingClientRect().bottom && top < innerHeight / 3;
+    }, null, { timeout: 5000 });
+    const after = await page.evaluate(() => ({ focus: document.activeElement.id, page: window.__hub.page() }));
+    assert(after.focus === 'group-games' && after.page === 'home' && !errors.length, JSON.stringify({ after, errors }));
+    await context.close();
+    for (const [at, want] of [[starts[0] + HOUR * 16, 'Night 1 is scored: see how you did →'], [starts[5] + 12 * HOUR, null]]) {
+      const next = await homeAt(at, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+      assert(next.seen.line === want, `${new Date(at).toISOString()}: ${next.seen.line}`);
+      await next.context.close();
+    }
   });
 }
 

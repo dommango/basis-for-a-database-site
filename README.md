@@ -146,6 +146,7 @@ hub/            The page itself
                  the video's tape and the rule that leaves a card out of a thin list, from modules/biscuits-cracked-facts.js,
                  on derived-harness.mjs; sixer-prices.test.mjs: the Sixer Card's song prices, and the words for when each night
                  opens and locks, from modules/sixer-card-prices.js, on that harness; sixer-run.test.mjs: the page's run and the server's (server/game/run.js) held equal;
+                 home-games.test.mjs: what the home screen says of the run at each moment, from core/home-games.js;
                  sixer-score.test.mjs: the Sixer Card's and Tonight's Five's scores, boards and badges from modules/sixer-score.js,
                  and the newest night's result from modules/tonights-five-result.js;
                  cracked-soundtrack.test.mjs: Bisco Cracked's six-song soundtrack, the kind of
@@ -410,7 +411,7 @@ names no song or night, the day kept on reload, a missing tape said plainly, and
 tape hosts stubbed), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
-the lock refused and every card public once locked, and a copy of the page with no game server) and the Tonight's
+the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run, and a copy of the page with no game server) and the Tonight's
 Five suite (`tests/tonights-five.mjs`: a night waiting for the night before, a five picked, tagged, saved and shared,
 a name held by another device, a save after the night starts refused, fives scored once the setlist is in, last night's
 result above the entry, a player's own row marked and linked to on every board, the
