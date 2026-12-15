@@ -1,9 +1,9 @@
 // Tree rings: every night at once, drawn one time to a canvas. The archive's first year is the
 // innermost ring and its last the rim; angle is the day of the year, 1 January at the top and running
 // clockwise over that year's own length, so a leap year's 31 December still lands just short of the top.
-// Each night is a short tick in its fan rating colour, as Every show colours its dots, quietest first so
-// the top-rated nights sit on top. A drummer change is one hairline that runs along the outside of its
-// year's ring up to the day the drummer changed, crosses the ring there, and follows the inside after.
+// Each night is a short tick in its fan rating colour, quietest first so the top-rated nights sit on
+// top. A drummer change is one hairline that runs along the outside of its year's ring up to the day
+// the drummer changed, crosses the ring there, and follows the inside after.
 // Twelve ticks and four month names sit on the rim, the end years on the 12 o'clock line. The mark is
 // only a faint watermark behind the whole drawing: it frames nothing, clips nothing and labels nothing.
 (function () {

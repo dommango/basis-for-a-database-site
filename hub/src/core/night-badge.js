@@ -1,7 +1,8 @@
 // The night badge: a night's fingerprint (modules/every-show-glyph.js) beside its date, at one of
-// three sizes. Every badge in a list keeps the same outer edge whatever the night's length, so the column
-// lines up like the dates. A night with no setlist yet is a dashed ring with the mark quiet inside it.
-// While the archive loads, the badge is the mark alone, parting and closing (still under reduced motion).
+// three sizes, or drawn big in the card that explains it (core/fingerprint-card.js). Every badge in a
+// list keeps the same outer edge whatever the night's length, so the column lines up like the dates. A
+// night with no setlist yet is a dashed ring with the mark quiet inside it. While the archive loads, the
+// badge is the mark alone, parting and closing (still under reduced motion).
 (function () {
   const { el } = HUB;
   const SIZE = Object.freeze({ header: 56, row: 24, inline: 16 });

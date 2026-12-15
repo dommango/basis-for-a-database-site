@@ -191,7 +191,7 @@
     const order = [...b.list.keys()].sort((p, q) => c[3 * p + 2] - c[3 * q + 2]);
     for (const j of order) {
       g.globalAlpha = 0.55 + 0.45 * (c[3 * j + 2] + 1) / 2;
-      G.drawSmall(g, b.prints[j], cx + c[3 * j] * R, cy + c[3 * j + 1] * R, R * 0.034, P, 'rating');
+      G.drawSmall(g, b.prints[j], cx + c[3 * j] * R, cy + c[3 * j + 1] * R, R * 0.034, P, 'rarity');
     }
     g.globalAlpha = 1;
   }

@@ -49,7 +49,7 @@
   const plainOf = (id, c) => (id === 'card' ? 'Your card' : NOTE + songOf(id, c));
 
   // The fan's colour: the drummer era most of their nights fall in (a tie goes to the later era),
-  // in the colour every fingerprint already gives it. The guest drummers' grey gives way to amber.
+  // in that era's own colour. The guest drummers' grey gives way to amber.
   function colourOf(F, P) {
     const top = [...F.cards.card.eras].sort((a, b) => b.n - a.n || b.k - a.k)[0];
     const c = top ? HUB.fingerprintGlyph.eraColour(P, top.k) : P.return;

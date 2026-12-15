@@ -1,5 +1,5 @@
 // Every Show: one disc per show, each night drawn as its fingerprint (every-show-glyph.js) and
-// filled by its calibrated fan rating. It opens on the clock, every counted night a light in the mark's
+// filled by how rare its setlist was, or by its calibrated fan rating. It opens on the clock, every counted night a light in the mark's
 // solid (every-show-3d.js), with Eras of look-alikes as the second arrangement there; the flat walls
 // (by date, rating, tape, place, day) follow. Where a wall is too dense to read a ring of songs, each night
 // is a simpler disc of the same size and fill; the night under the pointer is drawn whole over its place
@@ -19,10 +19,16 @@
     VIP: 'VIP set, not counted' };
 
   const { gapLine, allTimerLine } = PANEL;
-  // What fills each disc: drummer era on the look-alike wall, else setlist rarity or fan rating by the switch.
-  const fillBy = (v) => (v.layout === 'alike' ? 'era' : v.rare ? 'rarity' : 'rating');
+  // What fills each disc: drummer era on the look-alike wall, else fan rating when its switch is on, or setlist rarity.
+  const fillBy = (v) => (v.layout === 'alike' ? 'era' : v.rated ? 'rating' : 'rarity');
   // The night picked by the reader, a link or another view, or -1 while the page's own first night stands.
   const pickedShow = () => (userPicked ? HUB.store.get().show : -1);
+
+  // The night the legend explains a fingerprint with: the one loaded, or the newest setlist if it has none.
+  function askedShow(ctx) {
+    const s = ctx.data.shows[HUB.store.get().show];
+    return s && s.tracks.length ? s : ctx.derived.setlists().at(-1);
+  }
 
   // One night at (x, y) in a cell of radius R: an empty ring for a date not counted, a plain dot for a
   // night with no setlist, else its fingerprint, whole when the cell can show it (copied from sheet if given).
@@ -53,7 +59,7 @@
   function poster(root, ctx) {
     const D = ctx.data, P = ctx.palette;
     const fp = ctx.derived.fingerprints();
-    const v = { ctx, fp, layout: 'clock', depth: 'rating', lens: LENS, fillBy: () => fillBy(v), picked: pickedShow, opera: false, jams: false, rare: false, lit: null, hover: -1, pointer: null, ripple: null, morph: null, rain: null, bloom: null,
+    const v = { ctx, fp, layout: 'clock', depth: 'rating', lens: LENS, fillBy: () => fillBy(v), picked: pickedShow, opera: false, jams: false, rated: false, lit: null, hover: -1, pointer: null, ripple: null, morph: null, rain: null, bloom: null,
       nowFrom: null, nowAt: 0, tops: new Set(), seen: false, panelKey: null,
       prints: D.shows.map((s) => (s.countable ? fp.of(s) : null)) };
     for (const s of D.shows) if (s.countable && s.votes >= 10 && s.avg >= 4.7) v.tops.add(s.i);
@@ -64,7 +70,7 @@
     v.depthRow = el('div', { class: 'switch', role: 'group', 'aria-label': 'Toward you on the clock' }, [el('span', { class: 'label', text: 'Toward you' }), ...v.depthBtns]);
     v.faceBtn = el('button', { type: 'button', text: '↺ face on', title: 'Turn the mark back to face you (0 or Home)' });
     v.operaBtn = el('button', { type: 'button', 'aria-pressed': 'false', text: '◆ rock opera nights' });
-    v.rareBtn = el('button', { type: 'button', 'aria-pressed': 'false', text: '◇ colour by setlist rarity' });
+    v.ratedBtn = el('button', { type: 'button', 'aria-pressed': 'false', text: '◇ colour by fan rating' });
     const frontier = ctx.derived.allTimers().frontier;
     v.jamBtn = el('button', { type: 'button', 'aria-pressed': 'false', text: '★ all-timer nights',
       title: frontier ? `Nights with a track discobiscuits.net marks as an all-timer, charted through ${frontier.date}` : 'No night has an all-timer marked' });
@@ -77,9 +83,9 @@
       swatch(P.rating[0], 'under 3.0'),
       el('span', {}, [el('i', { style: { background: P.groundFill, opacity: 0.6 } }), 'no votes'])];
     v.legendRarity = [
-      el('span', { text: 'average gap, in setlists:' }),
+      el('span', { text: 'setlist rarity:' }),
       ...G.RARITY_LEGEND.map((t, i) => swatch(P.rating[i], t)),
-      el('span', {}, [el('i', { style: { background: P.groundFill, opacity: 0.6 } }), `too little setlist to score (under ${ctx.derived.RARITY_MIN} songs played before, or one set)`])];
+      el('span', {}, [el('i', { style: { background: P.groundFill, opacity: 0.6 } }), 'not scored'])];
     v.legendFamilies = [
       el('span', { text: 'alike · each night joins the one whose songs and segues read most like it; a shaded strip per family' }),
       el('span', { text: 'alone · nights like no other' }), el('span', { text: 'none · no setlist to compare' }),
@@ -93,17 +99,18 @@
     v.legendFlat = [el('span', { text: 'one disc a night · bigger for more songs' })];
     v.legendTops = el('span', {}, [el('i', { style: { background: 'transparent', boxShadow: `0 0 0 1.5px ${P.return}, 0 0 0 3.5px ${P.surface}, 0 0 0 5px ${P.return}` } }), 'top-rated show']);
     v.legendEmpty = el('span', {}, [el('i', { class: 'ring' }), 'cancelled or not a concert']);
+    v.askBtn = el('button', { type: 'button', class: 'link', 'aria-haspopup': 'dialog', 'aria-label': `${HUB.fingerprintCard.ASK} How to read a fingerprint`,
+      text: HUB.fingerprintCard.ASK, onclick: () => HUB.fingerprintCard.openShow(ctx, askedShow(ctx), fillBy(v)) });
     const legend = el('div', { class: 'legend' }, [
       ...v.legendSolid, ...v.legendClock, ...v.legendEras, ...v.legendFlat,
-      el('span', { text: 'ring · one arc a song; a gap where they stopped, none where they segued' }),
-      el('span', {}, [el('i', { class: 'line', style: { background: P.segue } }), 'an all-timer']),
+      el('span', {}, ['each night’s fingerprint · ', v.askBtn]),
       ...v.legendRating, ...v.legendRarity, ...v.legendFamilies,
       v.legendEmpty, v.legendTops,
       el('span', {}, [el('i', { style: { background: 'transparent', boxShadow: `0 0 0 2px ${P.now}` } }), 'the show you picked']),
     ]);
     const controls = el('div', { class: 'dots-controls' }, [el('div', { class: 'switch', role: 'group', 'aria-label': 'Arrange the nights by' },
       [el('span', { class: 'label', text: 'Arrange by' }), ...v.switchBtns]),
-      el('div', { class: 'switch' }, [v.operaBtn, v.jamBtn, v.rareBtn]), v.depthRow, el('div', { class: 'switch' }, [v.faceBtn])]);
+      el('div', { class: 'switch' }, [v.operaBtn, v.jamBtn, v.ratedBtn]), v.depthRow, el('div', { class: 'switch' }, [v.faceBtn])]);
     v.panel = el('aside', { class: 'es-panel', 'aria-label': 'The show you picked' });
     v.said = el('p', { class: 'sr-only', 'aria-live': 'polite' });
     root.append(controls, el('div', { class: 'es-wrap' }, [stage, v.panel]), legend, v.said);
@@ -295,7 +302,7 @@
   // The legend, the canvas's label and the panel to match what fills the discs.
   function setFill(v) {
     const by = fillBy(v), three = solid(v);
-    v.rareBtn.setAttribute('aria-pressed', String(v.rare));
+    v.ratedBtn.setAttribute('aria-pressed', String(v.rated));
     v.legendRating.forEach((n) => { n.hidden = by !== 'rating'; });
     v.legendRarity.forEach((n) => { n.hidden = by !== 'rarity'; });
     v.legendFamilies.forEach((n) => { n.hidden = by !== 'era'; });
@@ -314,9 +321,9 @@
     renderPanel(v);
   }
 
-  // Fill the discs by setlist rarity or by fan rating.
-  function setRarity(v, on) {
-    v.rare = on;
+  // Fill the discs by fan rating or by setlist rarity.
+  function setRated(v, on) {
+    v.rated = on;
     setFill(v);
   }
 
@@ -361,7 +368,7 @@
     on(v.faceBtn, 'click', () => { v.solid.sky.home(); v.solid.sky.touch(); redrawNow(v); });
     on(v.operaBtn, 'click', () => { v.opera = !v.opera; v.operaBtn.setAttribute('aria-pressed', String(v.opera)); draw(v, performance.now(), still()); });
     on(v.jamBtn, 'click', () => { setJams(v, !v.jams); draw(v, performance.now(), still()); });
-    on(v.rareBtn, 'click', () => { setRarity(v, !v.rare); draw(v, performance.now(), still()); });
+    on(v.ratedBtn, 'click', () => { setRated(v, !v.rated); draw(v, performance.now(), still()); });
     const local = (e) => { const b = v.cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
     const redraw = () => redrawNow(v);
     const at = (x, y) => (solid(v) ? E3.find(v, x, y) : find(v, x, y));
@@ -521,13 +528,12 @@
   // The newest night that can be scored, read against every scored night. It stops at that
   // frontier rather than the newest date, which may have no setlist or too little of one.
   function newestRarity(v, ctx) {
-    const { ranked, frontier: x } = ctx.derived.rarity();
-    setRarity(v, true);
+    const { ranked, rarerThan, frontier: x } = ctx.derived.rarity();
+    setRated(v, false);
     if (!x) { light(v, null); draw(v, performance.now(), still()); return 'No night has enough of a setlist to be scored.'; }
     light(v, [x.show]); pick(v, x.show.i, 'try');
     draw(v, performance.now(), still());
-    const commoner = ranked.filter((r) => r.avg < x.avg).length;
-    return `The newest scored night, ${x.show.date} at ${place(x.show)}: its songs had gone ${x.avg.toFixed(1)} setlists unplayed on average, rarer than ${Math.round((100 * commoner) / ranked.length)}% of the ${HUB.fmt(ranked.length)} scored nights.`;
+    return `The newest scored night, ${x.show.date} at ${place(x.show)}: its songs had gone ${x.avg.toFixed(1)} setlists unplayed on average, rarer than ${rarerThan(x)}% of the ${HUB.fmt(ranked.length)} scored nights.`;
   }
 
   // The weekday whose nights hold the most all-timers, against the week's own rate. Like every

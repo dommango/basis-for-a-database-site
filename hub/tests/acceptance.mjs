@@ -527,15 +527,15 @@ const GROUPS = ['Start here', 'Live games', 'Shows', 'Songs', 'Segues and record
     await page.locator('#every-show .try', { hasText: 'How rare was the newest night' }).click();
     await sleep(300);
     const es = await page.evaluate(() => { const v = window.__hub.view('every-show');
-      return { said: document.querySelector('#every-show .try-answer').textContent, rare: v.rare, pressed: v.rareBtn.getAttribute('aria-pressed'),
+      return { said: document.querySelector('#every-show .try-answer').textContent, rated: v.rated, pressed: v.ratedBtn.getAttribute('aria-pressed'),
         lit: [...v.lit].map((i) => v.ctx.data.shows[i].date), legend: [...document.querySelectorAll('#every-show .legend span')].filter((x) => !x.hidden).map((x) => x.textContent).join(' | '),
         label: v.cv.getAttribute('aria-label') }; });
-    assert(es.rare && es.pressed === 'true' && /rare/.test(es.label) && es.legend.includes('50 or more') && !es.legend.includes('no votes'), JSON.stringify(es));
+    assert(!es.rated && es.pressed === 'false' && /rare/.test(es.label) && es.legend.includes('50 or more') && !es.legend.includes('no votes'), JSON.stringify(es));
     assert(es.lit.length === 1 && es.lit[0] === want.newest && es.said.startsWith(`The newest scored night, ${want.newest} at `) && es.said.includes(`${want.newestAvg} setlists`), JSON.stringify(es));
-    await page.locator('#every-show .switch button', { hasText: 'colour by setlist rarity' }).click();
+    await page.locator('#every-show .switch button', { hasText: 'colour by fan rating' }).click();
     const off = await page.evaluate(() => { const v = window.__hub.view('every-show');
-      return { rare: v.rare, legend: [...document.querySelectorAll('#every-show .legend span')].filter((x) => !x.hidden).map((x) => x.textContent).join(' | ') }; });
-    assert(!off.rare && off.legend.includes('no votes') && !off.legend.includes('50 or more'), JSON.stringify(off));
+      return { rated: v.rated, legend: [...document.querySelectorAll('#every-show .legend span')].filter((x) => !x.hidden).map((x) => x.textContent).join(' | ') }; });
+    assert(off.rated && off.legend.includes('no votes') && !off.legend.includes('50 or more'), JSON.stringify(off));
     return `${rb.said} | ${es.said}${want.newest === want.lastSetlist ? '' : ` (newest setlist ${want.lastSetlist} is too thin to score)`}`;
   });
   await r.check('P7-all-timers', 'All-timers: Longest takes ranks only marked takes, Deepest rooms and the hottest weekday stop at the charted frontier, and Every show dims the rest', async () => {
@@ -3643,7 +3643,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
         sorted: fams.every((f, k) => !k || f.length <= fams[k - 1].length), legend };
     });
     assert(got.layout === 'alike' && got.inside === got.n && got.cells === got.n && got.leads && got.sorted && got.first > 10, JSON.stringify(got));
-    assert(/drummer era/.test(got.legend) && /Allen era/.test(got.legend) && !/average gap/.test(got.legend) && !/no votes/.test(got.legend), 'the legend reads ' + got.legend);
+    assert(/drummer era/.test(got.legend) && /Allen era/.test(got.legend) && !/setlist rarity/.test(got.legend) && !/no votes/.test(got.legend), 'the legend reads ' + got.legend);
     await page.locator('#every-show .try', { hasText: 'The biggest family of look-alikes' }).click();
     await sleep(300);
     const said = await page.locator('#every-show .try-answer').textContent();
@@ -3952,6 +3952,165 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   });
 
   await ctx.close();
+}
+
+// ---------- The fingerprint card: what a large fingerprint shows, opened from it or from "What's this?" ----------
+{
+  const card = (page) => page.evaluate(() => { const d = document.querySelector('dialog.fp-sheet'), b = d && d.getBoundingClientRect();
+    return d && { open: d.open, title: d.querySelector('h2').textContent, parts: [...d.querySelectorAll('.fp-parts li > span:last-child')].map((n) => n.textContent),
+      facts: [...d.querySelectorAll('.fp-facts li')].map((n) => n.textContent), chips: d.querySelectorAll('.fp-art [data-part]').length,
+      fits: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight && d.scrollWidth <= d.clientWidth }; });
+  const show = (page, date) => page.evaluate((d) => window.HUB.hub.openShow(window.__hub.ctx().data.shows.find((s) => s.date === d).i), date);
+  const { page, ctx } = await open('/');
+
+  await r.check('FC1', 'The fingerprint in Inside one show opens its card by keyboard, says that night’s own facts, and Escape gives focus back', async () => {
+    await show(page, '2001-09-01');
+    await page.waitForFunction(() => window.__hub.active() === 'one-show', null, { timeout: 8000 });
+    const ask = page.getByRole('button', { name: "What's this? The fingerprint for 2001-09-01" });
+    await ask.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog', { name: /^2001-09-01, Wetlands/ }).waitFor({ timeout: 3000 });
+    const got = await card(page);
+    const want = await page.evaluate(() => { const s = window.__hub.ctx().data.shows.find((x) => x.date === '2001-09-01'), d = window.__hub.ctx().derived;
+      return { songs: s.tracks.length, segued: s.tracks.filter((t, k) => d.segueAt(s, k)).length, allTimers: s.allTimers, gap: d.rarity().of(s).avg.toFixed(1) }; });
+    assert(got.parts.length === 4 && got.chips === 4 && /clockwise/.test(got.parts[0]) && /stopped/.test(got.parts[1]) && /all-timer/.test(got.parts[2]) && /rare/.test(got.parts[3]), JSON.stringify(got));
+    assert(got.facts[0] === `${want.songs} songs, ${want.segued} segued into the next` && got.facts[1].startsWith(`${want.allTimers} all-timers: `) && got.facts[2].includes(`${want.gap} setlists`), JSON.stringify([got.facts, want]));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('dialog.fp-sheet'), null, { timeout: 3000 });
+    assert(await ask.evaluate((n) => n === document.activeElement), 'focus did not go back to the fingerprint');
+    return got.facts.join(' | ');
+  });
+
+  await r.check('FC2', 'A song’s fingerprint opens its card in Top songs, Song connections and Longest takes, and leaving the page closes it', async () => {
+    const song = await page.evaluate(() => window.__hub.ctx().data.songs.findIndex((s) => s.title === 'Basis for a Day'));
+    for (const id of ['top-songs', 'connections', 'timelines']) {
+      await go(page, id);
+      await page.evaluate((i) => window.__hub.ctx().store.set({ song: i }, 'test'), song);
+      await page.locator(`#${id} .fp-ask`).click();
+      const got = await card(page);
+      const want = await page.evaluate((i) => { const x = window.__hub.ctx().derived.songSegues().get(i); return `${x.segued} of ${x.plays} plays`; }, song);
+      assert(got && got.open && got.title === 'Basis for a Day' && got.parts.length === 4 && got.chips === 4 && /Sammy, then Allen, then Marlon/.test(got.parts[2]), id + ': ' + JSON.stringify(got));
+      assert(got.facts.some((t) => t.includes(want)), `${id}: ${want} is not in ${JSON.stringify(got.facts)}`);
+      await page.evaluate(() => window.__hub.open('home'));
+      await page.waitForFunction(() => !document.querySelector('dialog.fp-sheet'), null, { timeout: 3000 });
+    }
+    return 'three views, one card';
+  });
+
+  await r.check('FC3', 'Every show opens coloured by setlist rarity; its "What\'s this?" opens the card, which says so when fan rating is on', async () => {
+    await go(page, 'every-show');
+    const legend = () => page.evaluate(() => [...document.querySelectorAll('#every-show .legend > span')].filter((x) => !x.hidden).map((x) => x.textContent).join(' | '));
+    const first = await legend();
+    assert(/setlist rarity/.test(first) && /not scored/.test(first) && /What's this\?/.test(first) && !/one arc a song|played before/.test(first), 'the legend reads ' + first);
+    const ask = page.locator('#every-show .legend button.link');
+    await ask.click();
+    const plain = await card(page);
+    await page.keyboard.press('Escape');
+    await page.locator('#every-show .switch button', { hasText: 'colour by fan rating' }).click();
+    await ask.click();
+    const rated = await card(page);
+    await page.keyboard.press('Escape');
+    assert(plain.parts.length === 4 && !plain.facts.some((t) => /fan rating/.test(t)) && rated.facts.some((t) => /coloured by fan rating/.test(t)), JSON.stringify([plain, rated]));
+    const thin = await page.evaluate(() => { const c = window.__hub.ctx(), s = c.derived.setlists().find((x) => !c.derived.rarity().of(x));
+      c.store.set({ show: s.i }, 'test'); return { date: s.date, min: c.derived.RARITY_MIN }; });
+    await page.waitForFunction((d) => document.querySelector('#every-show .es-panel .es-date')?.textContent === d, thin.date, { timeout: 3000 });
+    const asks = await page.locator('#every-show').getByRole('button', { name: /What's this\?/ }).count();
+    assert(asks === 1, `${asks} ways to ask with a night picked`);
+    await ask.click();
+    const grey = await card(page);
+    await page.keyboard.press('Escape');
+    assert(grey.title.startsWith(thin.date) && grey.parts[3].includes(`under ${thin.min} songs played before, only one set, or not a counted show`), JSON.stringify([thin, grey]));
+    return first;
+  });
+
+  await r.check('FC4', 'No night or song in the archive puts two of its card’s numbers on top of one another', async () => {
+    const got = await page.evaluate(() => {
+      const c = window.__hub.ctx(), F = window.HUB.fingerprintCard, S = window.HUB.songDisc, scale = S.scale(c.derived);
+      const near = (spots) => { const a = Object.entries(spots).filter(([k, v]) => k !== 'big' && v !== null).map(([, v]) => v); let least = Infinity;
+        a.forEach((p, i) => a.slice(i + 1).forEach((q) => { const d = Math.abs(p - q) % (2 * Math.PI); least = Math.min(least, d, 2 * Math.PI - d); })); return least; };
+      const nights = c.data.shows.filter((s) => s.tracks.length).map((s) => near(F.nightSpots(c.derived.fingerprints().of(s))));
+      const songs = c.data.songs.map((_, i) => near(F.songSpots(S.layout(c.derived.songYearly().get(i) || new Map(), 0, scale, 200), scale)));
+      return { nights: nights.length, songs: songs.length, least: Math.min(...nights, ...songs) };
+    });
+    // Two numbers 20 px across, 112 px out from the middle, touch at 0.18 radians.
+    assert(got.least >= 0.18, JSON.stringify(got));
+    return JSON.stringify(got);
+  });
+
+  await r.check('FC6', 'The card closes when another night or song loads under it, so it never describes one that is no longer on the page', async () => {
+    const gone = () => page.waitForFunction(() => !document.querySelector('dialog.fp-sheet'), null, { timeout: 3000 });
+    const at = (hash) => page.waitForFunction((h) => location.hash === h, hash, { timeout: 3000 });
+    const loaded = () => page.evaluate(() => { const { ctx, state } = window.__hub; return ctx().data.shows[state().show].date; });
+    await go(page, 'home');
+    await show(page, '2001-09-01');
+    await at('#one-show-2001-09-01');
+    await show(page, '1999-05-11');
+    await at('#one-show-1999-05-11');
+    await page.locator('#one-show .fp-ask').click();
+    const before = await card(page);
+    assert(before.open && before.title.startsWith('1999-05-11'), JSON.stringify(before));
+    await page.goBack();
+    await at('#one-show-2001-09-01');
+    await gone();
+    const back = { night: await loaded(), focus: await page.evaluate(() => document.activeElement.tagName) };
+    assert(back.night === '2001-09-01' && back.focus === 'H1', JSON.stringify(back));
+
+    await go(page, 'every-show');
+    await page.locator('#every-show .legend button.link').click();
+    assert((await card(page)).title.startsWith('2001-09-01'), 'the legend’s card is not the loaded night');
+    await page.evaluate(() => { location.hash = '#every-show-1999-05-11'; });
+    await gone();
+    assert(await loaded() === '1999-05-11', 'the address did not load its night');
+
+    const [one, two] = await page.evaluate(() => ['Basis for a Day', 'Helicopters'].map((t) => window.__hub.ctx().data.songs.findIndex((s) => s.title === t)));
+    for (const id of ['top-songs', 'connections', 'timelines']) {
+      await go(page, id);
+      await page.evaluate((song) => window.__hub.ctx().store.set({ song }, 'test'), one);
+      await page.locator(`#${id} .fp-ask`).click();
+      assert((await card(page)).title === 'Basis for a Day', id + ' opened another song’s card');
+      await page.evaluate((song) => window.__hub.ctx().store.set({ song }, 'test'), two);
+      await gone();
+    }
+    return 'a night by Back, a night by address, a song in three views';
+  });
+
+  await r.check('FC7', 'The rarest night’s card never says it is rarer than every scored night, and Every show’s answer on the newest one agrees with its card', async () => {
+    const share = (text) => Number(/rarer than (\d+)% of/.exec(text)?.[1]);
+    const want = await page.evaluate(() => { const c = window.__hub.ctx(), rarity = c.derived.rarity();
+      const scored = c.data.shows.map((s) => rarity.of(s)).filter(Boolean), top = scored.reduce((a, b) => (b.avg > a.avg ? b : a));
+      window.HUB.hub.openShow(top.show.i);
+      return { date: top.show.date, share: Math.floor((100 * scored.filter((x) => x.avg < top.avg).length) / scored.length) }; });
+    await page.waitForFunction(() => window.__hub.active() === 'one-show', null, { timeout: 8000 });
+    await page.locator('#one-show .fp-ask').click();
+    const top = await card(page), topShare = share(top.facts.join(' | '));
+    await page.keyboard.press('Escape');
+    assert(top.title.startsWith(want.date) && topShare === want.share && topShare < 100, JSON.stringify([want, top]));
+
+    await go(page, 'every-show');
+    await page.locator('#every-show .try', { hasText: 'How rare was the newest night' }).click();
+    const said = await page.locator('#every-show .try-answer').textContent();
+    await page.locator('#every-show .legend button.link').click();
+    const newest = await card(page);
+    await page.keyboard.press('Escape');
+    assert(said.includes(newest.title.slice(0, 10)) && share(said) === share(newest.facts.join(' | ')), JSON.stringify([said, newest]));
+    return `${want.date}: rarer than ${topShare}%, the newest ${share(said)}%`;
+  });
+  await ctx.close();
+
+  const phone = await open('/', { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+  await r.check('FC5', 'On a phone the fingerprint is a thumb-sized target and its card stays on the screen, closed by a tap outside it', async () => {
+    await show(phone.page, '2001-09-01');
+    await phone.page.waitForFunction(() => window.__hub.active() === 'one-show', null, { timeout: 8000 });
+    const ask = phone.page.locator('#one-show .fp-ask'), box = await ask.boundingBox();
+    assert(box.width >= 44 && box.height >= 44, 'the target is ' + JSON.stringify(box));
+    await ask.tap();
+    const got = await card(phone.page);
+    assert(got.open && got.fits, JSON.stringify(got));
+    await phone.page.touchscreen.tap(4, 400);
+    await phone.page.waitForFunction(() => !document.querySelector('dialog.fp-sheet'), null, { timeout: 3000 });
+    return `${Math.round(box.width)} × ${Math.round(box.height)} px`;
+  });
+  await phone.ctx.close();
 }
 
 // ---------- Credit: a view an outside contributor had a hand in names its makers, and About names everyone ----------
@@ -4670,6 +4829,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const read = async (id, label) => {
       await go(page, id);
       await sleep(200);
+      if (id === 'every-show') await page.locator('#every-show .switch button', { hasText: 'colour by fan rating' }).click();
       await page.locator(`#${id} .term`, { hasText: label }).first().click();
       await page.waitForFunction(() => document.querySelector('.term-pop.on'));
       return page.evaluate(() => document.querySelector('.term-pop p').textContent);

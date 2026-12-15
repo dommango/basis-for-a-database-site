@@ -175,7 +175,7 @@
       : `No segues out at ${v.min}+ plays.${hiddenNote}`;
     v.ego.replaceChildren(
       el('div', { class: 'label', text: 'Where it goes' }),
-      el('div', { class: 'ego-head' }, [HUB.songDisc.make(ctx, song, HUB.songDisc.SIZE.header, true),
+      el('div', { class: 'ego-head' }, [HUB.fingerprintCard.song(ctx, song),
         el('h3', { class: 'ego-h', text: ctx.data.songs[song].title })]),
       el('a', { class: 'link ego-site', href: ctx.data.songs[song].page, target: '_blank', rel: 'noopener', text: 'Lyrics and notes on discobiscuits.net' }),
       el('p', { class: 'muted', text: summary }),

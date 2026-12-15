@@ -42,7 +42,7 @@
   function showPicked(v) {
     const song = HUB.store.get().song;
     v.picked.hidden = song == null;
-    v.picked.replaceChildren(...(song == null ? [] : [HUB.songDisc.make(v.ctx, song, HUB.songDisc.SIZE.header, true),
+    v.picked.replaceChildren(...(song == null ? [] : [HUB.fingerprintCard.song(v.ctx, song),
       el('span', { class: 'rot-picked-t', text: v.ctx.data.songs[song].title })]));
   }
 

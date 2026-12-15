@@ -60,7 +60,7 @@
     const sx = new Float32Array(N), sy = new Float32Array(N), sz = new Float32Array(N), sk = new Float32Array(N), al = new Float32Array(N);
     const order = Array.from({ length: N }, (_, i) => i);
     // held: the pointer is over the mark, so it stops swaying and a light stays where it was pointed at.
-    const S = { cam: { ...HOME }, by: 'rating', W: 800, H: 600, px: 1, quiet: false, held: false, sway: 0, phase: 0, last: 0 };
+    const S = { cam: { ...HOME }, by: 'rarity', W: 800, H: 600, px: 1, quiet: false, held: false, sway: 0, phase: 0, last: 0 };
     let to = null, from = null, morphAt = -1e9, introAt = -1e9, fly = null, lastInput = -1e9, cols = [], halos = [];
     let sheet = null, sheetDone = 0, big = new Map(), bigBudget = 0, tr = null, glow = null;
 

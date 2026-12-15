@@ -89,10 +89,10 @@
   // How many of n lit nights are on at build progress `at`: the figure counts the same number.
   const litAt = (n, at) => Math.floor(n * span(at, 0.5, 1) + 1e-9);
 
-  // One night's fingerprint, filled by drummer; the empty glyph for a night with no setlist.
+  // One night's fingerprint, filled by setlist rarity; the empty glyph for a night with no setlist.
   function drawGlyph(g, k, show, x, y, R) {
     const G = HUB.fingerprintGlyph, f = k.d.fingerprints().of(show);
-    if (f.songs) G.draw(g, f, x, y, R, k.P, 'era'); else G.drawEmpty(g, x, y, R, k.P);
+    if (f.songs) G.draw(g, f, x, y, R, k.P, 'rarity'); else G.drawEmpty(g, x, y, R, k.P);
   }
 
   // The mark as one shape: flipped, mirrored, or with one piece left open as a dashed outline.

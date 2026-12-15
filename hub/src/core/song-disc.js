@@ -84,12 +84,11 @@
     return row && row.plays ? row.segued / row.plays : 0;
   }
 
-  // The disc for song (its index) at size px. A labelled disc (a header's) is read out as its facts;
-  // without a label it sits beside the song's name and is left to that.
-  function make(ctx, song, size, label = false) {
+  // The disc for song (its index) at size px. It sits beside the song's name, and its facts are read out
+  // by the card a large one opens (core/fingerprint-card.js).
+  function make(ctx, song, size) {
     const share = seguedShare(ctx, song);
-    const cv = HUB.el('canvas', { class: 'song-disc', role: label ? 'img' : null, 'aria-hidden': label ? null : 'true',
-      'aria-label': label ? `${ctx.data.songs[song].title}: plays by year, segued into the next song ${HUB.pct(share)} of the time` : null });
+    const cv = HUB.el('canvas', { class: 'song-disc', 'aria-hidden': 'true' });
     const g = HUB.setCanvasSize(cv, size, size);
     cv.style.width = size + 'px';
     draw(g, layout(ctx.derived.songYearly().get(song) || new Map(), share, scale(ctx.derived), size), ctx.palette);

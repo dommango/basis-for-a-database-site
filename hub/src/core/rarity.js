@@ -33,6 +33,7 @@
     return Object.freeze({
       of: (show) => byShow.get(show.i) || null,
       ranked,
+      rarerThan: (x) => Math.floor((100 * ranked.filter((r) => r.avg < x.avg).length) / ranked.length),
       frontier: scored.length ? scored[scored.length - 1] : null,
     });
   };

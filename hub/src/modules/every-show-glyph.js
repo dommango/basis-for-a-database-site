@@ -1,7 +1,7 @@
 // One night as a disc, the page's mark made of a setlist. The ring runs clockwise from the top, one
 // arc per song, broken wherever the band stopped and unbroken through a segue, so the gap at the top is
 // where the night began and ended. A longer night is a bigger disc. All-timers are blue at the ring's
-// own weight. Inside the ring sits the mark, filled by the setlist's rarity or its drummer era, with a
+// own weight. Inside the ring sits the mark, in the fill the caller asks for (fillOf below), with a
 // gutter as wide as the mark's own channel, so the disc reads as one piece cut by one tool.
 (function () {
   const SONGS_FULL = 28;   // a night this long or longer fills its cell

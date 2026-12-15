@@ -87,7 +87,7 @@
     const busts = ctx.derived.bustOutsFor(s).size;
     let seg = 0; for (let k = 0; k < s.tracks.length - 1; k++) if (ctx.derived.segueAt(s, k)) seg++;
     const stand = ctx.derived.runOf(s);
-    v.badge.replaceChildren(HUB.nightBadge.make(ctx, s, HUB.nightBadge.SIZE.header));
+    v.badge.replaceChildren(HUB.fingerprintCard.night(ctx, s));
     v.info.replaceChildren(...[el('span', { class: 'num', text: s.date }), el('span', { text: [s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(', ') }),
       stand ? el('span', { class: 'sn', title: `${stand.run.nights} nights at ${stand.run.venue.name}, ${stand.run.from} to ${stand.run.to}`,
         text: `Night ${stand.night} of ${stand.run.nights}` }) : null,
