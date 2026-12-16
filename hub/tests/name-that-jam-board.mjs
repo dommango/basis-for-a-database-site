@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam's daily board: NB1 to NB10, on phones, against the real game server.
+// Acceptance checks for Name That Jam's daily board: NB1 to NB11, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -36,13 +36,15 @@ const ours = (errors) => errors.filter((m) => !/Failed to load resource/.test(m)
 
 const phone = (over = {}) => b.newContext({ ...PHONE, ...over });
 
-// `seed`: this device's game for today, as [guesses, result], with 'RIGHT' standing for today's song.
-async function open(ctx, { seed, offline } = {}) {
+// `seed`: this device's game for today, as [guesses, result], with 'RIGHT' standing for today's song. `at`: the
+// page's own clock, where it is not now.
+async function open(ctx, { seed, offline, at } = {}) {
   const page = await ctx.newPage();
   const log = { errors: [], posts: [] };
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('request', (q) => { if (q.method() === 'POST') log.posts.push({ url: q.url().slice(base.length), body: q.postDataJSON() }); });
+  if (at) await page.clock.install({ time: at });
   if (offline) await page.route('**/api/game/**', (route) => route.abort());
   const ready = () => page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'name-that-jam'
     && !document.querySelector('.nj-board').hidden, null, { timeout: 20000 });
@@ -245,6 +247,28 @@ await r.check('NB10', 'After a save, focus stays on the reader’s own row throu
   assert(await page.evaluate(() => !window.oldRow.isConnected), 'the reload never redrew the board');
   assert(s.rows.length === 6 && await onOwnRow(page) && !ours(log.errors).length, 'after the reload: ' + JSON.stringify({ s, errors: log.errors }));
   await page.context().close();
+});
+
+await r.check('NB11', 'The next day the name is filled in again, the reader’s row is found on the new board, and nothing on it matches yesterday’s', async () => {
+  clock.ahead = DAY_MS;
+  const at = Date.now() + DAY_MS;
+  const { page, log } = await open(sam, { seed: [[[4, 'RIGHT']], 'won'], at });
+  const before = await board(page), name = await page.inputValue('.nj-board .sx-name');
+  assert(name === 'Tractorbeam' && before.form && !before.rows.length, JSON.stringify({ name, before }));
+  await page.click('.nj-add');
+  await rowsShown(page, 1);
+  await page.close();
+  const again = await open(sam, { at });
+  const s = await board(again.page);
+  assert(s.rows.join() === '1|Tractorbeam|you|4 s · 3 points' && !s.form && !ours([...log.errors, ...again.log.errors]).length, JSON.stringify(s));
+  const days = await again.page.evaluate(async () => {
+    const { day } = window.__hub.view('name-that-jam').p;
+    return Promise.all([day - 1, day].map(async (d) => (await (await fetch(`/api/game/jam?day=${d}`)).json()).data.entries));
+  });
+  const ids = days.map((entries) => entries.find((e) => e.name === 'Tractorbeam').player);
+  assert(days[0].length === 6 && ids[0] !== ids[1], JSON.stringify(ids));
+  clock.ahead = 0;
+  await again.page.close();
 });
 
 const failed = r.summary();

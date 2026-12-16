@@ -3,7 +3,8 @@
 // button. It is sent as the names they gave and the length each was given at; the server checks them against the
 // day's song and works out the points, and what comes back is what the board shows. This device keeps a key of its
 // own for this game (long-segue:jam-key; the server keeps only a hash of it), and the name and public player id its
-// games went up under (long-segue:jam-board), which is how it finds its own row.
+// last game went up under (long-segue:jam-board): the id, good for that day's board only, is how it finds its own
+// row, and the name is filled in again on later days.
 (function () {
   const { el, fmt } = HUB;
   const URL_BASE = '/api/game/jam';

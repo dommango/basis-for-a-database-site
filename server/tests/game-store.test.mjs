@@ -76,7 +76,7 @@ async function nightsContract(store) {
 const jam = (over = {}) => ({ day: 5, keyHash: hash('a'), name: 'Sam', secs: 2, points: 4, ...over });
 
 // Name That Jam's board: one game per device per day, the first one standing; a name is one device's for
-// the day only; listed in the order they came in, with a player id and no key.
+// the day only; listed in the order they came in, with no key and a player id that is the device's for that day only.
 async function jamContract(store) {
   const first = await store.saveJam(jam());
   assert.deepEqual({ ...first, player: /^[0-9a-f]{16}$/.test(first.player) }, { name: 'Sam', secs: 2, points: 4, player: true });
@@ -88,6 +88,9 @@ async function jamContract(store) {
   assert.deepEqual((await store.jams(5)).map((e) => [e.name, e.secs, e.points]), [['Sam', 2, 4], ['Alex', 0, 0]]);
   assert.deepEqual((await store.jams(6)).map((e) => e.name), ['Sam']);
   assert.deepEqual(await store.jams(7), []);
+  const [sam, alex] = await store.jams(5), [alexNext] = await store.jams(6);
+  assert.equal(sam.player, first.player);
+  assert.equal(new Set([sam.player, alex.player, alexNext.player]).size, 3);
   assert.ok(!JSON.stringify(await store.jams(5)).includes(hash('a')));
   const twice = await Promise.allSettled([store.saveJam(jam({ day: 8 })), store.saveJam(jam({ day: 8 })), store.saveJam(jam({ day: 8, keyHash: hash('c') }))]);
   assert.equal((await store.jams(8)).length, 1, JSON.stringify(twice));
@@ -95,6 +98,25 @@ async function jamContract(store) {
 
 test('the file store keeps Name That Jam’s board', async () => {
   await withDir((dir) => jamContract(createFileGameStore({ dir })));
+});
+
+// game_jams as the Postgres store's own statements see it: its two unique indexes, and the columns they name.
+function jamTable() {
+  let rows = [];
+  const shown = ({ name, secs, points, keyHash }) => ({ name, secs, points, keyHash });
+  return {
+    async query(text, [day, keyHash, name, secs, points]) {
+      const here = rows.filter((x) => x.day === day);
+      if (!/INSERT INTO game_jams/.test(text)) return { rows: here.filter((x) => !keyHash || x.keyHash === keyHash).map(shown) };
+      if (here.some((x) => x.keyHash === keyHash || x.name.toLowerCase() === name.toLowerCase())) return { rows: [] };
+      rows = [...rows, { day, keyHash, name, secs, points }];
+      return { rows: rows.slice(-1).map(shown) };
+    },
+  };
+}
+
+test('the Postgres store keeps Name That Jam’s board', async () => {
+  await jamContract(createPgGameStore(jamTable()));
 });
 
 test('the file store keeps the game store contract', async () => {

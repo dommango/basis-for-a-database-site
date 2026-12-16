@@ -415,8 +415,8 @@ fetching a byte-range slice and asking for a name, Enter naming a song only when
 names no song or night, the day kept on reload, a missing tape said plainly, and a lost day on a phone; with both
 tape hosts stubbed), the Name That Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
-ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again and focus kept on the
-reader's row after a save), the
+ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
+reader's row after a save, and the next day's board knowing the reader's name but not yesterday's player id), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
@@ -987,6 +987,8 @@ and plays the game through the page's own rules (`server/game/jam.js` runs those
 differ), refuses one that breaks them, and stores only the result. `GET /api/game/jam?day=N` gives a day's
 board. Neither the names tried nor the song is stored or sent back. Privacy, rate limits, the honeypot and the 25 players per address are
 the Sixer Card's, counted per day, and the device key is this game's own, so a player here is not tied to their cards.
+The short player id beside each name is a hash of the day and the key hash (`server/game/player.js`): the reader's browser
+finds their own row by it, and since it is a new one each day it ties no day's game to another's.
 One game per device per day, the first standing, and a name is one device's for that day. A day is the
 player's own calendar date, so its board takes games while that date is today anywhere on Earth.
 

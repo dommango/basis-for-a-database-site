@@ -1,14 +1,15 @@
 // Name That Jam's daily board, on the page's own server (no outside host, so acceptance check A7 sees it
 // as part of the page):
-//   GET  /api/game/jam?day=N  everyone on day N's board: a public name, a short player id, the length the
-//                             jam was named at (0 when it was not) and the points
+//   GET  /api/game/jam?day=N  everyone on day N's board: a public name, a short player id for that
+//                             day, the length the jam was named at (0 when it was not) and the points
 //   POST /api/game/jam        put this device's finished game on its day's board
 // A game is sent as the names given and the length each was given at, never as a score or a claim to have
 // won: the server plays them through the page's own rules against the day's song (jam.js) and works out
 // the points itself. One game per device per day, and the first one sent stands. The names a player tried
 // are not kept, and neither they nor the song are ever sent back.
 // Privacy is the Sixer Card's: no accounts, a public name plus a random key the device keeps, stored only as
-// its SHA-256 hash. The device's key for this game is its own, so nothing here ties a player to their cards.
+// its SHA-256 hash. The device's key for this game is its own, so nothing here ties a player to their cards,
+// and their public id is a new one each day (player.js), so it ties no day's game to another's.
 // A day is the player's own calendar date, so a board takes games while that date is today anywhere on Earth.
 import express from 'express';
 import { z } from 'zod';

@@ -1,7 +1,7 @@
 // The game in Postgres: the production store. Every value goes in as a parameter; only the
 // fixed column lists are part of the SQL text.
 import { NameTakenError } from './store-errors.js';
-import { playerOf } from './player.js';
+import { jamPlayerOf, playerOf } from './player.js';
 
 const CARD = `name, picks, opener, closer, segues, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NIGHT = `night, text, sets, encore, segues, confirmed_at AS "confirmedAt"`;
@@ -14,7 +14,7 @@ const at = (v) => new Date(v).toISOString();
 const iso = (row) => ({ ...row, createdAt: at(row.createdAt), updatedAt: at(row.updatedAt) });
 const night = (row) => ({ ...row, confirmedAt: at(row.confirmedAt) });
 const publicFive = ({ keyHash, ...row }) => ({ ...iso(row), player: playerOf(keyHash) });
-const publicJam = ({ keyHash, ...row }) => ({ ...row, player: playerOf(keyHash) });
+const publicJam = (day, { keyHash, ...row }) => ({ ...row, player: jamPlayerOf(day, keyHash) });
 
 // A name already held by another device key anywhere in the run, cards included. The unique
 // indexes catch two saves racing for one name on one night or one card.
@@ -132,12 +132,12 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
          ON CONFLICT DO NOTHING RETURNING ${JAM}`, [day, keyHash, name, secs, points]);
       const [row] = saved.length ? saved : await query(`SELECT ${JAM} FROM game_jams WHERE day = $1 AND key_hash = $2`, [day, keyHash]);
       if (!row) throw new NameTakenError(name);
-      return publicJam(row);
+      return publicJam(day, row);
     },
 
     // A day's games in the order they came in.
     async jams(day) {
-      return (await query(`SELECT ${JAM} FROM game_jams WHERE day = $1 ORDER BY created_at, id`, [day])).map(publicJam);
+      return (await query(`SELECT ${JAM} FROM game_jams WHERE day = $1 ORDER BY created_at, id`, [day])).map((row) => publicJam(day, row));
     },
   });
 }

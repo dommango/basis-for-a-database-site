@@ -57,6 +57,21 @@ test('a device’s first game of the day stands, and a name is one device’s fo
   });
 });
 
+test('one device has a different player id on each day’s board, and the same one all day', async () => {
+  await withGameApp(open(), async ({ base }) => {
+    const ids = {};
+    for (const day of [DAY, DAY + 1]) {
+      const game = { ...GAME, day, guesses: [[1, songOf(day)]] };
+      const saves = [await send(base, game), await send(base, game)];
+      const given = await Promise.all(saves.map(async (res) => (await res.json()).data.player));
+      ids[day] = (await board(base, day)).map((e) => e.player);
+      assert.deepEqual(given, [ids[day][0], ids[day][0]]);
+      assert.equal(ids[day].length, 1);
+    }
+    assert.notEqual(ids[DAY][0], ids[DAY + 1][0]);
+  });
+});
+
 test('a board takes games while its day is today somewhere on Earth, and no others', async () => {
   let at = NOON;
   await withGameApp(open({ now: () => at }), async ({ base }) => {
