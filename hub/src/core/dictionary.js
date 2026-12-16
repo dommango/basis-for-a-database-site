@@ -19,8 +19,8 @@
       shared('reprise'),
       shared('sandwich'),
       ['opener, closer', `The first and the last song of a set. Segue chains and the games mean the first song of the whole night when they say opener. In Sixer Card, the closer is the last song of Night ${HUB.sixer.RUN.nights.length}, encore included.`],
-      ['inverted', 'The band played the parts of the song in reverse order.'],
-      ['dyslexic', 'The band played the parts of the song in a scrambled order, not simply in reverse.'],
+      ['inverted', 'The band played the parts of the song in reverse order, usually in one go: the ending comes before the beginning.'],
+      ['dyslexic', 'The band split the song up and played the pieces out of order, such as the ending first and the beginning later. Other songs or a set break usually come between, or the rest waits for another night.'],
       ['unfinished', 'The band left the song without its ending that night. If discobiscuits.net names the later play that finishes it, Unfinished joins the two. With no such play it is left hanging.'],
       ['beginning, middle or ending only', 'The band played just that part of the song.'],
       ['tease', 'A bit of one song played inside another. Teases also counts samples, jams on another song, intros, fake-outs (the band makes as if to start a song, then doesn’t) and lyric quotes (a line sung from another song).'],
@@ -48,7 +48,7 @@
     const { votes, avg } = HUB.TOP_RATED, d = ctx.derived;
     return ['Jams, tapes and ratings', [
       ['all-timer', 'A version that discobiscuits.net marks as one of the greats on its jam chart. The newest shows may not be charted yet.'],
-      ['deepest rooms', `The venues where the most nights hold an all-timer, as a share of the nights played there. A room needs ${fmt(d.ROOM_MIN)} nights or more to be ranked.`],
+      ['deepest rooms', `The venues where the most nights hold an all-timer, as a share of the nights played there. It goes by counted shows with a setlist, up to the newest one with an all-timer marked, and a room needs ${fmt(d.ROOM_MIN)} of those or more to be ranked.`],
       ['hottest weekday', `The day of the week with the most all-timers a night: all of them played on that weekday, divided by its nights. It counts shows with a setlist, up to the newest one with an all-timer marked, and a weekday needs ${fmt(d.DAY_MIN)} nights or more.`],
       ['take, version', 'One playing of a song on one night. In the Record book, Longest takes ranks every one of them, and Longest versions gives each song only its longest.'],
       ['soundboard, audience, matrix', 'How a tape was made: straight off the mixing board, from mics in the crowd, or a mix of the two.'],
