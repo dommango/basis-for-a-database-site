@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam's daily board: NB1 to NB7, on phones, against the real game server.
+// Acceptance checks for Name That Jam's daily board: NB1 to NB10, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -7,7 +7,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { browser, reporter, assert } from './harness.mjs';
+import { browser, reporter, assert, sleep } from './harness.mjs';
 import { mockTapes, PHONE } from './cracked-story.mjs';
 import { readDist } from '../../server/static.js';
 import { createApp } from '../../server/app.js';
@@ -72,6 +72,25 @@ async function put(page, name) {
   await page.click('.nj-add');
   await page.waitForFunction(() => !document.querySelector('.nj-add').disabled, null, { timeout: 5000 });
 }
+// Today's song, and one it is not.
+const songsOf = (page) => page.evaluate(() => {
+  const v = window.__hub.view('name-that-jam'), D = window.__hub.ctx().data;
+  return { right: D.songs[v.p.take.song], wrong: D.songs.find((s) => s.i !== v.p.take.song && s.timesPlayed >= 40) };
+});
+async function nameAt(page, secs, song) {
+  await page.click(`.nj-len[data-secs="${secs}"]`);
+  await page.waitForFunction(() => !document.querySelector('.nj-ask').hidden, null, { timeout: 20000 });
+  await page.fill('.nj-find', song.title);
+  await page.click(`.nj-opt[data-i="${song.i}"]`);
+}
+const BOARD = '**/api/game/jam?day=*';
+const formShown = (page) => page.waitForFunction(() => !!document.querySelector('.nj-join').getClientRects().length, null, { timeout: 5000 });
+const rowsShown = (page, n) => page.waitForFunction((k) => document.querySelectorAll('.nj-board .sx-entry').length === k, n, { timeout: 5000 });
+const onOwnRow = (page) => page.evaluate(() => document.activeElement.matches('.nj-board .sx-you'));
+const setHidden = (page, hidden) => page.evaluate((h) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); };
 
 const sam = await phone();
@@ -89,16 +108,9 @@ await r.check('NB1', 'Before a game is over the day’s board is there to read, 
 
 await r.check('NB2', 'A game played on the page goes up only when asked, as the names given, and comes back scored on the reader’s own row', async () => {
   const { page, log } = await open(sam);
-  const t = await page.evaluate(() => {
-    const v = window.__hub.view('name-that-jam'), D = window.__hub.ctx().data, w = D.songs.find((s) => s.i !== v.p.take.song && s.timesPlayed >= 40);
-    return [w, D.songs[v.p.take.song]].map((s) => ({ i: s.i, title: s.title }));
-  });
-  for (const [k, secs] of [[0, 1], [1, 2]]) {
-    await page.click(`.nj-len[data-secs="${secs}"]`);
-    await page.waitForFunction(() => !document.querySelector('.nj-ask').hidden, null, { timeout: 20000 });
-    await page.fill('.nj-find', t[k].title);
-    await page.click(`.nj-opt[data-i="${t[k].i}"]`);
-  }
+  const { right, wrong } = await songsOf(page);
+  await nameAt(page, 1, wrong);
+  await nameAt(page, 2, right);
   await page.waitForFunction(() => document.querySelector('.nj-verdict'), null, { timeout: 5000 });
   assert((await board(page)).form && !log.posts.length, 'sent before it was asked to');
   await shot(page, '2-finished');
@@ -107,7 +119,7 @@ await r.check('NB2', 'A game played on the page goes up only when asked, as the 
   await put(page, 'Tractorbeam');
   const s = await board(page), sent = log.posts[0].body;
   assert(s.rows.join() === '1|Tractorbeam|you|2 s · 4 points' && s.own === 'You’re 1st of 1.' && !s.form, JSON.stringify(s));
-  assert(Object.keys(sent).sort().join() === 'day,guesses,key,name,website' && JSON.stringify(sent.guesses) === JSON.stringify([[1, t[0].title], [2, t[1].title]]), JSON.stringify(sent));
+  assert(Object.keys(sent).sort().join() === 'day,guesses,key,name,website' && JSON.stringify(sent.guesses) === JSON.stringify([[1, wrong.title], [2, right.title]]), JSON.stringify(sent));
   const kept = await page.evaluate(() => ['jam-key', 'sixer-key'].map((k) => !!HUB.storage.get(k)));
   assert(kept.join() === 'true,false', 'keys kept: ' + kept);
   assert(!ours(log.errors).length, log.errors.join('; '));
@@ -174,6 +186,64 @@ await r.check('NB7', 'With no game server the jam still plays and its streak sti
   assert(/can’t be reached/.test(s.own) && !s.form && !s.rows.length && /1/.test(stats), JSON.stringify({ s, stats }));
   assert(!ours(log.errors).length, log.errors.join('; '));
   await shot(page, '6-offline');
+  await page.context().close();
+});
+
+await r.check('NB8', 'A board that failed to load as the page opened is asked for again when the jam is named, and the game can go on it', async () => {
+  const { page, log } = await open(await phone(), { offline: true });
+  assert(/can’t be reached/.test((await board(page)).own), 'the first load did not fail');
+  await page.unroute('**/api/game/**');
+  await nameAt(page, 1, (await songsOf(page)).right);
+  await formShown(page);
+  assert((await board(page)).rows.length === 4, JSON.stringify(await board(page)));
+  await put(page, 'Signal back');
+  await rowsShown(page, 5);
+  const s = await board(page);
+  assert(s.rows[1] === '1|Signal back|you|1 s · 5 points' && !ours(log.errors).length, JSON.stringify({ s, errors: log.errors }));
+  await page.context().close();
+});
+
+await r.check('NB9', 'A game already over when its board failed to load gets the board on the next return to the tab', async () => {
+  const { page, log } = await open(await phone(), { seed: [[[8, 'RIGHT']], 'won'], offline: true });
+  await page.unroute('**/api/game/**');
+  let asks = 0;
+  page.on('request', (q) => { if (q.url().includes('/api/game/jam')) asks++; });
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await formShown(page);
+  assert(asks === 1, `${asks} asks for one return to the tab`);
+  const s = await board(page);
+  assert(s.rows.length === 5 && !/can’t be reached/.test(s.text) && !ours(log.errors).length, JSON.stringify(s));
+  await page.context().close();
+});
+
+await r.check('NB10', 'After a save, focus stays on the reader’s own row through the reload, and an older answer arriving late changes nothing', async () => {
+  const { page, log } = await open(await phone());
+  const held = [];
+  await page.route(BOARD, async (route) => { held.push({ route, response: await route.fetch() }); });
+  const asked = async (n) => {
+    for (let k = 0; k < 100 && held.length < n; k++) await sleep(50);
+    assert(held.length === n, `${held.length} asks for the board, not ${n}`);
+  };
+  const answer = async ({ route, response }) => {
+    const done = page.waitForEvent('requestfinished', { predicate: (q) => q === route.request(), timeout: 5000 });
+    await route.fulfill({ response });
+    await done;
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50))));
+  };
+  await nameAt(page, 4, (await songsOf(page)).right);
+  await asked(1);
+  await put(page, 'Quick hands');
+  await asked(2);
+  assert(await onOwnRow(page), 'the save did not focus the row');
+  await answer(held[0]);
+  const late = await board(page);
+  assert(late.rows.some((x) => /Quick hands\|you/.test(x)) && !late.form && await onOwnRow(page), 'after the older answer: ' + JSON.stringify(late));
+  await page.evaluate(() => { window.oldRow = document.activeElement; });
+  await answer(held[1]);
+  const s = await board(page);
+  assert(await page.evaluate(() => !window.oldRow.isConnected), 'the reload never redrew the board');
+  assert(s.rows.length === 6 && await onOwnRow(page) && !ours(log.errors).length, 'after the reload: ' + JSON.stringify({ s, errors: log.errors }));
   await page.context().close();
 });
 

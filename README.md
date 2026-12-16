@@ -415,7 +415,8 @@ fetching a byte-range slice and asking for a name, Enter naming a song only when
 names no song or night, the day kept on reload, a missing tape said plainly, and a lost day on a phone; with both
 tape hosts stubbed), the Name That Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
-ties, an edited win refused, a day that is over, long names at 320 px and a copy with no game server), the
+ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again and focus kept on the
+reader's row after a save), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's

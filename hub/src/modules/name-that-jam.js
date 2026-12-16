@@ -116,6 +116,7 @@
     save(v, HUB.jamGame.guess(v.record, v.p.day, s.title, i === v.p.take.song));
     v.box.value = '';
     render(v);
+    if (game(v).r) v.board.load();
   }
 
   // A phone opens its share sheet; a desk gets the squares on the clipboard. If the browser refuses both, the text

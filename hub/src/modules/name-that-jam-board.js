@@ -46,7 +46,7 @@
 
   // day: the puzzle's number; game(): the reader's game for it (name-that-jam-game.js), r set once it is over.
   function jamBoard({ day, game }) {
-    let kept = readKept(), entries, gone = false; // entries: undefined until the server answers, null where it can't be reached
+    let kept = readKept(), entries, asks = 0, gone = false; // entries: undefined until the server answers, null where it can't be reached
     const heading = el('h2', { class: 'label sx-h' });
     const cadence = el('p', { class: 'nj-cadence muted', text: 'New game each day, and a fresh board with it.' });
     const own = el('p', { class: 'nj-own' });
@@ -78,16 +78,20 @@
       form.hidden = !entries || !game().r || !!me;
     }
 
+    const focusMine = () => list.querySelector('.sx-you').focus({ preventScroll: true });
+
     function show(next) {
       entries = next && HUB.jamGame.board(next);
-      const me = mine();
+      const me = mine(), held = list.contains(document.activeElement);
       list.replaceChildren(...(entries || []).map((e) => row(e, e === me)));
       render();
+      if (held && me) focusMine();
     }
 
     async function load() {
+      const ask = ++asks;
       const r = await HUB.sixerApi.request(`${URL_BASE}?day=${day}`);
-      if (gone) return;
+      if (gone || ask !== asks) return;
       if (r.ok && Array.isArray(r.data.entries)) show(r.data.entries);
       else if (!entries) show(null);
     }
@@ -106,13 +110,14 @@
       HUB.storage.set(KEPT, JSON.stringify(kept));
       say('');
       show([...(entries || []).filter((e) => e.player !== kept.player), r.data]);
-      list.querySelector('.sx-you').focus({ preventScroll: true });
+      focusMine();
       load();
     }
 
     function wire(on) {
       on(add, 'click', save);
       on(name, 'keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+      on(document, 'visibilitychange', () => { if (!document.hidden && !entries) load(); });
     }
 
     return Object.freeze({ el: box, render, load, wire, close() { gone = true; } });
