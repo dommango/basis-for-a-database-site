@@ -48,8 +48,8 @@ const optional = {
     feature: 'visit counting',
     schema: z.preprocess(blank, z.string().regex(/^[a-z0-9-]+$/, 'must be lowercase letters, digits or -').optional()),
   },
-  // Views registered with `preview: true` (hub/src/core/registry.js) are held back from the
-  // home tiles until they are ready. 'shown' is for a preview deployment, where every reader
+  // Views registered with `preview: true` are held back until they are ready; what that hides is
+  // set out in hub/src/core/registry.js. 'shown' is for a preview deployment, where every reader
   // sees them; unset or 'hidden', they are hidden by default.
   PREVIEW_VIEWS: {
     feature: 'showing preview views to every reader',
