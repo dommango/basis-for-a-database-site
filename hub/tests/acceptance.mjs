@@ -5517,20 +5517,39 @@ const boardRows = (page) => page.evaluate(() => [...document.querySelectorAll('.
     }
     return Object.keys(moves).join(', ');
   });
+  const bubblesAfter = async (...picks) => {
+    await page.locator('#top-songs [data-mode="board"]').click();
+    for (const i of picks) await page.locator('.lb-row').nth(i).click();
+    await page.locator('#top-songs [data-mode="bubbles"]').click();
+    return page.evaluate(() => document.querySelector('#top-songs .rot-stage canvas').toDataURL());
+  };
   await r.check('TL7', 'The bubbles ring the song picked on the leaderboard, and none of the ones picked before it', async () => {
     await page.evaluate(() => document.fonts.ready);
     await go(page, 'home');
     await go(page, 'top-songs');
     await toYear(page, 2001);
-    const bubblesAfter = async (...picks) => {
-      await page.locator('#top-songs [data-mode="board"]').click();
-      for (const i of picks) await page.locator('.lb-row').nth(i).click();
-      await page.locator('#top-songs [data-mode="bubbles"]').click();
-      return page.evaluate(() => document.querySelector('#top-songs .rot-stage canvas').toDataURL());
-    };
     const one = await bubblesAfter(1);
     assert(await bubblesAfter(2) !== one, 'the picked song is not marked');
     assert(await bubblesAfter(0, 2, 1) === one, 'earlier picks still show on the bubbles');
+  });
+  await r.check('TL8', 'A Try run on the bubbles traces its song there; one run on the leaderboard leaves no trace behind', async () => {
+    await go(page, 'home');
+    await go(page, 'top-songs');
+    const board = () => page.locator('#top-songs [data-mode="board"]').click();
+    for (const label of ['The busiest year for one song', 'The top song of 1999', 'The top song last year']) {
+      const tryIt = () => page.locator('#top-songs .try', { hasText: label }).click();
+      await toYear(page, 2001);
+      const plain = await bubblesAfter(1);
+      await board();
+      await tryIt();
+      await toYear(page, 2001);
+      assert(await bubblesAfter(1) === plain, `${label}: its song is still traced after another was picked`);
+    }
+    await board();
+    await page.locator('#top-songs .try', { hasText: 'The top song last year' }).click();
+    const ringed = await bubblesAfter();
+    await page.locator('#top-songs .try', { hasText: 'The top song last year' }).click();
+    assert(await bubblesAfter() !== ringed, 'the Try run on the bubbles drew no trace');
   });
   await ctx.close();
 }

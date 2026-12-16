@@ -198,31 +198,30 @@
     draw(v, year);
   }
   const topOf = (v, year) => v.S.map((s, i) => [s, i]).reduce((a, b) => (b[0].per[year - Y0] > a[0].per[year - Y0] ? b : a));
+  const pickSong = (v, ctx, i) => {
+    if (v.mode === 'bubbles') v.trails = [i];
+    ctx.store.set({ song: v.S[i].song }, 'top-songs');
+    draw(v, v.year);
+  };
 
   const tries = [
     { label: 'The busiest year for one song', run(v, ctx) {
       let best = null;
       for (const s of v.S) s.per.forEach((n, yi) => { if (!best || n > best.n) best = { s, n, year: Y0 + yi }; });
       showYear(v, best.year);
-      v.trails = [v.S.indexOf(best.s)];
-      ctx.store.set({ song: best.s.song }, 'top-songs');
-      draw(v, v.year);
+      pickSong(v, ctx, v.S.indexOf(best.s));
       return `${best.s.title} in ${best.year}: ${best.n} shows, the most any song has been played in one year.`;
     } },
     { label: 'The top song of 1999', run(v, ctx) {
       showYear(v, 1999);
       const [s, i] = topOf(v, 1999);
-      v.trails = [i];
-      ctx.store.set({ song: s.song }, 'top-songs');
-      draw(v, v.year);
+      pickSong(v, ctx, i);
       return `${s.title}, played at ${s.per[1999 - Y0]} shows that year.`;
     } },
     { label: 'The top song last year', run(v, ctx) {
       showYear(v, Y1 - 1);
       const [s, i] = topOf(v, Y1 - 1);
-      v.trails = [i];
-      ctx.store.set({ song: s.song }, 'top-songs');
-      draw(v, v.year);
+      pickSong(v, ctx, i);
       return `${s.title}, played at ${s.per[Y1 - 1 - Y0]} shows in ${Y1 - 1}.`;
     } },
   ];
