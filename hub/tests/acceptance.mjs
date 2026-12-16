@@ -3151,6 +3151,29 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(!bad.length, bad.join('; '));
     return `${Math.min(...gaps).toFixed(1)}px apart at the least`;
   });
+  await r.check('DD5', 'On a phone the open search box and its results sit wholly on the screen, on the home screen and in a view, however full the bar is', async () => {
+    const bad = [];
+    for (const id of ['home', 'every-show']) {
+      await go(page, id);
+      for (const width of [320, 360, 375, 390, 412, 430, 520, 600, 700]) {
+        await page.setViewportSize({ width, height: 812 });
+        await page.locator('.search-toggle').click();
+        await page.keyboard.type('a');
+        await page.locator('.search-option').first().waitFor({ timeout: 5000 });
+        const at = await page.evaluate(() => {
+          const input = document.querySelector('.search-input'), rc = input.getBoundingClientRect(), list = document.querySelector('.search-listbox').getBoundingClientRect();
+          const inside = (x) => x.width > 0 && x.left >= 0 && x.right <= innerWidth && x.top >= 0 && x.bottom <= innerHeight;
+          return { box: inside(rc), list: inside(list), typed: input.value, clear: document.elementFromPoint(rc.left + 4, rc.top + rc.height / 2) === input,
+            from: [rc.left, list.left].map(Math.round), wide: document.documentElement.scrollWidth > innerWidth };
+        });
+        if (!at.box || !at.list || !at.clear || at.typed !== 'a' || at.wide) bad.push(`${id} at ${width}: ${JSON.stringify(at)}`);
+        await page.locator('.search-input').fill('');
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(() => !document.querySelector('.search').classList.contains('open'), null, { timeout: 5000 });
+      }
+    }
+    assert(!bad.length, bad.join('; '));
+  });
   await ctx.close();
 }
 {
