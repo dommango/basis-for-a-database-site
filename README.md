@@ -27,7 +27,8 @@ with), every part of it a door, and lists fourteen tiles under five headings, th
 live games first, then Follow the Tour and Song connections. Each tile opens its own interactive view: every show as its
 fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, segues year by
 year, the chains one song led into, the songs left open one night and
-finished on a later one, and more. Bisco Cracked plays the nights a reader
+finished on a later one, and more. On every page but the home screen, the Menu in
+the top bar goes straight to any of them. Bisco Cracked plays the nights a reader
 was at back as a story, card by card, over a soundtrack of six songs on tape
 (Home Again, two songs for the kind of fan they are around their own best take,
 then I Remember When and Magellan); a reader with none marked yet starts on
@@ -368,7 +369,7 @@ slug the archive holds), Bisco Cracked's facts for the five sample fans
 (`tests/cracked-fans.test.mjs`), then the Playwright smoke suite (`tests/smoke.mjs`:
 every view opens without "This view couldn't draw", every Try returns without an
 error, and A7 holds, on whatever archive was built), the Playwright
-acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button; the player bar: walking
+acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button; the top bar's Menu; the player bar: walking
 every page while the tape plays, a reload that starts nothing and offers Continue, Continue reaching only the
 two tape hosts (A7-bar), and the bar never covering the data credit or the feedback button, at desk and phone width),
 the Follow the Tour map suite (`tests/follow-the-tour.mjs`: playing, stepping
@@ -853,7 +854,7 @@ commits:
 | `SENTRY_LOADER_KEY` | no | Sentry's Loader Script public key. When set, the page emits the lazy loader and reports uncaught errors to Sentry (IP storage off, no tracing or replay); unset or empty, the page ships no error reporting at all. |
 | `RAILWAY_GIT_COMMIT_SHA` | no (set by Railway) | The deployed commit; used as the Sentry release tag when it is a hex SHA, otherwise ignored. The Dockerfile also passes it to `hub/build.mjs` as a build arg, which stamps the page footer with it (a local build asks git instead). |
 | `GOATCOUNTER_CODE` | no | A GoatCounter site code (lowercase letters, digits, hyphens only; not a secret). When set, the page counts a visit to each view, a press of a Try button, a press of Hear the tape, Play this night or Play the tour, Bisco Cracked's card being made (its last card reached) or shared (saved, copied or shared, not a closed share sheet), a visit running installed from the Home Screen, and the add-to-Home-Screen hint being shown, dismissed or used to install (`hub/src/core/pwa.js`), through a vendored `count.js` (`hub/src/vendor/goatcounter-count.js`), never a show date, year, song or any show a reader marked. Unset or empty, the page carries no analytics tag and counts nothing. |
-| `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. Views registered with `preview: true` (held back until they're ready; see `hub/src/core/registry.js`) get no home tile (unless registered with `teaser: true`, which leaves an inert "Coming soon" tile that opens nothing), no "Next:" link and no Look-alikes arrangement on Every show while `hidden`. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
+| `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. While `hidden`, readers are not offered the views registered with `preview: true` (held back until they're ready; `hub/src/core/registry.js` sets out what that hides and the `teaser: true` exception) or the Look-alikes arrangement on Every show. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
 | `PREVIEW_KEY` | no | 16–128 letters, digits, `-` or `_`. When set, opening the site with `?preview=<key>` sets a 30-day cookie that shows the held-back views to that browser. Unset or empty, no key opens them. |
 | `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the game (Sixer Cards, confirmed setlists, Tonight's Five entries) are written there, into the `reader_feedback`, `game_cards`, `game_nights` and `game_fives` tables that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
 | `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and the game are kept, as append-only `feedback.ndjson` and `game.ndjson`, when `DATABASE_URL` is unset. Never served. |

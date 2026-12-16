@@ -1,4 +1,4 @@
-// The registry is the only list of views. The home tiles, the router and the hub all read it.
+// The registry is the only list of views. The home tiles, the top bar's Menu, the router and the hub all read it.
 //
 // A view registers itself with:
 //   id      lowercase words joined by hyphens; also its address (#id)
@@ -20,13 +20,13 @@
 //   poster  (root, ctx, at) => view, builds the page and draws it at rest; at.step names the step of the view an
 //           address or HUB.hub.reopen asked for (null for its start)
 //   mount   (view, ctx) => instance, wires the events; the instance may carry frame, update, resize, destroy
-//   preview optional true for a view held back until it is ready: no tile and no "Next:" link to it,
+//   preview optional true for a view held back until it is ready: no tile, no place in the Menu and no "Next:" link to it,
 //           unless the server marked the page as showing them (PREVIEW_VIEWS or PREVIEW_KEY
 //           in server/config.js). Its address still opens it; this is a soft gate, not a secret.
 //           Where it is shown, its tile sits on the Workshop shelf, not under its group, until it is ready.
 //   teaser  optional true for a held-back view that still gets a tile where it is held back: an inert one under
 //           its own group, art and title with "Coming soon" in place of `does`, that opens nothing. It is
-//           never a "Next:" destination. Where the page shows held-back views it is the ordinary Workshop tile.
+//           never in the Menu or a "Next:" destination. Where the page shows held-back views it is the ordinary Workshop tile.
 (function () {
   const views = [];
   const ID = /^[a-z]+(?:-[a-z]+)*$/;

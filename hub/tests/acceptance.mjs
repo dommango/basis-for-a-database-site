@@ -3074,7 +3074,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await ctx.close();
 }
 {
-  const widths = [375, 520, 600, 701, 761, 961, 1001, 1181, 1440, 1680];
+  const widths = [320, 341, 360, 375, 520, 521, 600, 700, 701, 761, 860, 861, 961, 1001, 1181, 1440, 1680];
   await r.check('W6', 'At every width the top bar fits on one line and the page does not scroll sideways', async () => {
     const bad = [];
     for (const width of widths) {
@@ -3122,6 +3122,167 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert((await hub(page, () => window.__hub.page())) === 'home', 'Home did not go home');
   });
   await ctx.close();
+}
+
+// ---------- The top bar's Menu: any view from any page, without the home screen between ----------
+{
+  const menu = '.deck-jump select';
+  const listed = (page) => page.evaluate(() => [...document.querySelectorAll('.deck-jump optgroup')].map((g) => [g.label, [...g.children].map((o) => [o.value, o.textContent])]));
+  const tiled = (page) => page.evaluate(() => [...document.querySelectorAll('.tile-group')].map((g) => [g.querySelector('h2').textContent,
+    [...g.querySelectorAll('.tile')].map((t) => [t.dataset.id, t.querySelector('.tile-name').textContent])]).filter(([, tiles]) => tiles.length));
+  const phone = { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true };
+  {
+    const { page, ctx } = await open('/', { ...phone, base: previewBase });
+    await r.check('JM1', 'On a phone the Menu is on every view, top and foot of the page, lists every tile under its heading, and goes straight to the one picked', async () => {
+      assert(!(await page.locator('.deck-jump').isVisible()), 'the Menu shows on the home screen, over the same list as tiles');
+      const want = JSON.stringify(await tiled(page));
+      assert(JSON.stringify(await listed(page)) === want, 'the Menu does not list the tiles: ' + JSON.stringify(await listed(page)));
+      await go(page, VIEWS[0]);
+      for (const [i, id] of VIEWS.entries()) {
+        for (const foot of [false, true]) {
+          await page.evaluate((y) => scrollTo(0, y ? document.documentElement.scrollHeight : 0), foot);
+          await sleep(100);
+          const at = await page.evaluate((q) => {
+            const s = document.querySelector(q), b = s.getBoundingClientRect();
+            return { hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === s, w: b.width, h: b.height, value: s.value };
+          }, menu);
+          assert(at.hit && at.w >= 44 && at.h >= 44, `${id}, ${foot ? 'foot' : 'top'}: the Menu is not there to tap: ` + JSON.stringify(at));
+          assert(at.value === id, `on ${id} the Menu is on ${at.value || 'nothing'}`);
+        }
+        const to = VIEWS[(i + 1) % VIEWS.length];
+        await page.locator(menu).selectOption(to);
+        await page.waitForFunction((v) => window.__hub.active() === v, to);
+        const now = await page.evaluate(() => ({ hash: location.hash, top: scrollY, focus: document.activeElement.id }));
+        assert(now.hash.startsWith('#' + to) && now.top === 0 && now.focus === to + '-h', `${id} to ${to}: ` + JSON.stringify(now));
+      }
+      return `${VIEWS.length} views, each reached from another`;
+    });
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await open('/', phone);
+    await r.check('JM2', 'The public Menu leaves out the held-back views, and reads as no pick on one opened by its address or on the notes', async () => {
+      const ids = (await listed(page)).flatMap(([, views]) => views.map(([id]) => id));
+      assert(JSON.stringify(ids) === JSON.stringify(OFFERED), 'the public Menu lists ' + ids.join(', '));
+      for (const id of [...HELD.slice(0, 1), 'about', 'whats-new', 'sixer-card-rules']) {
+        await page.evaluate((i) => window.__hub.open(i), id);
+        await sleep(200);
+        assert(await page.locator('.deck-jump').isVisible() && (await page.locator(menu).inputValue()) === '', `on ${id} the Menu is hidden or on a view`);
+      }
+      await page.locator(menu).selectOption('timelines');
+      await page.waitForFunction(() => window.__hub.active() === 'timelines');
+      return `${ids.length} offered`;
+    });
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await open('/#timelines');
+    await r.check('JM3', 'From the keyboard an arrow or a letter opens the Menu and goes nowhere; Enter on a view goes there, and Back returns', async () => {
+      const is = () => page.evaluate((q) => ({ open: document.querySelector(q).matches(':open'), on: window.__hub.active() }), menu);
+      const box = page.getByRole('combobox', { name: 'Menu: jump to a view' });
+      assert((await box.count()) === 1, 'the Menu has no name of its own for a screen reader');
+      for (const key of ['ArrowDown', 's']) {
+        await box.focus();
+        await page.keyboard.press(key);
+        await sleep(200);
+        const at = await is();
+        assert(at.open && at.on === 'timelines', `${key} on the closed Menu: ` + JSON.stringify(at));
+        await page.keyboard.press('Escape');
+        await sleep(200);
+        const shut = await is();
+        assert(!shut.open && shut.on === 'timelines', 'Escape: ' + JSON.stringify(shut));
+      }
+      await page.keyboard.press('ArrowDown');
+      await sleep(200);
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      const next = OFFERED[OFFERED.indexOf('timelines') + 1];
+      await page.waitForFunction((v) => window.__hub.active() === v, next);
+      assert((await page.evaluate(() => document.activeElement.id)) === next + '-h', 'focus did not land on the heading of ' + next);
+      await page.goBack();
+      await page.waitForFunction(() => window.__hub.active() === 'timelines');
+      assert((await box.inputValue()) === 'timelines', 'after Back the Menu is still on the view left');
+      return `timelines to ${next} and back`;
+    });
+    await ctx.close();
+  }
+  {
+    const ctx = await b.newContext();
+    const page = await ctx.newPage();
+    r.setPage(page);
+    let release;
+    const held = new Promise((res) => { release = res; });
+    await page.route(base + '/data.json', async (route) => { await held; await route.continue(); });
+    const bar = () => page.evaluate(() => Object.fromEntries(['.wordmark', '.deck-about'].map((q) => [q, document.querySelector('.deck ' + q).getBoundingClientRect().width])));
+    const widths = [375, 740, 1000];
+    const atEach = async () => {
+      const seen = [];
+      for (const width of widths) { await page.setViewportSize({ width, height: 800 }); seen.push(await bar()); }
+      return JSON.stringify(seen);
+    };
+    await r.check('JM4', 'The home screen bar keeps its full words while the archive loads and when it fails to load', async () => {
+      await page.goto(base + '/', { waitUntil: 'load' });
+      await page.waitForSelector('.deck');
+      await page.evaluate(() => document.fonts.ready);
+      const loading = await atEach();
+      release();
+      await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+      const home = await atEach();
+      assert(loading === home, `loading ${loading}, loaded ${home}`);
+      await page.goto(base + '/nodata/', { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+      await page.evaluate(() => document.fonts.ready);
+      const failed = await atEach();
+      assert(failed === home, `failed ${failed}, loaded ${home}`);
+      return widths.join(', ') + ' px';
+    });
+    release();
+    await ctx.close();
+  }
+  {
+    const ctx = await b.newContext();
+    const page = await ctx.newPage();
+    r.setPage(page);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await r.check('JM5', 'Inside another site’s frame, where the browser refuses to open the Menu for a key, the key goes nowhere and throws nothing', async () => {
+      await page.goto(previewBase + '/favicon-32.png', { waitUntil: 'load' });
+      const holder = await page.evaluateHandle((src) => {
+        const f = Object.assign(document.createElement('iframe'), { src, width: 1000, height: 700 });
+        document.body.replaceChildren(f);
+        return f;
+      }, base + '/#timelines');
+      const frame = await holder.asElement().contentFrame();
+      await frame.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+      for (const key of ['ArrowDown', 's']) {
+        await frame.locator(menu).focus();
+        await page.keyboard.press(key);
+        await sleep(200);
+        const on = await frame.evaluate(() => window.__hub.active());
+        assert(on === 'timelines', `${key} left for ${on}`);
+      }
+      assert(!errors.length, errors.join(' | '));
+    });
+    await ctx.close();
+  }
+  {
+    const { page, ctx } = await open('/', { viewport: { width: 667, height: 375 } });
+    await r.check('JM6', 'Beside the Menu the bar names the view wherever there is room: in full from 600 to 700 px, and not where search or a narrow phone needs the space', async () => {
+      const bad = [];
+      for (const id of OFFERED) {
+        await go(page, id);
+        for (const [width, shown] of [[520, false], [521, true], [600, true], [667, true], [700, true], [701, false], [860, false], [861, true]]) {
+          await page.setViewportSize({ width, height: 375 });
+          const at = await page.evaluate(() => { const h = document.querySelector('.deck-here'); return { w: h.clientWidth, cut: h.scrollWidth > h.clientWidth }; });
+          if ((at.w > 0) !== shown) bad.push(`${id} at ${width}: the name is ${shown ? 'missing' : 'showing'}`);
+          if (width >= 600 && width <= 700 && at.cut) bad.push(`${id} at ${width}: the name is cut short`);
+        }
+      }
+      assert(!bad.length, bad.join('; '));
+      return `${OFFERED.length} views`;
+    });
+    await ctx.close();
+  }
 }
 
 // ---------- Ship 2: correctness & accessibility (findings #3, #4, #5) ----------
