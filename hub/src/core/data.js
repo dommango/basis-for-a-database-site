@@ -161,15 +161,20 @@
     }
   }
 
+  // The archive file's JSON, checked and decoded.
+  function read(raw) {
+    verify(raw);
+    return decode(raw);
+  }
+
   async function load(url) {
     let res;
     try { res = await fetch(url); } catch (e) { throw new DataError('network', e.message); }
     if (!res.ok) throw new DataError('network', 'HTTP ' + res.status);
     let raw;
     try { raw = await res.json(); } catch (e) { throw new DataError('integrity', 'The archive file looks incomplete.'); }
-    verify(raw);
-    return decode(raw);
+    return read(raw);
   }
 
-  HUB.data = Object.freeze({ load, DataError, SET_NAMES });
+  HUB.data = Object.freeze({ load, read, DataError, SET_NAMES });
 })();

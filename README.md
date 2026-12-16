@@ -121,7 +121,7 @@ hub/            The page itself
                  copies into hub/dist/
   tests/        Playwright acceptance tests (acceptance.mjs, follow-the-tour.mjs,
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
-                 biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, feedback.mjs, which check the real
+                 biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, name-that-jam-board.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
                  smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs and tonights-five.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
@@ -157,8 +157,8 @@ hub/            The page itself
                  song in, and the backup takes, from modules/biscuits-cracked-soundtrack.js; cracked-fans.test.mjs: the same
                  cards and each one's soundtrack for the five invented fans in sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
-                 name-that-jam.test.mjs: Name That Jam's day's take, clip start, lengths, points, share text and
-                 saved games from modules/name-that-jam-game.js, on derived-harness.mjs;
+                 name-that-jam.test.mjs: Name That Jam's day's take, clip start, lengths, points, share text,
+                 saved games, the replay of a sent game, the days a board is open and its order, from modules/name-that-jam-game.js, on derived-harness.mjs;
                  tile-art-bounds.test.mjs: the Unfinished and Inside one show home tiles' art stays inside
                  its 120x46 canvas, from modules/unfinished.js and modules/one-show.js, on that harness;
                  contrast.test.mjs: text colours in src/styles/tokens.css
@@ -182,11 +182,12 @@ hub/            The page itself
   test_check_archive.py             Python unit tests for check_archive.py, on tiny invented archives
 server/         Express app: serves hub/dist/
   db.js         Postgres pool and the migration runner (migrations/, applied at boot)
-  migrations/   versioned, idempotent SQL: the reader_feedback, game_cards, game_nights and game_fives tables
+  migrations/   versioned, idempotent SQL: the reader_feedback, game_cards, game_nights, game_fives and game_jams tables
   feedback/     POST /api/feedback (reader notes) and /admin/feedback (the private triage page)
   game/         the Sixer Card's and Tonight's Five's /api/game/sixer routes, the run and its locks, the stores,
                  the setlist reader, /admin/game (where each night's setlist is confirmed) and its
-                 discobiscuits.net pre-fill (source.js)
+                 discobiscuits.net pre-fill (source.js); and Name That Jam's daily board at /api/game/jam
+                 (jam-route.js), its answers worked out by the page's own rules (jam.js)
   tests/        node:test unit/integration tests
 ```
 
@@ -412,7 +413,9 @@ Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused st
 Name That Jam suite (`tests/name-that-jam.mjs`: neither tape host asked before a length is pressed, a 1 s press
 fetching a byte-range slice and asking for a name, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
 names no song or night, the day kept on reload, a missing tape said plainly, and a lost day on a phone; with both
-tape hosts stubbed), the
+tape hosts stubbed), the Name That Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
+server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
+ties, an edited win refused, a day that is over, long names at 320 px and a copy with no game server), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
@@ -428,8 +431,8 @@ hand-off, one picture per width); add `cracked` after the folder for the sheets 
 or `views` to skip them. Every test runs with
 no network access; acceptance test **A7** specifically asserts the page
 makes zero network requests outside an allowlist — one script (d3 from
-cdnjs), Google Fonts, `data.json`, the game state (Sixer Card and Tonight's Five) from the page's own
-server (`/api/game/sixer`), the GoatCounter beacon host when
+cdnjs), Google Fonts, `data.json`, the game state (Sixer Card and Tonight's Five) and Name That Jam's
+board from the page's own server (`/api/game/sixer`, `/api/game/jam`), the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
 the tape" or the home screen's "Play this night", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
 presses a length on Name That Jam, or presses Continue, or Play on a tape that failed, on the player bar)
@@ -493,7 +496,7 @@ smoke, Bisco Cracked shows-step, Sixer Card and Tonight's Five suites on the fix
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
-`biscuits-cracked-play.mjs`, `biscuits-cracked-slice.mjs`, `biscuits-cracked-film.mjs`, `feedback.mjs`), need the
+`biscuits-cracked-play.mjs`, `biscuits-cracked-slice.mjs`, `biscuits-cracked-film.mjs`, `name-that-jam.mjs`, `name-that-jam-board.mjs`, `feedback.mjs`), need the
 real archive and run under `npm test`.
 
 A view the archive is too thin to draw (no tour of eight shows, no bust-out, no
@@ -858,7 +861,7 @@ commits:
 | `GOATCOUNTER_CODE` | no | A GoatCounter site code (lowercase letters, digits, hyphens only; not a secret). When set, the page counts a visit to each view, a press of a Try button, a press of Hear the tape, Play this night or Play the tour, Bisco Cracked's card being made (its last card reached) or shared (saved, copied or shared, not a closed share sheet), a visit running installed from the Home Screen, and the add-to-Home-Screen hint being shown, dismissed or used to install (`hub/src/core/pwa.js`), through a vendored `count.js` (`hub/src/vendor/goatcounter-count.js`), never a show date, year, song or any show a reader marked. Unset or empty, the page carries no analytics tag and counts nothing. |
 | `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. While `hidden`, readers are not offered the views registered with `preview: true` (held back until they're ready; `hub/src/core/registry.js` sets out what that hides and the `teaser: true` exception) or the Look-alikes arrangement on Every show. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
 | `PREVIEW_KEY` | no | 16–128 letters, digits, `-` or `_`. When set, opening the site with `?preview=<key>` sets a 30-day cookie that shows the held-back views to that browser. Unset or empty, no key opens them. |
-| `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the game (Sixer Cards, confirmed setlists, Tonight's Five entries) are written there, into the `reader_feedback`, `game_cards`, `game_nights` and `game_fives` tables that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
+| `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the games (Sixer Cards, confirmed setlists, Tonight's Five entries, Name That Jam's daily boards) are written there, into the `reader_feedback`, `game_cards`, `game_nights`, `game_fives` and `game_jams` tables that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
 | `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and the game are kept, as append-only `feedback.ndjson` and `game.ndjson`, when `DATABASE_URL` is unset. Never served. |
 | `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback` and the setlist page at `/admin/game`. Never sent to the public page. Unset or empty, neither page exists (404). |
 | `DISCOBISCUITS_API_KEY` | no | A discobiscuits.net API key (16–512 characters, no spaces), the kind the archive bot holds. Set, `/admin/game` pre-fills each started night's setlist from discobiscuits.net for the token holder to confirm; it is sent only to discobiscuits.net, as a Bearer token, and never logged or sent to a page. Unset or empty, setlists are pasted by hand. |
@@ -968,6 +971,27 @@ twelve songs and their points, both calls and the segue guess (and its score onc
 saved where a browser can't share files (`hub/src/core/share-picture.js`, which Bisco
 Cracked's picture uses too). Nothing is uploaded; the picture carries only the live site's
 address.
+
+## Name That Jam
+
+A game for every day, whatever the band is doing: name the day's song from 1, 2, 4, 8 or 16 seconds of
+tape, fewer seconds scoring more. Each day's take is picked from `data.json` by the day's number
+(`hub/src/modules/name-that-jam-game.js`), and a reader's games and streak are kept in their own browser.
+
+Under the game is the day's board (`hub/src/modules/name-that-jam-board.js`): a place, a name, the
+seconds and the points, most points first and equal points sharing a place. A finished game goes on it only when
+the reader gives a name and presses Put me on the board. `POST /api/game/jam` takes the names they gave and
+the length each was given at, never a score: the server (`server/game/jam-route.js`) works out the day's song
+and plays the game through the page's own rules (`server/game/jam.js` runs those files, so the two can't
+differ), refuses one that breaks them, and stores only the result. `GET /api/game/jam?day=N` gives a day's
+board. Neither the names tried nor the song is stored or sent back. Privacy, rate limits, the honeypot and the 25 players per address are
+the Sixer Card's, counted per day, and the device key is this game's own, so a player here is not tied to their cards.
+One game per device per day, the first standing, and a name is one device's for that day. A day is the
+player's own calendar date, so its board takes games while that date is today anywhere on Earth.
+
+What the server can't check is how many seconds someone really heard, or whether they looked the song up:
+`data.json` is public and the pick is worked out in the page. It does make sure that the name is right, that the
+lengths go up, and that a device scores once a day.
 
 ## CI
 

@@ -24,10 +24,10 @@
 
   // { ok, status, data, error, json }: status 0 when the server could not be reached at all (a copy of
   // the page with no game server behind it, or no network); json, the whole reply.
-  async function call(path, body) {
+  async function request(url, body) {
     let res;
     try {
-      res = await fetch(BASE + path, body
+      res = await fetch(url, body
         ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
         : { cache: 'no-store' });
     } catch (e) {
@@ -38,6 +38,7 @@
     return { ok: res.ok && !!(json && json.success), status: res.status, data: json ? json.data : null, error: (json && json.error) || null, json };
   }
 
+  const call = (path, body) => request(BASE + path, body);
   const state = () => call('');
   function mine() {
     const key = deviceKey(false);
@@ -66,5 +67,5 @@
   }
   const writeFiveDraft = (entry) => HUB.storage.set(FIVE_DRAFT, JSON.stringify(entry));
 
-  HUB.sixerApi = Object.freeze({ state, mine, save, five, readDraft, writeDraft, readFiveDraft, writeFiveDraft, deviceKey });
+  HUB.sixerApi = Object.freeze({ state, mine, save, five, readDraft, writeDraft, readFiveDraft, writeFiveDraft, deviceKey, makeKey, request });
 })();

@@ -11,6 +11,7 @@ import { createPgFeedbackStore } from './feedback/store-pg.js';
 import { createFileFeedbackStore } from './feedback/store-file.js';
 import { createPgGameStore } from './game/store-pg.js';
 import { createFileGameStore } from './game/store-file.js';
+import { createJamSongs } from './game/jam.js';
 import { createSetlistSource } from './game/source.js';
 
 // The page keeps serving whatever happens here: a database that cannot be reached or
@@ -39,15 +40,14 @@ async function openStores() {
   return { feedback: createFileFeedbackStore({ dir: config.FEEDBACK_DIR }), game: createFileGameStore({ dir: config.FEEDBACK_DIR }) };
 }
 
-// The archive's song titles, so a card can only name songs the page offers. A build with no
-// readable data.json leaves them unchecked rather than refusing every card.
-function songTitles(assets) {
+// What the games need of the archive, read from the page's own data.json: its song titles, so a card can
+// only name songs the page offers, and each day's song in Name That Jam, so a game is checked here. A build
+// with no readable data.json leaves titles unchecked and Name That Jam's board off; the page still serves.
+function fromArchive(assets, read, without) {
   try {
-    return new Set(JSON.parse(assets.get('/data.json').body.toString('utf8')).songs.map((row) => row[0]));
+    return read(JSON.parse(assets.get('/data.json').body.toString('utf8')));
   } catch (error) {
-    logger.warn('no song list from data.json: game card titles are not checked', {
-      error: error instanceof Error ? error.message : String(error),
-    });
+    logger.warn(`data.json could not be read: ${without}`, { error: error instanceof Error ? error.message : String(error) });
     return null;
   }
 }
@@ -66,7 +66,9 @@ const stores = await openStores();
 const app = createApp({
   config, logger, page, previewPage, landings, assets,
   feedback: { store: stores.feedback, adminToken: config.FEEDBACK_ADMIN_TOKEN },
-  game: { store: stores.game, songs: songTitles(assets), adminToken: config.FEEDBACK_ADMIN_TOKEN,
+  game: { store: stores.game, adminToken: config.FEEDBACK_ADMIN_TOKEN,
+    songs: fromArchive(assets, (raw) => new Set(raw.songs.map((row) => row[0])), 'game card titles are not checked'),
+    jam: { songOf: fromArchive(assets, createJamSongs, 'Name That Jam has no daily board') },
     source: createSetlistSource({ key: config.DISCOBISCUITS_API_KEY }) },
 });
 

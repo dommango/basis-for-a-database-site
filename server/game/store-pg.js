@@ -7,12 +7,14 @@ const CARD = `name, picks, opener, closer, segues, created_at AS "createdAt", up
 const NIGHT = `night, text, sets, encore, segues, confirmed_at AS "confirmedAt"`;
 const FIVE = `night, name, picks, opener, encore, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NAME_INDEXES = new Set(['idx_game_cards_run_name', 'idx_game_fives_run_night_name']);
+const JAM = 'name, secs, points, key_hash AS "keyHash"';
 const UNIQUE_VIOLATION = '23505';
 
 const at = (v) => new Date(v).toISOString();
 const iso = (row) => ({ ...row, createdAt: at(row.createdAt), updatedAt: at(row.updatedAt) });
 const night = (row) => ({ ...row, confirmedAt: at(row.confirmedAt) });
 const publicFive = ({ keyHash, ...row }) => ({ ...iso(row), player: playerOf(keyHash) });
+const publicJam = ({ keyHash, ...row }) => ({ ...row, player: playerOf(keyHash) });
 
 // A name already held by another device key anywhere in the run, cards included. The unique
 // indexes catch two saves racing for one name on one night or one card.
@@ -120,6 +122,22 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
     async fiveCounts(run) {
       const rows = await query('SELECT night, count(*)::int AS n FROM game_fives WHERE run = $1 GROUP BY night', [run]);
       return Object.fromEntries(rows.map((r) => [r.night, r.n]));
+    },
+
+    // A device's game for one day of Name That Jam. The first one saved stands: a later save gives it back
+    // unchanged. Nothing saved and nothing of this device's there means the name is another device's.
+    async saveJam(fields) {
+      const { day, keyHash, name, secs, points } = fields;
+      const saved = await query(`INSERT INTO game_jams (day, key_hash, name, secs, points) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT DO NOTHING RETURNING ${JAM}`, [day, keyHash, name, secs, points]);
+      const [row] = saved.length ? saved : await query(`SELECT ${JAM} FROM game_jams WHERE day = $1 AND key_hash = $2`, [day, keyHash]);
+      if (!row) throw new NameTakenError(name);
+      return publicJam(row);
+    },
+
+    // A day's games in the order they came in.
+    async jams(day) {
+      return (await query(`SELECT ${JAM} FROM game_jams WHERE day = $1 ORDER BY created_at, id`, [day])).map(publicJam);
     },
   });
 }

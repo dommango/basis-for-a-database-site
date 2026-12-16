@@ -73,6 +73,30 @@ async function nightsContract(store) {
   assert.deepEqual(await store.fiveCounts('run-1'), { '2026-12-15': 2, '2026-12-16': 1 });
 }
 
+const jam = (over = {}) => ({ day: 5, keyHash: hash('a'), name: 'Sam', secs: 2, points: 4, ...over });
+
+// Name That Jam's board: one game per device per day, the first one standing; a name is one device's for
+// the day only; listed in the order they came in, with a player id and no key.
+async function jamContract(store) {
+  const first = await store.saveJam(jam());
+  assert.deepEqual({ ...first, player: /^[0-9a-f]{16}$/.test(first.player) }, { name: 'Sam', secs: 2, points: 4, player: true });
+  await tick();
+  assert.deepEqual(await store.saveJam(jam({ name: 'Sammy', secs: 1, points: 5 })), first);
+  await assert.rejects(store.saveJam(jam({ keyHash: hash('b'), name: 'SAM' })), (e) => e.code === 'name-taken');
+  await store.saveJam(jam({ keyHash: hash('b'), name: 'Alex', secs: 0, points: 0 }));
+  await store.saveJam(jam({ keyHash: hash('b'), name: 'Sam', day: 6 }));
+  assert.deepEqual((await store.jams(5)).map((e) => [e.name, e.secs, e.points]), [['Sam', 2, 4], ['Alex', 0, 0]]);
+  assert.deepEqual((await store.jams(6)).map((e) => e.name), ['Sam']);
+  assert.deepEqual(await store.jams(7), []);
+  assert.ok(!JSON.stringify(await store.jams(5)).includes(hash('a')));
+  const twice = await Promise.allSettled([store.saveJam(jam({ day: 8 })), store.saveJam(jam({ day: 8 })), store.saveJam(jam({ day: 8, keyHash: hash('c') }))]);
+  assert.equal((await store.jams(8)).length, 1, JSON.stringify(twice));
+}
+
+test('the file store keeps Name That Jam’s board', async () => {
+  await withDir((dir) => jamContract(createFileGameStore({ dir })));
+});
+
 test('the file store keeps the game store contract', async () => {
   await withDir((dir) => contract(createFileGameStore({ dir })));
 });
@@ -167,6 +191,8 @@ test('on a real Postgres the game migration is idempotent, its constraints hold,
     await migrate(db);
     await contract(createPgGameStore(db));
     await nightsContract(createPgGameStore(db));
+    await jamContract(createPgGameStore(db));
+    await assert.rejects(db.query("INSERT INTO game_jams (day, key_hash, name, secs, points) VALUES (1, 'nothex', 'n', 1, 5)"), /check constraint/);
     await assert.rejects(db.query("INSERT INTO game_fives (run, night, key_hash, name, picks) VALUES ('r', 'monday', $1, 'n', '[]')", ['e'.repeat(64)]), /check constraint/);
     await assert.rejects(db.query("INSERT INTO game_nights (run, night, text, sets, encore, segues) VALUES ('r', '2026-12-14', '', '{}', '[]', 0)"), /check constraint/);
     await assert.rejects(db.query("INSERT INTO game_cards (run, key_hash, name, picks, opener, closer, segues) VALUES ('r', 'nothex', 'n', '[]', 'a', 'b', 1)"), /check constraint/);

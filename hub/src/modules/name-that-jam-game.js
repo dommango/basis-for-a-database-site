@@ -1,4 +1,5 @@
-// Name That Jam's rules, kept apart from the page so they can be tested in node.
+// Name That Jam's rules, kept apart from the page so they can be tested in node, and so the site's server can run
+// the very same ones: it works out each day's song and plays a sent game through them (server/game/jam.js).
 //
 // One take a day, the same for everyone: the reader's own calendar date picks it. The reader says how many seconds
 // they need (LADDER), hears that much and names the song; fewer seconds score more (POINTS). A wrong name costs that
@@ -22,14 +23,18 @@
   const START = 0.35;
   const FIRST = Date.UTC(2026, 11, 12);     // Name That Jam #1
   const DAY_MS = 86400000;
+  const HOUR_MS = 3600000;
   const VEHICLE = /\bJam\b|Drum|^unknown$|Medley|Soundcheck|Countdown|Improv/;
   const SQUARE = Object.freeze({ named: '🟩', wrong: '🟥', heard: '⬜', unheard: '⬛' });
   // Nights kept out of every pool because their recording can't be heard: archive.org withdrew
   // db2026-07-04 (4 July 2026, Borgata), confirmed 14 December 2026.
   const EXCLUDED_SHOWS = new Set(['2026-07-04']);
 
+  const dayAt = (ms) => Math.floor((ms - FIRST) / DAY_MS) + 1;
   // The puzzle number for a moment on the reader's own clock: their calendar day, not UTC's.
-  const dayNumber = (now) => Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - FIRST) / DAY_MS) + 1;
+  const dayNumber = (now) => dayAt(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  // The puzzles being played somewhere on Earth at a moment: the calendar days of UTC-12 and UTC+14, and between.
+  const openDays = (at) => Object.freeze({ from: dayAt(at - 12 * HOUR_MS), to: dayAt(at + 14 * HOUR_MS) });
 
   // FNV-1a over a take's key, as a 32-bit integer for HUB.hash01.
   function keyHash(key) {
@@ -45,6 +50,12 @@
   function pools(shows, songs, keyOf, marlonFrom) {
     const taped = gather(shows, songs, keyOf, marlonFrom, (show, t) => (show.source ? t.tapeSecs : 0));
     return taped.loved.length || taped.marlon.length ? taped : gather(shows, songs, keyOf, marlonFrom, (show, t) => t.secs);
+  }
+
+  // The pools of a whole decoded archive (core/data.js).
+  function archivePools(D) {
+    const era = HUB.lineup.eras[HUB.lineup.eras.length - 1];
+    return pools(D.shows.filter((s) => s.tracks.length), D.songs, (s) => D.showKey[s.i], era.first);
   }
 
   function gather(shows, songs, keyOf, marlonFrom, secsOf) {
@@ -122,8 +133,30 @@
     return put(record, day, { h: g.h, g: Object.freeze([...g.g, Object.freeze([g.h, title])]), r });
   }
 
+  // A sent game, its names as [[secs, title], ...], played through these rules against the day's song: the finished
+  // game, or null where the names break them (out of order, or after the song was named) or leave the day open.
+  function replay(guesses, song) {
+    let record = readRecord('');
+    for (const [secs, title] of guesses) {
+      record = heard(record, 0, secs);
+      if (game(record, 0).h !== secs || !canGuess(record, 0)) return null;
+      record = guess(record, 0, title, title === song);
+    }
+    const g = game(record, 0);
+    return g.r ? g : null;
+  }
+
+  // The length a finished game was named at, or 0 where it was not.
+  const namedAt = (g) => (g.r === 'won' ? g.g[g.g.length - 1][0] : 0);
+
+  // A day's board: most points first, then the order they came in. Players on the same points share a place.
+  function board(entries) {
+    return [...entries].sort((a, b) => b.points - a.points)
+      .map((e) => Object.freeze({ ...e, rank: 1 + entries.filter((x) => x.points > e.points).length }));
+  }
+
   // The points a day scored: the named length's, or 0.
-  const points = (g) => (g.r === 'won' ? POINTS[g.g[g.g.length - 1][0]] : 0);
+  const points = (g) => POINTS[namedAt(g)] || 0;
 
   // One square per length, shortest first: named, a wrong name, heard with no name given, or never heard.
   function squares(g) {
@@ -156,6 +189,6 @@
     return Object.freeze({ played: done.length, won: won.size, points: done.reduce((a, [, v]) => a + points(v), 0), streak, best });
   }
 
-  HUB.jamGame = Object.freeze({ LADDER, POINTS, MIN_SECS, MIN_PLAYS, MARLON_EVERY, START, SQUARE, EXCLUDED_SHOWS, dayNumber, pools, pick, startAt,
-    readRecord, game, canGuess, heard, guess, points, squares, shareText, stats });
+  HUB.jamGame = Object.freeze({ LADDER, POINTS, MIN_SECS, MIN_PLAYS, MARLON_EVERY, START, SQUARE, EXCLUDED_SHOWS, dayNumber, openDays, pools, archivePools, pick, startAt,
+    readRecord, game, canGuess, heard, guess, replay, namedAt, board, points, squares, shareText, stats });
 })();

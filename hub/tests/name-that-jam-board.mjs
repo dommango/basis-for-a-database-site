@@ -1,0 +1,184 @@
+// Acceptance checks for Name That Jam's daily board: NB1 to NB7, on phones, against the real game server.
+// The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
+// and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
+// archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
+// Usage: node tests/name-that-jam-board.mjs [screenshot folder]   (after a build)
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { browser, reporter, assert } from './harness.mjs';
+import { mockTapes, PHONE } from './cracked-story.mjs';
+import { readDist } from '../../server/static.js';
+import { createApp } from '../../server/app.js';
+import { createFileGameStore } from '../../server/game/store-file.js';
+import { createJamSongs } from '../../server/game/jam.js';
+
+const shots = process.argv[2];
+const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const dir = await mkdtemp(join(tmpdir(), 'name-that-jam-board-'));
+const clock = { ahead: 0 };
+const { page: html, previewPage, landings, assets } = readDist(dist);
+const raw = JSON.parse(assets.get('/data.json').body.toString('utf8'));
+const quiet = { info() {}, warn() {}, error() {} };
+const roomy = { limit: 1000, windowMs: 60_000 };
+const app = createApp({ config: { NODE_ENV: 'test', PORT: 0 }, logger: quiet, page: html, previewPage, landings, assets,
+  game: { store: createFileGameStore({ dir }), songs: null, now: () => Date.now() + clock.ahead,
+    jam: { songOf: createJamSongs(raw), rateLimits: { save: roomy, board: roomy } } } });
+const server = app.listen(0, '127.0.0.1');
+await new Promise((resolve) => server.once('listening', resolve));
+const base = `http://127.0.0.1:${server.address().port}`;
+const b = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const r = reporter();
+const DAY_MS = 86_400_000;
+// A refusal the suite asks for is logged by the browser as a failed load.
+const ours = (errors) => errors.filter((m) => !/Failed to load resource/.test(m));
+
+const phone = (over = {}) => b.newContext({ ...PHONE, ...over });
+
+// `seed`: this device's game for today, as [guesses, result], with 'RIGHT' standing for today's song.
+async function open(ctx, { seed, offline } = {}) {
+  const page = await ctx.newPage();
+  const log = { errors: [], posts: [] };
+  page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
+  page.on('request', (q) => { if (q.method() === 'POST') log.posts.push({ url: q.url().slice(base.length), body: q.postDataJSON() }); });
+  if (offline) await page.route('**/api/game/**', (route) => route.abort());
+  const ready = () => page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'name-that-jam'
+    && !document.querySelector('.nj-board').hidden, null, { timeout: 20000 });
+  await page.goto(`${base}/#name-that-jam`, { waitUntil: 'load' });
+  await ready();
+  if (seed) {
+    await page.evaluate(([guesses, won]) => {
+      const { day, title } = window.__hub.view('name-that-jam').p, g = guesses.map(([s, t]) => [s, t === 'RIGHT' ? title : t]);
+      HUB.storage.set('jam', JSON.stringify({ days: { [day]: { h: g[g.length - 1][0], g, r: won } } }));
+    }, seed);
+    await page.reload({ waitUntil: 'load' });
+    await ready();
+  }
+  await mockTapes(page);
+  r.setPage(page);
+  return { page, log };
+}
+
+const board = (page) => page.evaluate(() => {
+  const q = (s) => document.querySelector(`.nj-board ${s}`), shown = (s) => !!q(s).getClientRects().length;
+  return { head: q('.sx-h').textContent, text: document.querySelector('.nj-board').innerText, form: shown('.nj-join'),
+    own: shown('.nj-own') ? q('.nj-own').textContent : '', status: q('.sx-status').textContent,
+    rows: [...document.querySelectorAll('.nj-board .sx-entry')].map((x) => [...x.querySelectorAll('.sx-rank,b,.sx-you-tag,.sx-score')].map((y) => y.textContent).join('|')) };
+});
+async function put(page, name) {
+  await page.fill('.nj-board .sx-name', name);
+  await page.click('.nj-add');
+  await page.waitForFunction(() => !document.querySelector('.nj-add').disabled, null, { timeout: 5000 });
+}
+const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); };
+
+const sam = await phone();
+await r.check('NB1', 'Before a game is over the day’s board is there to read, says it is new each day, and asks for nothing', async () => {
+  const { page, log } = await open(sam);
+  const s = await board(page);
+  assert(s.head === 'Today’s board' && s.own === 'Nobody’s on it yet.' && !s.form && !s.rows.length, JSON.stringify(s));
+  assert(/New game each day/.test(s.text), s.text);
+  const view = await page.evaluate(() => document.querySelector('#name-that-jam').innerText);
+  assert(!/Ardmore|Sixer|\brun\b/i.test(view), 'run wording: ' + view);
+  assert(!log.posts.length && !log.errors.length, JSON.stringify(log));
+  await shot(page, '1-before');
+  await page.close();
+});
+
+await r.check('NB2', 'A game played on the page goes up only when asked, as the names given, and comes back scored on the reader’s own row', async () => {
+  const { page, log } = await open(sam);
+  const t = await page.evaluate(() => {
+    const v = window.__hub.view('name-that-jam'), D = window.__hub.ctx().data, w = D.songs.find((s) => s.i !== v.p.take.song && s.timesPlayed >= 40);
+    return [w, D.songs[v.p.take.song]].map((s) => ({ i: s.i, title: s.title }));
+  });
+  for (const [k, secs] of [[0, 1], [1, 2]]) {
+    await page.click(`.nj-len[data-secs="${secs}"]`);
+    await page.waitForFunction(() => !document.querySelector('.nj-ask').hidden, null, { timeout: 20000 });
+    await page.fill('.nj-find', t[k].title);
+    await page.click(`.nj-opt[data-i="${t[k].i}"]`);
+  }
+  await page.waitForFunction(() => document.querySelector('.nj-verdict'), null, { timeout: 5000 });
+  assert((await board(page)).form && !log.posts.length, 'sent before it was asked to');
+  await shot(page, '2-finished');
+  await put(page, 'x');
+  assert(/2 to 24 characters/.test((await board(page)).status) && !log.posts.length, 'a one-letter name went out');
+  await put(page, 'Tractorbeam');
+  const s = await board(page), sent = log.posts[0].body;
+  assert(s.rows.join() === '1|Tractorbeam|you|2 s · 4 points' && s.own === 'You’re 1st of 1.' && !s.form, JSON.stringify(s));
+  assert(Object.keys(sent).sort().join() === 'day,guesses,key,name,website' && JSON.stringify(sent.guesses) === JSON.stringify([[1, t[0].title], [2, t[1].title]]), JSON.stringify(sent));
+  const kept = await page.evaluate(() => ['jam-key', 'sixer-key'].map((k) => !!HUB.storage.get(k)));
+  assert(kept.join() === 'true,false', 'keys kept: ' + kept);
+  assert(!ours(log.errors).length, log.errors.join('; '));
+  await shot(page, '3-on-the-board');
+  await page.close();
+});
+
+await r.check('NB3', 'Coming back the same day finds the reader’s row again, with nothing left to fill in', async () => {
+  const { page, log } = await open(sam);
+  const s = await board(page);
+  assert(s.rows.join() === '1|Tractorbeam|you|2 s · 4 points' && !s.form && !log.posts.length, JSON.stringify(s));
+  await page.close();
+});
+
+await r.check('NB4', 'Others join: a name already on the board is refused in words, most points lead, ties share a place and a miss scores none', async () => {
+  for (const [name, seed] of [['Crickets fan', [[[1, 'RIGHT']], 'won']], ['Mr. Don', [[[2, 'RIGHT']], 'won']]]) {
+    const { page } = await open(await phone(), { seed });
+    await put(page, name);
+    await page.context().close();
+  }
+  const { page, log } = await open(await phone(), { seed: [[[16, 'Nope']], 'lost'] });
+  await put(page, 'TRACTORBEAM');
+  assert(/Someone else is on today’s board under that name/.test((await board(page)).status), (await board(page)).status);
+  await put(page, 'WWWWWWWWWWWWWWWWWWWWWWWW');
+  const s = await board(page);
+  assert(s.rows.join(', ') === [
+    '1|Crickets fan|1 s · 5 points', '2|Tractorbeam|2 s · 4 points', '2|Mr. Don|2 s · 4 points', '4|WWWWWWWWWWWWWWWWWWWWWWWW|you|not named · 0 points'].join(', '), JSON.stringify(s.rows));
+  assert(s.own === 'You’re 4th of 4.' && s.head === 'Today’s board · 4 players' && !ours(log.errors).length, JSON.stringify(s));
+  await shot(page, '4-four-players');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const over = await page.evaluate(() => ({ page: document.documentElement.scrollWidth - innerWidth,
+      rows: [...document.querySelectorAll('.nj-board .sx-entry')].filter((x) => x.scrollWidth > x.clientWidth + 1).length,
+      tallest: Math.round(Math.max(...[...document.querySelectorAll('.nj-board .sx-entry')].map((x) => x.offsetHeight))) }));
+    assert(over.page <= 0 && !over.rows && over.tallest <= 100, `${width} px: ${JSON.stringify(over)}`);
+    await shot(page, `5-four-players-${width}`);
+  }
+  await page.context().close();
+});
+
+await r.check('NB5', 'A game edited in the browser to say it was won is refused, and never reaches the board', async () => {
+  const { page } = await open(await phone(), { seed: [[[1, 'Nope']], 'won'] });
+  await put(page, 'Cheater');
+  const s = await board(page);
+  assert(/^Not added/.test(s.status) && s.form && s.rows.length === 4 && !/Cheater/.test(s.rows.join()), JSON.stringify(s));
+  await page.context().close();
+});
+
+await r.check('NB6', 'A day that is over everywhere takes no more scores, and says so; the controls are big enough to tap', async () => {
+  const { page } = await open(await phone(), { seed: [[[4, 'RIGHT']], 'won'] });
+  const sizes = await page.evaluate(() => ['.nj-board .sx-name', '.nj-add'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().height)));
+  assert(sizes.every((h) => h >= 44), 'heights: ' + sizes);
+  clock.ahead = 3 * DAY_MS;
+  await put(page, 'Latecomer');
+  clock.ahead = 0;
+  const s = await board(page);
+  assert(s.status === 'This jam’s day is over, so its board has closed.' && s.rows.length === 4, JSON.stringify(s));
+  await page.context().close();
+});
+
+await r.check('NB7', 'With no game server the jam still plays and its streak still counts; the board says it can’t be reached', async () => {
+  const { page, log } = await open(await phone(), { seed: [[[1, 'RIGHT']], 'won'], offline: true });
+  const s = await board(page), stats = await page.evaluate(() => document.querySelector('.nj-stats').textContent);
+  assert(/can’t be reached/.test(s.own) && !s.form && !s.rows.length && /1/.test(stats), JSON.stringify({ s, stats }));
+  assert(!ours(log.errors).length, log.errors.join('; '));
+  await shot(page, '6-offline');
+  await page.context().close();
+});
+
+const failed = r.summary();
+await b.close();
+server.close();
+await rm(dir, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

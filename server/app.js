@@ -5,13 +5,15 @@ import { createFeedbackRouter } from './feedback/route.js';
 import { createAdminRouter } from './feedback/admin.js';
 import { createGameAdminRouter } from './game/admin.js';
 import { createGameRouter } from './game/route.js';
+import { createJamRouter } from './game/jam-route.js';
 
 // `feedback` mounts the reader feedback route and, when it carries `adminToken`, the
 // private triage page: { store, adminToken?, rateLimit?, adminRateLimit?, loginLimit?, now? }.
 // `store` may be null (no storage available): the routes then answer 503. Left out
 // altogether, there is no feedback route at all.
 // `game` mounts the Sixer Card's routes (server/game/route.js): { store, songs?, run?, rateLimits?, now? },
-// with `store` null meaning they answer 503; left out, there is no game route.
+// with `store` null meaning they answer 503; left out, there is no game route. Its `jam`, { songOf?, rateLimits? },
+// is Name That Jam's board (server/game/jam-route.js) over the same store and clock; with no `songOf` it answers 503.
 export function createApp({ config, logger, page, previewPage = page, landings, assets, feedback, game }) {
   const app = express();
   app.disable('x-powered-by');
@@ -40,7 +42,8 @@ export function createApp({ config, logger, page, previewPage = page, landings, 
 
   if (game) {
     app.use(createGameRouter({ ...game, logger }));
-    const { store, adminToken, songs, run, source, now } = game;
+    const { store, adminToken, songs, run, source, now, jam } = game;
+    app.use(createJamRouter({ ...jam, store, logger, now }));
     app.use(createGameAdminRouter({ store, token: adminToken, songs, run, source, logger, now }));
   }
 

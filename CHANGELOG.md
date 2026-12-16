@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-16
+- New: Name That Jam has a board for the day. Finish the jam, pick a name and see where your score lands. No account, and everyone starts fresh with each new jam.
 - New: Top songs by year is now a leaderboard. Press Play the years and watch the ten most-played songs trade places. The bubbles are still there, one tap away.
 - New: Data dictionary, linked at the top of the home screen and the foot of every page. It says what words like reprise, bust-out and sandwich mean here, and how each is counted.
 - Fixed: on phones, the search box and its results no longer run off the left edge of the screen.

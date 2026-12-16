@@ -1,7 +1,7 @@
 // Name That Jam: say how many seconds you need, hear that much of today's take, and name the song. The rules live in
-// name-that-jam-game.js and the sound in name-that-jam-sound.js; this file is the page. No server, no account: games
-// are kept in this browser (long-segue:jam), so the streak is the reader's own. Nothing is fetched from the tape hosts
-// until a length is pressed.
+// name-that-jam-game.js, the sound in name-that-jam-sound.js and the day's shared board in name-that-jam-board.js;
+// this file is the page. Games are kept in this browser (long-segue:jam), so the streak is the reader's own; a score
+// reaches the board only when they put it there. Nothing is fetched from the tape hosts until a length is pressed.
 (function () {
   const { el, fmt } = HUB;
   const STORE = 'jam';
@@ -12,9 +12,7 @@
   const night = (s) => `${s.date} · ${[s.venue.name, s.venue.city].filter(Boolean).join(', ')}`;
 
   function puzzle(ctx, day) {
-    const G = HUB.jamGame, era = HUB.lineup.eras[HUB.lineup.eras.length - 1];
-    const p = G.pools(ctx.derived.setlists(), ctx.data.songs, (s) => ctx.data.showKey[s.i], era.first);
-    const take = G.pick(p, day);
+    const G = HUB.jamGame, take = G.pick(G.archivePools(ctx.data), day);
     return take && Object.freeze({ day, take, title: ctx.data.songs[take.song].title });
   }
 
@@ -36,7 +34,8 @@
     v.ask = el('div', { class: 'nj-ask' }, [v.box, v.hint, v.opts]);
     v.tried = el('ol', { class: 'nj-tried', 'aria-label': 'Your names' });
     v.end = el('div', { class: 'nj-end', 'aria-live': 'polite' });
-    root.append(v.title, v.ladder, v.rule, v.said, v.ask, v.tried, v.end);
+    v.board = HUB.jamBoard({ day: p.day, game: () => game(v) });
+    root.append(v.title, v.ladder, v.rule, v.said, v.ask, v.tried, v.end, v.board.el);
     render(v);
     return v;
   }
@@ -55,6 +54,7 @@
     v.tried.replaceChildren(...g.g.filter(([, t], i) => !(g.r === 'won' && i === g.g.length - 1))
       .map(([secs, t]) => el('li', { class: 'nj-miss' }, [el('span', { class: 'mono muted', text: `${secs} s` }), el('s', { text: t })])));
     renderEnd(v, g);
+    v.board.render();
   }
 
   // The songs the typed text matches, first OPTIONS of them listed. With more than one, the first says how to name it:
@@ -152,13 +152,15 @@
       if (e.target.closest('.nj-share')) share(v);
       else if (e.target.closest('.nj-open')) HUB.hub.openShow(v.p.take.show.i);
     });
-    return { destroy() { clearTimeout(v.saidTimer); if (v.sound) v.sound.close(); off.forEach((f) => f()); } };
+    v.board.wire(on);
+    v.board.load();
+    return { destroy() { v.board.close(); clearTimeout(v.saidTimer); if (v.sound) v.sound.close(); off.forEach((f) => f()); } };
   }
 
   const tries = [
     { label: 'How today’s jam was picked', run(v) {
       const G = HUB.jamGame, era = HUB.lineup.eras[HUB.lineup.eras.length - 1];
-      const p = G.pools(v.ctx.derived.setlists(), v.ctx.data.songs, (s) => v.ctx.data.showKey[s.i], era.first);
+      const p = G.archivePools(v.ctx.data);
       const marlon = v.p.take.show.date >= era.first;
       return marlon ? `Today’s jam is one of ${fmt(p.marlon.length)} takes of ${G.MIN_SECS / 60} minutes or more from the Marlon Lewis era, which gets every third day.`
         : `Today’s jam is one of ${fmt(p.loved.length)} all-timers on the band’s own jam chart, each ${G.MIN_SECS / 60} minutes or more of a song played ${G.MIN_PLAYS} times or more.`;
