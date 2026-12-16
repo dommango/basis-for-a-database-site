@@ -127,6 +127,9 @@ select.pick,select.try-pick{min-height:44px;max-width:100%;min-width:0;padding:0
 .about-group h2{font-family:var(--mono);font-weight:400;color:var(--text);margin-bottom:10px;padding-bottom:8px;box-shadow:inset 0 -1px 0 var(--rule);break-after:avoid}
 .about-group ul{margin:0;padding:0;list-style:none}
 .about-group li{break-inside:avoid;overflow-wrap:break-word;padding-bottom:10px}
+.about-group dl{margin:0}
+.about-group dt{color:var(--text);font-weight:500;break-after:avoid}
+.about-group dd{margin:0;padding-bottom:12px;break-inside:avoid;overflow-wrap:break-word}
 .about-end .link{display:inline-flex;align-items:center;min-height:44px}
 
 /* site footer: a couple of quiet links; the bottom padding keeps them clear of the fixed note button */

@@ -8,8 +8,8 @@
 .wordmark{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.01em;color:var(--text);text-decoration:none;white-space:nowrap;
   display:inline-flex;align-items:center;gap:10px;min-height:44px;flex:none}
 .mark{display:block;color:var(--text);flex:none}
-.deck-back,.deck-about,.deck-whats-new{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--segue);text-decoration:none;white-space:nowrap;flex:none}
-.deck-back:hover,.deck-about:hover,.deck-whats-new:hover{color:var(--text)}
+.deck-back,.deck-about,.deck-dictionary,.deck-whats-new{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--segue);text-decoration:none;white-space:nowrap;flex:none}
+.deck-back:hover,.deck-about:hover,.deck-dictionary:hover,.deck-whats-new:hover{color:var(--text)}
 .deck-whats-new .dot{width:6px;height:6px;border-radius:50%;background:var(--return);flex:none}
 .deck-here{font:13px var(--mono);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* The Menu: the word and a chevron, with the native dropdown laid over them unseen, so it is as wide as its word
@@ -33,6 +33,11 @@
 @media (max-width:860px){.deck-left{gap:10px}}
 @media (max-width:520px),(min-width:701px) and (max-width:860px){.deck-here{display:none}}
 @media (max-width:760px){body[data-page]:not([data-page="home"]) .about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* Off the home screen the Dictionary link would cut the view's name short on any bar up to 1211px wide (the longest name,
+   the What's new dot showing, Motion off and a 15px scrollbar), so it stays out until past that: there the footer's link
+   to it does the job. The home screen keeps it at every width, the narrowest phones by shortening About. */
+@media (max-width:1220px){body[data-page]:not([data-page="home"]) .deck-dictionary{display:none}}
+@media (max-width:380px){.about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:520px){.motion-btn{padding:0 2px;font-size:11px;letter-spacing:0}}
 @media (max-width:374px){.deck-back .back-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:340px){.deck .deck-back{display:none}}
@@ -44,6 +49,7 @@
   .deck-whats-new:has(.dot[hidden]){display:none}
   /* While the dot shows, the right-hand group closes up so it fits in the room the bar had without it. */
   .deck-right:has(.deck-whats-new .dot:not([hidden])){gap:4px}
+  .deck-right:has(.deck-whats-new .dot:not([hidden])) .deck-dictionary{margin-left:6px}
 }
 
 /* Search: one field in the top bar, on every page. At 700px and narrower it collapses to an icon button
@@ -63,9 +69,11 @@
 .search-option{padding:7px 12px;font-size:14px;color:var(--text);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .search-option[aria-selected="true"]{background:var(--segue-fill);color:var(--text)}
 .search-empty{padding:7px 12px;font-size:14px;color:var(--text-muted)}
+@media (min-width:701px) and (max-width:760px){.search-listbox{left:0;right:auto}}
 @media (max-width:700px){
+  .search{position:static}
   .search-toggle{display:inline-flex}
-  .search-field{position:absolute;top:0;right:0;display:none}
+  .search-field{position:absolute;top:10px;right:12px;display:none}
   .search.open .search-field{display:block}
   .search.open .search-input{width:min(70vw,300px)}
 }

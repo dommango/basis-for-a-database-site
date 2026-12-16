@@ -1,4 +1,4 @@
-// Addresses. No hash is the home screen; #about is the notes on the data; #connections is a view;
+// Addresses. No hash is the home screen; #about is the notes on the data and #dictionary the data dictionary; #connections is a view;
 // #one-show-1999-05-11(-2) is a view with a night loaded; #follow-the-tour-2001 is a view on one
 // year; #sixer-card-rules is the Sixer Card's own rules page, address-only like About and What's new.
 // Opening a page adds a history entry, so the browser's Back button returns to where the reader was.
@@ -23,6 +23,7 @@
   function parse(hash) {
     const name = hash.replace(/^#/, '');
     if (name === 'about') return { page: 'about', notice: null };
+    if (name === 'dictionary') return { page: 'dictionary', notice: null };
     if (name === 'whats-new') return { page: 'whats-new', notice: null };
     if (name === 'sixer-card-rules') return { page: 'sixer-card-rules', notice: null };
     const m = RE.exec(name);
@@ -52,6 +53,7 @@
   // view that is on one year carries the year.
   function nameOf(target) {
     if (target.page === 'about') return 'about';
+    if (target.page === 'dictionary') return 'dictionary';
     if (target.page === 'whats-new') return 'whats-new';
     if (target.page === 'sixer-card-rules') return 'sixer-card-rules';
     if (target.page !== 'view') return '';
@@ -78,6 +80,7 @@
   // The path a visit is counted under: the view id only, never a show date, year or song.
   function pathFor(target) {
     if (target.page === 'about') return '/about';
+    if (target.page === 'dictionary') return '/dictionary';
     if (target.page === 'whats-new') return '/whats-new';
     if (target.page === 'sixer-card-rules') return '/sixer-card-rules';
     if (target.page !== 'view') return '/';

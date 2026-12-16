@@ -1,5 +1,5 @@
-// The top bar: the way home and the Menu of every view on the left, What's new, the notes on the data and the Motion control
-// on the right. Inside a view the bar also names it, so the reader always knows where they are.
+// The top bar: the way home and the Menu of every view on the left, What's new, the notes on the data, the data dictionary and
+// the Motion control on the right. Inside a view the bar also names it, so the reader always knows where they are.
 (function () {
   const { el } = HUB;
   let back, jump, here, motionBtn, searchSlot, whatsNewDot;
@@ -41,7 +41,8 @@
           [HUB.mark.make(22, null).root, el('span', { text: 'Basis for a Database' })]),
         back, jump.node, here]),
       el('div', { class: 'deck-right' }, [searchSlot, whatsNew,
-        el('a', { class: 'deck-about', href: '#about', onclick: HUB.hub.go('about') }, el('span', {}, ['About', el('span', { class: 'about-rest', text: ' the data' })])), motionButton()]),
+        el('a', { class: 'deck-about', href: '#about', onclick: HUB.hub.go('about') }, el('span', {}, ['About', el('span', { class: 'about-rest', text: ' the data' })])),
+        el('a', { class: 'deck-dictionary', href: '#dictionary', onclick: HUB.hub.go('dictionary') }, 'Dictionary'), motionButton()]),
     ]));
     // The shell reserves the bar's height with a static spacer; swapping it for the real
     // bar here moves nothing below it.
@@ -57,7 +58,7 @@
   function setPage(where, def) {
     back.hidden = where.page === 'home';
     jump.setPage(where);
-    here.textContent = def ? def.title : where.page === 'about' ? 'About the data' : where.page === 'whats-new' ? "What's new"
+    here.textContent = def ? def.title : where.page === 'about' ? 'About the data' : where.page === 'dictionary' ? 'Data dictionary' : where.page === 'whats-new' ? "What's new"
       : where.page === 'sixer-card-rules' ? 'Sixer Card rules' : '';
     whatsNewDot.hidden = !HUB.changelog.hasUnseen();
   }

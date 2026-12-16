@@ -63,4 +63,6 @@
     return { shows: g < tour.first ? 0 : stops.length, towns: towns.size, states: states.size, countries: countries.size,
       miles: g < tour.first ? 0 : story.miles({ stops }) };
   };
+  HUB.tourLegs.MIN_SHOWS = MIN_SHOWS;
+  HUB.tourLegs.MAX_GAP = MAX_GAP;
 })();

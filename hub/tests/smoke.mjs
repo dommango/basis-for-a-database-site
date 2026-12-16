@@ -14,7 +14,7 @@ const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 // The tape hosts, allowed only after a reader presses Play; the Try pass below answers them offline.
 const TAPE = [/^https:\/\/api\.relisten\.net\//, /^https:\/\/(?:[a-z0-9-]+\.)*archive\.org\//];
-const PAGES = ['home', 'about', 'whats-new'];
+const PAGES = ['home', 'about', 'dictionary', 'whats-new'];
 const ALLOW_THIN = process.env.SMOKE_ALLOW_THIN === '1';
 
 async function open() {
@@ -40,7 +40,7 @@ async function open() {
 async function go(page, log, id) {
   await problems(page, log);
   await page.evaluate((i) => window.__hub.open(i), id);
-  await page.waitForFunction((i) => (['home', 'about', 'whats-new'].includes(i) ? window.__hub.page() === i
+  await page.waitForFunction((i) => (['home', 'about', 'dictionary', 'whats-new'].includes(i) ? window.__hub.page() === i
     : window.__hub.active() === i || window.__viewErrors.length > 0), id, { timeout: 10000 });
   await sleep(300);
 }

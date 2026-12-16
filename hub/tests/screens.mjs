@@ -27,7 +27,7 @@ for (const [tag, vp, mobile] of onlyCracked ? [] : WIDTHS) {
   };
   await keep('00-home');
   // Bisco Cracked has its own sheets below.
-  const ids = await page.evaluate(() => [...window.HUB.registry.list().map((m) => m.id).filter((id) => id !== 'biscuits-cracked'), 'about', 'whats-new']);
+  const ids = await page.evaluate(() => [...window.HUB.registry.list().map((m) => m.id).filter((id) => id !== 'biscuits-cracked'), 'about', 'dictionary', 'whats-new']);
   let n = 1;
   for (const id of ids) {
     await page.evaluate((i) => window.__hub.open(i), id);
