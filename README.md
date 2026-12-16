@@ -137,7 +137,8 @@ hub/            The page itself
                  teased most and the songs that carry them from core/teases.js, on it as well; fingerprints.test.mjs:
                  each night's fingerprint and the look-alike families from core/fingerprints.js, on it too; song-disc.test.mjs:
                  each song disc's bars, baseline breaks and segue share from core/song-disc.js, on it again; tree-rings.test.mjs:
-                 where each night sits on the tree rings and where the drummer changes step across, from core/tree-rings.js; tape.test.mjs: Inside one show's
+                 where each night sits on the tree rings and where the drummer changes step across, from core/tree-rings.js; top-songs-ranks.test.mjs:
+                 the places, ties and moves on the Top songs by year leaderboard, from modules/top-songs-ranks.js, on that harness; tape.test.mjs: Inside one show's
                  setlist as tape from modules/one-show-tape.js; tape-cue.test.mjs: where a song starts on its tape and which song each tape track is, from core/player.js; every-show-solid.test.mjs: Every show's 3D mark, its even
                  places, the exact assignment and the clock from modules/every-show-solid.js; lengths.test.mjs: each track's length,
                  the source's own first and relisten's only in its place, from core/data.js; eras.test.mjs: the drummer-era bands
@@ -368,7 +369,8 @@ link check (`tests/site-pages.test.mjs`: every show's and song's link lands on t
 slug the archive holds), Bisco Cracked's facts for the five sample fans
 (`tests/cracked-fans.test.mjs`), then the Playwright smoke suite (`tests/smoke.mjs`:
 every view opens without "This view couldn't draw", every Try returns without an
-error, and A7 holds, on whatever archive was built), the Playwright
+error, A7 holds, and Top songs by year plays through every year on either chart,
+on whatever archive was built), the Playwright
 acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button; the top bar's Menu and search; the data dictionary; the player bar: walking
 every page while the tape plays, a reload that starts nothing and offers Continue, Continue reaching only the
 two tape hosts (A7-bar), and the bar never covering the data credit or the feedback button, at desk and phone width),
