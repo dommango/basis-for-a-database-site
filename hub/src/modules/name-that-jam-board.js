@@ -93,8 +93,10 @@
       const ask = ++asks;
       const r = await HUB.sixerApi.request(`${URL_BASE}?day=${day}`);
       if (gone || ask !== asks) return;
-      if (r.ok && Array.isArray(r.data.entries)) show(r.data.entries);
-      else if (!entries) show(null);
+      if (r.ok && Array.isArray(r.data.entries)) {
+        kept = readKept();
+        show(r.data.entries);
+      } else if (!entries) show(null);
     }
 
     async function save() {
