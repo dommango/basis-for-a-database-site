@@ -49,6 +49,7 @@
   .deck-whats-new:has(.dot[hidden]){display:none}
   /* While the dot shows, the right-hand group closes up so it fits in the room the bar had without it. */
   .deck-right:has(.deck-whats-new .dot:not([hidden])){gap:4px}
+  .deck-right:has(.deck-whats-new .dot:not([hidden])) .deck-dictionary{margin-left:6px}
 }
 
 /* Search: one field in the top bar, on every page. At 700px and narrower it collapses to an icon button

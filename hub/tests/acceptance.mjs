@@ -3131,6 +3131,26 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(!bad.length, bad.join('; '));
     return `${PAGES().length - 1} pages`;
   });
+  await r.check('DD4', 'On a phone’s home screen About and Dictionary read as two links with the What’s new dot showing, and the fullest bar still fits from 320 px', async () => {
+    await go(page, 'home');
+    const bad = [], gaps = [];
+    for (const width of [320, 340, 341, 360, 374, 375, 380, 381, 390, 412, 430, 520, 521, 600, 700, 701]) {
+      await page.setViewportSize({ width, height: 812 });
+      const at = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const all = [...document.querySelectorAll('.deck a, .deck button')].filter((n) => n.getClientRects().length)
+          .map((n) => ({ name: n.className, rc: n.getBoundingClientRect() })).sort((a, b) => a.rc.left - b.rc.left);
+        return { dot: document.querySelector('.deck-whats-new .dot').getClientRects().length > 0, motion: document.querySelector('.motion-btn').textContent,
+          gap: box('.deck-dictionary').left - box('.deck-about').right,
+          over: all.slice(1).filter((x, i) => x.rc.left < all[i].rc.right - 0.5).map((x) => x.name),
+          spill: all.filter((x) => x.rc.left < 0 || x.rc.right > innerWidth).map((x) => x.name), wide: document.documentElement.scrollWidth > innerWidth };
+      });
+      gaps.push(at.gap);
+      if (!at.dot || at.motion !== 'Motion: off' || at.gap < 9.5 || at.over.length || at.spill.length || at.wide) bad.push(`${width}: ${JSON.stringify(at)}`);
+    }
+    assert(!bad.length, bad.join('; '));
+    return `${Math.min(...gaps).toFixed(1)}px apart at the least`;
+  });
   await ctx.close();
 }
 {
