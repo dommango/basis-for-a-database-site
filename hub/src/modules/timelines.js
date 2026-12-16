@@ -261,16 +261,16 @@
       const r = sortBy(v, ctx, 'plays');
       return `${r.title}: ${fmt(r.total)} shows since its debut in ${r.debut}.`;
     } },
-    { label: 'Which are still played?', run(v, ctx) {
-      const r = sortBy(v, ctx, 'alive');
-      const n = v.rows.filter((x) => x.last === r.last).length;
-      return `${n} of these 36 songs were played in ${r.last}. ${r.title} is the most-played of them.`;
-    } },
     { label: 'When did they last play Floyd?', run(v, ctx) {
       pickKind(v, ctx, 'covers');
       const row = ctx.derived.coversByArtist().find((a) => a.artist === 'Pink Floyd');
       return row ? `Pink Floyd: ${fmt(row.songs)} songs, ${fmt(row.plays)} plays, last played ${row.last.date}.`
         : 'No Pink Floyd covers in the archive.';
+    } },
+    { label: 'Which are still played?', run(v, ctx) {
+      const r = sortBy(v, ctx, 'alive');
+      const n = v.rows.filter((x) => x.last === r.last).length;
+      return `${n} of these 36 songs were played in ${r.last}. ${r.title} is the most-played of them.`;
     } },
   ];
 

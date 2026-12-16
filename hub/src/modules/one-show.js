@@ -304,15 +304,15 @@
       go(ctx, near.show);
       return `Closest counted night to ${from.date} by songs and segue pairs: ${near.show.date} ${near.show.venue.name}, sharing ${plural(near.songs, 'song')} and ${plural(near.segues, 'segue')}.`;
     } },
-    { label: 'Most reprises in one night', run(v, ctx) {
-      const s = most(ctx.derived.setlists(), (x) => ctx.derived.returns(x).length);
-      go(ctx, s);
-      return `${s.date} at ${place(s)}: the band came back to a song ${ctx.derived.returns(s).length} times.`;
-    } },
     { label: 'Longest run without a stop', run(v, ctx) {
       const s = most(ctx.derived.setlists(), (x) => ctx.derived.longestChain(x));
       go(ctx, s);
       return `${s.date} at ${place(s)}: ${ctx.derived.longestChain(s)} songs in a row with no break between them.`;
+    } },
+    { label: 'Most reprises in one night', run(v, ctx) {
+      const s = most(ctx.derived.setlists(), (x) => ctx.derived.returns(x).length);
+      go(ctx, s);
+      return `${s.date} at ${place(s)}: the band came back to a song ${ctx.derived.returns(s).length} times.`;
     } },
     { label: 'Highest-rated night', run(v, ctx) {
       const s = most(ctx.derived.setlists().filter((x) => x.countable && x.votes >= 20), (x) => x.avg);

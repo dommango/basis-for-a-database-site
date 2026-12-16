@@ -11,7 +11,7 @@
 // no GOATCOUNTER_CODE, so visits.js makes no counts either; the only outside calls the view can
 // make are the jam's, and both of those hosts are answered locally by a route.
 import { readFileSync } from 'node:fs';
-import { serve, browser, reporter, assert, sleep } from './harness.mjs';
+import { serve, browser, reporter, assert, sleep, showAllTries } from './harness.mjs';
 import { RELISTEN, ARCHIVE, JAM_MP3, jamPick, routeTape } from './jam-fixture.mjs';
 
 // What the built page has to count, so the next show edits nothing here.
@@ -221,6 +221,7 @@ const jump = (page, year) => page.evaluate((y) => {
     await page.locator('#follow-the-tour [aria-label="Previous year"]').click();
     await jump(page, 2004);
     const answers = [];
+    await showAllTries(page, 'follow-the-tour');
     for (let k = 0; k < await page.locator('#follow-the-tour .try').count(); k++) {
       await page.locator('#follow-the-tour .try').nth(k).click();
       answers.push(await page.locator('#follow-the-tour .try-answer').textContent());
@@ -312,6 +313,7 @@ const jump = (page, year) => page.evaluate((y) => {
     await jump(page, await page.evaluate(() => window.__hub.view('follow-the-tour').years[0].year));
     const first = await state(page);
     assert(first.towns === 0 && first.lit === 0, `the first year opens with ${first.towns} towns and ${first.lit} outlines`);
+    await showAllTries(page, 'follow-the-tour');
     await page.locator('#follow-the-tour .try', { hasText: 'Everywhere' }).click();
     const all = await state(page);
     assert(all.towns === all.dots, `only ${all.towns} of ${all.dots} towns at the end of the tour`);

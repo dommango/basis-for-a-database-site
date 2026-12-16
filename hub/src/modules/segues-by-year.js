@@ -99,15 +99,15 @@
       const last = v.m.yearly.filter((d) => d.chain != null).pop();
       return `${v.m.chainMax} songs in a row with no stop. An average ${last.y} show runs ${last.chain.toFixed(1)}.`;
     } },
-    { label: 'The year fans rated highest', run(v) {
-      showChart(v, 'rating');
-      const t = v.m.ratingTop;
-      return `${t.y}, at ${t.rating.toFixed(2)} from ${fmt(t.votes)} votes across ${t.shows} shows.`;
-    } },
     { label: 'Do segues earn better ratings?', run(v) {
       showChart(v, 'returns');
       const ret = (k) => v.m.returns.find((d) => d.k === k).avg.toFixed(2);
       return `Hardly: r = ${v.m.r.toFixed(2)} across ${fmt(v.m.n)} rated shows. Reprises track better, ${ret('0')} with none against ${ret('4+')} with four or more.`;
+    } },
+    { label: 'The year fans rated highest', run(v) {
+      showChart(v, 'rating');
+      const t = v.m.ratingTop;
+      return `${t.y}, at ${t.rating.toFixed(2)} from ${fmt(t.votes)} votes across ${t.shows} shows.`;
     } },
   ];
 

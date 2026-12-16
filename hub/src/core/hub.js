@@ -26,20 +26,40 @@ HUB.tooThin = function tooThin(root, why) {
   const nodes = {}; // home, main, about, whatsNew, sixerCardRules
   let rings = null; // the tree rings at the top of the notes on the data
 
+  const SHOWN_TRIES = 3; // the first three of a view's Tries show; the rest wait behind "Show all"
+  const ALL = 'all'; // the phone dropdown's own "Show all" option
+
   // The Try buttons as a row, and the same Tries as one dropdown that takes the row's place on a phone
   // (base.css shows one or the other by width). Both run the same Try and share its one answer line.
   function tryRow(def, answer) {
-    if (!def.tries.length) return null;
-    const buttons = def.tries.map((t, i) => el('button', { type: 'button', class: 'try', 'data-try': i, text: t.label }));
+    const n = def.tries.length;
+    if (!n) return null;
+    const all = n > SHOWN_TRIES ? `Show all ${n}` : null;
+    const buttons = def.tries.map((t, i) => el('button', { type: 'button', class: 'try', 'data-try': i, hidden: i >= SHOWN_TRIES, text: t.label }));
     const pick = el('select', { class: 'try-pick', 'aria-label': 'Things to try' }, [
       el('option', { value: '', text: 'Pick one…' }),
-      ...def.tries.map((t, i) => el('option', { value: String(i), text: t.label })),
+      ...def.tries.slice(0, SHOWN_TRIES).map(tryOption),
+      all && el('option', { value: ALL, text: all }),
     ]);
     return el('div', { class: 'tries' }, [
-      el('div', { class: 'try-row', role: 'group', 'aria-label': 'Things to try' }, [el('span', { class: 'label', text: 'Try' }), ...buttons]),
+      el('div', { class: 'try-row', role: 'group', 'aria-label': 'Things to try' }, [el('span', { class: 'label', text: 'Try' }), ...buttons,
+        all && el('button', { type: 'button', class: 'link try-all', text: all })]),
       el('label', { class: 'try-pick-row' }, [el('span', { class: 'label', text: 'Try' }), pick]),
       answer,
     ]);
+  }
+
+  function tryOption(t, i) {
+    return el('option', { value: String(i), text: t.label });
+  }
+
+  // Bring out the rest of the open view's Tries, in the row and in the dropdown. The dropdown goes back to its
+  // prompt, which now names the count: a page can't reopen a phone's picker, so it has to say there is more to pick.
+  function showAllTries() {
+    const { section, def } = open, pick = section.querySelector('.try-pick');
+    for (const b of section.querySelectorAll('.try[hidden]')) b.hidden = false;
+    section.querySelector('.try-all').remove();
+    pick.replaceChildren(el('option', { value: '', text: `Pick one of ${def.tries.length}…` }), ...def.tries.map(tryOption));
   }
 
   // Pressing a Try button, or picking one from the phone's dropdown, asks the view to move its chart;
@@ -62,10 +82,16 @@ HUB.tooThin = function tooThin(root, why) {
   function onTryClick(e) {
     const b = e.target.closest('[data-try]');
     if (b) runTry(+b.dataset.try);
+    else if (e.target.closest('.try-all')) {
+      showAllTries();
+      open.section.querySelector(`[data-try="${SHOWN_TRIES}"]`).focus(); // the pressed button is gone
+    }
   }
 
   function onTryPick(e) {
-    if (e.target.matches('.try-pick') && e.target.value !== '') runTry(+e.target.value);
+    if (!e.target.matches('.try-pick') || e.target.value === '') return;
+    if (e.target.value === ALL) showAllTries();
+    else runTry(+e.target.value);
   }
 
   function build(def) {
