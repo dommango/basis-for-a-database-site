@@ -11,7 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-15
-- Less clutter: each page now offers three things to try. Every show had thirteen at once; tap Show all to bring out the rest.
+- Less clutter: no page opens with more than three things to try now. Every show had thirteen at once; tap Show all to bring out the rest.
 - New: Menu, in the top bar of every page but the home screen. Tap it and pick any view to go straight there, without going home first.
 - Play this night on the home screen now plays that night's tape right there, in the player at the foot of the page.
 - Live games now lead the home screen's tiles. Follow the Tour and Song connections come next, under Explore.
