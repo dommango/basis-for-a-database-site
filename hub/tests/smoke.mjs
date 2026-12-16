@@ -1,8 +1,9 @@
 // Smoke checks that hold on any archive: the invented fixture (npm run test:fixture), the real one,
 // or a contributor's own. Every registered view opens without "This view couldn't draw", every Try
 // returns without an error, no view says the archive is too thin to draw it (HUB.tooThin; set
-// SMOKE_ALLOW_THIN=1 for an archive that really is), and A7's outside-load allowlist holds. It
-// counts nothing, so it asserts no figure from any one archive; acceptance.mjs holds the real archive's figures.
+// SMOKE_ALLOW_THIN=1 for an archive that really is), A7's outside-load allowlist holds, and Top songs
+// by year plays through every year on either chart. It counts nothing, so it asserts no figure from any
+// one archive; acceptance.mjs holds the real archive's figures.
 // Usage: node tests/smoke.mjs   (after a build: npm run build or npm run build:fixture, from the root)
 import { serve, browser, reporter, assert, sleep, showAllTries } from './harness.mjs';
 
@@ -116,6 +117,40 @@ for (const v of views.filter((x) => x.tries)) {
   });
 }
 await second.ctx.close();
+
+// Top songs by year's Play, run on a held clock so every frame of every year is drawn without waiting for it.
+const third = await open();
+await r.check('S5-top-songs', 'Play the years reaches the last year on the bubbles, and when the reader switches chart as it plays', async () => {
+  const { page, log } = third;
+  await go(page, log, 'top-songs');
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(60_000);
+  const { Y0, Y1, bar } = await page.evaluate(() => ({ ...window.__hub.ctx().derived.range(), bar: HUB.motion.T.bar }));
+  const draw = (mode) => page.locator(`#top-songs [data-mode="${mode}"]`).click();
+  const play = () => page.locator('#top-songs .pill').click();
+  const on = async (year, button, when) => {
+    const got = await page.evaluate(() => [...['.rot-year', '.pill'].map((c) => document.querySelector('#top-songs ' + c).textContent), document.querySelector('#rot-year').value]);
+    const bad = await problems(page, log);
+    assert(got.join() === [year, button, year].join() && !bad.length, `${when}: ${[`on ${got.join(', ')}, not ${year}, ${button}`, ...bad].join(' | ')}`);
+  };
+  await draw('bubbles');
+  await play();
+  await on(Y0, 'Pause', 'bubbles, at the start');
+  await page.clock.runFor((Y1 - Y0 + 1) * bar);
+  await on(Y1, 'Play the years', 'bubbles, at the end');
+  await draw('board');
+  await play();
+  for (let year = Y0; year < Y1; year++) {
+    const mode = (year - Y0) % 2 ? 'board' : 'bubbles';
+    await draw(mode);
+    await page.clock.runFor(bar);
+    if (year + 1 < Y1) await on(year + 1, 'Pause', `switched to ${mode} in ${year}`);
+  }
+  await page.clock.runFor(bar);
+  await on(Y1, 'Play the years', 'switching, at the end');
+  return `${Y0} to ${Y1}`;
+});
+await third.ctx.close();
 
 const failed = r.summary();
 await b.close();

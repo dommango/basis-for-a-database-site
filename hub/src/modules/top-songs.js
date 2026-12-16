@@ -76,7 +76,8 @@
   function at(v, s, yf) {
     const i = clamp(Math.floor(yf - Y0), 0, Y1 - Y0), j = Math.min(i + 1, Y1 - Y0), f = yf - Y0 - i;
     const e = HUB.env.reducedMotion ? Math.round(f) : clamp(HUB.motion.settle(f * HUB.motion.T.bar), 0, 1.2);
-    const per = HUB.lerp(s.per[i], s.per[j], e), cum = HUB.lerp(s.cum[i], s.cum[j], e);
+    // The spring overshoots: a song falling to no plays would swing below none, and a circle can't have a negative radius.
+    const per = Math.max(0, HUB.lerp(s.per[i], s.per[j], e)), cum = HUB.lerp(s.cum[i], s.cum[j], e);
     return { x: v.x(Math.max(1, cum)), y: v.y(per), r: v.r(per), live: s.debut !== null && s.debut <= yf + 0.001, back: comeback(s, Math.round(yf - Y0)) };
   }
 
