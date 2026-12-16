@@ -105,12 +105,15 @@
       say('Adding…', 'busy');
       const r = await HUB.sixerApi.request(URL_BASE, { key: deviceKey(), name: wanted, day, guesses: g.g, website: trap.value });
       add.disabled = false;
+      const saved = r.ok && r.data;
+      if (saved) {
+        kept = Object.freeze({ name: saved.name, player: saved.player });
+        HUB.storage.set(KEPT, JSON.stringify(kept));
+      }
       if (gone) return;
-      if (!r.ok || !r.data) { say(refusal(r), 'error'); return; }
-      kept = Object.freeze({ name: r.data.name, player: r.data.player });
-      HUB.storage.set(KEPT, JSON.stringify(kept));
+      if (!saved) { say(refusal(r), 'error'); return; }
       say('');
-      show([...(entries || []).filter((e) => e.player !== kept.player), r.data]);
+      show([...(entries || []).filter((e) => e.player !== kept.player), saved]);
       focusMine();
       load();
     }

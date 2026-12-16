@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam's daily board: NB1 to NB11, on phones, against the real game server.
+// Acceptance checks for Name That Jam's daily board: NB1 to NB12, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -93,6 +93,13 @@ const setHidden = (page, hidden) => page.evaluate((h) => {
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
   document.dispatchEvent(new Event('visibilitychange'));
 }, hidden);
+// Let a held reply through, and wait for the page to act on it.
+async function answer(page, { route, response }) {
+  const done = page.waitForEvent('requestfinished', { predicate: (q) => q === route.request(), timeout: 5000 });
+  await route.fulfill({ response });
+  await done;
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50))));
+}
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); };
 
 const sam = await phone();
@@ -227,22 +234,16 @@ await r.check('NB10', 'After a save, focus stays on the reader’s own row throu
     for (let k = 0; k < 100 && held.length < n; k++) await sleep(50);
     assert(held.length === n, `${held.length} asks for the board, not ${n}`);
   };
-  const answer = async ({ route, response }) => {
-    const done = page.waitForEvent('requestfinished', { predicate: (q) => q === route.request(), timeout: 5000 });
-    await route.fulfill({ response });
-    await done;
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50))));
-  };
   await nameAt(page, 4, (await songsOf(page)).right);
   await asked(1);
   await put(page, 'Quick hands');
   await asked(2);
   assert(await onOwnRow(page), 'the save did not focus the row');
-  await answer(held[0]);
+  await answer(page, held[0]);
   const late = await board(page);
   assert(late.rows.some((x) => /Quick hands\|you/.test(x)) && !late.form && await onOwnRow(page), 'after the older answer: ' + JSON.stringify(late));
   await page.evaluate(() => { window.oldRow = document.activeElement; });
-  await answer(held[1]);
+  await answer(page, held[1]);
   const s = await board(page);
   assert(await page.evaluate(() => !window.oldRow.isConnected), 'the reload never redrew the board');
   assert(s.rows.length === 6 && await onOwnRow(page) && !ours(log.errors).length, 'after the reload: ' + JSON.stringify({ s, errors: log.errors }));
@@ -269,6 +270,28 @@ await r.check('NB11', 'The next day the name is filled in again, the reader’s 
   assert(days[0].length === 6 && ids[0] !== ids[1], JSON.stringify(ids));
   clock.ahead = 0;
   await again.page.close();
+});
+
+await r.check('NB12', 'Leaving while a save is on its way draws nothing more, and coming back the same day finds the reader’s row, with nothing left to fill in', async () => {
+  const { page, log } = await open(await phone(), { seed: [[[8, 'RIGHT']], 'won'] });
+  const sent = new Promise((resolve) => {
+    page.route('**/api/game/jam', async (route) => resolve({ route, response: await route.fetch() }));
+  });
+  await page.fill('.nj-board .sx-name', 'Gone early');
+  await page.click('.nj-add');
+  const reply = await sent;
+  await page.evaluate(() => { window.leftBoard = document.querySelector('.nj-board'); window.__hub.open('home'); });
+  const left = () => page.evaluate(() => [window.__hub.active(), window.leftBoard.isConnected, window.leftBoard.querySelectorAll('.sx-entry').length, document.querySelectorAll('.nj-board').length].join());
+  const before = await left();
+  let asks = 0;
+  page.on('request', (q) => { if (q.url().includes('/api/game/jam')) asks++; });
+  await answer(page, reply);
+  assert(await left() === before && asks === 0, `after leaving: ${before} became ${await left()}, ${asks} asks`);
+  await page.evaluate(() => window.__hub.open('name-that-jam'));
+  await rowsShown(page, 7);
+  const s = await board(page);
+  assert(s.rows.includes('6|Gone early|you|8 s · 2 points') && s.own === 'You’re 6th of 7.' && !s.form && !ours(log.errors).length, JSON.stringify({ s, errors: log.errors }));
+  await page.context().close();
 });
 
 const failed = r.summary();
