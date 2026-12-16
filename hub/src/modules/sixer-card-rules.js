@@ -1,6 +1,6 @@
 // Sixer Card rules: its own address (#sixer-card-rules), linked from the Sixer Card view, for the fan
 // who wants the long version of how to play, how it scores, and where its points come from. Not a
-// tile: hub.js wires it in next to About the data and What's new, the page's other address-only pages.
+// tile: hub.js wires it in next to the site's other address-only pages.
 (function () {
   const { el } = HUB;
 

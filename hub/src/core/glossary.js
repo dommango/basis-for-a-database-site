@@ -61,8 +61,7 @@
   }
 
   // A dotted-underline button naming a term; click, tap or Enter opens its definition in a
-  // small popover, Esc closes it. The About page renders its own notes from the same `GLOSSARY`
-  // map, never a paraphrase of it.
+  // small popover, Esc closes it.
   HUB.term = function term(key) {
     const def = GLOSSARY[key];
     if (!def) throw new Error(`Unknown glossary term: ${key}`);

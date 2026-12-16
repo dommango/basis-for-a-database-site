@@ -369,7 +369,7 @@ slug the archive holds), Bisco Cracked's facts for the five sample fans
 (`tests/cracked-fans.test.mjs`), then the Playwright smoke suite (`tests/smoke.mjs`:
 every view opens without "This view couldn't draw", every Try returns without an
 error, and A7 holds, on whatever archive was built), the Playwright
-acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button; the top bar's Menu; the player bar: walking
+acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button; the top bar's Menu and search; the data dictionary; the player bar: walking
 every page while the tape plays, a reload that starts nothing and offers Continue, Continue reaching only the
 two tape hosts (A7-bar), and the bar never covering the data credit or the feedback button, at desk and phone width),
 the Follow the Tour map suite (`tests/follow-the-tour.mjs`: playing, stepping

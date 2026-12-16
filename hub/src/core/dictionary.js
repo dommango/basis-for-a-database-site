@@ -1,7 +1,7 @@
 // The data dictionary: every word this site uses in its own way, in one place (#dictionary), linked from
 // the top bar beside About the data and from the footer. A term with a button in a view reads the same
-// words from core/glossary.js, and a figure in a rule is read from the code that applies it, so neither
-// can drift from what the pages count.
+// words from core/glossary.js, and most figures are read from the code that applies them. The rest,
+// such as a bust-out's 100 setlists, a scored night's two sets and the six Ardmore nights, are kept by hand.
 (function () {
   const { el, fmt } = HUB;
   const G = HUB.GLOSSARY;

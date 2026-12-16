@@ -12,6 +12,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-16
 - New: Data dictionary, linked at the top of the home screen and the foot of every page. It says what words like reprise, bust-out and sandwich mean here, and how each is counted.
+- Fixed: on phones, the search box and its results no longer run off the left edge of the screen.
 
 ## 2026-12-15
 - Less clutter: no page opens with more than three things to try now. Every show had thirteen at once; tap Show all to bring out the rest.
