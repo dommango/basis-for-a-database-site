@@ -69,6 +69,7 @@
 .search-option{padding:7px 12px;font-size:14px;color:var(--text);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .search-option[aria-selected="true"]{background:var(--segue-fill);color:var(--text)}
 .search-empty{padding:7px 12px;font-size:14px;color:var(--text-muted)}
+@media (min-width:701px) and (max-width:760px){.search-listbox{left:0;right:auto}}
 @media (max-width:700px){
   .search{position:static}
   .search-toggle{display:inline-flex}

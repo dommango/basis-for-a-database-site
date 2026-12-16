@@ -3151,13 +3151,13 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(!bad.length, bad.join('; '));
     return `${Math.min(...gaps).toFixed(1)}px apart at the least`;
   });
-  await r.check('DD5', 'On a phone the open search box and its results sit wholly on the screen, on the home screen and in a view, however full the bar is', async () => {
+  await r.check('DD5', 'On a phone, and just above one, the open search box and its results sit wholly on the screen, on the home screen and in a view, however full the bar is', async () => {
     const bad = [];
     for (const id of ['home', 'every-show']) {
       await go(page, id);
-      for (const width of [320, 360, 375, 390, 412, 430, 520, 600, 700]) {
+      for (const width of [320, 360, 375, 390, 412, 430, 520, 600, 700, 701, 720]) {
         await page.setViewportSize({ width, height: 812 });
-        await page.locator('.search-toggle').click();
+        await page.locator(width > 700 ? '.search-input' : '.search-toggle').click();
         await page.keyboard.type('a');
         await page.locator('.search-option').first().waitFor({ timeout: 5000 });
         const at = await page.evaluate(() => {
