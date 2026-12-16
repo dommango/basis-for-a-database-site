@@ -81,3 +81,13 @@
 .nj-grid i.nj-heard{background:var(--ground)}
 .nj-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .nj-said{font:.8125rem var(--mono);color:var(--text-muted);overflow-wrap:anywhere;white-space:pre-line}
+.nj-board{max-width:560px}
+.nj-board p{margin:0 0 10px}
+.nj-cadence{font-size:.875rem}
+.nj-own[hidden],.nj-join[hidden]{display:none}
+.nj-join{display:grid;justify-items:start;gap:10px;margin-bottom:10px}
+.nj-join .sx-field{width:100%}
+.nj-join .sx-input{font-size:16px}
+.nj-join p,.nj-board .sx-status:empty{margin:0;min-height:0}
+.nj-row{min-height:44px;padding:6px 0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.nj-row b{max-width:calc(100% - 40px);overflow-wrap:anywhere}

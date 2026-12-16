@@ -66,6 +66,11 @@ export function serve(opts = {}) {
       return res.end(JSON.stringify({ success: true, data: { run: SIXER_RUN, locked: at >= Date.parse(SIXER.locksAt), now: new Date(at).toISOString(), entries: 0, cards: [],
         nights: sixerNights(at), fives: [] } }));
     }
+    // Name That Jam asks for the day's board when it opens: nobody on it. tests/name-that-jam-board.mjs plays the real one.
+    if (file === '/api/game/jam' && req.method === 'GET') {
+      res.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ success: true, data: { day: Number(new URL(req.url, 'http://x').searchParams.get('day')), entries: [] } }));
+    }
     res.writeHead(404); res.end();
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` })));

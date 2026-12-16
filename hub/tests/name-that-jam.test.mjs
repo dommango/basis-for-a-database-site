@@ -33,6 +33,14 @@ test('the puzzle number is the reader’s own calendar day, #1 on 12 December 20
   assert.equal(G.dayNumber(new Date(2026, 11, 16, 9)), 5);
 });
 
+test('the days open anywhere on Earth run from the last place still in one to the first place in the next', () => {
+  const at = (h, m = 0) => ({ ...G.openDays(Date.UTC(2026, 11, 16, h, m)) });
+  assert.deepEqual(at(9), { from: 4, to: 5 });
+  assert.deepEqual(at(10), { from: 4, to: 6 });
+  assert.deepEqual(at(11, 59), { from: 4, to: 6 });
+  assert.deepEqual(at(12), { from: 5, to: 6 });
+});
+
 test('a take can be the answer only on tape, five minutes or longer, of a song fans know that is no jam vehicle', () => {
   const A = archive([
     { date: '2010-01-01', songs: [['Helicopters'], ['Shorty', 120], ['Rarity'], ['Jigsaw Earth Jam'], ['Not Marked', 600, false]] },
@@ -118,6 +126,23 @@ test('a wrong name at sixteen seconds loses the day; the record handed in is nev
   assert.equal(start.days[7].g.length, 0);
   assert.equal(lost.days[7].r, 'lost');
   assert.equal(G.points(lost.days[7]), 0);
+});
+
+test('a sent game is played through the same rules: only an ordered, finished one counts, won or lost by the song itself', () => {
+  const end = (guesses) => { const g = G.replay(guesses, 'Right'); return g && [g.r, G.namedAt(g), G.points(g)]; };
+  assert.deepEqual(end([[1, 'Right']]), ['won', 1, 5]);
+  assert.deepEqual(end([[1, 'Wrong'], [8, 'Right']]), ['won', 8, 2]);
+  assert.deepEqual(end([[16, 'Wrong']]), ['lost', 0, 0]);
+  assert.equal(end([[1, 'Wrong']]), null, 'still open');
+  assert.equal(end([[4, 'Wrong'], [2, 'Right']]), null, 'a shorter length after a longer one');
+  assert.equal(end([[2, 'Wrong'], [2, 'Right']]), null, 'two names at one length');
+  assert.equal(end([[1, 'Right'], [2, 'Right']]), null, 'a name after the song was named');
+  assert.equal(end([]), null);
+});
+
+test('the board puts most points first, keeps the order they came in, and shares a place between equal points', () => {
+  const rows = G.board([['A', 3], ['B', 5], ['C', 3], ['D', 0]].map(([name, points]) => ({ name, points })));
+  assert.deepEqual(rows.map((r) => [r.rank, r.name]), [[1, 'B'], [2, 'A'], [2, 'C'], [4, 'D']]);
 });
 
 test('fewer seconds score more', () => {

@@ -1,7 +1,7 @@
 // Caps how many distinct players (device-key hashes) one client address can have within a
-// scope - the whole run for the Sixer Card, one night for Tonight's Five - since there are
-// no accounts and nothing else stops one visitor from submitting many differently-named
-// entries. In-memory, same lifetime as the process, like `rate-limit.js`'s sliding window:
+// scope - the whole run for the Sixer Card, one night for Tonight's Five, one day for Name
+// That Jam - since there are no accounts and nothing else stops one visitor from submitting
+// many differently-named entries. In-memory, same lifetime as the process, like `rate-limit.js`'s sliding window:
 // no new persisted data, no new PII.
 export function createIpPlayerCap({ max = 4 } = {}) {
   // `${ip}\n${scope}` -> Map of key hash -> { pending, committed } for each key holding a slot

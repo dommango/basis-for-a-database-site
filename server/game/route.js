@@ -33,11 +33,11 @@ export const RATE_LIMITS = Object.freeze({
 // The form carries this field hidden from people; only a bot fills it in.
 export const HONEYPOT = 'website';
 export const SEGUES_MAX = 400;
-// Distinct players (device keys) one client address may have on Sixer Card for the run, or
-// on Tonight's Five for one night - no accounts, so this is the only thing stopping one
-// visitor from submitting many differently-named entries.
+// Distinct players (device keys) one client address may have on Sixer Card for the run, on
+// Tonight's Five for one night, or on Name That Jam's board for one day - no accounts, so
+// this is the only thing stopping one visitor from submitting many differently-named entries.
 export const MAX_PLAYERS_PER_IP = 25;
-const TOO_MANY_PLAYERS = (game) =>
+export const tooManyPlayers = (game) =>
   `Too many players from this address for ${game}: ${MAX_PLAYERS_PER_IP} players have already saved from your network, which is the limit. Switch between Wi-Fi and mobile data and save again, or tell us with the speech-bubble button at the bottom of the page`;
 
 const KEY = /^[A-Za-z0-9_-]{32,128}$/;
@@ -46,8 +46,9 @@ const NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._'’-]*$/u;
 const title = z.string().trim().min(1).max(120);
 const distinct = (list) => new Set(list.map((t) => t.toLowerCase())).size === list.length;
 
-const keyField = z.string().regex(KEY, 'not a device key');
-const nameField = z.string().trim().min(2, 'at least 2 characters').max(24, 'at most 24 characters').regex(NAME, 'letters, digits, spaces and . _ \' - only');
+// Shared with Name That Jam's board (jam-route.js), as are the helpers below.
+export const keyField = z.string().regex(KEY, 'not a device key');
+export const nameField = z.string().trim().min(2, 'at least 2 characters').max(24, 'at most 24 characters').regex(NAME, 'letters, digits, spaces and . _ \' - only');
 const tag = z.string().trim().max(120).default('');
 
 export const cardSchema = z.object({
@@ -73,12 +74,19 @@ const mineSchema = z.object({ key: keyField });
 
 export const hashKey = (key) => createHash('sha256').update(key).digest('hex');
 
-const bodyOf = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
-const refuse = (res, status, error) => res.status(status).json({ success: false, error });
-const firstIssue = (error) => {
+export const bodyOf = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
+export const refuse = (res, status, error) => res.status(status).json({ success: false, error });
+export const firstIssue = (error) => {
   const issue = error.issues[0];
   return `${issue.path.join('.') || 'body'}: ${issue.message}`;
 };
+// The body parser's own refusals: too large, or not JSON at all. Anything else is a
+// real fault and goes on to the app's error handler.
+export function bodyErrors(error, _req, res, next) {
+  if (error?.type === 'entity.too.large') return refuse(res, 413, 'too long');
+  if (error?.type === 'entity.parse.failed') return refuse(res, 400, 'body: not JSON');
+  return next(error);
+}
 
 // `songs`: the archive's song titles, when the server has them (index.js reads them from
 // data.json); an entry naming anything else is refused. Without them, titles are not checked.
@@ -134,7 +142,7 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     if (!store) return refuse(res, 503, 'the game is not running here right now');
     const { key, ...card } = parsed.data, keyHash = hashKey(key);
     const ip = clientIp(req);
-    if (!cardCap.reserve(ip, run.id, keyHash)) return refuse(res, 400, TOO_MANY_PLAYERS('Sixer Card'));
+    if (!cardCap.reserve(ip, run.id, keyHash)) return refuse(res, 400, tooManyPlayers('Sixer Card'));
     let saved;
     try {
       saved = await store.save(run.id, { ...card, keyHash });
@@ -167,7 +175,7 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     if (again >= 0) return refuse(res, 400, `picks.${again}: ${five.picks[again]} was already played this run`);
     const keyHash = hashKey(key), nightScope = `${run.id}\n${five.night}`;
     const ip = clientIp(req);
-    if (!fiveCap.reserve(ip, nightScope, keyHash)) return refuse(res, 400, TOO_MANY_PLAYERS('Tonight’s Five'));
+    if (!fiveCap.reserve(ip, nightScope, keyHash)) return refuse(res, 400, tooManyPlayers('Tonight’s Five'));
     let saved;
     try {
       saved = await store.saveFive(run.id, { ...five, keyHash });
@@ -191,13 +199,6 @@ export function createGameRouter({ store, logger, songs = null, run = SIXER, rat
     return res.json({ success: true, data: card, fives });
   });
 
-  // The body parser's own refusals: too large, or not JSON at all. Anything else is a
-  // real fault and goes on to the app's error handler.
-  router.use(GAME_PATH, (error, _req, res, next) => {
-    if (error?.type === 'entity.too.large') return refuse(res, 413, 'too long');
-    if (error?.type === 'entity.parse.failed') return refuse(res, 400, 'body: not JSON');
-    return next(error);
-  });
-
+  router.use(GAME_PATH, bodyErrors);
   return router;
 }

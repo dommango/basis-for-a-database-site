@@ -3,13 +3,14 @@
 // it there).
 //
 // One append-only file of newline-delimited JSON: a `card` line per Sixer Card save, a `night`
-// line per confirmed setlist and a `five` line per Tonight's Five save. Reading folds them into
-// the newest of each (a card per run and device key, a night per run and date, a five per run,
-// night and device key). Nothing is rewritten in place.
+// line per confirmed setlist, a `five` line per Tonight's Five save and a `jam` line per Name That
+// Jam game put on its day's board. Reading folds them into the newest of each (a card per run and
+// device key, a night per run and date, a five per run, night and device key, a jam per day and
+// device key). Nothing is rewritten in place.
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { NameTakenError } from './store-errors.js';
-import { playerOf } from './player.js';
+import { jamPlayerOf, playerOf } from './player.js';
 
 const FILE = 'game.ndjson';
 
@@ -19,16 +20,18 @@ const byNight = (a, b) => (a.night < b.night ? -1 : a.night > b.night ? 1 : 0);
 const publicCard = ({ keyHash: _hidden, run: _run, ...card }) => card;
 const ownFive = ({ keyHash: _hidden, run: _run, ...five }) => five;
 const publicFive = (five) => ({ ...ownFive(five), player: playerOf(five.keyHash) });
+const publicJam = ({ day, name, secs, points, keyHash }) => ({ name, secs, points, player: jamPlayerOf(day, keyHash) });
 const publicNight = ({ run: _run, ...night }) => night;
 
 const IDS = Object.freeze({
   card: (c) => `${c.run}\n${c.keyHash}`,
   night: (n) => `${n.run}\n${n.night}`,
   five: (f) => `${f.run}\n${f.night}\n${f.keyHash}`,
+  jam: (j) => `${j.day}\n${j.keyHash}`,
 });
 
 function fold(lines) {
-  const kept = { card: new Map(), night: new Map(), five: new Map() };
+  const kept = { card: new Map(), night: new Map(), five: new Map(), jam: new Map() };
   for (const line of lines) {
     if (!line.trim()) continue;
     let entry;
@@ -38,7 +41,7 @@ function fold(lines) {
     const item = entry[entry.event], key = id(item), before = kept[entry.event].get(key);
     kept[entry.event].set(key, before?.createdAt ? { ...item, createdAt: before.createdAt } : item);
   }
-  return { cards: [...kept.card.values()], nights: [...kept.night.values()], fives: [...kept.five.values()] };
+  return { cards: [...kept.card.values()], nights: [...kept.night.values()], fives: [...kept.five.values()], jams: [...kept.jam.values()] };
 }
 
 export function createFileGameStore({ dir, now = () => new Date() }) {
@@ -140,6 +143,24 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
       const counts = {};
       for (const f of await settled(run, 'fives')) counts[f.night] = (counts[f.night] || 0) + 1;
       return counts;
+    },
+
+    // A device's game for one day of Name That Jam. The first one saved stands: a later save gives it back unchanged.
+    saveJam(fields) {
+      return serial(async () => {
+        const day = (await all()).jams.filter((j) => j.day === fields.day);
+        const before = day.find((j) => j.keyHash === fields.keyHash);
+        if (before) return publicJam(before);
+        if (day.some((j) => sameName(j.name, fields.name))) throw new NameTakenError(fields.name);
+        await append('jam', { ...fields, createdAt: now().toISOString() });
+        return publicJam(fields);
+      });
+    },
+
+    // A day's games in the order they came in: the file's own.
+    async jams(day) {
+      await queue;
+      return (await all()).jams.filter((j) => j.day === day).map(publicJam);
     },
   });
 }

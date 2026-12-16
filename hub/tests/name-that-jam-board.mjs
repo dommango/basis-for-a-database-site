@@ -1,0 +1,320 @@
+// Acceptance checks for Name That Jam's daily board: NB1 to NB13, on phones, against the real game server.
+// The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
+// and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
+// archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
+// Usage: node tests/name-that-jam-board.mjs [screenshot folder]   (after a build)
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { browser, reporter, assert, sleep } from './harness.mjs';
+import { mockTapes, PHONE } from './cracked-story.mjs';
+import { readDist } from '../../server/static.js';
+import { createApp } from '../../server/app.js';
+import { createFileGameStore } from '../../server/game/store-file.js';
+import { createJamSongs } from '../../server/game/jam.js';
+
+const shots = process.argv[2];
+const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const dir = await mkdtemp(join(tmpdir(), 'name-that-jam-board-'));
+const clock = { ahead: 0 };
+const { page: html, previewPage, landings, assets } = readDist(dist);
+const raw = JSON.parse(assets.get('/data.json').body.toString('utf8'));
+const quiet = { info() {}, warn() {}, error() {} };
+const roomy = { limit: 1000, windowMs: 60_000 };
+const app = createApp({ config: { NODE_ENV: 'test', PORT: 0 }, logger: quiet, page: html, previewPage, landings, assets,
+  game: { store: createFileGameStore({ dir }), songs: null, now: () => Date.now() + clock.ahead,
+    jam: { songOf: createJamSongs(raw), rateLimits: { save: roomy, board: roomy } } } });
+const server = app.listen(0, '127.0.0.1');
+await new Promise((resolve) => server.once('listening', resolve));
+const base = `http://127.0.0.1:${server.address().port}`;
+const b = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const r = reporter();
+const DAY_MS = 86_400_000;
+// A refusal the suite asks for is logged by the browser as a failed load.
+const ours = (errors) => errors.filter((m) => !/Failed to load resource/.test(m));
+
+const phone = (over = {}) => b.newContext({ ...PHONE, ...over });
+
+// `seed`: this device's game for today, as [guesses, result], with 'RIGHT' standing for today's song. `at`: the
+// page's own clock, where it is not now.
+async function open(ctx, { seed, offline, at } = {}) {
+  const page = await ctx.newPage();
+  const log = { errors: [], posts: [] };
+  page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
+  page.on('request', (q) => { if (q.method() === 'POST') log.posts.push({ url: q.url().slice(base.length), body: q.postDataJSON() }); });
+  if (at) await page.clock.install({ time: at });
+  if (offline) await page.route('**/api/game/**', (route) => route.abort());
+  const ready = () => page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'name-that-jam'
+    && !document.querySelector('.nj-board').hidden, null, { timeout: 20000 });
+  await page.goto(`${base}/#name-that-jam`, { waitUntil: 'load' });
+  await ready();
+  if (seed) {
+    await page.evaluate(([guesses, won]) => {
+      const { day, title } = window.__hub.view('name-that-jam').p, g = guesses.map(([s, t]) => [s, t === 'RIGHT' ? title : t]);
+      HUB.storage.set('jam', JSON.stringify({ days: { [day]: { h: g[g.length - 1][0], g, r: won } } }));
+    }, seed);
+    await page.reload({ waitUntil: 'load' });
+    await ready();
+  }
+  await mockTapes(page);
+  r.setPage(page);
+  return { page, log };
+}
+
+const board = (page) => page.evaluate(() => {
+  const q = (s) => document.querySelector(`.nj-board ${s}`), shown = (s) => !!q(s).getClientRects().length;
+  return { head: q('.sx-h').textContent, text: document.querySelector('.nj-board').innerText, form: shown('.nj-join'),
+    own: shown('.nj-own') ? q('.nj-own').textContent : '', status: q('.sx-status').textContent,
+    rows: [...document.querySelectorAll('.nj-board .sx-entry')].map((x) => [...x.querySelectorAll('.sx-rank,b,.sx-you-tag,.sx-score')].map((y) => y.textContent).join('|')) };
+});
+async function put(page, name) {
+  await page.fill('.nj-board .sx-name', name);
+  await page.click('.nj-add');
+  await page.waitForFunction(() => !document.querySelector('.nj-add').disabled, null, { timeout: 5000 });
+}
+// Today's song, and one it is not.
+const songsOf = (page) => page.evaluate(() => {
+  const v = window.__hub.view('name-that-jam'), D = window.__hub.ctx().data;
+  return { right: D.songs[v.p.take.song], wrong: D.songs.find((s) => s.i !== v.p.take.song && s.timesPlayed >= 40) };
+});
+async function nameAt(page, secs, song) {
+  await page.click(`.nj-len[data-secs="${secs}"]`);
+  await page.waitForFunction(() => !document.querySelector('.nj-ask').hidden, null, { timeout: 20000 });
+  await page.fill('.nj-find', song.title);
+  await page.click(`.nj-opt[data-i="${song.i}"]`);
+}
+const BOARD = '**/api/game/jam?day=*';
+const SAVE = '**/api/game/jam';
+const formShown = (page) => page.waitForFunction(() => !!document.querySelector('.nj-join').getClientRects().length, null, { timeout: 5000 });
+const rowsShown = (page, n) => page.waitForFunction((k) => document.querySelectorAll('.nj-board .sx-entry').length === k, n, { timeout: 5000 });
+const onOwnRow = (page) => page.evaluate(() => document.activeElement.matches('.nj-board .sx-you'));
+const setHidden = (page, hidden) => page.evaluate((h) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
+// The next request to `url`, answered by the server but its reply held back from the page.
+const hold = (page, url) => new Promise((resolve) => {
+  page.route(url, async (route) => resolve({ route, response: await route.fetch() }));
+});
+// Let a held reply through, and wait for the page to act on it.
+async function answer(page, { route, response }) {
+  const done = page.waitForEvent('requestfinished', { predicate: (q) => q === route.request(), timeout: 5000 });
+  await route.fulfill({ response });
+  await done;
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50))));
+}
+const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true }); };
+
+const sam = await phone();
+await r.check('NB1', 'Before a game is over the day’s board is there to read, says it is new each day, and asks for nothing', async () => {
+  const { page, log } = await open(sam);
+  const s = await board(page);
+  assert(s.head === 'Today’s board' && s.own === 'Nobody’s on it yet.' && !s.form && !s.rows.length, JSON.stringify(s));
+  assert(/New game each day/.test(s.text), s.text);
+  const view = await page.evaluate(() => document.querySelector('#name-that-jam').innerText);
+  assert(!/Ardmore|Sixer|\brun\b/i.test(view), 'run wording: ' + view);
+  assert(!log.posts.length && !log.errors.length, JSON.stringify(log));
+  await shot(page, '1-before');
+  await page.close();
+});
+
+await r.check('NB2', 'A game played on the page goes up only when asked, as the names given, and comes back scored on the reader’s own row', async () => {
+  const { page, log } = await open(sam);
+  const { right, wrong } = await songsOf(page);
+  await nameAt(page, 1, wrong);
+  await nameAt(page, 2, right);
+  await page.waitForFunction(() => document.querySelector('.nj-verdict'), null, { timeout: 5000 });
+  assert((await board(page)).form && !log.posts.length, 'sent before it was asked to');
+  await shot(page, '2-finished');
+  await put(page, 'x');
+  assert(/2 to 24 characters/.test((await board(page)).status) && !log.posts.length, 'a one-letter name went out');
+  await put(page, 'Tractorbeam');
+  const s = await board(page), sent = log.posts[0].body;
+  assert(s.rows.join() === '1|Tractorbeam|you|2 s · 4 points' && s.own === 'You’re 1st of 1.' && !s.form, JSON.stringify(s));
+  assert(Object.keys(sent).sort().join() === 'day,guesses,key,name,website' && JSON.stringify(sent.guesses) === JSON.stringify([[1, wrong.title], [2, right.title]]), JSON.stringify(sent));
+  const kept = await page.evaluate(() => ['jam-key', 'sixer-key'].map((k) => !!HUB.storage.get(k)));
+  assert(kept.join() === 'true,false', 'keys kept: ' + kept);
+  assert(!ours(log.errors).length, log.errors.join('; '));
+  await shot(page, '3-on-the-board');
+  await page.close();
+});
+
+await r.check('NB3', 'Coming back the same day finds the reader’s row again, with nothing left to fill in', async () => {
+  const { page, log } = await open(sam);
+  const s = await board(page);
+  assert(s.rows.join() === '1|Tractorbeam|you|2 s · 4 points' && !s.form && !log.posts.length, JSON.stringify(s));
+  await page.close();
+});
+
+await r.check('NB4', 'Others join: a name already on the board is refused in words, most points lead, ties share a place and a miss scores none', async () => {
+  for (const [name, seed] of [['Crickets fan', [[[1, 'RIGHT']], 'won']], ['Mr. Don', [[[2, 'RIGHT']], 'won']]]) {
+    const { page } = await open(await phone(), { seed });
+    await put(page, name);
+    await page.context().close();
+  }
+  const { page, log } = await open(await phone(), { seed: [[[16, 'Nope']], 'lost'] });
+  await put(page, 'TRACTORBEAM');
+  assert(/Someone else is on today’s board under that name/.test((await board(page)).status), (await board(page)).status);
+  await put(page, 'WWWWWWWWWWWWWWWWWWWWWWWW');
+  const s = await board(page);
+  assert(s.rows.join(', ') === [
+    '1|Crickets fan|1 s · 5 points', '2|Tractorbeam|2 s · 4 points', '2|Mr. Don|2 s · 4 points', '4|WWWWWWWWWWWWWWWWWWWWWWWW|you|not named · 0 points'].join(', '), JSON.stringify(s.rows));
+  assert(s.own === 'You’re 4th of 4.' && s.head === 'Today’s board · 4 players' && !ours(log.errors).length, JSON.stringify(s));
+  await shot(page, '4-four-players');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const over = await page.evaluate(() => ({ page: document.documentElement.scrollWidth - innerWidth,
+      rows: [...document.querySelectorAll('.nj-board .sx-entry')].filter((x) => x.scrollWidth > x.clientWidth + 1).length,
+      tallest: Math.round(Math.max(...[...document.querySelectorAll('.nj-board .sx-entry')].map((x) => x.offsetHeight))) }));
+    assert(over.page <= 0 && !over.rows && over.tallest <= 100, `${width} px: ${JSON.stringify(over)}`);
+    await shot(page, `5-four-players-${width}`);
+  }
+  await page.context().close();
+});
+
+await r.check('NB5', 'A game edited in the browser to say it was won is refused, and never reaches the board', async () => {
+  const { page } = await open(await phone(), { seed: [[[1, 'Nope']], 'won'] });
+  await put(page, 'Cheater');
+  const s = await board(page);
+  assert(/^Not added/.test(s.status) && s.form && s.rows.length === 4 && !/Cheater/.test(s.rows.join()), JSON.stringify(s));
+  await page.context().close();
+});
+
+await r.check('NB6', 'A day that is over everywhere takes no more scores, and says so; the controls are big enough to tap', async () => {
+  const { page } = await open(await phone(), { seed: [[[4, 'RIGHT']], 'won'] });
+  const sizes = await page.evaluate(() => ['.nj-board .sx-name', '.nj-add'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().height)));
+  assert(sizes.every((h) => h >= 44), 'heights: ' + sizes);
+  clock.ahead = 3 * DAY_MS;
+  await put(page, 'Latecomer');
+  clock.ahead = 0;
+  const s = await board(page);
+  assert(s.status === 'This jam’s day is over, so its board has closed.' && s.rows.length === 4, JSON.stringify(s));
+  await page.context().close();
+});
+
+await r.check('NB7', 'With no game server the jam still plays and its streak still counts; the board says it can’t be reached', async () => {
+  const { page, log } = await open(await phone(), { seed: [[[1, 'RIGHT']], 'won'], offline: true });
+  const s = await board(page), stats = await page.evaluate(() => document.querySelector('.nj-stats').textContent);
+  assert(/can’t be reached/.test(s.own) && !s.form && !s.rows.length && /1/.test(stats), JSON.stringify({ s, stats }));
+  assert(!ours(log.errors).length, log.errors.join('; '));
+  await shot(page, '6-offline');
+  await page.context().close();
+});
+
+await r.check('NB8', 'A board that failed to load as the page opened is asked for again when the jam is named, and the game can go on it', async () => {
+  const { page, log } = await open(await phone(), { offline: true });
+  assert(/can’t be reached/.test((await board(page)).own), 'the first load did not fail');
+  await page.unroute('**/api/game/**');
+  await nameAt(page, 1, (await songsOf(page)).right);
+  await formShown(page);
+  assert((await board(page)).rows.length === 4, JSON.stringify(await board(page)));
+  await put(page, 'Signal back');
+  await rowsShown(page, 5);
+  const s = await board(page);
+  assert(s.rows[1] === '1|Signal back|you|1 s · 5 points' && !ours(log.errors).length, JSON.stringify({ s, errors: log.errors }));
+  await page.context().close();
+});
+
+await r.check('NB9', 'A game already over when its board failed to load gets the board on the next return to the tab', async () => {
+  const { page, log } = await open(await phone(), { seed: [[[8, 'RIGHT']], 'won'], offline: true });
+  await page.unroute('**/api/game/**');
+  let asks = 0;
+  page.on('request', (q) => { if (q.url().includes('/api/game/jam')) asks++; });
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await formShown(page);
+  assert(asks === 1, `${asks} asks for one return to the tab`);
+  const s = await board(page);
+  assert(s.rows.length === 5 && !/can’t be reached/.test(s.text) && !ours(log.errors).length, JSON.stringify(s));
+  await page.context().close();
+});
+
+await r.check('NB10', 'After a save, focus stays on the reader’s own row through the reload, and an older answer arriving late changes nothing', async () => {
+  const { page, log } = await open(await phone());
+  const held = [];
+  await page.route(BOARD, async (route) => { held.push({ route, response: await route.fetch() }); });
+  const asked = async (n) => {
+    for (let k = 0; k < 100 && held.length < n; k++) await sleep(50);
+    assert(held.length === n, `${held.length} asks for the board, not ${n}`);
+  };
+  await nameAt(page, 4, (await songsOf(page)).right);
+  await asked(1);
+  await put(page, 'Quick hands');
+  await asked(2);
+  assert(await onOwnRow(page), 'the save did not focus the row');
+  await answer(page, held[0]);
+  const late = await board(page);
+  assert(late.rows.some((x) => /Quick hands\|you/.test(x)) && !late.form && await onOwnRow(page), 'after the older answer: ' + JSON.stringify(late));
+  await page.evaluate(() => { window.oldRow = document.activeElement; });
+  await answer(page, held[1]);
+  const s = await board(page);
+  assert(await page.evaluate(() => !window.oldRow.isConnected), 'the reload never redrew the board');
+  assert(s.rows.length === 6 && await onOwnRow(page) && !ours(log.errors).length, 'after the reload: ' + JSON.stringify({ s, errors: log.errors }));
+  await page.context().close();
+});
+
+await r.check('NB11', 'The next day the name is filled in again, the reader’s row is found on the new board, and nothing on it matches yesterday’s', async () => {
+  clock.ahead = DAY_MS;
+  const at = Date.now() + DAY_MS;
+  const { page, log } = await open(sam, { seed: [[[4, 'RIGHT']], 'won'], at });
+  const before = await board(page), name = await page.inputValue('.nj-board .sx-name');
+  assert(name === 'Tractorbeam' && before.form && !before.rows.length, JSON.stringify({ name, before }));
+  await page.click('.nj-add');
+  await rowsShown(page, 1);
+  await page.close();
+  const again = await open(sam, { at });
+  const s = await board(again.page);
+  assert(s.rows.join() === '1|Tractorbeam|you|4 s · 3 points' && !s.form && !ours([...log.errors, ...again.log.errors]).length, JSON.stringify(s));
+  const days = await again.page.evaluate(async () => {
+    const { day } = window.__hub.view('name-that-jam').p;
+    return Promise.all([day - 1, day].map(async (d) => (await (await fetch(`/api/game/jam?day=${d}`)).json()).data.entries));
+  });
+  const ids = days.map((entries) => entries.find((e) => e.name === 'Tractorbeam').player);
+  assert(days[0].length === 6 && ids[0] !== ids[1], JSON.stringify(ids));
+  clock.ahead = 0;
+  await again.page.close();
+});
+
+await r.check('NB12', 'Leaving while a save is on its way draws nothing more, and coming back the same day finds the reader’s row, with nothing left to fill in', async () => {
+  const { page, log } = await open(await phone(), { seed: [[[8, 'RIGHT']], 'won'] });
+  const sent = hold(page, SAVE);
+  await page.fill('.nj-board .sx-name', 'Gone early');
+  await page.click('.nj-add');
+  const reply = await sent;
+  await page.evaluate(() => { window.leftBoard = document.querySelector('.nj-board'); window.__hub.open('home'); });
+  const left = () => page.evaluate(() => [window.__hub.active(), window.leftBoard.isConnected, window.leftBoard.querySelectorAll('.sx-entry').length, document.querySelectorAll('.nj-board').length].join());
+  const before = await left();
+  let asks = 0;
+  page.on('request', (q) => { if (q.url().includes('/api/game/jam')) asks++; });
+  await answer(page, reply);
+  assert(await left() === before && asks === 0, `after leaving: ${before} became ${await left()}, ${asks} asks`);
+  await page.evaluate(() => window.__hub.open('name-that-jam'));
+  await rowsShown(page, 7);
+  const s = await board(page);
+  assert(s.rows.includes('6|Gone early|you|8 s · 2 points') && s.own === 'You’re 6th of 7.' && !s.form && !ours(log.errors).length, JSON.stringify({ s, errors: log.errors }));
+  await page.context().close();
+});
+
+await r.check('NB13', 'Back on the page before a save’s reply is in, the reader’s row is theirs as soon as the board loads', async () => {
+  const { page, log } = await open(await phone(), { seed: [[[16, 'RIGHT']], 'won'] });
+  const sent = hold(page, SAVE);
+  await page.fill('.nj-board .sx-name', 'Back already');
+  await page.click('.nj-add');
+  const saved = await sent, asked = hold(page, BOARD);
+  await page.evaluate(() => { window.__hub.open('home'); window.__hub.open('name-that-jam'); });
+  const loaded = await asked;
+  await answer(page, saved);
+  await answer(page, loaded);
+  await rowsShown(page, 8);
+  const s = await board(page);
+  assert(s.rows.includes('7|Back already|you|16 s · 1 point') && s.own === 'You’re 7th of 8.' && !s.form && !ours(log.errors).length, JSON.stringify({ s, errors: log.errors }));
+  await page.context().close();
+});
+
+const failed = r.summary();
+await b.close();
+server.close();
+await rm(dir, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

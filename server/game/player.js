@@ -1,5 +1,10 @@
-// A public id for one device's Tonight's Five entries, so a board can add up a player's nights
-// without showing anything that reads or changes them: a hash of the key's hash, cut short.
+// The public id beside a name on a board, which shows nothing that reads or changes an entry: a hash of the
+// key's hash, cut short. A device's Tonight's Five entries all carry one id, so the run's board can add up a
+// player's nights. Name That Jam's days are never added up, so there the day is hashed in too: an id marks a
+// device's row on one day's board and says nothing about any other day's.
 import { createHash } from 'node:crypto';
 
-export const playerOf = (keyHash) => createHash('sha256').update(`sixer-player\n${keyHash}`).digest('hex').slice(0, 16);
+const idOf = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
+
+export const playerOf = (keyHash) => idOf(`sixer-player\n${keyHash}`);
+export const jamPlayerOf = (day, keyHash) => idOf(`jam-player\n${day}\n${keyHash}`);
