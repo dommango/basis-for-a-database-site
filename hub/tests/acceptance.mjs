@@ -5480,6 +5480,58 @@ const boardRows = (page) => page.evaluate(() => [...document.querySelectorAll('.
     const got = await page.evaluate(() => [document.querySelectorAll('.lb-list > li').length, document.querySelector('.lb').getAnimations({ subtree: true }).length]);
     assert(got.join() === '10,0', JSON.stringify(got));
   });
+  await r.check('TL5', 'With motion off, Play the years shows the first year at once, then the next one', async () => {
+    const { Y0, Y1 } = await page.evaluate(() => window.__hub.ctx().derived.range());
+    const shown = async () => ({ ...await page.evaluate(() => ({ label: +document.querySelector('.rot-year').textContent, scrub: +document.querySelector('#rot-year').value })), rows: await boardRows(page) });
+    await toYear(page, Y0);
+    const first = await shown();
+    await toYear(page, Y1 - 1);
+    await page.locator('#top-songs .pill').click();
+    const started = await shown();
+    assert(started.label === Y0 && JSON.stringify(started) === JSON.stringify(first), 'Play opened on ' + JSON.stringify(started));
+    await page.waitForFunction((y) => +document.querySelector('.rot-year').textContent !== y, Y0, { timeout: 5000 });
+    await page.locator('#top-songs .pill').click();
+    const next = await shown();
+    assert(next.label === Y0 + 1 && next.scrub === Y0 + 1, 'then ' + JSON.stringify(next));
+    return `${started.label}, then ${next.label}`;
+  });
+  await r.check('TL6', 'A Try’s answer goes once the reader moves the chart: a row, the switch, the slider, Play or a bubble', async () => {
+    const moves = {
+      row: () => page.locator('.lb-row').nth(1).click(),
+      slider: () => toYear(page, 2001),
+      play: () => page.locator('#top-songs .pill').click(),
+      switch: () => page.locator('#top-songs [data-mode="bubbles"]').click(),
+      bubble: async () => {
+        const position = await page.evaluate(() => { const { x, y } = window.__hub.view('top-songs').pos.filter((p) => p.live).sort((p, q) => q.r - p.r)[0]; return { x, y }; });
+        await page.locator('#top-songs .rot-stage canvas').click({ position });
+      },
+    };
+    const said = () => page.evaluate(() => ({ answer: document.querySelector('#top-songs .try-answer').textContent, pressed: document.querySelectorAll('#top-songs .try[aria-pressed="true"]').length }));
+    for (const [name, move] of Object.entries(moves)) {
+      await page.locator('#top-songs .try').first().click();
+      const before = await said();
+      assert(before.answer && before.pressed === 1, `${name}: the Try did not answer: ${JSON.stringify(before)}`);
+      await move();
+      const after = await said();
+      assert(!after.answer && !after.pressed, `${name}: ${JSON.stringify(after)}`);
+    }
+    return Object.keys(moves).join(', ');
+  });
+  await r.check('TL7', 'The bubbles ring the song picked on the leaderboard, and none of the ones picked before it', async () => {
+    await page.evaluate(() => document.fonts.ready);
+    await go(page, 'home');
+    await go(page, 'top-songs');
+    await toYear(page, 2001);
+    const bubblesAfter = async (...picks) => {
+      await page.locator('#top-songs [data-mode="board"]').click();
+      for (const i of picks) await page.locator('.lb-row').nth(i).click();
+      await page.locator('#top-songs [data-mode="bubbles"]').click();
+      return page.evaluate(() => document.querySelector('#top-songs .rot-stage canvas').toDataURL());
+    };
+    const one = await bubblesAfter(1);
+    assert(await bubblesAfter(2) !== one, 'the picked song is not marked');
+    assert(await bubblesAfter(0, 2, 1) === one, 'earlier picks still show on the bubbles');
+  });
   await ctx.close();
 }
 

@@ -126,23 +126,22 @@
     const setPlaying = (p) => {
       v.playing = p;
       v.play.replaceChildren(HUB.icon(p ? 'pause' : 'play', 14, true), p ? 'Pause' : 'Play the years');
-      if (p) { if (v.year >= Y1 - 1) v.year = Y0; from = v.year; start = 0; HUB.clock.wake(); }
+      if (p) { if (v.year >= Y1 - 1) { v.year = Y0; draw(v, v.year); } from = v.year; start = 0; HUB.clock.wake(); }
     };
     const stepYear = () => { v.year = Math.min(Y1, Math.floor(v.year) + 1); draw(v, v.year); if (v.year >= Y1) setPlaying(false); };
     let rmTimer = 0;
     on(v.play, 'click', () => {
+      HUB.hub.clearTry();
       setPlaying(!v.playing);
       if (HUB.env.reducedMotion && v.playing) { clearInterval(rmTimer); rmTimer = setInterval(() => { if (!v.playing) { clearInterval(rmTimer); return; } stepYear(); }, HUB.motion.T.bar); }
     });
-    on(v.scrub, 'input', () => { setPlaying(false); v.year = +v.scrub.value; draw(v, v.year); });
-    v.modeBtns.forEach((b) => on(b, 'click', () => setMode(v, b.dataset.mode)));
-    // A song picked on the leaderboard is the one traced when the reader turns to the bubbles.
+    on(v.scrub, 'input', () => { HUB.hub.clearTry(); setPlaying(false); v.year = +v.scrub.value; draw(v, v.year); });
+    v.modeBtns.forEach((b) => on(b, 'click', () => { HUB.hub.clearTry(); setMode(v, b.dataset.mode); }));
     on(v.board.root, 'click', (e) => {
       const b = e.target.closest('[data-song]');
       if (!b) return;
-      const song = +b.dataset.song, i = v.S.findIndex((s) => s.song === song);
-      if (i >= 0 && !v.trails.includes(i)) v.trails = [...v.trails, i].slice(-5);
-      ctx.store.set({ song }, 'top-songs');
+      HUB.hub.clearTry();
+      ctx.store.set({ song: +b.dataset.song }, 'top-songs');
     });
     const local = (e) => { const b = v.cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
     // Shared with the touch-pin pointerup handler, so hover and tap agree on what the tooltip says.
@@ -165,6 +164,7 @@
     on(v.cv, 'click', (e) => {
       const i = hit(v, ...local(e));
       if (i < 0) return;
+      HUB.hub.clearTry();
       v.trails = v.trails.includes(i) ? v.trails.filter((x) => x !== i) : [...v.trails, i].slice(-5);
       ctx.store.set({ song: v.S[i].song }, 'top-songs');
       draw(v, v.year);
