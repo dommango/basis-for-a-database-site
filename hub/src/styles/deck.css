@@ -8,8 +8,8 @@
 .wordmark{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.01em;color:var(--text);text-decoration:none;white-space:nowrap;
   display:inline-flex;align-items:center;gap:10px;min-height:44px;flex:none}
 .mark{display:block;color:var(--text);flex:none}
-.deck-back,.deck-about,.deck-whats-new{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--segue);text-decoration:none;white-space:nowrap;flex:none}
-.deck-back:hover,.deck-about:hover,.deck-whats-new:hover{color:var(--text)}
+.deck-back,.deck-about,.deck-dictionary,.deck-whats-new{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--segue);text-decoration:none;white-space:nowrap;flex:none}
+.deck-back:hover,.deck-about:hover,.deck-dictionary:hover,.deck-whats-new:hover{color:var(--text)}
 .deck-whats-new .dot{width:6px;height:6px;border-radius:50%;background:var(--return);flex:none}
 .deck-here{font:13px var(--mono);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* The Menu: the word and a chevron, with the native dropdown laid over them unseen, so it is as wide as its word
@@ -33,6 +33,10 @@
 @media (max-width:860px){.deck-left{gap:10px}}
 @media (max-width:520px),(min-width:701px) and (max-width:860px){.deck-here{display:none}}
 @media (max-width:760px){body[data-page]:not([data-page="home"]) .about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* Off the home screen the Menu, the view's name and the search field need the Dictionary link's room until the bar is
+   wide: there the footer's link to it does the job. The narrowest phones keep it on the home screen by shortening About. */
+@media (max-width:820px){body[data-page]:not([data-page="home"]) .deck-dictionary{display:none}}
+@media (max-width:380px){.about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:520px){.motion-btn{padding:0 2px;font-size:11px;letter-spacing:0}}
 @media (max-width:374px){.deck-back .back-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:340px){.deck .deck-back{display:none}}

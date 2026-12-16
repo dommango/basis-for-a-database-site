@@ -1,11 +1,12 @@
-// One jargon glossary, used by every in-context term button and by the About page's own notes,
-// so the two can never drift apart. Wording is lifted verbatim from About's existing copy.
+// One jargon glossary, used by every in-context term button, by the About page's own notes and by the
+// data dictionary (core/dictionary.js), so they can never drift apart.
 (function () {
   const { el } = HUB;
 
   const GLOSSARY = {
-    segue: { label: 'segue', text: 'A segue is when the band goes from one song into the next song with no stop. Both songs must be in the same set. The figures for segues, pairs and reprises use all the setlists in the archive.' },
-    reprise: { label: 'reprise', text: 'Sometimes a song title is in a setlist two times. The archive does not tell why. Fans call the second play a reprise. Usually the band started the song, played other songs, and then went back to complete it.' },
+    segue: { label: 'segue', text: 'A segue is when the band goes from one song into the next song with no stop. Both songs must be in the same set. A setlist shows it as >.' },
+    reprise: { label: 'reprise', text: 'A reprise is a song that came back later the same night. Usually the band started it, played other songs, and then went back to complete it. Its title is in the setlist two times, and each time it comes back is one reprise.' },
+    sandwich: { label: 'sandwich', text: 'A sandwich is a song, then one other song, then the same song again. Every step must be a segue, and all of it must be in one set. The Record book counts sandwiches in this way. Its board of the biggest ones is wider: there a song may come back after several songs, as long as the segues never stop.' },
     'bust-out': { label: 'bust-out', text: 'A bust-out is a song that the band had not played for 100 setlists or more.' },
     run: { label: 'run', text: 'A run is two or more shows at the same venue, with no more than one day between them. The archive does not give names to runs, so the page shows each run by its venue and its dates.' },
     'adjusted-rating': { label: 'adjusted rating', text: 'Ratings are votes from fans. Some years have very few votes: 1995 has 2 votes and 1996 has 23. The colours use the archive’s adjusted rating, which moves a show with few votes nearer to the average. The tooltips show the real average and the number of votes.' },

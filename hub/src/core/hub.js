@@ -1,5 +1,5 @@
-// Boot and page switching. The hub shows one page at a time: the home screen of tiles, one view, or the
-// notes on the data. Opening a view builds it, mounts it and hands it the clock; leaving destroys it.
+// Boot and page switching. The hub shows one page at a time: the home screen of tiles, one view, or a page
+// about the site, such as the notes on the data or the data dictionary. Opening a view builds it, mounts it and hands it the clock; leaving destroys it.
 // Reports to Sentry when the loader script (hub/skeleton.mjs, config-gated) is on the page; otherwise
 // window.Sentry is undefined and this is a no-op. Left outside the frozen HUB.hub object, so it stays reassignable.
 HUB.reportError = function reportError(err, def) {
@@ -23,7 +23,7 @@ HUB.tooThin = function tooThin(root, why) {
   let where = Object.freeze({ page: 'home' });
   let open = null; // { def, section, view, inst, answer }
   let errorNode = null; // the view error boundary's own element, if one is on screen
-  const nodes = {}; // home, main, about, whatsNew, sixerCardRules
+  const nodes = {}; // home, main, about, dictionary, whatsNew, sixerCardRules
   let rings = null; // the tree rings at the top of the notes on the data
 
   const SHOWN_TRIES = 3; // the first three of a view's Tries show; the rest wait behind "Show all"
@@ -174,6 +174,7 @@ HUB.tooThin = function tooThin(root, why) {
   function heading() {
     if (where.page === 'view') return open ? open.section.querySelector('h1') : null;
     if (where.page === 'about') return nodes.about.querySelector('h1');
+    if (where.page === 'dictionary') return nodes.dictionary.querySelector('h1');
     if (where.page === 'whats-new') return nodes.whatsNew.querySelector('h1');
     if (where.page === 'sixer-card-rules') return nodes.sixerCardRules.querySelector('h1');
     return nodes.home.querySelector('.tile');
@@ -182,6 +183,7 @@ HUB.tooThin = function tooThin(root, why) {
   function pageTitle() {
     if (open) return `${open.def.title} · ${NAME}`;
     if (where.page === 'about') return `About the data · ${NAME}`;
+    if (where.page === 'dictionary') return `Data dictionary · ${NAME}`;
     if (where.page === 'whats-new') return `What's new · ${NAME}`;
     if (where.page === 'sixer-card-rules') return `Sixer Card rules · ${NAME}`;
     return NAME;
@@ -196,6 +198,7 @@ HUB.tooThin = function tooThin(root, why) {
       where = Object.freeze({ page: target.page, id: target.page === 'view' ? target.id : null });
       nodes.home.hidden = where.page !== 'home';
       nodes.about.hidden = where.page !== 'about';
+      nodes.dictionary.hidden = where.page !== 'dictionary';
       nodes.whatsNew.hidden = where.page !== 'whats-new';
       nodes.sixerCardRules.hidden = where.page !== 'sixer-card-rules';
       nodes.main.hidden = where.page !== 'view';
@@ -230,14 +233,14 @@ HUB.tooThin = function tooThin(root, why) {
       ]],
       ['How the page counts', [
         HUB.GLOSSARY.reprise.text,
-        HUB.GLOSSARY.segue.text,
+        `${HUB.GLOSSARY.segue.text} The figures for segues, pairs and reprises use all the setlists in the archive.`,
         `Some views shade the years by drummer: ${derived.eras().map((e) => `${e.name} ${HUB.eraDates(e)}`).join(', ')}. Each era starts on its drummer's first show, so a year with a change is split between two eras. The archive file we copied lists who played most nights, but it does not mark the eras, so these dates come from each show's own page on discobiscuits.net and from the music press. Every show, Inside one show and Follow the Tour say who played each show, from the archive's lineup for that night, with a link to the source for each night of a change. The hatched stretches are ${derived.stretches().map((s) => `the ${s.name}, the shows from ${HUB.eraDates(s)} ${s.about}`).join(', and ')}.`,
         'One play is one show. If the band starts a song and goes back to it later in the same show, that is one play, not two.',
         'About 24 song titles are mashups, or have parentheses or slashes in them. The archive counts each of these titles as a different song. The page does the same.',
         `${HUB.GLOSSARY['bust-out'].text} ${HUB.GLOSSARY.run.text}`,
         `Sometimes the band starts a song, goes straight into another song, and does not finish the first one that night. They play the ending on a later night. The archive at discobiscuits.net marks these plays as unfinished, and names the later play that finishes each one. The page takes both from the archive and does not guess. It finds ${HUB.fmt(unf.length)} of these pairs, ${HUB.fmt(sameRun)} of them finished on a later night of the same run. Another ${HUB.fmt(derived.leftHanging().length)} plays are marked unfinished, but the archive names no play that finishes them.`,
         'The archive also marks how the band played a song. A play can be inverted or dyslexic, or it can be only the beginning, only the middle or only the ending of the song. Inside one show prints these marks after the song in the setlist and in the song tooltip.',
-        'A sandwich is a song, then one other song, then the same song again. Every step must be a segue, and all of it must be in one set. The Record book counts sandwiches in this way. Its board of the biggest ones is wider: there a song may come back after several songs, as long as the segues never stop.',
+        HUB.GLOSSARY.sandwich.text,
         'The Record book leaves a jam, Drumz, a medley or a soundcheck out of its song records, because these are open playing and not a song. They are not ranked as a version of a song, a one-off or a debut, and they cannot be the song a sandwich comes back to. The Record book still counts them among the songs of a night. A night counts as a complete setlist when it has two sets or more, because the archive does not say which setlists are partial. A debut is the first setlist in the archive for that song, so the earliest debuts may not be the true first time.',
       ]],
       ['Ratings', [
@@ -287,10 +290,12 @@ HUB.tooThin = function tooThin(root, why) {
     if (skip) skip.addEventListener('click', (e) => { e.preventDefault(); const h = heading(); if (h) h.focus(); });
   }
 
-  // The footer's What's new link is static markup in the shell, like the skip link.
+  // The footer's links to the site's own pages are static markup in the shell, like the skip link.
   function wireFooter() {
-    const link = document.querySelector('.whats-new-link');
-    if (link) link.addEventListener('click', HUB.hub.go('whats-new'));
+    for (const id of ['whats-new', 'dictionary']) {
+      const link = document.querySelector(`.${id}-link`);
+      if (link) link.addEventListener('click', HUB.hub.go(id));
+    }
   }
 
   function defaultShow(derived) {
@@ -325,7 +330,9 @@ HUB.tooThin = function tooThin(root, why) {
     nodes.about = about(D, derived);
     nodes.main.after(nodes.about);
     nodes.whatsNew = HUB.changelog.page();
-    nodes.about.after(nodes.whatsNew);
+    nodes.dictionary = HUB.dictionary.page(ctx);
+    nodes.about.after(nodes.dictionary);
+    nodes.dictionary.after(nodes.whatsNew);
     nodes.sixerCardRules = HUB.sixerCardRules.page(ctx);
     nodes.whatsNew.after(nodes.sixerCardRules);
     wireSkip();
@@ -346,12 +353,13 @@ HUB.tooThin = function tooThin(root, why) {
     view(id) { return open && open.def.id === id ? open.view : null; },
     where: () => where,
     show,
-    // Go to a view, the home screen ('home'), the notes on the data ('about'), the release notes
+    // Go to a view, the home screen ('home'), the notes on the data ('about'), the data dictionary
+    // ('dictionary'), the release notes
     // ('whats-new') or the Sixer Card rules ('sixer-card-rules'), adding a history entry.
     // Navigation the reader asked for by name passes focus: true, so the keyboard and a screen
     // reader land where the page did.
     open(id, opts = {}) {
-      const PAGES = new Set(['home', 'about', 'whats-new', 'sixer-card-rules']);
+      const PAGES = new Set(['home', 'about', 'dictionary', 'whats-new', 'sixer-card-rules']);
       const target = PAGES.has(id) ? { page: id } : { page: 'view', id };
       if (target.page === 'view' && !HUB.registry.get(id)) return;
       show(target, opts);

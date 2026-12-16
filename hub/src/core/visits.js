@@ -3,7 +3,7 @@
 // (server/config.js), which wrapPage turns into a <meta name="analytics"> tag
 // (hub/skeleton.mjs); the test harness passes none, so this stays a no-op there.
 //
-// Only a view id ever goes out (router.js's `pathFor`, '/', '/about', '/whats-new' or
+// Only a view id ever goes out (router.js's `pathFor`, '/', '/about', '/dictionary', '/whats-new' or
 // '/<view-id>'), never a show date, year, song or any marked show
 // (long-segue:yours localStorage) — those never reach an address a view id could carry.
 (function () {

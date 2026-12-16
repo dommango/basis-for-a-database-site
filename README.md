@@ -419,7 +419,7 @@ a name held by another device, a save after the night starts refused, fives scor
 result above the entry, a player's own row marked and linked to on every board, a row opening its picks by tap or key, the
 Sixer Card's late-fan link and its scored board, and a copy with no game server). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
-the notes and What's new pages at desktop and 390 px phone width, lays the phone
+the notes, data dictionary and What's new pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
 contact sheets (every card of the five sample fans, and five frames of every
 hand-off, one picture per width); add `cracked` after the folder for the sheets alone,

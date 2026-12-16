@@ -10,6 +10,7 @@
   const L = HUB.dotLayouts, G = HUB.fingerprintGlyph, PANEL = HUB.everyShowPanel, E3 = HUB.everyShow3d;
   const solid = (v) => E3.SOLID.includes(v.layout);
   const LAYOUT_LABEL = { clock: 'clock', eras: 'eras of look-alikes' };
+  const TOP_RATED = HUB.TOP_RATED = Object.freeze({ votes: 10, avg: 4.7 });   // the nights ringed as top-rated
   const LENS = 18;   // px: the radius the night under the pointer is drawn at, over its place
   // The rain cascade's per-column delay. Halved from a plain T.tick so the full 32-column stagger
   // lands in about 2 s instead of 4 s; the shape is already visible (at low alpha) before each column falls.
@@ -62,7 +63,7 @@
     const v = { ctx, fp, layout: 'clock', depth: 'rating', lens: LENS, fillBy: () => fillBy(v), picked: pickedShow, opera: false, jams: false, rated: false, lit: null, hover: -1, pointer: null, ripple: null, morph: null, rain: null, bloom: null,
       nowFrom: null, nowAt: 0, tops: new Set(), seen: false, panelKey: null,
       prints: D.shows.map((s) => (s.countable ? fp.of(s) : null)) };
-    for (const s of D.shows) if (s.countable && s.votes >= 10 && s.avg >= 4.7) v.tops.add(s.i);
+    for (const s of D.shows) if (s.countable && s.votes >= TOP_RATED.votes && s.avg >= TOP_RATED.avg) v.tops.add(s.i);
     v.best = D.shows.filter((s) => s.countable && s.votes >= 20).reduce((a, b) => (b.avg > a.avg ? b : a)).i;
     v.switchBtns = [...E3.SOLID, ...L.NAMES.filter((n) => n !== 'alike' || HUB.previewing)]
       .map((n) => el('button', { type: 'button', 'data-layout': n, 'aria-pressed': String(n === v.layout), text: LAYOUT_LABEL[n] || n }));

@@ -97,7 +97,7 @@ instead. Every test is offline — no live network.
   for the tile and `how` for the view, optional `tries` (buttons that move
   the chart and return a one-sentence answer), `poster` and `mount`.
 - **One page on screen at a time**: the home screen, one view, the notes
-  on the data, What's new, or the Sixer Card rules. Leaving a view destroys it. Name views for what they show
+  on the data, the data dictionary, What's new, or the Sixer Card rules. Leaving a view destroys it. Name views for what they show
   ("Tour map", not "On the Road") and keep explanatory prose out of them —
   facts belong behind a Try button or in the reader's own clicking.
 - **Old addresses keep working**: `OLD_NAMES` in `hub/src/core/router.js`

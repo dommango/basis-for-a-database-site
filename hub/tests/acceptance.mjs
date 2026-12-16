@@ -103,7 +103,7 @@ const hub = (page, expr) => page.evaluate(expr);
 // Open a view the way a tile does, and wait until it is the one on screen.
 async function go(page, id) {
   await page.evaluate((i) => window.__hub.open(i), id);
-  await page.waitForFunction((i) => (i === 'home' || i === 'about' || i === 'whats-new' ? window.__hub.page() === i : window.__hub.active() === i), id, { timeout: 10000 });
+  await page.waitForFunction((i) => (['home', 'about', 'dictionary', 'whats-new'].includes(i) ? window.__hub.page() === i : window.__hub.active() === i), id, { timeout: 10000 });
 }
 
 // ---------- R1: the views the build found are the views the page registered ----------
@@ -124,7 +124,7 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
 // ---------- A1, A2: phone width ----------
 {
   const { ctx, page } = await open('/', { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
-  const everyPage = ['home', ...VIEWS, 'about', 'whats-new'];
+  const everyPage = ['home', ...VIEWS, 'about', 'dictionary', 'whats-new'];
   await r.check('A1', 'No horizontal scroll at 375 px, on the home screen or in any view', async () => {
     for (const id of everyPage) {
       await go(page, id);
@@ -138,7 +138,7 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
   await r.check('A1-deck', 'At 375 px every top-bar control takes its own tap: none is covered by another', async () => {
     // A first visit, with the What's new dot showing (A1 above already opened What's new and cleared it).
     await page.evaluate(() => localStorage.removeItem('long-segue:seen'));
-    for (const id of ['home', 'every-show', 'about', 'whats-new']) {
+    for (const id of ['home', 'every-show', 'about', 'dictionary', 'whats-new']) {
       await go(page, id);
       await sleep(150);
       const covered = await page.evaluate(() => [...document.querySelectorAll('.deck a, .deck button')]
@@ -164,7 +164,7 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
       const bad = await page.evaluate(() => {
         const out = [];
         const skip = (el) => el.closest('.scroll-x, .sil-track, dialog, .deck, #tip, .preview-card, svg, canvas, [hidden]');
-        for (const el of document.querySelectorAll('#top *, #main *, #about *, #whats-new *')) {
+        for (const el of document.querySelectorAll('#top *, #main *, #about *, #dictionary *, #whats-new *')) {
           if (skip(el) || !el.getClientRects().length) continue;
           const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
           if (!hasText && !/^(BUTTON|A|SELECT|INPUT)$/.test(el.tagName)) continue;
@@ -1500,7 +1500,7 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
 {
   const { page, ctx, log } = await open('/nextyear/');
   await r.check('A14', 'Every view opens without a page error when the archive gains a show in a new year', async () => {
-    for (const id of ['home', ...VIEWS, 'about', 'whats-new']) {
+    for (const id of ['home', ...VIEWS, 'about', 'dictionary', 'whats-new']) {
       await go(page, id);
       await sleep(150);
     }
@@ -2258,7 +2258,7 @@ async function putNight(page, i) {
   await page.waitForFunction((ix) => document.querySelector('.night-date').textContent === window.__hub.ctx().data.shows[ix].date, i, { timeout: 10000 });
 }
 // The pages a reader can walk to: every view, the notes on the data, What's new and the home screen.
-const PAGES = () => [...VIEWS, 'about', 'whats-new', 'home'];
+const PAGES = () => [...VIEWS, 'about', 'dictionary', 'whats-new', 'home'];
 {
   const ab = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const phone = { browser: ab, viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true };
@@ -3068,6 +3068,44 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await sleep(200);
     assert((await hub(page, () => window.__hub.page())) === 'home', 'Home did not go home');
   });
+  await r.check('DD1', 'The data dictionary opens from the top bar and the footer, heading focused, every term defined and the buttons’ words among them', async () => {
+    for (const link of ['.deck-dictionary', '.dictionary-link']) {
+      await go(page, 'home');
+      await page.locator(link).click();
+      await sleep(200);
+      const at = await page.evaluate(() => {
+        const d = document.getElementById('dictionary');
+        return { focus: document.activeElement === d.querySelector('h1'), hash: location.hash, title: document.title, here: document.querySelector('.deck-here').textContent,
+          alone: ['top', 'main', 'about', 'whats-new'].every((id) => document.getElementById(id).hidden) && !d.hidden };
+      });
+      assert(at.focus && at.alone && at.hash === '#dictionary' && at.here === 'Data dictionary' && /^Data dictionary/.test(at.title), `${link}: ${JSON.stringify(at)}`);
+    }
+    const { terms, gaps, bad } = await page.evaluate(() => {
+      const terms = [...document.querySelectorAll('#dictionary dt')].map((t) => [t.textContent, t.nextElementSibling?.textContent || '']);
+      return { terms, gaps: Object.values(HUB.GLOSSARY).filter((g) => !terms.some(([t, d]) => t === g.label && d.startsWith(g.text))).map((g) => g.label),
+        bad: terms.filter(([, d]) => d.length < 20 || /undefined|NaN|null|\[object/.test(d)).map(([t]) => t) };
+    });
+    assert(!gaps.length, 'not in the words of their buttons: ' + gaps.join(', '));
+    assert(!bad.length, 'badly defined: ' + bad.join(', '));
+    assert(new Set(terms.map(([t]) => t)).size === terms.length, 'a term is defined twice');
+    const missing = ['reprise', 'segue', 'bust-out', 'all-timer', 'setlist rarity', 'drummer era', 'show fingerprint', 'song fingerprint', 'look-alikes', 'lock', 'squares']
+      .filter((t) => !terms.some(([x]) => x === t));
+    assert(!missing.length, 'no entry for ' + missing.join(', '));
+    return `${terms.length} terms`;
+  });
+  await r.check('DD2', 'On a phone the dictionary is one tap away: in the top bar on the home screen, in the footer everywhere', async () => {
+    const size = page.viewportSize();
+    for (const width of [320, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 812 });
+      for (const [id, bar] of [['home', true], ['every-show', false]]) {
+        await go(page, id);
+        const at = await page.evaluate(() => ({ bar: document.querySelector('.deck-dictionary').getClientRects().length > 0,
+          foot: document.querySelector('.dictionary-link').getClientRects().length > 0, wide: document.documentElement.scrollWidth > innerWidth }));
+        assert(at.bar === bar && at.foot && !at.wide, `${id} at ${width}: ${JSON.stringify(at)}`);
+      }
+    }
+    await page.setViewportSize(size);
+  });
   await ctx.close();
 }
 {
@@ -3182,7 +3220,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await r.check('JM2', 'The public Menu leaves out the held-back views, and reads as no pick on one opened by its address or on the notes', async () => {
       const ids = (await listed(page)).flatMap(([, views]) => views.map(([id]) => id));
       assert(JSON.stringify(ids) === JSON.stringify(OFFERED), 'the public Menu lists ' + ids.join(', '));
-      for (const id of [...HELD.slice(0, 1), 'about', 'whats-new', 'sixer-card-rules']) {
+      for (const id of [...HELD.slice(0, 1), 'about', 'dictionary', 'whats-new', 'sixer-card-rules']) {
         await page.evaluate((i) => window.__hub.open(i), id);
         await sleep(200);
         assert(await page.locator('.deck-jump').isVisible() && (await page.locator(menu).inputValue()) === '', `on ${id} the Menu is hidden or on a view`);
