@@ -1,6 +1,7 @@
 // The game's link to the page's own server (server/game/route.js), and what this device keeps: its key,
 // made once on its first save and stored only here (the server keeps a hash of it), and the Sixer Card
-// and Tonight's Five being filled in, so a reload does not lose them. Same-origin calls only, so A7
+// and Tonight's Five being filled in, so a reload does not lose them. Name That Jam's board makes its own
+// key and calls through makeKey and request here (name-that-jam-board.js). Same-origin calls only, so A7
 // sees no new host.
 (function () {
   const BASE = '/api/game/sixer';

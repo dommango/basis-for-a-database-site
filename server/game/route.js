@@ -33,9 +33,9 @@ export const RATE_LIMITS = Object.freeze({
 // The form carries this field hidden from people; only a bot fills it in.
 export const HONEYPOT = 'website';
 export const SEGUES_MAX = 400;
-// Distinct players (device keys) one client address may have on Sixer Card for the run, or
-// on Tonight's Five for one night - no accounts, so this is the only thing stopping one
-// visitor from submitting many differently-named entries.
+// Distinct players (device keys) one client address may have on Sixer Card for the run, on
+// Tonight's Five for one night, or on Name That Jam's board for one day - no accounts, so
+// this is the only thing stopping one visitor from submitting many differently-named entries.
 export const MAX_PLAYERS_PER_IP = 25;
 export const tooManyPlayers = (game) =>
   `Too many players from this address for ${game}: ${MAX_PLAYERS_PER_IP} players have already saved from your network, which is the limit. Switch between Wi-Fi and mobile data and save again, or tell us with the speech-bubble button at the bottom of the page`;

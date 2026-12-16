@@ -36,7 +36,8 @@ its shows step, pasting a list in any shape (a whole Phantasy Tour list
 included, with the steps to copy one) or finding shows one at a time. Name That
 Jam is a daily game: the reader picks how many seconds of the day's jam they need,
 from 1 to 16, hears just that much from its tape and names the song, fewer seconds
-scoring more, with a streak and a share grid kept in the browser. Three
+scoring more, with a streak and a share grid kept in the browser and a board for the
+day to put a finished game on. Three
 more views (a record book of all-time boards, the guests who sat in, and the
 songs teased inside other songs) are held back from the
 home screen until they're checked; their addresses
@@ -812,8 +813,8 @@ GitHub source is the public code repo, triggered on pushes to `main`; Railway bu
 data repo only when its variables are set — see "The real archive from a
 separate data repo" — and runs `python3 -I hub/export.py && node hub/build.mjs`; a `node:24-slim` runtime
 stage, running as the non-root `node` user, copies only `server/`,
-`hub/skeleton.mjs`, `hub/dist`, `package*.json` and the production
-`node_modules`) and deploys
+`hub/skeleton.mjs`, `hub/dist`, the few `hub/src` files Name That Jam's board runs
+(`server/game/jam.js`), `package*.json` and the production `node_modules`) and deploys
 with the `railway.json` config: start command `node server/index.js`,
 healthcheck `/healthz`, restart on failure.
 
@@ -863,7 +864,7 @@ commits:
 | `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. While `hidden`, readers are not offered the views registered with `preview: true` (held back until they're ready; `hub/src/core/registry.js` sets out what that hides and the `teaser: true` exception) or the Look-alikes arrangement on Every show. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
 | `PREVIEW_KEY` | no | 16–128 letters, digits, `-` or `_`. When set, opening the site with `?preview=<key>` sets a 30-day cookie that shows the held-back views to that browser. Unset or empty, no key opens them. |
 | `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the games (Sixer Cards, confirmed setlists, Tonight's Five entries, Name That Jam's daily boards) are written there, into the `reader_feedback`, `game_cards`, `game_nights`, `game_fives` and `game_jams` tables that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
-| `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and the game are kept, as append-only `feedback.ndjson` and `game.ndjson`, when `DATABASE_URL` is unset. Never served. |
+| `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and the games are kept, as append-only `feedback.ndjson` and `game.ndjson`, when `DATABASE_URL` is unset. Never served. |
 | `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback` and the setlist page at `/admin/game`. Never sent to the public page. Unset or empty, neither page exists (404). |
 | `DISCOBISCUITS_API_KEY` | no | A discobiscuits.net API key (16–512 characters, no spaces), the kind the archive bot holds. Set, `/admin/game` pre-fills each started night's setlist from discobiscuits.net for the token holder to confirm; it is sent only to discobiscuits.net, as a Bearer token, and never logged or sent to a page. Unset or empty, setlists are pasted by hand. |
 
