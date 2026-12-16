@@ -16,7 +16,8 @@
 //   key     true for the views the home screen features: larger tiles under Explore, right after the live games
 //   group   for every other view, the heading its tile sits under: 'games', 'shows', 'songs' or 'segues' (HUB.GROUPS)
 //   art     (ctx) => Node, the tile's picture
-//   tries   optional [{ label, run(view, ctx) }]; run moves the chart and may return a one-line answer
+//   tries   optional [{ label, run(view, ctx) }]; run moves the chart and may return a one-line answer.
+//           The first three show and the rest wait behind "Show all", so lead with the three that best show off the view
 //   poster  (root, ctx, at) => view, builds the page and draws it at rest; at.step names the step of the view an
 //           address or HUB.hub.reopen asked for (null for its start)
 //   mount   (view, ctx) => instance, wires the events; the instance may carry frame, update, resize, destroy

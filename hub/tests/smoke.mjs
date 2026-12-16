@@ -4,7 +4,7 @@
 // SMOKE_ALLOW_THIN=1 for an archive that really is), and A7's outside-load allowlist holds. It
 // counts nothing, so it asserts no figure from any one archive; acceptance.mjs holds the real archive's figures.
 // Usage: node tests/smoke.mjs   (after a build: npm run build or npm run build:fixture, from the root)
-import { serve, browser, reporter, assert, sleep } from './harness.mjs';
+import { serve, browser, reporter, assert, sleep, showAllTries } from './harness.mjs';
 
 // The page wrapped as a preview, so the held-back views are offered and opened too.
 const { server, base } = await serve({ preview: true });
@@ -105,6 +105,7 @@ for (const pattern of TAPE) await second.page.route(pattern, (route) => route.ab
 for (const v of views.filter((x) => x.tries)) {
   await r.check(`S4-${v.id}`, `every Try on ${v.id} returns without an error`, async () => {
     await go(second.page, second.log, v.id);
+    await showAllTries(second.page, v.id);
     for (let i = 0; i < v.tries; i++) {
       await second.page.locator(`#${v.id} [data-try="${i}"]`).click({ timeout: 5000 });
       await sleep(250);

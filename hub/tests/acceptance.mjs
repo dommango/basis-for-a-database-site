@@ -5,7 +5,7 @@
 // (TOTAL) or recounted off its shows and tracks, a few of those also over a floor, at or just
 // under the figure of 2026-12-15, that a longer archive only passes.
 // Usage: node tests/acceptance.mjs   (after python3 -I export.py && node build.mjs)
-import { serve, browser, reporter, assert, sleep, silentAudio } from './harness.mjs';
+import { serve, browser, reporter, assert, sleep, showAllTries, silentAudio } from './harness.mjs';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -199,8 +199,16 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
       assert(await pick.isVisible(), `${id}: no Try dropdown`);
       const box = await pick.boundingBox();
       assert(box.height >= 44, `${id}: the dropdown is ${box.height} px tall`);
-      const labels = await pick.locator('option:not([value=""])').allTextContents();
+      const options = () => pick.locator('option:not([value=""])').allTextContents();
       const want = await page.locator(`#${id} .try`).allTextContents();
+      if (want.length > 3) {
+        const few = await options();
+        assert(few.join('|') === [...want.slice(0, 3), `Show all ${want.length}`].join('|'), `${id}: the dropdown opens on ${few.join('|')}`);
+        await pick.selectOption('all');
+        const prompt = await pick.locator('option:checked').textContent();
+        assert(prompt === `Pick one of ${want.length}…`, `${id}: after Show all the dropdown reads ${prompt}`);
+      }
+      const labels = await options();
       assert(labels.join('|') === want.join('|'), `${id}: dropdown ${labels.join('|')} vs buttons ${want.join('|')}`);
       await pick.selectOption('1');
       await sleep(250);
@@ -329,12 +337,17 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
       assert(!bad.length, bad.join(', '));
     }
   });
-  await r.check('T1', 'Every Try button moves its view and answers in a sentence', async () => {
+  await r.check('T1', 'A view shows three Tries at most until Show all, and every Try moves its view and answers in a sentence', async () => {
     let pressed = 0;
     for (const id of VIEWS) {
       await go(page, id);
       await sleep(200);
       const n = await page.locator(`#${id} .try`).count();
+      const shown = await page.locator(`#${id} .try:visible`).count();
+      assert(shown === Math.min(3, n), `${id}: ${shown} of its ${n} Tries show at first`);
+      assert((await page.locator(`#${id} .try-all`).count()) === (n > 3 ? 1 : 0), `${id}: wrong Show all for ${n} Tries`);
+      await showAllTries(page, id);
+      assert((await page.locator(`#${id} .try:visible`).count()) === n, `${id}: Show all left some of its ${n} Tries put away`);
       for (let k = 0; k < n; k++) {
         const btn = page.locator(`#${id} .try`).nth(k);
         await btn.click();
@@ -354,6 +367,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
   await r.check('T2', 'Every show: New Year’s Eve lights only 12-31 shows, and a clicked dot clears the highlight', async () => {
     await go(page, 'every-show');
     await sleep(2600);
+    await showAllTries(page, 'every-show');
     await page.locator('#every-show .try', { hasText: 'New Year’s Eve' }).click();
     const lit = await page.evaluate(() => { const v = window.__hub.view('every-show'); return [...v.lit].map((i) => v.ctx.data.shows[i].date.slice(5)); });
     assert(lit.length === TOTAL.nye && lit.every((d) => d === '12-31'), `${lit.length} lit: ${[...new Set(lit)].join(',')}`);
@@ -362,6 +376,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
   await r.check('T3-tapes', 'Every show: Most-taped night sorts by best tape and picks 2026-07-10, the 9-tape night', async () => {
     await go(page, 'every-show');
     await sleep(400);
+    await showAllTries(page, 'every-show');
     await page.locator('#every-show .try', { hasText: 'Most-taped night' }).click();
     await sleep(400);
     const got = await page.evaluate(() => {
@@ -515,6 +530,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
       const top = scored.reduce((a, b) => (b.avg > a.avg ? b : a)), newest = scored[scored.length - 1];
       return { top: top.s.date, avg: top.avg.toFixed(1), n: scored.length, newest: newest.s.date, newestAvg: newest.avg.toFixed(1), lastSetlist: list[list.length - 1].date };
     });
+    await showAllTries(page, 'record-book');
     await page.locator('#record-book .try', { hasText: 'The rarest night' }).click();
     await sleep(300);
     const n = (k) => k.toLocaleString('en-US');
@@ -582,6 +598,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     assert(rb.note.includes(want.frontier), rb.note);
     await go(page, 'every-show');
     await sleep(300);
+    await showAllTries(page, 'every-show');
     await page.locator('#every-show .try', { hasText: 'The hottest weekday' }).click();
     await sleep(300);
     const es = await page.evaluate(() => { const v = window.__hub.view('every-show'), D = v.ctx.data;
@@ -593,6 +610,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     await page.locator('#every-show .switch button', { hasText: 'all-timer nights' }).click();
     const off = await page.evaluate(() => window.__hub.view('every-show').jams);
     assert(!off, 'the all-timer switch did not turn off');
+    await showAllTries(page, 'every-show');
     await page.locator('#every-show .try', { hasText: 'The hottest weekday' }).click();
     await sleep(200);
     await page.locator('#every-show .try', { hasText: 'Highest-rated night' }).click();
@@ -3603,6 +3621,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   const press = async (label) => {
     await go(page, 'guests');
     await sleep(300);
+    await showAllTries(page, 'guests');
     await page.locator('#guests .try', { hasText: label }).click();
     await sleep(300);
     return card();
@@ -3729,6 +3748,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   const press = async (label) => {
     await go(page, 'teases');
     await sleep(300);
+    await showAllTries(page, 'teases');
     await page.locator('#teases .try', { hasText: label }).click();
     await sleep(300);
     return card();
@@ -3942,6 +3962,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     });
     assert(got.layout === 'alike' && got.inside === got.n && got.cells === got.n && got.leads && got.sorted && got.first > 10, JSON.stringify(got));
     assert(/drummer era/.test(got.legend) && /Allen era/.test(got.legend) && !/setlist rarity/.test(got.legend) && !/no votes/.test(got.legend), 'the legend reads ' + got.legend);
+    await showAllTries(page, 'every-show');
     await page.locator('#every-show .try', { hasText: 'The biggest family of look-alikes' }).click();
     await sleep(300);
     const said = await page.locator('#every-show .try-answer').textContent();
@@ -4087,6 +4108,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(got.missing.length <= Math.floor(0.02 * got.counted), `constellation.json does not name ${got.missing.length} of ${got.counted} counted nights (${got.missing.slice(0, 3).join(', ')}): run node hub/make-constellation.mjs`);
     assert(got.links > 1000 && got.bridges > 100 && got.bridges < got.links / 2 && got.crossing, JSON.stringify(got));
     assert(/another era/.test(got.legend) && !/hub to rim/.test(got.legend) && got.depth, 'the legend reads ' + got.legend);
+    await showAllTries(page, 'every-show');
     await page.locator('#every-show .try', { hasText: 'The nights between drummers' }).click();
     await sleep(300);
     const lit = await page.evaluate(() => { const v = window.__hub.view('every-show'); return [...v.lit].map((i) => v.ctx.data.shows[i].date).sort().join(','); });

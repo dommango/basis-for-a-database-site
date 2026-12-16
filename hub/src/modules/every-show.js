@@ -556,6 +556,12 @@
   const tries = [
     { label: 'On this day', run: onThisDay },
     { label: 'How rare was the newest night', run: newestRarity },
+    { label: 'Surprise me', run(v, ctx) {
+      const great = ctx.derived.setlists().filter((s) => s.countable && s.votes >= 10 && s.avg >= 4.5);
+      const s = great[Math.floor(Math.random() * great.length)];
+      light(v, [s]); pick(v, s.i, 'try');
+      return `${s.date} at ${place(s)}, one of ${great.length} nights rated 4.5 or better.`;
+    } },
     { label: 'The hottest weekday', run: hottestWeekday },
     { label: 'Highest-rated night', run(v, ctx) {
       const s = ctx.data.shows[v.best];
@@ -625,12 +631,6 @@
       const e = E3.eras(ctx), b = E3.base(ctx), ends = new Set(e.links.filter((l) => l[2]).flatMap((l) => [l[0], l[1]]));
       light(v, [...ends].map((j) => b.list[j]));
       return `${HUB.fmt(e.bridges)} nights read most like a night from another era, joined to it across the channel in amber.`;
-    } },
-    { label: 'Surprise me', run(v, ctx) {
-      const great = ctx.derived.setlists().filter((s) => s.countable && s.votes >= 10 && s.avg >= 4.5);
-      const s = great[Math.floor(Math.random() * great.length)];
-      light(v, [s]); pick(v, s.i, 'try');
-      return `${s.date} at ${place(s)}, one of ${great.length} nights rated 4.5 or better.`;
     } },
   ];
 

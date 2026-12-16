@@ -329,6 +329,11 @@
       ctx.store.set({ song: top.a }, 'connections');
       return `${name(top.a)} > ${name(top.b)}, ${fmt(top.c)} times. The runner-up pair has ${fmt(p.list[1].c)}.`;
     } },
+    { label: 'Trace one night through the web', run(v, ctx) {
+      ctx.store.set({ song: null }, 'connections');
+      const s = trace(v, ctx);
+      return `${s.date} at ${s.venue.name}, song by song. Dashed rings are songs this web leaves out.`;
+    } },
     { label: 'The song with the most ways out', run(v, ctx) {
       stopTrace(v);
       const outs = new Map();
@@ -343,11 +348,6 @@
       ctx.store.set({ song: null }, 'connections');
       setMin(v, 3);
       return `Now drawing every segue played ${v.min} times or more. ${fmt(p.once)} of the ${fmt(p.list.length)} pairs ever played happened exactly once, too many to draw.`;
-    } },
-    { label: 'Trace one night through the web', run(v, ctx) {
-      ctx.store.set({ song: null }, 'connections');
-      const s = trace(v, ctx);
-      return `${s.date} at ${s.venue.name}, song by song. Dashed rings are songs this web leaves out.`;
     } },
   ];
 

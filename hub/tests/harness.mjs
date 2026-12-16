@@ -150,4 +150,9 @@ export function reporter() {
 
 export function assert(cond, msg) { if (!cond) throw new Error(msg); }
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Bring out the Tries a view keeps behind "Show all", where it has any still put away.
+export async function showAllTries(page, id) {
+  const all = page.locator(`#${id} .try-all`);
+  if (await all.isVisible()) await all.click();
+}
 export { extname };

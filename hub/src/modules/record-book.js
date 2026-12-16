@@ -138,6 +138,10 @@
       const x = rooms[0], n = x.best.allTimers;
       return `${x.venue.name}, ${x.venue.city}: ${fmt(x.marked)} of its ${fmt(x.shows)} nights hold an all-timer (${Math.round(100 * x.share)}%), the deepest of the ${fmt(rooms.length)} rooms with ${fmt(v.ctx.derived.ROOM_MIN)} nights or more, charted through ${v.ctx.derived.allTimers().frontier.date}. ${x.best.date} there holds ${fmt(n)} all-timer${n === 1 ? '' : 's'}.`;
     } },
+    { label: 'The biggest sandwich', run(v) {
+      const r = top(v, 'sandwiches');
+      return `${r.lead} came back round with ${r.value}, on ${r.show.date} at ${[r.show.venue.name, r.show.venue.city].filter(Boolean).join(', ')}.`;
+    } },
     { label: 'The longest night', run(v) {
       const r = top(v, 'nights');
       return `${r.lead} at ${r.sub} ran ${r.value}, the longest show of the ${fmt(v.ctx.derived.records.counts().timedNights)} the tape can time.`;
@@ -147,10 +151,6 @@
       if (!ranked.length) return 'No night has enough of a setlist to be scored.';
       const r = top(v, 'rarity'), x = ranked[0];
       return `${r.lead} at ${[r.show.venue.name, r.show.venue.city].filter(Boolean).join(', ')}: its songs had gone ${x.avg.toFixed(1)} setlists unplayed on average, the rarest setlist of the ${fmt(ranked.length)} nights that can be scored. ${v.ctx.data.songs[x.top].title} came back after ${fmt(x.longest)}.`;
-    } },
-    { label: 'The biggest sandwich', run(v) {
-      const r = top(v, 'sandwiches');
-      return `${r.lead} came back round with ${r.value}, on ${r.show.date} at ${[r.show.venue.name, r.show.venue.city].filter(Boolean).join(', ')}.`;
     } },
     { label: 'The most songs in a night', run(v) {
       const r = top(v, 'most');
