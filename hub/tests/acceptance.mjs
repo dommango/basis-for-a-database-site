@@ -3088,7 +3088,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(!gaps.length, 'not in the words of their buttons: ' + gaps.join(', '));
     assert(!bad.length, 'badly defined: ' + bad.join(', '));
     assert(new Set(terms.map(([t]) => t)).size === terms.length, 'a term is defined twice');
-    const missing = ['reprise', 'segue', 'bust-out', 'all-timer', 'setlist rarity', 'drummer era', 'show fingerprint', 'song fingerprint', 'look-alikes', 'lock', 'squares']
+    const missing = ['reprise', 'segue', 'bust-out', 'all-timer', 'setlist rarity', 'drummer era', 'show fingerprint', 'song fingerprint', 'look-alikes', 'lock', 'squares',
+      'longest dark', 'hottest weekday', 'rock opera nights']
       .filter((t) => !terms.some(([x]) => x === t));
     assert(!missing.length, 'no entry for ' + missing.join(', '));
     return `${terms.length} terms`;
@@ -3105,6 +3106,30 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       }
     }
     await page.setViewportSize(size);
+  });
+  await ctx.close();
+}
+{
+  // The bar at its fullest: the What's new dot showing and "Motion: off", the longer of that button's two words.
+  const { page, ctx } = await open('/', { reducedMotion: 'reduce' });
+  await page.evaluate(() => localStorage.removeItem('long-segue:seen'));
+  await r.check('DD3', 'Off the home screen the top bar’s Dictionary link shows only where the page’s name is whole; home and the footer keep theirs at every width', async () => {
+    const bad = [];
+    for (const id of PAGES().filter((p) => p !== 'whats-new')) {
+      await go(page, id);
+      for (const width of [701, 820, 821, 861, 900, 960, 961, 1000, 1100, 1101, 1160, 1200, 1220, 1221, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        const at = await page.evaluate(() => {
+          const shows = (s) => document.querySelector(s).getClientRects().length > 0, here = document.querySelector('.deck-here');
+          return { dot: shows('.deck-whats-new .dot'), bar: shows('.deck-dictionary'), foot: shows('.dictionary-link'),
+            whole: here.clientWidth > 0 && here.scrollWidth <= here.clientWidth, wide: document.documentElement.scrollWidth > innerWidth };
+        });
+        const ok = at.dot && at.foot && !at.wide && at.bar === (id === 'home' || width > 1220) && (id === 'home' || !at.bar || at.whole);
+        if (!ok) bad.push(`${id} at ${width}: ${JSON.stringify(at)}`);
+      }
+    }
+    assert(!bad.length, bad.join('; '));
+    return `${PAGES().length - 1} pages`;
   });
   await ctx.close();
 }

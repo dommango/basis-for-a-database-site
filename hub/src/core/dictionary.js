@@ -18,13 +18,14 @@
       ['unbroken run, or chain', 'Songs joined by segues, one after another, with no stop. It ends when the band stops or the set does.'],
       shared('reprise'),
       shared('sandwich'),
-      ['opener, closer', 'The first and the last song of a set. Segue chains and the games mean the first song of the whole night when they say opener.'],
+      ['opener, closer', `The first and the last song of a set. Segue chains and the games mean the first song of the whole night when they say opener. In Sixer Card, the closer is the last song of Night ${HUB.sixer.RUN.nights.length}, encore included.`],
       ['inverted', 'The band played the parts of the song in reverse order.'],
       ['dyslexic', 'The band played the parts of the song in a scrambled order, not simply in reverse.'],
       ['unfinished', 'The band left the song without its ending that night. If discobiscuits.net names the later play that finishes it, Unfinished joins the two. With no such play it is left hanging.'],
       ['beginning, middle or ending only', 'The band played just that part of the song.'],
       ['tease', 'A bit of one song played inside another. Teases also counts samples, jams on another song, intros, fake-outs (the band makes as if to start a song, then doesn’t) and lyric quotes (a line sung from another song).'],
       ['jam, Drumz', 'Open playing that the setlist lists by itself, not as part of a song. It counts as one of the night’s songs, but never as a debut, a one-off or overdue.'],
+      ['rock opera nights', 'Nights that discobiscuits.net marks as holding one of the band’s rock operas. The button on Every show goes by that mark, not by the songs on the setlist, and dims every other night.'],
     ]];
   }
 
@@ -35,6 +36,7 @@
       ['gap', 'How many setlists the band played between two plays of a song. A night with no setlist in the archive doesn’t count toward it.'],
       shared('bust-out', `The games use a shorter wait, ${HUB.sixer.BUSTOUT_GAP} setlists, so more songs are worth bust-out points.`),
       ['overdue', `A song still waiting to come back, longest wait first. Only songs on ${fmt(d.OVERDUE_MIN)} setlists or more are ranked. One past its usual gap has been gone as long as nearly every wait it has had before.`],
+      ['longest dark', 'On Song timelines, the most whole calendar years in a row a song sat out before the band played it again, counted shows only. The longest wait comes first. If a song is still gone, the wait it’s on now doesn’t count.'],
       ['debut', 'The first setlist in the archive with that song on it. Many setlists from 1995 to 1998 are missing, so an early debut may not be the true first time.'],
       ['one-off', 'A song the band has played at one counted show and never again.'],
       ['setlist rarity', `How rare a night’s songs were: the gap before each song that night, averaged. Higher is rarer. Jams and first plays are left out. A night is scored only if it has two sets or more and at least ${fmt(d.RARITY_MIN)} songs the band had played before.`],
@@ -43,10 +45,11 @@
   }
 
   function jamsAndTapes(ctx) {
-    const { votes, avg } = HUB.TOP_RATED;
+    const { votes, avg } = HUB.TOP_RATED, d = ctx.derived;
     return ['Jams, tapes and ratings', [
       ['all-timer', 'A version that discobiscuits.net marks as one of the greats on its jam chart. The newest shows may not be charted yet.'],
-      ['deepest rooms', `The venues where the most nights hold an all-timer, as a share of the nights played there. A room needs ${fmt(ctx.derived.ROOM_MIN)} nights or more to be ranked.`],
+      ['deepest rooms', `The venues where the most nights hold an all-timer, as a share of the nights played there. A room needs ${fmt(d.ROOM_MIN)} nights or more to be ranked.`],
+      ['hottest weekday', `The day of the week with the most all-timers a night: all of them played on that weekday, divided by its nights. It counts shows with a setlist, up to the newest one with an all-timer marked, and a weekday needs ${fmt(d.DAY_MIN)} nights or more.`],
       ['take, version', 'One playing of a song on one night. In the Record book, Longest takes ranks every one of them, and Longest versions gives each song only its longest.'],
       ['soundboard, audience, matrix', 'How a tape was made: straight off the mixing board, from mics in the crowd, or a mix of the two.'],
       shared('adjusted-rating'),
@@ -56,18 +59,19 @@
 
   function whoIsPlaying(ctx) {
     const d = ctx.derived, now = HUB.lineup.eras.at(-1).name;
+    const notGuests = HUB.lineup.stretches.filter((s) => s.fillIns).map((s) => `${list(s.fillIns)} aren’t counted as guests at the ${s.name} shows.`);
     const era = (e) => `${e.name} (${e.drums}), ${e.name === now ? `since ${e.first}` : HUB.eraDates(e)}`;
     return ['Who’s playing', [
       ['drummer era', `The shows with one drummer in the band. Sammy → Allen is the stretch between two, with guests on drums. ${d.eras().map(era).join('; ')}.`],
       ...d.stretches().map((s) => [s.name, `The shows from ${HUB.eraDates(s)}, ${s.about}.`]),
-      ['sit-in, guest', 'A musician from outside the band who joined in for a song or more. Someone filling in for a missing member during the Triscuits or Mega-Biscuits shows isn’t a guest.'],
+      ['sit-in, guest', ['A musician from outside the band who joined in for a song or more.', ...notGuests].join(' ')],
     ]];
   }
 
   function runsAndTours() {
     const { MIN_SHOWS, MAX_GAP } = HUB.tourLegs;
     return ['Runs and tours', [
-      shared('run', 'In the games, the run is the six Ardmore nights.'),
+      shared('run', 'A multi-night stand in Follow the Tour is the same thing, and the longest stand in one room is the run with the most shows. The list of stands there leaves out a run that starts before or ends after the dates you picked. In the games, the run is the six Ardmore nights.'),
       ['tour', `${MIN_SHOWS} shows or more with no more than ${MAX_GAP} days from one to the next. The archive doesn’t name tours, so each one goes by its dates.`],
     ]];
   }
