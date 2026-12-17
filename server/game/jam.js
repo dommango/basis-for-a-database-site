@@ -33,7 +33,7 @@ export const jamGame = HUB.jamGame;
 export function createJamSongs(raw) {
   const data = HUB.data.read(raw), pools = jamGame.archivePools(data);
   const slim = (takes) => takes.map(({ key, song }) => ({ key, song }));
-  const kept = { loved: slim(pools.loved), marlon: slim(pools.marlon) };
+  const kept = pools.map((p) => ({ loved: slim(p.loved), marlon: slim(p.marlon) }));
   const titles = data.songs.map((s) => s.title);
   const days = new Map();
   return (day) => {

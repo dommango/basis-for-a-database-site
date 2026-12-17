@@ -1,5 +1,6 @@
 // Name That Jam: say how many seconds you need, hear that much of today's take, and name the song. The rules live in
-// name-that-jam-game.js, the sound in name-that-jam-sound.js and the day's shared board in name-that-jam-board.js;
+// name-that-jam-game.js, the song finder in name-that-jam-names.js, the sound in name-that-jam-sound.js and the day's
+// shared board in name-that-jam-board.js;
 // this file is the page. Games are kept in this browser (long-segue:jam), so the streak is the reader's own; a score
 // reaches the board only when they put it there. Nothing is fetched from the tape hosts until a length is pressed.
 (function () {
@@ -8,7 +9,6 @@
   const OPTIONS = 6;
   const SAID_MS = 4000;
 
-  const fold = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’‘`]/g, '').toLowerCase();
   const night = (s) => `${s.date} · ${[s.venue.name, s.venue.city].filter(Boolean).join(', ')}`;
 
   function puzzle(ctx, day) {
@@ -19,8 +19,7 @@
   function poster(root, ctx) {
     const G = HUB.jamGame, p = puzzle(ctx, G.dayNumber(new Date()));
     if (!p) return HUB.tooThin(root, 'No take on record is on tape and long enough to play, so there is no jam to name.');
-    const songs = ctx.data.songs.filter((s) => !/^unknown$/.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed)
-      .map((s) => Object.freeze({ s, hay: fold(s.title) }));
+    const songs = HUB.jamNames.index(ctx.data.songs.filter((s) => !/^unknown$/.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed));
     const v = { ctx, p, songs, only: null, record: G.readRecord(HUB.storage.get(STORE)), status: '' };
     v.title = el('p', { class: 'lede nj-title' });
     v.ladder = el('div', { class: 'nj-ladder', role: 'group', 'aria-label': 'How many seconds you need' },
@@ -28,6 +27,7 @@
         el('span', { class: 'nj-secs num', text: `${secs} s` }), el('span', { class: 'nj-pts mono', text: `${G.POINTS[secs]} pt${G.POINTS[secs] === 1 ? '' : 's'}` })])));
     v.rule = el('p', { class: 'view-hint', text: 'Fewer seconds score more. A wrong name costs a longer listen.' });
     v.said = el('p', { class: 'nj-status mono muted', role: 'status' });
+    v.clues = el('ul', { class: 'nj-clues', 'aria-label': 'Hints' });
     v.box = el('input', { type: 'text', class: 'nj-find', autocomplete: 'off', 'aria-label': 'Name the song', 'aria-describedby': 'nj-hint', placeholder: 'Name the song' });
     v.hint = el('p', { class: 'nj-hint muted', id: 'nj-hint', text: 'One name per length. Tap a song to lock it in.' });
     v.opts = el('div', { class: 'nj-opts', role: 'group', 'aria-label': 'Songs that match' });
@@ -35,7 +35,7 @@
     v.tried = el('ol', { class: 'nj-tried', 'aria-label': 'Your names' });
     v.end = el('div', { class: 'nj-end', 'aria-live': 'polite' });
     v.board = HUB.jamBoard({ day: p.day, game: () => game(v) });
-    root.append(v.title, v.ladder, v.rule, v.said, v.ask, v.tried, v.end, v.board.el);
+    root.append(v.title, v.ladder, v.rule, v.said, v.clues, v.ask, v.tried, v.end, v.board.el);
     render(v);
     return v;
   }
@@ -48,6 +48,10 @@
     for (const b of v.ladder.children) b.classList.toggle('heard', +b.dataset.secs <= g.h);
     v.said.textContent = v.status || (done ? '' : !g.h ? 'Pick a length to hear the jam.' : can ? `Heard ${g.h} s. Name it for ${G.POINTS[g.h]} point${G.POINTS[g.h] === 1 ? '' : 's'}, or hear more.`
       : 'Not that one. Hear a longer stretch to name it again.');
+    const clues = G.hints(g, v.p.day, v.p.take, v.p.title);
+    v.clues.hidden = !clues.length;
+    v.clues.replaceChildren(...clues.map((h) => el('li', { class: 'nj-clue', 'data-kind': h.kind },
+      h.kind === 'year' ? ['From a night in ', el('b', { text: h.text }), '.'] : ['The song starts with ', el('b', { text: h.text }), '.'])));
     v.ask.hidden = !can;
     v.rule.hidden = done;
     if (can) options(v);
@@ -60,13 +64,11 @@
   // The songs the typed text matches, first OPTIONS of them listed. With more than one, the first says how to name it:
   // Enter (a phone's Go) names a song only when it is the only match, so a slip never spends the length's one name.
   function options(v) {
-    const tokens = fold(v.box.value).trim().split(/\s+/).filter(Boolean);
-    const taken = new Set(game(v).g.map(([, t]) => t));
-    const found = tokens.length ? v.songs.filter((x) => !taken.has(x.s.title) && tokens.every((t) => x.hay.includes(t))) : [];
+    const found = HUB.jamNames.find(v.songs, v.box.value, new Set(game(v).g.map(([, t]) => t)));
     v.only = found.length === 1 ? found[0].s.i : null;
     v.opts.replaceChildren(...found.slice(0, OPTIONS).map((x, k) => el('button', { type: 'button', class: 'nj-opt', 'data-i': x.s.i }, [
       el('span', { text: x.s.title }), k === 0 && found.length > 1 ? el('span', { class: 'nj-tap mono muted', text: 'Tap to name it' }) : null])));
-    if (tokens.length && !found.length) v.opts.append(el('p', { class: 'muted', text: 'No song by that name.' }));
+    if (v.box.value.trim() && !found.length) v.opts.append(el('p', { class: 'muted', text: 'No song by that name.' }));
   }
 
   function renderEnd(v, g) {
@@ -95,7 +97,7 @@
   // A length pressed: inside the press the sound is unlocked, then the clip plays. A listen past the longest heard
   // raises it, once the tape has really started.
   async function listen(v, secs) {
-    if (!v.sound) v.sound = HUB.jamSound(v.p.take.show, v.p.take.k, HUB.jamGame.startAt(v.p.take.show, v.p.take.k));
+    if (!v.sound) v.sound = HUB.jamSound(v.p.take.show, v.p.take.k, HUB.jamGame.startAt(v.p.take.show, v.p.take.k, v.p.day));
     v.sound.open();
     const mine = v.listens = (v.listens || 0) + 1;
     v.status = `Finding the tape for ${secs} s…`;
@@ -160,11 +162,11 @@
 
   const tries = [
     { label: 'How today’s jam was picked', run(v) {
-      const G = HUB.jamGame, era = HUB.lineup.eras[HUB.lineup.eras.length - 1];
-      const p = G.archivePools(v.ctx.data);
-      const marlon = v.p.take.show.date >= era.first;
-      return marlon ? `Today’s jam is one of ${fmt(p.marlon.length)} takes of ${G.MIN_SECS / 60} minutes or more from the Marlon Lewis era, which gets every third day.`
-        : `Today’s jam is one of ${fmt(p.loved.length)} all-timers on the band’s own jam chart, each ${G.MIN_SECS / 60} minutes or more of a song played ${G.MIN_PLAYS} times or more.`;
+      const G = HUB.jamGame, era = HUB.lineup.eras[HUB.lineup.eras.length - 1], rules = G.rulesFor(v.p.day);
+      const p = G.archivePools(v.ctx.data)[G.RULES.indexOf(rules)];
+      const marlon = v.p.take.show.date >= era.first, every = rules.marlonEvery === 3 ? 'every third day' : `one day in ${rules.marlonEvery}`;
+      return marlon ? `Today’s jam is one of ${fmt(p.marlon.length)} takes of ${G.MIN_SECS / 60} minutes or more from the Marlon Lewis era, which gets ${every}.`
+        : `Today’s jam is one of ${fmt(p.loved.length)} all-timers on the band’s own jam chart, each ${G.MIN_SECS / 60} minutes or more of a song played ${rules.minPlays} times or more.`;
     } },
     { label: 'Yesterday’s jam', run(v) {
       const y = puzzle(v.ctx, v.p.day - 1);
@@ -178,7 +180,7 @@
     const G = HUB.jamGame, p = puzzle(ctx, G.dayNumber(new Date()));
     if (!p) return HUB.tileArt([]);
     const t = p.take.show.tracks[p.take.k], secs = t.tapeSecs || t.secs, top = 8, x0 = 30, x1 = 114;
-    const max = G.LADDER[G.LADDER.length - 1], from = 6 + 108 * G.START, to = from + Math.max(1, (108 * max) / secs);
+    const max = G.LADDER[G.LADDER.length - 1], from = 6 + 108 * G.rulesFor(p.day).start, to = from + Math.max(1, (108 * max) / secs);
     const at = (s) => x0 + ((x1 - x0) * s) / max;
     return HUB.tileArt([
       ['line', { x1: 6, y1: top, x2: 114, y2: top, stroke: 'var(--ground)', 'stroke-width': 0.6 }],
