@@ -981,8 +981,8 @@ A game for every day, whatever the band is doing: name the day's song from 1, 2,
 tape, fewer seconds scoring more. Each day's take is picked from `data.json` by the day's number
 (`hub/src/modules/name-that-jam-game.js`), and a reader's games and streak are kept in their own browser.
 
-A day is played by one set of `RULES`. The game opened (#1 to #8) with the clip a third of the way into the take,
-songs played 40 times or more, and the Marlon era every third day. From `EASIER_FROM` (#9, 20 December 2026) the
+A day is played by one set of `RULES`. The game opened (#1 to #7) with the clip a third of the way into the take,
+songs played 40 times or more, and the Marlon era every third day. From `EASIER_FROM` (#8, 19 December 2026) the
 clip starts a fifth of the way in, only songs played 120 times or more are drawn, the Marlon era gets one day in
 seven, and each wrong name earns a hint: the year of the night after one, the song's first letter after two. The
 venue is never a hint: with the year it names the night on about half of days, and the setlist names the song.

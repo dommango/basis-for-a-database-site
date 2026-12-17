@@ -25,7 +25,7 @@
   const POINTS = Object.freeze({ 1: 5, 2: 4, 4: 3, 8: 2, 16: 1 });
   const MIN_SECS = 300;
   const FIRST = Date.UTC(2026, 11, 12);     // Name That Jam #1
-  const EASIER_FROM = 9;                    // 20 December 2026
+  const EASIER_FROM = 8;                    // 19 December 2026
   // A wrong name earns a hint: after `after` of them, `kind` is shown. Never the venue: with the year it names the
   // night on about half of days, and the night's setlist names the song.
   const HINTS = Object.freeze([Object.freeze({ after: 1, kind: 'year' }), Object.freeze({ after: 2, kind: 'letter' })]);

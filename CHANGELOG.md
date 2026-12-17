@@ -10,7 +10,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - At most one example. No mechanics, thresholds or counts, beyond a single headline number.
 - The detail lives in the view itself, not here.
 
-## 2026-12-20
+## 2026-12-19
 - Name That Jam is easier: the clip starts nearer the song's theme, and better-known songs come up. A wrong name shows the year of the night, a second the song's first letter.
 - Name That Jam understands more of what fans type, like memphis, housedog, hdpf or a one-letter slip, so the right song comes up.
 
