@@ -158,7 +158,7 @@ hub/            The page itself
                  song in, and the backup takes, from modules/biscuits-cracked-soundtrack.js; cracked-fans.test.mjs: the same
                  cards and each one's soundtrack for the five invented fans in sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
-                 name-that-jam.test.mjs: Name That Jam's day's take, clip start, lengths, points, share text,
+                 name-that-jam.test.mjs: Name That Jam's day's take under each day's rules, clip start, hints, song finder, lengths, points, share text,
                  saved games, the replay of a sent game, the days a board is open and its order, from modules/name-that-jam-game.js, on derived-harness.mjs;
                  tile-art-bounds.test.mjs: the Unfinished and Inside one show home tiles' art stays inside
                  its 120x46 canvas, from modules/unfinished.js and modules/one-show.js, on that harness;
@@ -413,7 +413,8 @@ the story's sound on inside the same press and asking only the two tape hosts, C
 Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
 Name That Jam suite (`tests/name-that-jam.mjs`: neither tape host asked before a length is pressed, a 1 s press
 fetching a byte-range slice and asking for a name, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
-names no song or night, the day kept on reload, a missing tape said plainly, and a lost day on a phone; with both
+names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, and the year and
+first-letter hints on a day of the easier rules; with both
 tape hosts stubbed), the Name That Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
@@ -979,6 +980,15 @@ address.
 A game for every day, whatever the band is doing: name the day's song from 1, 2, 4, 8 or 16 seconds of
 tape, fewer seconds scoring more. Each day's take is picked from `data.json` by the day's number
 (`hub/src/modules/name-that-jam-game.js`), and a reader's games and streak are kept in their own browser.
+
+A day is played by one set of `RULES`. The game opened (#1 to #7) with the clip a third of the way into the take,
+songs played 40 times or more, and the Marlon era every third day. From `EASIER_FROM` (#8, 19 December 2026) the
+clip starts a fifth of the way in, only songs played 120 times or more are drawn, the Marlon era gets one day in
+seven, and each wrong name earns a hint: the year of the night after one, the song's first letter after two. The
+venue is never a hint: with the year it names the night on about half of days, and the setlist names the song.
+Days before `EASIER_FROM` keep their rules, so no day already played changes its song. Typed names are matched
+by `hub/src/modules/name-that-jam-names.js`, which ignores punctuation, takes run-together words, initials, a
+one-letter slip in a longer word, and a short list of fans' own names for a few songs (`ALIASES`).
 
 Under the game is the day's board (`hub/src/modules/name-that-jam-board.js`): a place, a name, the
 seconds and the points, most points first and equal points sharing a place. A finished game goes on it only when

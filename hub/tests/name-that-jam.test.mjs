@@ -1,5 +1,6 @@
-// Name That Jam's rules (modules/name-that-jam-game.js): which take a day picks, where its clip starts, the lengths,
-// the points, the share text and the saved games. Pinned on synthetic setlists so they hold whatever the archive does.
+// Name That Jam's rules (modules/name-that-jam-game.js): which take a day picks, where its clip starts, the hints a
+// wrong name earns, the lengths, the points, the share text and the saved games; and its song finder
+// (modules/name-that-jam-names.js). Pinned on synthetic setlists so they hold whatever the archive does.
 // Usage: node --test tests/name-that-jam.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,19 +13,23 @@ import { loadHub, fixture } from './derived-harness.mjs';
 const win = {};
 // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
 new Function('window', readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'util.js'), 'utf8'))(win);
-const HUB = loadHub(['name-that-jam-game.js']);
+const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js']);
 HUB.hash01 = win.HUB.hash01;
 const G = HUB.jamGame;
 const MARLON = '2025-10-31';
 
-// An archive whose shows all have tapes; a track is [title, secs, allTimer]. plays sets each song's timesPlayed.
+// An archive whose shows all have tapes; a track is [title, secs, allTimer]. plays sets each song's timesPlayed
+// (200 unless given, enough for every set of rules).
 function archive(spec, plays = {}) {
   const D = fixture(spec.map((s) => ({ ...s, tape: s.tape !== false, songs: s.songs.map(([title, secs = 600, at = true]) => [title, 0, 0, secs, at]) })));
-  const songs = D.songs.map((s) => ({ ...s, timesPlayed: plays[s.title] ?? 100 }));
+  const songs = D.songs.map((s) => ({ ...s, timesPlayed: plays[s.title] ?? 200 }));
   const shows = D.shows.map((s) => ({ ...s, tracks: s.tracks.map((t) => ({ ...t, tapeSecs: s.source ? t.secs : 0 })) }));
   return { shows, songs, key: (s) => D.showKey[s.i] };
 }
 const pools = (A) => G.pools(A.shows, A.songs, A.key, MARLON);
+// The takes under the rules the game opened on, and under the easier ones.
+const first = (A) => pools(A)[0], easier = (A) => pools(A)[G.RULES.length - 1];
+const EASY = G.EASIER_FROM;
 const many = (n, from = 2000) => Array.from({ length: n }, (_, i) => ({ date: `${from + (i % 20)}-0${1 + (i % 9)}-1${i % 10}`, songs: [[`Song ${i % 30}`], [`Tune ${i % 17}`]] }));
 
 test('the puzzle number is the reader’s own calendar day, #1 on 12 December 2026', () => {
@@ -47,7 +52,7 @@ test('a take can be the answer only on tape, five minutes or longer, of a song f
     { date: '2010-01-02', tape: false, songs: [['Untaped']] },
     { date: '2026-01-02', songs: [['Fresh', 600, false], ['Rarity']] },
   ], { Rarity: 3 });
-  const p = pools(A);
+  const p = first(A);
   assert.deepEqual(p.loved.map((t) => t.key), ['2010-01-01#0']);
   assert.deepEqual(p.marlon.map((t) => t.key), ['2026-01-02#0']);
 });
@@ -58,14 +63,14 @@ test('a show whose recording was withdrawn is kept out of every pool, even one o
     { date: G.EXCLUDED_SHOWS.values().next().value, songs: [['Unplayable']] },
     { date: '2026-01-02', songs: [['Fresh', 600, false]] },
   ]);
-  const p = pools(A);
+  const p = first(A);
   assert.ok(![...p.loved, ...p.marlon].some((t) => t.show.date === [...G.EXCLUDED_SHOWS][0]), 'the withdrawn night was drawn from');
 });
 
 test('an archive with no tapes at all draws on the source’s own lengths, so the game still has a jam', () => {
   const A = archive([{ date: '2010-01-01', tape: false, songs: [['Helicopters', 600], ['Shorty', 120]] }]);
-  assert.deepEqual(pools(A).loved.map((t) => t.key), ['2010-01-01#0']);
-  assert.equal(G.startAt(A.shows[0], 0), 210);
+  assert.deepEqual(first(A).loved.map((t) => t.key), ['2010-01-01#0']);
+  assert.equal(G.startAt(A.shows[0], 0, 1), 210);
 });
 
 test('a day picks the same take every time, days vary, and no song comes two days running', () => {
@@ -83,9 +88,9 @@ test('a day passes over the song really played the day before, even when that da
   for (let d = 1; d < picks.length; d++) assert.notEqual(picks[d].song, picks[d - 1].song, `day ${d + 1} repeats day ${d}`);
 });
 
-test('every third day comes from the Marlon era; the rest from the jam chart’s all-timers', () => {
+test('every third day comes from the Marlon era at first, one day in seven from the easier rules; the rest from the jam chart’s all-timers', () => {
   const p = pools(archive([...many(30), ...many(30, 2025).map((s) => ({ ...s, date: '2026' + s.date.slice(4) }))]));
-  for (let d = 1; d <= 30; d++) assert.equal(G.pick(p, d).show.date >= MARLON, d % G.MARLON_EVERY === 0, `day ${d}`);
+  for (let d = 1; d <= 40; d++) assert.equal(G.pick(p, d).show.date >= MARLON, d % (d < EASY ? 3 : 7) === 0, `day ${d}`);
   const onlyOld = pools(archive(many(10)));
   assert.ok(G.pick(onlyOld, 3), 'a Marlon day with no Marlon takes still has a jam');
 });
@@ -100,9 +105,63 @@ test('a take added to the archive leaves a day alone unless it is the new pick',
   assert.ok(moved < 12, `${moved} days moved`);
 });
 
-test('the clip starts past the opening, a third of the way into the take', () => {
+test('the clip starts past the opening: a third of the way in at first, a fifth from the easier rules', () => {
   const A = archive([{ date: '2010-01-01', songs: [['Helicopters', 900]] }]);
-  assert.equal(G.startAt(A.shows[0], 0), 315);
+  assert.equal(G.startAt(A.shows[0], 0, EASY - 1), 315);
+  assert.equal(G.startAt(A.shows[0], 0, EASY), 180);
+});
+
+test('from the easier rules on only songs played 120 times or more are drawn, and no day already played changes its song', () => {
+  const A = archive([
+    { date: '2010-01-01', songs: [['Helicopters'], ['Rare Gem'], ['Shelby Rose']] },
+    { date: '2011-01-01', songs: [['Rare Gem'], ['Crickets']] },
+  ], { 'Rare Gem': 80 });
+  assert.ok(first(A).loved.some((t) => t.key.startsWith('2010') && A.songs[t.song].title === 'Rare Gem'));
+  assert.ok(!easier(A).loved.some((t) => A.songs[t.song].title === 'Rare Gem'));
+  const p = pools(A), opened = [first(A), first(A)];
+  for (let d = 1; d < EASY; d++) assert.equal(G.pick(p, d).key, G.pick(opened, d).key, `day ${d} changed`);
+  for (let d = EASY; d < EASY + 60; d++) assert.notEqual(A.songs[G.pick(p, d).song].title, 'Rare Gem', `day ${d}`);
+  assert.equal(G.rulesFor(EASY - 1), G.RULES[0]);
+  assert.equal(G.rulesFor(EASY).minPlays, 120);
+});
+
+test('an archive with no take under the easier rules still has a jam on their days', () => {
+  const p = pools(archive(many(10), Object.fromEntries(Array.from({ length: 30 }, (_, i) => [[`Song ${i}`, 50], [`Tune ${i}`, 50]]).flat())));
+  assert.equal(p[p.length - 1].loved.length, 0);
+  assert.ok(G.pick(p, EASY + 3));
+});
+
+test('a wrong name earns the night’s year, a second its first letter; never the venue, and none once the day is over', () => {
+  const A = archive([{ date: '2004-07-04', songs: [['M.E.M.P.H.I.S.']] }]);
+  const take = first(A).loved[0], title = 'M.E.M.P.H.I.S.';
+  const at = (misses, r = '', day = EASY) => G.hints({ h: 4, g: Array.from({ length: misses }, (_, i) => [G.LADDER[i], 'x']), r }, day, take, title).map((h) => `${h.kind} ${h.text}`);
+  assert.deepEqual(at(0), []);
+  assert.deepEqual(at(1), ['year 2004']);
+  assert.deepEqual(at(2), ['year 2004', 'letter M']);
+  assert.deepEqual(at(4), ['year 2004', 'letter M']);
+  assert.deepEqual(at(2, 'won'), []);
+  assert.deepEqual(at(2, '', EASY - 1), [], 'a day played under the first rules had no hints');
+  assert.ok(G.RULES.every((r) => r.hints.every((h) => h.kind !== 'venue')));
+  assert.deepEqual(G.hints({ h: 2, g: [[1, 'x'], [2, 'y']], r: '' }, EASY, take, '7-11').map((h) => h.text), ['2004', '7']);
+});
+
+test('the song finder reads names loosely: punctuation, run-together words, initials, one letter off and fans’ own names', () => {
+  const N = HUB.jamNames;
+  const songs = N.index(['Helicopters', 'M.E.M.P.H.I.S.', 'Svenghali', 'House Dog Party Favor', 'Shem-Rah Boo', '7-11', 'Mr. Don',
+    'Bernstein and Chasnoff', 'Pygmy Twylyte', 'Morph Dusseldorf', 'Spaga', "Humuhumunukunukuapua'a"].map((title, i) => ({ i, title, timesPlayed: 100 - i })));
+  const top = (text) => (N.find(songs, text)[0] || { s: {} }).s.title;
+  for (const [typed, title] of [['memphis', 'M.E.M.P.H.I.S.'], ['svengali', 'Svenghali'], ['housedog', 'House Dog Party Favor'], ['hdpf', 'House Dog Party Favor'],
+    ['shemrahboo', 'Shem-Rah Boo'], ['711', '7-11'], ['seven eleven', '7-11'], ['mister don', 'Mr. Don'], ['bernstein & chasnoff', 'Bernstein and Chasnoff'],
+    ['pygmy twilight', 'Pygmy Twylyte'], ['düsseldorf', 'Morph Dusseldorf'], ['HELICOPTORS', 'Helicopters'], ['humu', "Humuhumunukunukuapua'a"]]) {
+    assert.equal(top(typed), title, typed);
+  }
+  assert.deepEqual(N.find(songs, 'spag').map((x) => x.s.title), ['Spaga'], 'a short word is read as typed');
+  assert.deepEqual(N.find(songs, 'zzzz'), []);
+  assert.deepEqual(N.find(songs, '   '), []);
+  assert.deepEqual(N.find(songs, 'memphis', new Set(['M.E.M.P.H.I.S.'])), [], 'a title already named is left out');
+  const both = N.index([{ i: 0, title: 'Stone', timesPlayed: 9 }, { i: 1, title: 'Stones', timesPlayed: 1 }, { i: 2, title: 'Stoner', timesPlayed: 50 }]);
+  assert.deepEqual(N.find(both, 'stone').map((x) => x.s.title), ['Stone', 'Stones', 'Stoner'], 'every title holding the word, in the order given');
+  for (const title of Object.keys(N.ALIASES)) assert.ok(N.ALIASES[title].every((a) => typeof a === 'string' && a === a.toLowerCase()), title);
 });
 
 test('a name needs a listen first, one name per length, and a wrong name needs a longer listen', () => {

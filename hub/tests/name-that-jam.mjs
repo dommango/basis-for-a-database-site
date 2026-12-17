@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ7. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ8. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
@@ -19,6 +19,7 @@ const KEY = 'long-segue:jam';
 
 async function open(ctx, o = {}) {
   const page = await ctx.newPage();
+  if (o.at) await page.clock.setFixedTime(o.at);
   const log = { errors: [], requests: [], ranges: 0 };
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
@@ -140,7 +141,7 @@ await r.check('NJ7', 'Enter names a song only when it is the one match; with sev
   // A title no other holds, so typing it whole leaves one match.
   const sole = await page.evaluate((song) => {
     const { songs } = window.__hub.view('name-that-jam');
-    const x = songs.find((y) => y.s.i !== song && /^[a-z]{6,}$/.test(y.hay) && songs.filter((z) => z.hay.includes(y.hay)).length === 1);
+    const x = songs.find((y) => y.s.i !== song && /^[a-z]{6,}$/.test(y.hay) && window.HUB.jamNames.find(songs, y.s.title).length === 1);
     return { i: x.s.i, title: x.s.title };
   }, t.song);
   await listen(page, 1);
@@ -165,6 +166,32 @@ await r.check('NJ7', 'Enter names a song only when it is the one match; with sev
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
   return `${several.opts.length} listed for "sp", then ${sole.title} by Enter`;
+});
+
+await r.check('NJ8', 'On a day of the easier rules, a wrong name shows the night’s year and a second the song’s first letter, never the venue', async () => {
+  const ctx = await b.newContext(DESK);
+  const at = await (async () => { const p = await ctx.newPage(); await p.goto(base + '/#' + VIEW); await p.waitForFunction(() => window.HUB && window.HUB.jamGame);
+    const from = await p.evaluate(() => window.HUB.jamGame.EASIER_FROM); await p.close(); return Date.UTC(2026, 11, 11 + from + 1, 17); })();
+  const { page, log } = await open(ctx, { at });
+  const t = await today(page);
+  const clues = () => page.$$eval('.nj-clue', (n) => n.map((x) => x.textContent));
+  const none = await clues();
+  await listen(page, 1);
+  await name(page, t.wrong[0]);
+  const one = await clues();
+  await listen(page, 2);
+  await name(page, t.wrong[1]);
+  const two = await clues();
+  const letter = (t.title.match(/[A-Za-z0-9]/) || [''])[0].toUpperCase();
+  assert(!none.length && one.join('|') === `From a night in ${t.date.slice(0, 4)}.`, JSON.stringify({ none, one }));
+  assert(two.join('|') === `From a night in ${t.date.slice(0, 4)}.|The song starts with ${letter}.`, JSON.stringify(two));
+  assert(!two.join(' ').includes(t.venue) && !two.join(' ').includes(t.title), 'a hint gives the song or the venue away: ' + two.join(' '));
+  await listen(page, 4);
+  await name(page, { i: t.song, title: t.title });
+  assert(!(await clues()).length, 'hints still shown once the day is over');
+  assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
+  await ctx.close();
+  return two.join(' ');
 });
 
 await desk.close();

@@ -7,21 +7,32 @@
 //
 // How a day's take is chosen. A take can be the answer when relisten has the night on tape (and the night is not
 // one of EXCLUDED_SHOWS, whose tape was withdrawn), the take is at least MIN_SECS long on it, the song is no jam
-// vehicle or placeholder (derived's VEHICLE rule) and has been played MIN_PLAYS times or more, so a fan can know it.
-// Most days draw from the well-loved takes: the ones the band's own jam chart marks as all-timers. Every
-// MARLON_EVERY-th day draws from the Marlon Lewis era instead, so the current band's catalogue comes round too (that
+// vehicle or placeholder (derived's VEHICLE rule) and has been played the day's `minPlays` times or more, so a fan
+// can know it. Most days draw from the well-loved takes: the ones the band's own jam chart marks as all-timers. Every
+// `marlonEvery`-th day draws from the Marlon Lewis era instead, so the current band's catalogue comes round too (that
 // era is too new for the jam chart to have caught up). Within a pool every take is scored by a hash of its key and
 // the day and the lowest wins, so a take added to the archive moves a day only if it is the new winner; a pick whose
-// song was yesterday's gives way to the next. The clip starts START of the way into the take, past the opening notes
-// that give a song away and into the jam, where the song's theme still carries.
+// song was yesterday's gives way to the next. The clip starts `start` of the way into the take, past the opening
+// notes that give a song away and into the jam, where the song's theme still carries.
+//
+// Those three numbers, and the hints a wrong name earns, are a day's RULES. The game opened on the first set, which
+// most players found too hard: the clip came deep in the jam and the rarer songs came round often. From EASIER_FROM
+// on, the clip starts nearer the theme, only songs played often enough for a regular to know them are drawn, the
+// Marlon era gets one day in seven, and each wrong name earns a hint: the year of the night, then the song's first
+// letter. Days before EASIER_FROM keep the rules they were played on, so no day already played changes its song.
 (function () {
   const LADDER = Object.freeze([1, 2, 4, 8, 16]);
   const POINTS = Object.freeze({ 1: 5, 2: 4, 4: 3, 8: 2, 16: 1 });
   const MIN_SECS = 300;
-  const MIN_PLAYS = 40;
-  const MARLON_EVERY = 3;
-  const START = 0.35;
   const FIRST = Date.UTC(2026, 11, 12);     // Name That Jam #1
+  const EASIER_FROM = 8;                    // 19 December 2026
+  // A wrong name earns a hint: after `after` of them, `kind` is shown. Never the venue: with the year it names the
+  // night on about half of days, and the night's setlist names the song.
+  const HINTS = Object.freeze([Object.freeze({ after: 1, kind: 'year' }), Object.freeze({ after: 2, kind: 'letter' })]);
+  const RULES = Object.freeze([
+    Object.freeze({ from: 1, minPlays: 40, marlonEvery: 3, start: 0.35, hints: Object.freeze([]) }),
+    Object.freeze({ from: EASIER_FROM, minPlays: 120, marlonEvery: 7, start: 0.2, hints: HINTS }),
+  ]);
   const DAY_MS = 86400000;
   const HOUR_MS = 3600000;
   const VEHICLE = /\bJam\b|Drum|^unknown$|Medley|Soundcheck|Countdown|Improv/;
@@ -29,6 +40,9 @@
   // Nights kept out of every pool because their recording can't be heard: archive.org withdrew
   // db2026-07-04 (4 July 2026, Borgata), confirmed 14 December 2026.
   const EXCLUDED_SHOWS = new Set(['2026-07-04']);
+
+  // The rules a day is played by: the last set that has begun by then.
+  const rulesFor = (day) => RULES.reduce((at, r) => (day >= r.from ? r : at), RULES[0]);
 
   const dayAt = (ms) => Math.floor((ms - FIRST) / DAY_MS) + 1;
   // The puzzle number for a moment on the reader's own clock: their calendar day, not UTC's.
@@ -43,13 +57,15 @@
     return h | 0;
   }
 
-  // The takes a day can be, as { show, k, key }: { loved, marlon }. `keyOf` gives a show's stable key; `marlonFrom`
-  // is the first date of the Marlon era.
+  // The takes a day can be, as { show, k, key }: one { loved, marlon } for each set of RULES, in the same order.
+  // `keyOf` gives a show's stable key; `marlonFrom` is the first date of the Marlon era.
   // An archive with no take on tape at all (a contributor's own, or the test fixture) draws on the source's own
   // lengths instead, so the game still draws; a listen there says the tape would not come.
   function pools(shows, songs, keyOf, marlonFrom) {
-    const taped = gather(shows, songs, keyOf, marlonFrom, (show, t) => (show.source ? t.tapeSecs : 0));
-    return taped.loved.length || taped.marlon.length ? taped : gather(shows, songs, keyOf, marlonFrom, (show, t) => t.secs);
+    const tapeOf = (show, t) => (show.source ? t.tapeSecs : 0);
+    const anyTaped = RULES.some((r) => { const p = gather(shows, songs, keyOf, marlonFrom, tapeOf, r.minPlays); return p.loved.length || p.marlon.length; });
+    const secsOf = anyTaped ? tapeOf : (show, t) => t.secs;
+    return Object.freeze(RULES.map((r) => gather(shows, songs, keyOf, marlonFrom, secsOf, r.minPlays)));
   }
 
   // The pools of a whole decoded archive (core/data.js).
@@ -58,13 +74,13 @@
     return pools(D.shows.filter((s) => s.tracks.length), D.songs, (s) => D.showKey[s.i], era.first);
   }
 
-  function gather(shows, songs, keyOf, marlonFrom, secsOf) {
+  function gather(shows, songs, keyOf, marlonFrom, secsOf, minPlays) {
     const loved = [], marlon = [];
     for (const show of shows) {
       if (!show.countable || EXCLUDED_SHOWS.has(show.date)) continue;
       for (const t of show.tracks) {
         const song = songs[t.song];
-        if (secsOf(show, t) < MIN_SECS || song.timesPlayed < MIN_PLAYS || VEHICLE.test(song.title)) continue;
+        if (secsOf(show, t) < MIN_SECS || song.timesPlayed < minPlays || VEHICLE.test(song.title)) continue;
         const take = Object.freeze({ show, k: t.k, song: t.song, key: `${keyOf(show)}#${t.k}` });
         if (show.date >= marlonFrom) marlon.push(take);
         else if (t.allTimer) loved.push(take);
@@ -73,12 +89,20 @@
     return Object.freeze({ loved: Object.freeze(loved), marlon: Object.freeze(marlon) });
   }
 
-  const poolFor = (p, day) => (day % MARLON_EVERY === 0 && p.marlon.length ? p.marlon : p.loved.length ? p.loved : p.marlon);
+  // A day's pool. A small archive (a contributor's own, or the test fixture) may have no take under a day's rules;
+  // that day then draws on the takes of the latest rules that have some, so the game still has a jam.
+  function poolFor(all, day) {
+    const r = rulesFor(day);
+    let at = RULES.indexOf(r);
+    while (at > 0 && !all[at].loved.length && !all[at].marlon.length) at--;
+    const p = all[at];
+    return day % r.marlonEvery === 0 && p.marlon.length ? p.marlon : p.loved.length ? p.loved : p.marlon;
+  }
 
   // A day's take given the take played the day before: its pool's lowest by hash whose song is not `before`'s.
-  function choose(p, day, before) {
+  function choose(all, day, before) {
     let top = null, topAt = Infinity, ok = null, okAt = Infinity;
-    for (const t of poolFor(p, day)) {
+    for (const t of poolFor(all, day)) {
       const h = HUB.hash01(keyHash(t.key), day);
       if (h < topAt) { top = t; topAt = h; }
       if (h < okAt && (!before || t.song !== before.song)) { ok = t; okAt = h; }
@@ -93,8 +117,16 @@
     return take;
   }
 
-  // Where the clip starts in the take, in seconds from its top.
-  const startAt = (show, k) => Math.round((show.tracks[k].tapeSecs || show.tracks[k].secs) * START);
+  // Where day `day`'s clip starts in the take, in seconds from its top.
+  const startAt = (show, k, day) => Math.round((show.tracks[k].tapeSecs || show.tracks[k].secs) * rulesFor(day).start);
+
+  // The hints a game has earned so far, as [{ kind, text }]: the year of the take's night, the song's first letter
+  // or digit. Only while the game is open; a finished one shows the song and the night.
+  function hints(g, day, take, title) {
+    if (g.r) return [];
+    const said = { year: take.show.date.slice(0, 4), letter: ((title.match(/[A-Za-z0-9]/) || [title[0] || ''])[0]).toUpperCase() };
+    return rulesFor(day).hints.filter((h) => g.g.length >= h.after).map((h) => Object.freeze({ kind: h.kind, text: said[h.kind] }));
+  }
 
   // The reader's saved games, read from storage: { days: { [day]: { h: longest heard, g: [[secs, title]], r } } },
   // r 'won', 'lost' or ''. Anything that is not that shape is dropped, a day at a time.
@@ -189,6 +221,6 @@
     return Object.freeze({ played: done.length, won: won.size, points: done.reduce((a, [, v]) => a + points(v), 0), streak, best });
   }
 
-  HUB.jamGame = Object.freeze({ LADDER, POINTS, MIN_SECS, MIN_PLAYS, MARLON_EVERY, START, SQUARE, EXCLUDED_SHOWS, dayNumber, openDays, pools, archivePools, pick, startAt,
+  HUB.jamGame = Object.freeze({ LADDER, POINTS, MIN_SECS, EASIER_FROM, RULES, SQUARE, EXCLUDED_SHOWS, rulesFor, dayNumber, openDays, pools, archivePools, pick, startAt, hints,
     readRecord, game, canGuess, heard, guess, replay, namedAt, board, points, squares, shareText, stats });
 })();
