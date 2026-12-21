@@ -125,6 +125,20 @@ TRACK_TITLE_FIXES = {
     ("2000-12-28-the-silo-reading-pa", "S2", 4): ("Home", "Home Again"),
 }
 
+# Songs rows the export leaves out, keyed by slug: a row that is upstream's own half-correction of
+# a track TRACK_TITLE_FIXES already reassigns, so nothing in the export is played under it. Setlist
+# tracks name their song by title, not slug, so a second row under a title the archive already uses
+# would take over that title's place in the export and leave the real song with no plays. Dropped
+# the same way and for the same reason as PHANTOM_SHOWS: the archive row stays untouched, so
+# removing an entry here brings the song back.
+# home-2 is Marc Brownstein's "Home", which upstream created on 2026-12-20 and gave one play,
+# the 2000-12-28 Silo track it took off LCD Soundsystem's "Home" — the same upstream typo
+# TRACK_TITLE_FIXES reads as Home Again (Brownstein's own song, under its full title). With that
+# track reassigned the row holds nothing, and its title collides with the song it was split from.
+PHANTOM_SONGS = {
+    "home-2": "upstream's second \"Home\" for the 2000-12-28 Silo track, exported as Home Again",
+}
+
 
 # Curly quote marks the archive mixes into a few song titles, read as the straight ' that most
 # of its titles use (Can’t Decide beside It's Easy Mmmkay?). Applied to the title the page shows
@@ -158,7 +172,7 @@ def page_slugs(con, shows, show_list, venues, title_ix):
             own = s["date"] + "-"
             shows_out.append([i, s["slug"][len(own):] if s["slug"].startswith(own) else s["slug"]])
     songs_out = sorted([title_ix[r["title"]], r["slug"]]
-                       for r in con.execute("select slug, title from songs")
+                       for r in songs_held(con)
                        if r["slug"] != slugify(tidy_title(r["title"])))
     return {"shows": shows_out, "songs": songs_out}
 
@@ -171,13 +185,28 @@ def unpack(n):
     return n >> 4, (n >> 1) & 7, n & 1
 
 
-# Venue slugs the archive stores under more than one row for the same physical venue. Most such
-# pairs already share a venue_slug and only differ by name capitalization (Capitol Center For/for
-# the Arts, Concord NH) — keying venues on venue_slug merges those for free. This map documents
-# the one pair that differs by slug too.
+# Venue slugs the archive stores under more than one row for the same physical venue, each mapped
+# to the slug the export files that room under. Keying venues on venue_slug merges a pair that
+# already shares one and differs only by name capitalization; this map handles the rooms whose
+# slug differs too. Most entries are upstream's own slug migration, which it has only half
+# applied: on 2026-12-20 discobiscuits.net gave several rooms a new slug (city and state
+# appended, or the "the-" dropped) and moved some of that room's shows onto it, leaving the rest
+# behind. Each of those entries maps the slug upstream is moving away from to the one it is moving
+# to, so the room exports as one venue however far the migration has got; an entry upstream has
+# finished with merges nothing and can go.
 VENUE_SLUG_ALIASES = {
     # Charlottesville VA: 1 show vs jefferson-theater's 4
     "the-jefferson-theater": "jefferson-theater",
+    # Concord NH: the 2026-10-28 show moved, 2010-02-21 stayed behind
+    "capitol-center-for-the-arts": "capitol-center-for-the-arts-concord-nh",
+    # South Burlington VT: 23 of Higher Ground's 27 shows moved
+    "the-new-higher-ground": "higher-ground",
+    # Cleveland OH: 1 of the House of Blues' 5 shows moved
+    "house-of-blues-cleveland": "house-of-blues-cleveland-oh",
+    # New Orleans LA: 1 of the House of Blues' 2 shows moved
+    "house-of-blues-new-orleans": "house-of-blues-new-orleans-la",
+    # New York NY: 1 of Webster Hall's 2 shows moved
+    "webster-hall-new-york": "webster-hall",
 }
 
 
@@ -273,8 +302,13 @@ def song_stats(shows, tracks):
     return {title: (played[title], min(d), max(d)) for title, d in dates.items()}
 
 
+def songs_held(con):
+    """The archive's songs, less the rows PHANTOM_SONGS drops."""
+    return [s for s in con.execute("select * from songs") if s["slug"] not in PHANTOM_SONGS]
+
+
 def song_rows(con, stats):
-    songs = con.execute("select * from songs").fetchall()
+    songs = songs_held(con)
     authors = sorted({s["author"] or "" for s in songs})
     author_ix = {a: i for i, a in enumerate(authors)}
     songs = sorted(songs, key=lambda s: (-stats.get(s["title"], (0, "", ""))[0], s["title"]))
@@ -551,6 +585,8 @@ def tease_rows(con, shows, tracks, title_ix):
     if "teases" not in tables:
         return [], []
     at, place = track_places(shows, tracks)
+    # Every songs row, PHANTOM_SONGS included: a tease the source linked to a dropped row is a
+    # tease of the song that carries its title, and title_ix sends it there.
     songs = con.execute("select slug, title from songs").fetchall()
     slug_ix = {r["slug"]: title_ix[r["title"]] for r in songs}
     slugs = {tease_names.fold(r["title"]): r["slug"] for r in songs}

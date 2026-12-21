@@ -20,6 +20,11 @@ DROPPED = {
     "2025-10-31": "the second row of the 2025-10-31 Suwannee show",
 }
 
+# The songs rows export.py drops (PHANTOM_SONGS), written out here for the same reason as DROPPED.
+DROPPED_SONGS = {
+    "home-2": "upstream's second \"Home\", the 2000-12-28 track exported as Home Again",
+}
+
 # The least data.json may ever hold: the archive as it stood on 2026-12-15, exactly for what never
 # goes away, with a little room under the marks the source sometimes takes back and more under
 # "timed" (14,807 that day), because relisten swaps tapes. A new night only rises above these, so
@@ -42,6 +47,11 @@ def connect(db):
 
 def one(con, sql, *params):
     return con.execute(sql, params).fetchone()[0]
+
+
+def song_slugs():
+    """DROPPED_SONGS as a SQL list, for the counts the export leaves them out of."""
+    return ", ".join(f"'{slug}'" for slug in sorted(DROPPED_SONGS))
 
 
 # A credit for a player in that night's own lineup is a band member on another instrument, not a
@@ -104,7 +114,7 @@ def check(con):
         "shows": one(con, "select count(*) from kept"),
         "tracks": one(con, "select count(*) from kept_tracks"),
         "segues": one(con, "select count(*) from kept_tracks where segue = '>'"),
-        "songs": one(con, "select count(*) from songs"),
+        "songs": one(con, f"select count(*) from songs where slug not in ({song_slugs()})"),
         "lengths": one(con, "select count(*) from kept_tracks where duration_sec > 0"),
         "allTimers": one(con, "select count(*) from kept_tracks where all_timer = 1"),
         "sitIns": sum(max(1, g["songs"]) for g in guests(con)),

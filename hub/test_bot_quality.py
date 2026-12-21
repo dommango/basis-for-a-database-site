@@ -50,26 +50,35 @@ ALIAS = next(iter(export.VENUE_SLUG_ALIASES))
 
 def tiny(sql=""):
     """A tiny archive: two identical rows of one night (as dedupe() catches), the phantom show,
-    and a show at the aliased venue; then `sql`."""
+    and a show at each aliased venue, all in Charlottesville; then `sql`."""
     fd, path = tempfile.mkstemp(suffix=".sqlite")
     os.close(fd)
     os.remove(path)
     add_shows.create(path, "test")
+    # One show per venue alias, so the alias check is about the mechanism and not about how many
+    # rooms upstream has filed under two slugs this month.
+    aliases = list(export.VENUE_SLUG_ALIASES)
+    rooms = dict.fromkeys(aliases + list(export.VENUE_SLUG_ALIASES.values()))
+    venue_values = "".join(f", ('{slug}')" for slug in rooms)
+    alias_shows = "".join(
+        f",\n            ('2010-01-{i:02d}-aliased', '2010-01-{i:02d}', '{slug}', "
+        "'Charlottesville', 'VA', 1, 1)" for i, slug in enumerate(aliases, start=1))
+    alias_tracks = "".join(f", ('2010-01-{i:02d}-aliased', 'S1', 1, 'Basis for a Day', '>')"
+                           for i in range(1, len(aliases) + 1))
     con = sqlite3.connect(path)
     import_setlists.ensure_schema(con)
     con.executescript(f"""
         alter table shows add column status text;
         insert into songs (slug, title) values ('basis', 'Basis for a Day');
-        insert into venues (slug) values ('suwannee'), ('park'), ('{ALIAS}'), ('jefferson-theater');
+        insert into venues (slug) values ('suwannee'), ('park'){venue_values};
         insert into shows (slug, date, venue_slug, venue_city, venue_state, ratings_count,
             count_for_stats) values
             ('2025-10-31', '2025-10-31', 'suwannee', 'Live Oak', 'FL', 0, 1),
             ('2025-10-31-suwannee', '2025-10-31', 'suwannee', 'Live Oak', 'FL', 5, 1),
-            ('{PHANTOM}', '2015-04-22', 'park', 'Atlanta', 'GA', 1, 1),
-            ('2010-01-01-jefferson', '2010-01-01', '{ALIAS}', 'Charlottesville', 'VA', 1, 1);
+            ('{PHANTOM}', '2015-04-22', 'park', 'Atlanta', 'GA', 1, 1){alias_shows};
         insert into setlist_tracks (show_slug, set_name, position, song_title, segue) values
             ('2025-10-31', 'S1', 1, 'Basis for a Day', '>'),
-            ('2025-10-31-suwannee', 'S1', 1, 'Basis for a Day', '>');
+            ('2025-10-31-suwannee', 'S1', 1, 'Basis for a Day', '>'){alias_tracks};
     """ + sql)
     con.commit()
     con.close()
