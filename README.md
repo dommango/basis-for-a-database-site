@@ -819,8 +819,9 @@ npm start               # node server/index.js, PORT defaults to 8080
 ## Deployment
 
 Railway project **`basis-for-a-database`**, web service **`basis-for-a-database`**. The
-GitHub source is the public code repo, triggered on pushes to `main`; Railway builds with its
-`Dockerfile` (a `node:24-slim` build stage installs Python 3 and git, clones the
+GitHub source is the public code repo, triggered on pushes to `main` once their CI run passes
+(**Wait for CI**: step 3 of [`docs/private-data-repo-setup.md`](docs/private-data-repo-setup.md));
+Railway builds with its `Dockerfile` (a `node:24-slim` build stage installs Python 3 and git, clones the
 data repo only when its variables are set — see "The real archive from a
 separate data repo" — and runs `python3 -I hub/export.py && node hub/build.mjs`; a `node:24-slim` runtime
 stage, running as the non-root `node` user, copies only `server/`,
