@@ -66,6 +66,10 @@ Do these in order. Each one leaves the live site serving.
    links to a commit on the public repo. Had step 3 come before step 2, the
    build would stop at the export with a message naming the two variables,
    and Railway would keep serving the last good deploy.
+   **Wait for CI** has been on for this service since 21 December 2026, set
+   through Railway's API (`deploymentTriggerUpdate`, `checkSuites: true`).
+   A push to `main` now deploys only once its CI run passes; a failed run
+   skips the deploy.
 4. Leave the `archive-bot` service on the data repo, as it is. It clones the
    data repo's `main` (`BOT_REPO`, default `dommango/basis-for-a-database`)
    and commits there, with its `BOT_GITHUB_TOKEN` scoped as in the table
