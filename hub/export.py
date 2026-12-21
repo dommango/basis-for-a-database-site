@@ -125,12 +125,13 @@ TRACK_TITLE_FIXES = {
     ("2000-12-28-the-silo-reading-pa", "S2", 4): ("Home", "Home Again"),
 }
 
-# Songs rows the export leaves out, keyed by slug: a row that is upstream's own half-correction of
-# a track TRACK_TITLE_FIXES already reassigns, so nothing in the export is played under it. Setlist
-# tracks name their song by title, not slug, so a second row under a title the archive already uses
-# would take over that title's place in the export and leave the real song with no plays. Dropped
-# the same way and for the same reason as PHANTOM_SHOWS: the archive row stays untouched, so
-# removing an entry here brings the song back.
+# Songs rows the export leaves out by name, keyed by slug, for the one case songs_held() cannot
+# see: a row whose title another row already carries, so the setlists keep it alive. Setlist tracks
+# name their song by title, not slug, so the second row takes over that title's place in the export
+# and leaves the real song with no plays. A row upstream stranded by retitling its only track needs
+# no entry: songs_held() drops any row whose title no exported setlist uses at all. Dropped the same
+# way and for the same reason as PHANTOM_SHOWS: the archive row stays untouched, so removing an
+# entry here brings the song back.
 # home-2 is Marc Brownstein's "Home", which upstream created on 2026-12-20 and gave one play,
 # the 2000-12-28 Silo track it took off LCD Soundsystem's "Home" — the same upstream typo
 # TRACK_TITLE_FIXES reads as Home Again (Brownstein's own song, under its full title). With that
@@ -172,7 +173,7 @@ def page_slugs(con, shows, show_list, venues, title_ix):
             own = s["date"] + "-"
             shows_out.append([i, s["slug"][len(own):] if s["slug"].startswith(own) else s["slug"]])
     songs_out = sorted([title_ix[r["title"]], r["slug"]]
-                       for r in songs_held(con)
+                       for r in songs_held(con, title_ix)
                        if r["slug"] != slugify(tidy_title(r["title"])))
     return {"shows": shows_out, "songs": songs_out}
 
@@ -302,19 +303,28 @@ def song_stats(shows, tracks):
     return {title: (played[title], min(d), max(d)) for title, d in dates.items()}
 
 
-def songs_held(con):
-    """The archive's songs, less the rows PHANTOM_SONGS drops."""
-    return [s for s in con.execute("select * from songs") if s["slug"] not in PHANTOM_SONGS]
+def songs_held(con, titles):
+    """The archive's songs rows the export ships, given the titles its setlists use.
+
+    Two rows are left out. One PHANTOM_SONGS names. The other is a row whose title no exported
+    setlist uses: upstream renames a track by filing it under a new song and leaving the old row
+    behind (2026-12-15's Improv Jam, retitled "'Sixer' Improv Jam" under a new slug), and the
+    stranded row would otherwise ship with no plays, no debut and no last played. `titles` is any
+    mapping keyed by the titles the export's setlists hold — song_stats()'s, or the title_ix
+    song_rows() returns.
+    """
+    return [s for s in con.execute("select * from songs")
+            if s["slug"] not in PHANTOM_SONGS and s["title"] in titles]
 
 
 def song_rows(con, stats):
-    songs = songs_held(con)
+    songs = songs_held(con, stats)
     authors = sorted({s["author"] or "" for s in songs})
     author_ix = {a: i for i, a in enumerate(authors)}
-    songs = sorted(songs, key=lambda s: (-stats.get(s["title"], (0, "", ""))[0], s["title"]))
+    songs = sorted(songs, key=lambda s: (-stats[s["title"]][0], s["title"]))
     rows = []
     for s in songs:
-        played, debut, last = stats.get(s["title"], (0, "", ""))
+        played, debut, last = stats[s["title"]]
         author = s["author"] or ""
         if MASHUP_TITLE.search(s["title"]):
             kind = KINDS.index("mashup")
@@ -585,9 +595,11 @@ def tease_rows(con, shows, tracks, title_ix):
     if "teases" not in tables:
         return [], []
     at, place = track_places(shows, tracks)
-    # Every songs row, PHANTOM_SONGS included: a tease the source linked to a dropped row is a
-    # tease of the song that carries its title, and title_ix sends it there.
-    songs = con.execute("select slug, title from songs").fetchall()
+    # Every songs row whose title the export ships, PHANTOM_SONGS included: a tease the source
+    # linked to a dropped duplicate is a tease of the song that carries its title, and title_ix
+    # sends it there. A row whose title ships nothing has no index to point at, so a tease of it
+    # reads as another artist's song, by name.
+    songs = [r for r in con.execute("select slug, title from songs") if r["title"] in title_ix]
     slug_ix = {r["slug"]: title_ix[r["title"]] for r in songs}
     slugs = {tease_names.fold(r["title"]): r["slug"] for r in songs}
     rows = [r for r in tidy_teases(con.execute("select * from teases"), slugs)
