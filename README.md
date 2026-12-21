@@ -263,6 +263,9 @@ raw `data.json` (`SIZE_LIMIT` in `export.py`) and fails the build if exceeded.
     almost certainly Home Again (Marc Brownstein, debuted 2000-08-26),
     entered under the wrong title upstream. The export recasts that one
     track as Home Again (see `TRACK_TITLE_FIXES` in `hub/export.py`).
+    Upstream has since split that one play onto a second song of its own,
+    also called "Home"; with its only track recast the row holds nothing, so
+    the export drops it (see `PHANTOM_SONGS` in `hub/export.py`).
   - **2023-10-13 Harpa, Reykjavik**: listed on discobiscuits.net's own index
     only, with no setlist, tape, press or Phantasy Tour record; the band's
     only Harpa run was 2023-05-20 to 05-22. The export leaves it out
@@ -282,7 +285,9 @@ raw `data.json` (`SIZE_LIMIT` in `export.py`) and fails the build if exceeded.
     songs with no listed author) are exported as originals (see `KINDS` and
     `ORIGINAL_AUTHOR_ALIASES` in `hub/export.py`).
   - **Split venues**: venues are keyed on their slug, so spellings of one
-    venue merge, plus a small alias map for the one pair whose slugs differ
+    venue merge, plus an alias map for the rooms whose slugs differ too —
+    one long-standing pair in Charlottesville and the rooms upstream has
+    given a new slug and moved only some of their shows onto
     (see `VENUE_SLUG_ALIASES` in `hub/export.py`).
   - **Song titles**: the page shows each title with straight quote marks
     and no stray outer spaces; the archive keeps upstream's spelling (see

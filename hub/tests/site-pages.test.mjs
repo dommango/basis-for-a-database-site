@@ -22,7 +22,7 @@ tracks = export.load_tracks(con)
 kept = export.kept_shows(con, tracks)
 _, _, title_ix = export.song_rows(con, export.song_stats(kept, tracks))
 songs = [None] * len(title_ix)
-for r in con.execute("select slug, title from songs"):
+for r in export.songs_held(con):  # the rows the export ships, so a dropped duplicate title is not read back
     songs[title_ix[r["title"]]] = r["slug"]
 print(json.dumps({"shows": [s["slug"] for s in kept], "songs": songs}))
 `;

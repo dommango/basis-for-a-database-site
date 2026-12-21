@@ -552,12 +552,23 @@ class MatchTest(unittest.TestCase):
         tape = [("Plan B -> Pygmy Twylyte", 1140), ("Mr. Don", 797)]
         self.assertEqual(baked(titles, tape), (11, [0, 0, 0]))
 
-    def test_assign_takes_a_recording_with_lengths_ahead_of_a_merged_one_that_matches_more(self):
+    def test_assign_takes_the_recording_that_matches_most_of_the_setlist_lengths_or_not(self):
+        """Coverage first: a merged recording that matches more of the night is still its tape,
+        with no lengths, rather than a thin one that happens to carry one (2008-06-05)."""
         shows = [(0, ["Plan B", "Pygmy Twylyte", "Mr. Don", "Astronaut"])]
         sources = [{"id": 11, "rating": 9.0, "tracks": [["Plan B", 400], ["Pygmy Twylyte -> Mr. Don", 1500], ["Astronaut", 826]]},
                    {"id": 22, "rating": 5.0, "tracks": [["Plan B", 407]]}]
         got = relisten.assign(shows, sources)
-        self.assertEqual({k: (src["id"], secs) for k, (src, secs) in got.items()}, {0: (22, [407, 0, 0, 0])})
+        self.assertEqual({k: (src["id"], secs) for k, (src, secs) in got.items()}, {0: (11, [0, 0, 0, 0])})
+
+    def test_assign_takes_a_recording_with_lengths_ahead_of_a_merged_one_that_matches_as_much(self):
+        """Between recordings that match the same number of tracks, the one that can carry
+        lengths wins, whatever its rating (2000-06-22)."""
+        shows = [(0, ["Plan B", "Pygmy Twylyte", "Mr. Don"])]
+        sources = [{"id": 11, "rating": 9.0, "tracks": [["Plan B", 400], ["Pygmy Twylyte -> Mr. Don", 1500]]},
+                   {"id": 22, "rating": 5.0, "tracks": [["Plan B", 407], ["Pygmy Twylyte", 733]]}]
+        got = relisten.assign(shows, sources)
+        self.assertEqual({k: (src["id"], secs) for k, (src, secs) in got.items()}, {0: (22, [407, 733, 0])})
 
     def test_assign_skips_a_show_no_recording_matches(self):
         shows = [(0, ["Nughuffer", "Eulogy"])]

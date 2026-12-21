@@ -128,8 +128,12 @@ def assign(setlists, sources):
     A date with two shows gets two different recordings when relisten holds two, because
     the early and the late set are separate tapes. Candidates are taken best first, and
     neither a show nor a recording is used twice. Returns {show key: (source, durations)}.
-    A recording with a track that names several songs carries no lengths, so any recording
-    that does carry some is taken ahead of it; when none is left it is still the night's tape.
+    The night's tape is the recording that matches most of the setlist; a recording with a track
+    that names several songs carries no lengths, so between recordings that match equally the one
+    that does carry some is taken first. Coverage comes before lengths because a tape that matches
+    one song of fifteen is the wrong tape however many lengths it can bake: 2008-06-05 has a
+    filename-titled recording whose only recognisable track is Cyclone beside one that matches ten
+    tracks under merged titles, and the merged one is the night's tape.
     """
     candidates = []
     for key, titles in setlists:
@@ -141,10 +145,10 @@ def assign(setlists, sources):
             if any(merged(title) for title, _d in source["tracks"]):
                 secs = [0] * len(secs)
             baked = sum(1 for s in secs if s)
-            candidates.append((-baked, -matched, -(source["rating"] or 0), source["id"], key, secs))
+            candidates.append((-matched, -baked, -(source["rating"] or 0), source["id"], key, secs))
     candidates.sort()
     taken_shows, taken_sources, out = set(), set(), {}
-    for _baked, _matched, _rating, source_id, key, secs in candidates:
+    for _matched, _baked, _rating, source_id, key, secs in candidates:
         if key in taken_shows or source_id in taken_sources:
             continue
         taken_shows.add(key)
