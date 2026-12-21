@@ -407,6 +407,25 @@ class ExportTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             export.load_tracks(con)
 
+    def test_a_song_no_exported_setlist_plays_is_left_out_but_a_played_one_is_not(self):
+        """Upstream renames a track by filing it under a new song and leaving the old row behind
+        (2026-12-15's Improv Jam). The stranded row has no plays, no debut and no last played, so
+        the export leaves it out; the row the setlists do use stays, named or not."""
+        con = export.sqlite3.connect(":memory:")
+        con.row_factory = export.sqlite3.Row
+        con.execute("create table songs (slug, title, author, times_played, debut, last_played)")
+        con.executemany("insert into songs values (?, ?, ?, 1, '', '')",
+                        [("improv-jam", "Improv Jam", None),
+                         ("sixer-improv-jam", "‘Sixer’ Improv Jam", None),
+                         ("home-2", "Home", "Marc Brownstein"), ("home", "Home", "LCD Soundsystem")])
+        held = [r["slug"] for r in export.songs_held(con, {"‘Sixer’ Improv Jam": 0, "Home": 1})]
+        self.assertEqual(held, ["sixer-improv-jam", "home"])
+        self.assertEqual([r["slug"] for r in export.songs_held(con, {"Improv Jam": 0})], ["improv-jam"])
+
+    def test_every_exported_song_is_played_on_an_exported_night(self):
+        """The other side of songs_held: nothing ships with an empty debut."""
+        self.assertFalse([s[0] for s in self.data["songs"] if not s[4] or not s[5]])
+
     def test_alter_ego_debuted_at_the_2007_12_20_session_not_upstreams_2007_12_28(self):
         alter_ego = next(s for s in self.data["songs"] if s[0] == "Alter Ego")
         self.assertEqual(alter_ego[4], "2007-12-20")

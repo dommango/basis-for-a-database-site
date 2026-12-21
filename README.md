@@ -276,6 +276,11 @@ raw `data.json` (`SIZE_LIMIT` in `export.py`) and fails the build if exceeded.
     Brownstein on every song but the On Time encore, Stasik's one sit-in.
     The export restores Brownstein to the lineup (see `LINEUP_FIXES` in
     `hub/export.py`).
+  - **Stranded songs**: a song no exported setlist plays is left out, so
+    nothing ships with no plays and no debut. Upstream renames a track by
+    filing it under a new song and leaving the old row behind, as it did to
+    2026-12-15's Improv Jam, retitled "'Sixer' Improv Jam" (see
+    `songs_held()` in `hub/export.py`).
   - **Song stats**: each song's times played, debut and last played are
     recomputed from the exported setlists rather than copied from upstream
     (see `song_stats()` in `hub/export.py`).

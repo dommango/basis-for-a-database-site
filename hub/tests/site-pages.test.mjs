@@ -16,13 +16,13 @@ const ARCHIVE = `
 import json, sqlite3, sys
 sys.path.insert(0, sys.argv[1])
 import export
-con = sqlite3.connect(f"file:{sys.argv[2]}?mode=ro", uri=True)
+con = sqlite3.connect(f"file:{export.DB}?mode=ro", uri=True)  # the archive the build read
 con.row_factory = sqlite3.Row
 tracks = export.load_tracks(con)
 kept = export.kept_shows(con, tracks)
 _, _, title_ix = export.song_rows(con, export.song_stats(kept, tracks))
 songs = [None] * len(title_ix)
-for r in export.songs_held(con):  # the rows the export ships, so a dropped duplicate title is not read back
+for r in export.songs_held(con, title_ix):  # the rows the export ships, so a dropped row is not read back
     songs[title_ix[r["title"]]] = r["slug"]
 print(json.dumps({"shows": [s["slug"] for s in kept], "songs": songs}))
 `;
@@ -36,7 +36,7 @@ async function decoded() {
   try { return await HUB.data.load('data.json'); } finally { globalThis.fetch = realFetch; }
 }
 
-const archive = JSON.parse(execFileSync('python3', ['-I', '-c', ARCHIVE, hub, join(hub, '..', 'archive', 'db.sqlite')], { encoding: 'utf8' }));
+const archive = JSON.parse(execFileSync('python3', ['-I', '-c', ARCHIVE, hub], { encoding: 'utf8' }));
 const data = await decoded();
 
 test('every show links to the discobiscuits.net page under the slug the archive holds', () => {

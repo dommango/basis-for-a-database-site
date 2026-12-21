@@ -20,10 +20,18 @@ DROPPED = {
     "2025-10-31": "the second row of the 2025-10-31 Suwannee show",
 }
 
-# The songs rows export.py drops (PHANTOM_SONGS), written out here for the same reason as DROPPED.
+# The songs rows export.py drops by name (PHANTOM_SONGS), written out here for the same reason as
+# DROPPED. It also drops a row whose title no kept setlist uses, which SONGS counts the same way
+# without naming anything, so an upstream retitle that strands a row needs no entry here.
 DROPPED_SONGS = {
     "home-2": "upstream's second \"Home\", the 2000-12-28 track exported as Home Again",
 }
+
+# The songs the page shows: the rows above left out, and a row no kept setlist plays left out too.
+# TRACK_TITLE_FIXES moves one 2000-12-28 track between two titles that both have other plays, so
+# it cannot change this count.
+SONGS = ("select count(*) from songs where slug not in ({dropped}) "
+         "and title in (select song_title from kept_tracks)")
 
 # The least data.json may ever hold: the archive as it stood on 2026-12-15, exactly for what never
 # goes away, with a little room under the marks the source sometimes takes back and more under
@@ -114,7 +122,7 @@ def check(con):
         "shows": one(con, "select count(*) from kept"),
         "tracks": one(con, "select count(*) from kept_tracks"),
         "segues": one(con, "select count(*) from kept_tracks where segue = '>'"),
-        "songs": one(con, f"select count(*) from songs where slug not in ({song_slugs()})"),
+        "songs": one(con, SONGS.format(dropped=song_slugs())),
         "lengths": one(con, "select count(*) from kept_tracks where duration_sec > 0"),
         "allTimers": one(con, "select count(*) from kept_tracks where all_timer = 1"),
         "sitIns": sum(max(1, g["songs"]) for g in guests(con)),
