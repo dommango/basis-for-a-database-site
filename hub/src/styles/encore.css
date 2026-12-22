@@ -218,6 +218,10 @@
 /* Bisco Cracked: the story. Every size on a card is in u, one 390th of the card's width (--u, set per card). */
 
 /* the view around the card: the heading stays for focus and screen readers, the how line goes once a story shows */
+/* the add-to-Home-Screen hint stays away while Bisco Cracked is open: it would cover the foot of every card, and
+   Save and Share on the last */
+#biscuits-cracked{--pwa-hint:0px}
+body:has(#biscuits-cracked:not([hidden])) .pwa-hint{display:none}
 #biscuits-cracked.ck-on{padding-top:0;gap:0}
 #biscuits-cracked.ck-on .mod-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #biscuits-cracked.ck-on .how{display:none}

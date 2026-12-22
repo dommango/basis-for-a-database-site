@@ -16,9 +16,9 @@
   }
 
   // The card's size on this screen. A phone card is the full width of the screen, between the top bar and the player
-  // bar and add-to-Home-Screen hint while those show; wider screens get a 9:16 card between 600 and 860 px tall, centred.
+  // bar while that shows; wider screens get a 9:16 card between 600 and 860 px tall, centred.
   function sizeOf() {
-    const deck = (parseFloat(HUB.css('--deck-h')) || 48) + (parseFloat(HUB.css('--player')) || 0) + (parseFloat(HUB.css('--pwa-hint')) || 0);
+    const deck = (parseFloat(HUB.css('--deck-h')) || 48) + (parseFloat(HUB.css('--player')) || 0);
     if (HUB.env.phone) {
       const width = document.documentElement.clientWidth, u = width / CARD_W;
       return { u, width, height: Math.max(600 * u, innerHeight - deck) };

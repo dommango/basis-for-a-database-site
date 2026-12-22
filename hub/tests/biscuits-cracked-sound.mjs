@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS18, on the sample fans. The story plays a
+// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS21, on the sample fans. The story plays a
 // soundtrack of six songs, so most cards carry the song on: a check that needs a card with a song of its own uses
 // the first card that brings a new one in (turn).
 // Usage: node tests/biscuits-cracked-sound.mjs   (after python3 -I export.py && node build.mjs)
@@ -636,6 +636,89 @@ await r.check('BS18', 'A card whose song never sounds stands no longer than 3,00
     await ctx.close();
   }
   return out.join(', ');
+});
+
+await r.check('BS19', 'When archive.org sits on the first song (its size never answered), the next backup is raced 2.5 s in and sounds under the first card, named as what plays; a song that comes in time is never raced', async () => {
+  const out = [];
+  for (const stuck of [true, false]) {
+    const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
+    await mockTapes(page);
+    const m = (await moments(page))[0], [next] = await backupsOf(page, 0);
+    assert(next && next.date !== m.date, 'the first card has no backup on another night');
+    const held = `https://archive.org/download/${m.date}/`;
+    await page.route(ARCHIVE, async (route) => {
+      if (route.request().url().startsWith(held)) await sleep(stuck ? 20000 : 600);
+      return route.fallback().catch(() => {});
+    });
+    const from = Date.now();
+    await press(page);
+    const plays = stuck ? next : m;
+    await upAt(page, keyOf(plays), 6000);
+    const took = Date.now() - from;
+    assert((await story(page)).at === 0, 'the story left the first card before its song came');
+    const got = await foot(page), want = await wanted(page, plays);
+    assert(got === want, `the line reads "${got}", wanted "${want}"`);
+    if (!stuck) assert(!log.requests.some((u) => u.startsWith(`https://archive.org/download/${next.date}/`)), 'a backup was asked for though the song came in time');
+    assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+    out.push(`${stuck ? 'stuck' : 'slow'}: ${took} ms`);
+    await ctx.close();
+  }
+  return out.join(', ');
+});
+
+await r.check('BS20', 'When the first song and its backup are both stuck the third take is raced too; with the sound turned off while a song is stuck, no backup is asked for', async () => {
+  const out = [];
+  for (const off of [false, true]) {
+    const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
+    await mockTapes(page);
+    const m = (await moments(page))[0], backups = await backupsOf(page, 0), of = (x) => `https://archive.org/download/${x.date}/`;
+    const stuck = off ? [of(m)] : [of(m), of(backups[0])];
+    await page.route(ARCHIVE, async (route) => {
+      if (stuck.some((u) => route.request().url().startsWith(u))) await sleep(20000);
+      return route.fallback().catch(() => {});
+    });
+    const from = Date.now();
+    await press(page);
+    if (off) {
+      await sleep(1000);
+      await press(page);
+      await sleep(7000);
+      const late = log.requests.filter((u) => ARCHIVE.test(u) && !u.startsWith(of(m)));
+      assert(!late.length, 'a backup was asked for with the sound off: ' + late.join(', '));
+    } else {
+      await upAt(page, keyOf(backups[1]), 9000);
+      out.push(`third take after ${Date.now() - from} ms`);
+    }
+    assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+    await ctx.close();
+  }
+  return out.join(', ');
+});
+
+await r.check('BS21', 'A first song that starts to come and then freezes is raced as one that never came is', async () => {
+  const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
+  await mockTapes(page);
+  const m = (await moments(page))[0], [next] = await backupsOf(page, 0);
+  // The first song's bytes: one stretch, then nothing more until it is let go.
+  await page.evaluate((held) => {
+    const real = window.fetch;
+    window.fetch = (url, o = {}) => {
+      if (!String(url).startsWith(held) || o.method === 'HEAD') return real(url, o);
+      const body = new ReadableStream({ start(c) {
+        c.enqueue(new Uint8Array(500));
+        if (o.signal) o.signal.addEventListener('abort', () => c.error(new DOMException('let go', 'AbortError')));
+      } });
+      return Promise.resolve(new Response(body, { status: 206, headers: { 'content-type': 'audio/wav' } }));
+    };
+  }, `https://archive.org/download/${m.date}/`);
+  const from = Date.now();
+  await press(page);
+  await upAt(page, keyOf(next), 6000);
+  const took = Date.now() - from;
+  assert((await story(page)).at === 0, 'the story left the first card before its song came');
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+  return `${took} ms`;
 });
 
 await b.close();

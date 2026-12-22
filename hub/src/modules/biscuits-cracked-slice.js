@@ -11,16 +11,18 @@
 (function () {
   const SECS = 12;
   const GETS = 2;
+  const HEAD_MS = 8000;      // ms a HEAD may go unanswered before it is dropped, so a later slice asks afresh
   const sizes = new Map();   // track url -> Promise of { size, src } (src: the address the HEAD ended at), or null
   let off = false, misses = 0;
 
   // The size of the file at url, asked once; a failure is not kept, so a later slice asks again.
   function sizeOf(url) {
     if (!sizes.has(url)) {
-      const p = fetch(url, { method: 'HEAD' }).then((r) => {
+      const ctl = new AbortController(), late = setTimeout(() => ctl.abort(), HEAD_MS);
+      const p = fetch(url, { method: 'HEAD', signal: ctl.signal }).then((r) => {
         const size = Number(r.headers.get('content-length'));
         return r.ok && size > 0 ? { size, src: r.url || url } : null;
-      }).catch(() => null);
+      }).catch(() => null).finally(() => clearTimeout(late));
       sizes.set(url, p);
       p.then((x) => { if (!x) sizes.delete(url); });
     }

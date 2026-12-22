@@ -221,15 +221,19 @@
     // Put tape track j of v's tape on its element from second at: a slice of it where one can be had (or the one
     // fetched ahead, `got`), else the stream from there. Once it is there it plays if v is being primed or is wanted.
     // A stretch the tape runs on into that does not come within WAIT ms fails the tape, as a stream that errors does.
-    function put(v, j, at, got) {
+    // o.race: how a tape's first slice is had instead, when the caller may let another tape win it. The slice it
+    // gives then says whose it is (as: { key, tape, j }), and the voice takes that tape on.
+    function put(v, j, at, got, race) {
       const gen = ++v.feed, track = v.tape.tracks[j], first = v.state === 'loading';
       v.j = j;
       v.feeding = true;
       if (!first) { clearTimeout(v.wait); v.wait = setTimeout(() => stalled(v), WAIT); }
       const secs = () => (first && v.want ? FIRST : 0);
-      (got || HUB.crackedSlice.slice(track, at, { signal: signal(v), arrived: () => kick(v), secs })).then((s) => {
+      const o1 = { signal: signal(v), arrived: () => kick(v), secs };
+      (got || (race ? race(o1) : HUB.crackedSlice.slice(track, at, o1))).then((s) => {
         if (v.feed !== gen) { if (s) URL.revokeObjectURL(s.url); return; }
         v.feeding = false;
+        if (s && s.as) { v.key = s.as.key; v.tape = s.as.tape; v.j = s.as.j; }
         if (v.state !== 'loading') { clearTimeout(v.wait); v.wait = 0; }
         const old = v.blob;
         v.slice = s;
@@ -294,7 +298,7 @@
 
     // Prime voice v with tape track at.j of tape from second at.at: resolve true once it is really playing
     // (paused there unless it is wanted by then), false if it errors or has not played within WAIT ms.
-    function load(v, key, tape, at) {
+    function load(v, key, tape, at, race) {
       settleLoad(v, false);
       v.key = key;
       v.tape = tape;
@@ -311,7 +315,7 @@
       v.gain.gain.setValueAtTime(0, ac.currentTime + LEAD);
       const p = new Promise((done) => { v.done = done; });
       v.wait = setTimeout(() => stalled(v), WAIT);
-      put(v, at.j, at.at);
+      put(v, at.j, at.at, null, race);
       return p;
     }
 
