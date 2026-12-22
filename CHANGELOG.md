@@ -12,7 +12,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-22
 - Tonight’s Five is back for Portland, 31 December to 2 January, then Colorado, 5 to 9 January. Each run has its own board, and you can pick every night ahead of time.
-- Every song in Tonight’s Five now shows its chance of being played. Points run from 2 for a likely song to 20 for a long shot, and a pick played later in the run earns half.
+- Every song in Tonight’s Five now shows its chance of being played. Long shots earn the most, and a pick played later in the run still earns half.
 - Bisco Cracked's music starts sooner: when the first tape is slow to come, another take of the song plays instead.
 - Fixed: the Keep this on your Home Screen note no longer covers Bisco Cracked's cards, or Save and Share on the last one.
 
