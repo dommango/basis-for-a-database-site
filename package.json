@@ -21,5 +21,8 @@
     "express": "^5.1.0",
     "pg": "^8.23.1",
     "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "railway": "^3.26.0"
   }
 }

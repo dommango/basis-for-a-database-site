@@ -827,19 +827,24 @@ separate data repo" — and runs `python3 -I hub/export.py && node hub/build.mjs
 stage, running as the non-root `node` user, copies only `server/`,
 `hub/skeleton.mjs`, `hub/dist`, the few `hub/src` files Name That Jam's board runs
 (`server/game/jam.js`), `package*.json` and the production `node_modules`) and deploys
-with the `railway.json` config: start command `node server/index.js`,
-healthcheck `/healthz`, restart on failure.
+with the service's saved settings: start command `node server/index.js`,
+healthcheck `/healthz`, restart on failure. Those settings are recorded in
+`.railway/railway.ts`. Railway does not read that file when it deploys: after changing it,
+preview with `railway config plan`, then run `railway config apply` (Railway CLI 5.42.1 or
+newer, Node 22 or newer). Keep its `partial` line, and stop if a preview would destroy
+anything: without that line it plans to delete the archive bot and the database.
+`railway.json` holds the same settings for Railway's older config format, which Railway
+stops reading on 2027-01-01.
 
 The archive bot is a second service in the same project, **`archive-bot`**,
-built from the private data repo, where it commits, with its own config file. To set
-it up:
+built from the private data repo, where it commits, with its settings entered by hand in
+Railway. To set it up:
 
 1. New service from the data repo's GitHub repository, named `archive-bot`.
-2. Settings → Config-as-code path: `railway.bot.json`. That file sets the
-   `Dockerfile.bot` build (Python 3.12 and git only), the start command
-   `python3 -I hub/bot/run.py`, the cron schedule `0 14 * * *` (daily, 14:00
-   UTC, the morning after a show), restart policy `NEVER`, and watch patterns
-   limited to the bot's own files, so a merged data PR does not rebuild it.
+2. Settings: cron schedule `0 14 * * *` (daily, 14:00 UTC, the morning after a
+   show) and restart policy `NEVER`. The variable `RAILWAY_DOCKERFILE_PATH`, set to
+   `Dockerfile.bot`, picks the build (Python 3.12 and git only), whose last line is the
+   start command, `python3 -I hub/bot/run.py`. `railway.bot.json` is not used.
    Railway skips a run while the previous one is still going, so two runs
    never race on the branch.
 3. Variables on this service (never in the repository or in GitHub secrets):
