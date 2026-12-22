@@ -12,8 +12,8 @@ import { ADMIN_RATE_LIMIT, LOGIN_RATE_LIMIT, guard } from '../feedback/admin.js'
 import { loginPage } from '../feedback/admin-page.js';
 import { slidingWindowLimiter } from '../feedback/rate-limit.js';
 import { GAME_ADMIN_PATH, GAME_ADMIN_TITLE, nightsPage } from './admin-page.js';
-import { nightRows } from './nights.js';
-import { SIXER, nightStarted } from './run.js';
+import { confirmNight, nightRows, runOpen } from './nights.js';
+import { RUNS, nightStarted } from './run.js';
 import { SETLIST_MAX, parseSetlist } from './setlist.js';
 
 const COOKIE = 'game_admin';
@@ -28,7 +28,7 @@ const nightSchema = z.object({
 // A lookup that failed for a reason worth a look (not just a setlist not posted yet) is logged.
 const TROUBLE = new Set(['refused', 'unreachable', 'unreadable']);
 
-export function createGameAdminRouter({ store, token, songs = null, run = SIXER, source = null, logger, rateLimit = ADMIN_RATE_LIMIT, loginLimit = LOGIN_RATE_LIMIT, now = () => Date.now() }) {
+export function createGameAdminRouter({ store, token, songs = null, runs = RUNS, source = null, logger, rateLimit = ADMIN_RATE_LIMIT, loginLimit = LOGIN_RATE_LIMIT, now = () => Date.now() }) {
   const router = express.Router();
   if (!token) return router;
 
@@ -53,9 +53,11 @@ export function createGameAdminRouter({ store, token, songs = null, run = SIXER,
   }
 
   async function page(res, extra = {}, status = 200) {
-    const [nights, cards] = await Promise.all([nightRows(store, run, now()), store.count(run.id)]);
-    const prefill = await prefills(nights, extra.draft);
-    return res.status(status).type('html').send(nightsPage({ run, nights, cards, prefill, sourceOn: !!source, ...extra }));
+    // Every run that has opened, the newest first; the one before a run stays up to be corrected.
+    const at = now(), up = [];
+    for (const run of [...runs].reverse()) if (await runOpen(store, run, at)) up.push({ run, nights: await nightRows(store, run, at), cards: await store.count(run.id) });
+    const prefill = await prefills(up.flatMap((x) => x.nights), extra.draft);
+    return res.status(status).type('html').send(nightsPage({ runs: up, prefill, sourceOn: !!source, ...extra }));
   }
 
   router.use(GAME_ADMIN_PATH, guard, slidingWindowLimiter({ ...rateLimit, now }));
@@ -84,16 +86,16 @@ export function createGameAdminRouter({ store, token, songs = null, run = SIXER,
     if (!store) return noStore(res);
     const parsed = nightSchema.safeParse(req.body || {});
     if (!parsed.success) return page(res, { error: parsed.error.issues[0].message }, 400);
-    const { night, setlist } = parsed.data, i = run.nights.indexOf(night);
-    if (i < 0) return page(res, { error: 'There is no such night in the run.' }, 400);
-    const draft = { night, setlist };
-    if (!nightStarted(run, i, now())) return page(res, { error: `Night ${i + 1} hasn't started yet.`, draft }, 400);
+    const { night, setlist } = parsed.data, run = runs.find((r) => r.nights.includes(night));
+    if (!run) return page(res, { error: 'There is no such night in the run.' }, 400);
+    const i = run.nights.indexOf(night), name = `${run.title}, Night ${i + 1}`, draft = { night, setlist };
+    if (!nightStarted(run, i, now())) return page(res, { error: `${name} hasn't started yet.`, draft }, 400);
     const read = parseSetlist(setlist, songs);
-    if (!read.ok) return page(res, { error: `Night ${i + 1} was not saved: ${read.error}.`, draft }, 400);
-    const saved = await store.saveNight(run.id, { night, text: setlist.trim(), sets: read.sets, encore: read.encore, segues: read.segues });
+    if (!read.ok) return page(res, { error: `${name} was not saved: ${read.error}.`, draft }, 400);
+    const saved = await confirmNight(store, run, { night, text: setlist.trim(), sets: read.sets, encore: read.encore, segues: read.segues }, now(), runs);
     const count = saved.sets.flat().length + saved.encore.length;
     logger.info('sixer night confirmed', { run: run.id, night, songs: count, segues: saved.segues, unknown: read.unknown.length });
-    return page(res, { message: `Night ${i + 1} confirmed: ${count} songs, ${saved.segues} segue${saved.segues === 1 ? '' : 's'}.`, warn: read.unknown });
+    return page(res, { message: `${name} confirmed: ${count} songs, ${saved.segues} segue${saved.segues === 1 ? '' : 's'}.`, warn: read.unknown });
   });
 
   // A form body too large or malformed is refused plainly.

@@ -52,10 +52,11 @@ function rpcMessage(contentType, text) {
   return text ? JSON.parse(text) : {};
 }
 
-// The night's show among a listing: the one on that date, the run's hall first if there are two.
+// The night's show among a listing: the one on that date, at a run's hall first if there are two.
+const HALLS = /ardmore-music-hall|revolution-hall|belly-up|vilar|ogden/;
 function showOn(rows, date) {
   const on = rows.filter((r) => String(r?.date || '').slice(0, 10) === date && typeof r.slug === 'string');
-  return on.find((r) => /ardmore-music-hall/.test(r.slug)) || on[0] || null;
+  return on.find((r) => HALLS.test(r.slug)) || on[0] || null;
 }
 
 // { night(date) } -> { ok: true, text, slug } or { ok: false, reason, detail }; null with no key.

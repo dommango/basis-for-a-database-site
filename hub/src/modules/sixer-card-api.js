@@ -40,10 +40,11 @@
   }
 
   const call = (path, body) => request(BASE + path, body);
-  const state = () => call('');
-  function mine() {
+  // run: a run's id, or nothing for the one on now.
+  const state = (run) => call(run ? `?run=${run}` : '');
+  function mine(run) {
     const key = deviceKey(false);
-    return key ? call('/mine', { key }) : Promise.resolve({ ok: true, status: 200, data: null, error: null, json: { fives: [] } });
+    return key ? call('/mine', run ? { key, run } : { key }) : Promise.resolve({ ok: true, status: 200, data: null, error: null, json: { fives: [] } });
   }
   const save = (card, trap) => call('/card', { ...card, key: deviceKey(true), website: trap });
   const five = (entry, trap) => call('/five', { ...entry, key: deviceKey(true), website: trap });
@@ -59,12 +60,16 @@
   }
   const writeDraft = (card) => HUB.storage.set(DRAFT, JSON.stringify(card));
 
-  // The Tonight's Five being picked: the night it is for, its songs and tags, and the name.
+  // The Tonight's Fives being picked: the name, and by night the songs and tags. A single five, as this was
+  // kept when only one night was open at a time, reads as the one night's.
   function readFiveDraft() {
     let d = null;
     try { d = JSON.parse(HUB.storage.get(FIVE_DRAFT) || 'null'); } catch (e) { return null; }
-    if (!d || typeof d !== 'object' || !Array.isArray(d.picks)) return null;
-    return { night: text(d.night), picks: d.picks.filter((t) => typeof t === 'string'), opener: text(d.opener), encore: text(d.encore), name: text(d.name) };
+    if (!d || typeof d !== 'object') return null;
+    const all = Array.isArray(d.picks) ? { [text(d.night)]: d } : d.nights && typeof d.nights === 'object' ? d.nights : {};
+    const nights = Object.entries(all).filter(([, f]) => f && Array.isArray(f.picks))
+      .map(([night, f]) => [night, { night, picks: f.picks.filter((t) => typeof t === 'string'), opener: text(f.opener), encore: text(f.encore) }]);
+    return { name: text(d.name), nights: Object.fromEntries(nights) };
   }
   const writeFiveDraft = (entry) => HUB.storage.set(FIVE_DRAFT, JSON.stringify(entry));
 

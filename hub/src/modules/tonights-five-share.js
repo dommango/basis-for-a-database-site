@@ -8,13 +8,14 @@
 
   // five: the saved five; i: its night's place in the run; started: whether that night has begun;
   // setlist: that night's, or null.
-  function facts(five, i, started, setlist, prices) {
+  // run: the run's id; later: the songs played since, on a run that gives half points for them.
+  function facts(five, i, started, setlist, prices, run = HUB.sixer.RUN.id, later = null) {
     const { OPENER_BONUS, ENCORE_BONUS, fiveScore } = HUB.sixerScore;
-    const score = fiveScore(five, setlist, prices);
+    const score = fiveScore(five, setlist, prices, later);
     const most = five.picks.reduce((a, t) => a + (prices.byTitle.get(t)?.points || 0), 0) + (five.opener ? OPENER_BONUS : 0) + (five.encore ? ENCORE_BONUS : 0);
-    return { name: five.name.trim(), night: i, picks: five.picks.map((title) => ({ title, points: prices.byTitle.get(title)?.points || 0 })),
+    return { run, name: five.name.trim(), night: i, picks: five.picks.map((title) => ({ title, points: prices.byTitle.get(title)?.points || 0 })),
       opener: five.opener, encore: five.encore, most, window: prices.window, started,
-      score: score && { points: score.points, hits: score.hits, opener: score.opener, encore: score.encore } };
+      score: score && { points: score.points, hits: score.hits, opener: score.opener, encore: score.encore, late: score.late || [] } };
   }
 
   function tagOf(F, title) {
@@ -22,20 +23,20 @@
     if (!F.score) return tag;
     const right = tag === 'OPENER' ? F.score.opener : tag === 'ENCORE' ? F.score.encore : null;
     if (right) return tag === 'OPENER' ? 'OPENED IT' : 'IN ENCORE';
-    return F.score.hits.includes(title) ? 'PLAYED' : tag;
+    return F.score.hits.includes(title) ? 'PLAYED' : F.score.late.includes(title) ? 'LATER: HALF' : tag;
   }
 
   function draw(g, F) {
-    const { RUN, startWords } = HUB.sixer, { Y, X, frame, row, foot, MONO, SOFT, INK } = HUB.sixerShare.kit;
-    frame(g, 'TONIGHT’S FIVE', RUN.title.toUpperCase(), F.name, `Night ${F.night + 1} · ${HUB.sixer.dayWords(F.night, true)} · ${RUN.venue}`);
-    const hits = new Set(F.score ? F.score.hits : []);
+    const RUN = HUB.fiveRuns.byId(F.run), { startWords } = RUN, { Y, X, frame, row, foot, MONO, SOFT, INK } = HUB.sixerShare.kit;
+    frame(g, 'TONIGHT’S FIVE', RUN.title.toUpperCase(), F.name, `Night ${F.night + 1} · ${RUN.dayWords(F.night, true)} · ${RUN.venue}`);
+    const hits = new Set(F.score ? [...F.score.hits, ...F.score.late] : []);
     F.picks.forEach((p, k) => row(g, Y.pick + 10 + k * GAP, p.points, p.title, F.score && !hits.has(p.title) ? 'missed' : 'counts', tagOf(F, p.title)));
     g.fillStyle = INK; g.font = MONO(11);
     g.fillText(F.score ? `${F.score.hits.length} of ${F.picks.length} played` : `Five songs the run hadn't played`, X, Y.segues);
     g.fillStyle = SOFT;
     foot(g, {
       big: F.score ? `${F.score.points} point${F.score.points === 1 ? '' : 's'} on Night ${F.night + 1}` : `Up to ${F.most} points`,
-      credit: `Points from the last ${F.window} setlists, via discobiscuits.net`,
+      credit: RUN.openAll ? 'Points from each song’s odds, via discobiscuits.net' : `Points from the last ${F.window} setlists, via discobiscuits.net`,
       cta: F.started ? 'Follow the run' : 'Pick yours',
       when: F.score ? 'Scored from the night’s setlist' : F.started ? `Picks locked at ${startWords(F.night)}` : `Picks lock at ${startWords(F.night)}`,
       link: LINK,
@@ -43,7 +44,7 @@
   }
 
   const picture = (F) => HUB.sixerShare.kit.render((g) => draw(g, F));
-  const share = (blob) => HUB.sharePicture.share(blob, { file: FILE, title: `Tonight’s Five · ${HUB.sixer.RUN.title}`,
+  const share = (blob, run) => HUB.sharePicture.share(blob, { file: FILE, title: `Tonight’s Five · ${run.title}`,
     text: `My Tonight’s Five: ${location.origin}${LINK}` });
 
   HUB.fiveShare = Object.freeze({ FILE, facts, draw, picture, share });

@@ -8,16 +8,17 @@
 
   // The newest night scored, from the page's own data: its board, and the reader's row on it and on
   // the run's. null before any night with a five on it is scored.
-  function facts({ nights, fives, mine, prices }) {
+  function facts({ nights, fives, mine, prices, run: playing = {} }) {
     const i = nights.findLastIndex((n) => n.setlist);
     if (i < 0) return null;
     const { date, setlist } = nights[i];
-    const board = HUB.sixerScore.nightBoard(fives.filter((f) => f.night === date), setlist, prices);
+    const halves = !!playing.openAll, later = halves ? HUB.sixerScore.laterThan(nights, i) : null;
+    const board = HUB.sixerScore.nightBoard(fives.filter((f) => f.night === date), setlist, prices, later);
     if (!board.length) return null;
     // A name belongs to one device across the run, so it finds the reader's own row.
     const saved = mine.get(date), row = saved && board.find((r) => r.name === saved.name);
     if (!row) return { i, leaders: board.filter((r) => r.rank === 1).map((r) => r.name), best: board[0].score.points };
-    const run = HUB.sixerScore.fiveRunBoard(fives, nights, prices), total = run.find((r) => r.player === row.player);
+    const run = HUB.sixerScore.fiveRunBoard(fives, nights, prices, halves), total = run.find((r) => r.player === row.player);
     return { i, setlist, saved, row, place: { rank: row.rank, of: board.length }, total: { points: total.points, rank: total.rank, of: run.length } };
   }
 
@@ -64,7 +65,7 @@
     v.resultOf = key;
     v.resultNight = F ? F.i : null;
     section.hidden = !F;
-    v.resultPicture = F && F.row ? HUB.fiveShare.picture(HUB.fiveShare.facts(F.saved, F.i, true, F.setlist, v.prices)) : null;
+    v.resultPicture = F && F.row ? HUB.fiveShare.picture(HUB.fiveShare.facts(F.saved, F.i, true, F.setlist, v.prices, v.run.id, HUB.fiveBoard.laterOf(v, F.i))) : null;
     if (v.resultPicture) v.resultPicture.catch(() => {});
     section.replaceChildren(...(!F ? [] : F.row ? result(F, v, on) : [visitorLine(F, open, below)]));
   }

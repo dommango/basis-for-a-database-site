@@ -1,4 +1,4 @@
-// The Ardmore run on the home screen, told from one reading of where the run stands: the line next to the Live
+// The run on now (modules/five-runs.js) on the home screen, told from one reading of where the run stands: the line next to the Live
 // games heading, the Sixer Card's and Tonight's Five's tiles, and on a phone one line under the title that leads to
 // that shelf. The clock says which night has started; the page's own server (server/game/nights.js) says which
 // setlists are in, which night is open and how many have entered. It is asked on the way in and again on each
@@ -9,12 +9,16 @@
   const UNDERWAY_MS = 5 * 3600_000; // how long after its start a night with no setlist yet is still being played
   const TICK_MS = 30000;
   const ENOUGH = 10;                // an entry count says something from here on
-  const NOON = 12;                  // Eastern: the morning after is over, and the line turns to tonight
-  const EASTERN = { timeZone: 'America/New_York' };
+  const NOON = 12;                  // the run's own time: the morning after is over, and the line turns to tonight
 
-  const easternDate = (at) => new Intl.DateTimeFormat('en-CA', { ...EASTERN, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
-  const easternHour = (at) => Number(new Intl.DateTimeFormat('en-GB', { ...EASTERN, hour: '2-digit', hourCycle: 'h23' }).format(at));
-  const lockTime = (i) => `${new Intl.DateTimeFormat('en-US', { ...EASTERN, hour: 'numeric' }).format(new Date(HUB.sixer.RUN.starts[i])).toLowerCase().replace(/\s/u, ' ')} ET`;
+  const dateIn = (timeZone, at) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+  const hourIn = (timeZone, at) => Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(at));
+  const lockTime = (run, i) => `${new Intl.DateTimeFormat('en-US', { timeZone: run.zone, hour: 'numeric' }).format(new Date(run.starts[i])).toLowerCase().replace(/\s/u, ' ')} ${run.zoneShort}`;
+  const COUNTS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+  const nightsWords = (run) => `${COUNTS[run.nights.length]} nights`;
+  // The run the server answered about, else the one on by the clock.
+  const runOf = (game, now) => (game && game.run && HUB.fiveRuns.byId(game.run.id)) || HUB.fiveRuns.current(now);
+  const cards = (run) => run.id === HUB.sixer.RUN.id;
   const nightName = (i) => `Night ${i + 1}`;
 
   // Where the run stands at a moment. game: the server's last answer, or null. i is the night `kind` is about:
@@ -25,15 +29,16 @@
   //   pending  the run is over with a setlist still to come
   //   final    the run is over and every night is scored
   function standing(game, now = Date.now()) {
-    const { RUN } = HUB.sixer, nights = game && Array.isArray(game.nights) ? game.nights : null;
+    const RUN = runOf(game, now), nights = game && Array.isArray(game.nights) ? game.nights : null;
     const row = (i) => (nights && nights[i]) || {};
     const started = (i) => now >= Date.parse(RUN.starts[i]) || row(i).five === 'started';
     const scored = RUN.nights.map((_, i) => !!row(i).setlist);
     const next = RUN.nights.findIndex((_, i) => !started(i)), last = next < 0 ? RUN.nights.length - 1 : next - 1;
-    const base = { last, lastScored: scored.lastIndexOf(true) };
+    const base = { run: RUN, last, scored, lastScored: scored.lastIndexOf(true) };
     if (last >= 0 && !scored[last] && now < Date.parse(RUN.starts[last]) + UNDERWAY_MS) return { ...base, kind: 'on', i: last };
     if (next < 0) return { ...base, kind: scored.every(Boolean) ? 'final' : 'pending', i: last };
-    if (next === 0 || row(next).five === 'open') return { ...base, kind: 'open', i: next };
+    // With every night open together, one still shut means the run has yet to open.
+    if ((next === 0 && !RUN.openAll) || row(next).five === 'open') return { ...base, kind: 'open', i: next };
     return { ...base, kind: nights ? 'waiting' : 'unknown', i: next };
   }
 
@@ -43,18 +48,20 @@
   const fivesLocked = (game, i) => (game && game.nights[i].started ? enough(game.nights[i].fives) : 0);
 
   function countdown(s, now) {
-    const S = HUB.sixer, left = () => S.countdownWords(S.RUN.starts[s.i], now);
+    const W = s.run, left = () => HUB.sixer.countdownWords(W.starts[s.i], now);
     if (s.kind === 'on') return `${nightName(s.i)} is on. Scores land once the setlist’s in.`;
-    if (s.kind === 'open') return s.i === 0 ? `Cards and Night 1’s five lock in ${left()}.` : `${nightName(s.i)}’s five locks in ${left()}.`;
-    if (s.kind === 'waiting') return `${nightName(s.i)} at ${S.shortStart(s.i)}. Picks open once ${nightName(s.i - 1)}’s setlist is in.`;
-    if (s.kind === 'unknown') return `${nightName(s.i)} at ${S.shortStart(s.i)}.`;
+    if (s.kind === 'open') return s.i === 0 && cards(W) ? `Cards and Night 1’s five lock in ${left()}.` : `${nightName(s.i)}’s five locks in ${left()}.`;
+    if (s.kind === 'waiting' && W.openAll) return `${nightName(s.i)} at ${W.shortStart(s.i)}. Picks open soon.`;
+    if (s.kind === 'waiting') return `${nightName(s.i)} at ${W.shortStart(s.i)}. Picks open once ${nightName(s.i - 1)}’s setlist is in.`;
+    if (s.kind === 'unknown') return `${nightName(s.i)} at ${W.shortStart(s.i)}.`;
     return null;
   }
 
   function cardTile(s, game) {
+    if (!cards(s.run)) return 'Ardmore’s over: see every card from all six nights.';
     if (s.last < 0) {
       const n = cardCount(game, false);
-      return n ? `${HUB.fmt(n)} cards in so far. Call twelve songs by ${lockTime(0)}.` : `Call twelve songs for the six nights. Locks ${lockTime(0)}.`;
+      return n ? `${HUB.fmt(n)} cards in so far. Call twelve songs by ${lockTime(s.run, 0)}.` : `Call twelve songs for the six nights. Locks ${lockTime(s.run, 0)}.`;
     }
     if (s.kind === 'final') return 'Final board: all six nights scored.';
     if (s.kind !== 'on' && s.lastScored >= 0) return `Scores after ${nightName(s.lastScored)}. See where your card stands.`;
@@ -68,29 +75,33 @@
       return `${nightName(s.i)} is on. ${n ? `${HUB.fmt(n)} fives locked in` : 'Fives are locked'}.`;
     }
     if (s.kind === 'open') {
-      const day = HUB.sixer.RUN.nights[s.i] === easternDate(now) ? '' : `${HUB.sixer.dayWords(s.i)} `;
-      return `${nightName(s.i)} is open. Call five before ${day}${lockTime(s.i)}.`;
+      const day = s.run.nights[s.i] === dateIn(s.run.zone, now) ? '' : `${s.run.dayWords(s.i)} `;
+      return `${nightName(s.i)} is open. Call five before ${day}${lockTime(s.run, s.i)}.`;
     }
+    if (s.kind === 'waiting' && s.run.openAll) return `${s.run.short}: picks for all ${nightsWords(s.run)} open soon.`;
     if (s.kind === 'waiting') return `${nightName(s.i)} opens once ${nightName(s.i - 1)}’s setlist is in.`;
-    if (s.kind === 'unknown') return 'Call five songs for each Ardmore night, before it starts.';
-    return s.kind === 'final' ? 'Final: six nights of fives, scored.' : 'The run is over. Final scores land with the last setlist.';
+    if (s.kind === 'unknown') return `Call five songs for each ${s.run.short} night, before it starts.`;
+    return s.kind === 'final' ? `Final: ${nightsWords(s.run)} of fives, scored.` : 'The run is over. Final scores land with the last setlist.';
   }
 
   // The phone's line under the title: from the day of Night 1 until the last night is over. The morning after a show
   // it leads with the scores, and so does a day off; from noon on a show day, with that night's five.
   function tonight(s, game, now) {
-    const { nights } = HUB.sixer.RUN, today = easternDate(now);
+    const { nights, zone } = s.run, today = dateIn(zone, now);
     if (s.last < 0 && today !== nights[0]) return null;
     if (s.kind === 'on') {
       const n = fivesLocked(game, s.i);
       return `${nightName(s.i)} is on: ${n ? `${HUB.fmt(n)} fives` : 'fives are'} locked${n ? ' in' : ''} →`;
     }
     if (s.kind === 'open') {
-      const morningAfter = s.i > 0 && nights[s.i - 1] === easternDate(now - 24 * 3600_000) && easternHour(now) < NOON;
-      return nights[s.i] === today && !morningAfter ? `Tonight at Ardmore: call your five before ${lockTime(s.i)} →` : `${nightName(s.i - 1)} is scored: see how you did →`;
+      const morningAfter = s.i > 0 && nights[s.i - 1] === dateIn(zone, now - 24 * 3600_000) && hourIn(zone, now) < NOON;
+      // Where every night is open, the last one may not have its setlist yet.
+      const last = s.i > 0 && !s.scored[s.i - 1] ? `${nightName(s.i - 1)} is played: scores land once the setlist’s in →` : `${nightName(s.i - 1)} is scored: see how you did →`;
+      return nights[s.i] === today && !morningAfter ? `Tonight ${s.run.where(s.i)}: call your five before ${lockTime(s.run, s.i)} →` : last;
     }
+    if (s.kind === 'waiting' && s.i === 0) return null;
     if (s.kind === 'waiting') return `${nightName(s.i - 1)} is played: scores land once the setlist’s in →`;
-    return s.kind === 'unknown' ? 'Six nights at Ardmore: play along →' : null;
+    return s.kind === 'unknown' ? `${nightsWords(s.run).replace(/^./, (c) => c.toUpperCase())} ${s.run.at.length > 1 ? `in ${s.run.short}` : s.run.where(0)}: play along →` : null;
   }
 
   // Every line for one moment; null where there is nothing to say.
@@ -132,7 +143,7 @@
   }
   function countdownLine() {
     const text = words(game).countdown;
-    countdownEl = text ? el('p', { class: 'games-countdown mono', text }) : null;
+    countdownEl = el('p', { class: 'games-countdown mono', hidden: !text, text: text || '' });
     return countdownEl;
   }
 

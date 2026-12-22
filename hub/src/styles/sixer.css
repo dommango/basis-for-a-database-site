@@ -44,7 +44,9 @@
 /* Tonight's Five, and the boards once nights are scored: the night switch, a five's opener and encore
    tags, the played songs ticked and marked in RETURN like the points, the reader's own row tinted and
    tagged "you", and badges as hairline chips. */
-.sx-nights{margin:12px 0 4px}
+.sx-nights,.sx-runs{margin:12px 0 4px}
+.sx-swap{max-width:var(--measure);margin:4px 0 0;font-size:.875rem;line-height:1.6;color:var(--now)}
+.sx-swap[hidden]{display:none}
 .sx-late{max-width:var(--measure);margin:4px 0 0;font-size:.875rem;line-height:1.6}
 .sx-fives{grid-template-columns:minmax(0,1fr)}
 .sx-tag{flex:none;min-height:44px;padding:0 8px;font:.6875rem var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted)}

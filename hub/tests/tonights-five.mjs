@@ -479,7 +479,7 @@ await Promise.all([A2.ctx.close(), B.ctx.close(), C.ctx.close()]);
   const { ctx, page, log } = await open('sixer-card');
   await r.check('TF12', 'After the lock, the Sixer Card points late fans to Tonight’s Five and scores every card from the nights confirmed', async () => {
     const late = await page.locator('#sixer-card .sx-late').textContent();
-    assert(/^Missed the lock\? Pick five songs for each night from Night 2 in Tonight’s Five/.test(late), 'late: ' + late);
+    assert(/^Missed the lock\? Pick five songs for a night at a time in Tonight’s Five/.test(late), 'late: ' + late);
     const head = await page.locator('#sixer-card .sx-cards .sx-h').textContent();
     assert(head === 'Every card · 3 · scored after Night 2', 'head: ' + head);
     assert(!(await page.locator('#sixer-card .sx-you, #sixer-card .sx-jump:visible').count()), 'a reader with no card is shown one as theirs');

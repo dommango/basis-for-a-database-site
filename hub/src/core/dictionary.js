@@ -71,7 +71,7 @@
   function runsAndTours() {
     const { MIN_SHOWS, MAX_GAP } = HUB.tourLegs;
     return ['Runs and tours', [
-      shared('run', 'A multi-night stand in Follow the Tour is the same thing, and the longest stand in one room is the run with the most shows. The list of stands there leaves out a run that starts before or ends after the dates you picked. In the games, the run is the six Ardmore nights.'),
+      shared('run', 'A multi-night stand in Follow the Tour is the same thing, and the longest stand in one room is the run with the most shows. The list of stands there leaves out a run that starts before or ends after the dates you picked. In the games, a run is a stretch of nights with one board: Ardmore, then Portland, then Colorado.'),
       ['tour', `${MIN_SHOWS} shows or more with no more than ${MAX_GAP} days from one to the next. The archive doesn’t name tours, so each one goes by its dates.`],
     ]];
   }
@@ -89,7 +89,8 @@
     const [staple, regular, rare, bustout] = TIERS, pct = (t) => `${Math.round(t.min * 100)}%`;
     const { LADDER, POINTS } = HUB.jamGame, secs = LADDER.map(String);
     return ['The games', [
-      ['staple, regular, rarity', `How often a song was played in the last ${WINDOW} setlists before the Ardmore run. A staple was on ${pct(staple)} of them or more (${staple.points} point), a regular on ${pct(regular)} or more (${regular.points}), a rarity on fewer (${rare.points}). A song gone ${BUSTOUT_GAP} setlists or more is a bust-out (${bustout.points}).`],
+      ['staple, regular, rarity', `On the Sixer Card, how often a song was played in the last ${WINDOW} setlists before Ardmore. A staple was on ${pct(staple)} of them or more (${staple.points} point), a regular on ${pct(regular)} or more (${regular.points}), a rarity on fewer (${rare.points}). A song gone ${BUSTOUT_GAP} setlists or more is a bust-out (${bustout.points}).`],
+      ['likely song, long shot', `What a Tonight’s Five song is worth from Portland on. Each one shows its chance of being played on any one night, from how often and how lately the band has played it. A likely song earns ${HUB.fiveRuns.POINTS.least} or 3 points, a long shot up to ${HUB.fiveRuns.POINTS.most}. Played on a later night of the run, a pick earns half.`],
       ['lock', 'When picks close. After that nobody can change theirs, and everyone’s are shown.'],
       ['call', `A guess at what the band will play. Sixer Card also takes two calls on where a song lands: the first song of Night 1 and the last of Night 6, ${CALL_POINTS} points each, on top of your ${PICKS} songs. In Tonight’s Five, tag one of your ${FIVE} to open the night (${OPENER_BONUS} more points) and one for the encore (${ENCORE_BONUS} more).`],
       ['seconds', `In Name That Jam, how much of the tape you ask to hear: ${list(secs)}. Naming it in ${LADDER[0]} second scores ${POINTS[LADDER[0]]} points, and each longer listen scores one less.`],

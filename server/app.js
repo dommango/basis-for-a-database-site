@@ -11,7 +11,7 @@ import { createJamRouter } from './game/jam-route.js';
 // private triage page: { store, adminToken?, rateLimit?, adminRateLimit?, loginLimit?, now? }.
 // `store` may be null (no storage available): the routes then answer 503. Left out
 // altogether, there is no feedback route at all.
-// `game` mounts the Sixer Card's routes (server/game/route.js): { store, songs?, run?, rateLimits?, now? },
+// `game` mounts the Sixer Card's routes (server/game/route.js): { store, songs?, runs?, rateLimits?, now? },
 // with `store` null meaning they answer 503; left out, there is no game route. Its `jam`, { songOf?, rateLimits? },
 // is Name That Jam's board (server/game/jam-route.js) over the same store and clock; with no `songOf` it answers 503.
 export function createApp({ config, logger, page, previewPage = page, landings, assets, feedback, game }) {
@@ -42,9 +42,9 @@ export function createApp({ config, logger, page, previewPage = page, landings, 
 
   if (game) {
     app.use(createGameRouter({ ...game, logger }));
-    const { store, adminToken, songs, run, source, now, jam } = game;
+    const { store, adminToken, songs, runs, source, now, jam } = game;
     app.use(createJamRouter({ ...jam, store, logger, now }));
-    app.use(createGameAdminRouter({ store, token: adminToken, songs, run, source, logger, now }));
+    app.use(createGameAdminRouter({ store, token: adminToken, songs, runs, source, logger, now }));
   }
 
   app.use(createStaticRouter({ page, previewPage, landings, previewKey: config.PREVIEW_KEY, assets }));

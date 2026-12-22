@@ -97,7 +97,7 @@ await r.check('S3-A7', 'One external script, Google Fonts, data.json and the gam
   assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
   // The page's own server: the page, its data, the Sixer Card's game state (server/game/route.js) and Name That Jam's board (server/game/jam-route.js).
   const local = requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
-  assert(local.every((u) => u === '/' || u === '/data.json' || u === '/api/game/sixer' || JAM_BOARD.test(u)), 'local: ' + local.join(', '));
+  assert(local.every((u) => u === '/' || u === '/data.json' || /^\/api\/game\/sixer(\?run=sixer-2026)?$/.test(u) || JAM_BOARD.test(u)), 'local: ' + local.join(', '));
 });
 await first.ctx.close();
 
