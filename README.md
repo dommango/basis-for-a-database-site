@@ -883,7 +883,7 @@ commits:
 | `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the games (Sixer Cards, confirmed setlists, Tonight's Five entries, Name That Jam's daily boards) are written there, into the `reader_feedback`, `game_cards`, `game_nights`, `game_fives` and `game_jams` tables that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
 | `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and the games are kept, as append-only `feedback.ndjson` and `game.ndjson`, when `DATABASE_URL` is unset. Never served. |
 | `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback` and the setlist page at `/admin/game`. Never sent to the public page. Unset or empty, neither page exists (404). |
-| `DISCOBISCUITS_API_KEY` | no | A discobiscuits.net API key (16–512 characters, no spaces), the kind the archive bot holds. Set, `/admin/game` pre-fills each started night's setlist from discobiscuits.net for the token holder to confirm; it is sent only to discobiscuits.net, as a Bearer token, and never logged or sent to a page. Unset or empty, setlists are pasted by hand. |
+| `DISCOBISCUITS_API_KEY` | no | A discobiscuits.net API key (16–512 characters, no spaces), the kind the archive bot holds. Set, `/admin/game` pre-fills each started night's setlist from discobiscuits.net and the server confirms it once it is finished; it is sent only to discobiscuits.net, as a Bearer token, and never logged or sent to a page. Unset or empty, setlists are pasted by hand. |
 
 A bad `NODE_ENV` or `PORT` stops the boot with `Invalid environment: …`. A
 bad value in any of the optional feature variables (`SITE_URL`,
@@ -939,13 +939,18 @@ archive's song titles, a hidden honeypot field drops bots, and the lock is the s
 start (`server/game/run.js`), never the page's. Entry is free and the prizes are bragging
 rights and badges.
 
-Each night's setlist is confirmed by hand at `/admin/game`, behind the same token as the
-triage page (its own cookie, scoped to `/admin/game`). Once a night has started and
-discobiscuits.net has posted its setlist, the page pre-fills it from there
-(`server/game/source.js`: the REST listing finds the night's show and the MCP `get_setlists`
-tool gives its tracks, with `DISCOBISCUITS_API_KEY`), so confirming is one tap after a look;
-nothing is saved or scored until then. A night is asked for at most once a minute and a
-lookup gives up after 10 seconds. With no key, or when the source can't be reached or
+Each night's setlist confirms itself (`server/game/auto.js`): every ten minutes the server asks
+discobiscuits.net for the nights that want one (`server/game/source.js`: the REST listing finds the
+night's show and the MCP `get_setlists` tool gives its tracks, with `DISCOBISCUITS_API_KEY`). A setlist is
+taken as finished once the night started five hours ago or more, it has an encore, and it has read the same
+for 40 minutes; one with no encore waits until 14 hours after the start. The server keeps following
+corrections there for 48 hours. It logs a warning if a night has no setlist after 18 hours, and checks at
+boot and daily that the source still answers (`setlist source checked`).
+
+`/admin/game`, behind the same token as the triage page (its own cookie, scoped to `/admin/game`), is for
+stepping in: a started night with no setlist yet is pre-filled there, and a night confirmed or corrected by
+hand is never changed by the server. A night is asked for at most once a minute and a lookup gives up after
+10 seconds. With no key, or when the source can't be reached or
 hasn't posted the night yet, the page says so and the setlist is pasted as
 discobiscuits.net writes it ("Set 1: Helicopters > Crickets"). Either way it is read into
 sets, encore and segues (`server/game/setlist.js`), checked against the archive's titles
@@ -996,7 +1001,7 @@ Portland and Colorado (`RUNS` in `server/game/run.js`, held to `hub/src/modules/
 - A pick played on a later night of the run instead earns half its points, rounded up.
 - Prices don't move with the run's own setlists. Portland's come from the archive before 31 December; Colorado's count
   Portland's setlists too, which the server sends with the run (`prior`).
-- Colorado opens once Portland's last setlist is confirmed at `/admin/game`, or at noon Eastern on 4 January
+- Colorado opens once Portland's last setlist is confirmed, or at noon Eastern on 4 January
   if that comes first. Once Colorado is open,
   a late or corrected Portland setlist changes none of its prices.
 

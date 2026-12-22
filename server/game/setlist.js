@@ -33,6 +33,20 @@ function readSongs(body) {
   return { titles, segues };
 }
 
+// A source's sets, [{ encore, tracks: [{ title, segue }] }] in order, read the same way but with no text between:
+// a title keeps its commas and marks. A segue on a set's last track runs into nothing.
+export function readTracks(list, songs = null) {
+  const known = new Map(songs ? [...songs].map((t) => [fold(t), t]) : []), unknown = new Set();
+  let segues = 0;
+  const read = list.filter((s) => s.tracks.length).map(({ encore, tracks }) => ({ encore, titles: tracks.map(({ title, segue }, k) => {
+    if (segue && k < tracks.length - 1) segues += 1;
+    const match = known.get(fold(title));
+    if (songs && !match) unknown.add(title);
+    return match || title;
+  }) }));
+  return { sets: read.filter((s) => !s.encore).map((s) => s.titles), encore: read.filter((s) => s.encore).flatMap((s) => s.titles), segues, unknown: [...unknown] };
+}
+
 // { ok: true, sets, encore, segues, unknown } or { ok: false, error }. `songs`: the archive's
 // titles (a Set), or null to keep every title as typed.
 export function parseSetlist(text, songs = null) {

@@ -1,11 +1,13 @@
 // discobiscuits.net, the golden source, read for /admin/game: a night's setlist once it is posted
 // there, written out as the text the page would have pasted, for whoever confirms the night to check.
-// Nothing here saves or scores anything; only a confirm on the page does. It runs only behind the
-// admin token, and only when DISCOBISCUITS_API_KEY is set on this service (server/config.js): the
+// Nothing here saves or scores anything; a confirm on the page does, or auto.js once the setlist is
+// finished. It runs only when DISCOBISCUITS_API_KEY is set on this service (server/config.js): the
 // key is sent as a Bearer token and never logged or sent to any page. The REST listing finds the
 // night's show and the MCP get_setlists tool gives its tracks, as hub/fetch_shows.py and
 // hub/fetch_setlists.py read them. Each night is asked for at most once a CACHE_MS, well under the
 // source's limits (20 listings and 60 MCP calls a minute), and a lookup gives up after TIMEOUT_MS.
+import { readTracks } from './setlist.js';
+
 const API = 'https://discobiscuits.net/api/v1';
 const MCP = 'https://discobiscuits.net/mcp';
 const CONTACT = 'https://github.com/dommango/basis-for-a-database-site';
@@ -28,6 +30,13 @@ class Miss extends Error {
     this.reason = reason;
   }
 }
+
+// Its sets in label order, each its tracks by position, a set of no known kind (a soundcheck) left out.
+const setsOf = (item) => [...(item?.sets || [])].filter((s) => /^[SE]\d+$/.test(s?.label)).sort((a, b) => rank(a) - rank(b)).map((set) => ({
+  encore: set.label.startsWith('E'),
+  tracks: [...(set.tracks || [])].filter((t) => typeof t?.songTitle === 'string' && t.songTitle.trim()).sort((a, b) => a.position - b.position)
+    .map((t) => ({ title: t.songTitle.trim(), segue: /^-?>$/.test(t.segue || '') })),
+}));
 
 // A get_setlists item as /admin/game's paste text: one set to a line in label order (S1..S4, then
 // E1, E2), its label first, songs parted by ", " and a segue (a track whose segue is ">") by " > ".
@@ -56,10 +65,12 @@ function rpcMessage(contentType, text) {
 const HALLS = /ardmore-music-hall|revolution-hall|belly-up|vilar|ogden/;
 function showOn(rows, date) {
   const on = rows.filter((r) => String(r?.date || '').slice(0, 10) === date && typeof r.slug === 'string');
-  return on.find((r) => HALLS.test(r.slug)) || on[0] || null;
+  const hall = on.find((r) => HALLS.test(r.slug));
+  return hall || on[0] ? { slug: (hall || on[0]).slug, sure: !!hall || on.length === 1 } : null;
 }
 
-// { night(date) } -> { ok: true, text, slug } or { ok: false, reason, detail }; null with no key.
+// { night(date, songs) } -> { ok: true, text, slug, sure, read } or { ok: false, reason, detail }; null with no key.
+// sure: the show is at a run's hall, or the only one listed that day. read: setlist.js's readTracks.
 export function createSetlistSource({ key, fetch = globalThis.fetch, now = () => Date.now(), timeoutMs = TIMEOUT_MS, cacheMs = CACHE_MS } = {}) {
   if (!key) return null;
   const auth = { authorization: `Bearer ${key}`, 'user-agent': UA };
@@ -84,7 +95,7 @@ export function createSetlistSource({ key, fetch = globalThis.fetch, now = () =>
     const doc = await res.json().catch(() => { throw new Miss('unreadable', 'listing'); });
     const show = showOn(Array.isArray(doc?.data) ? doc.data : [], date);
     if (!show) throw new Miss('not-listed');
-    return show.slug;
+    return show;
   }
 
   // One MCP session: initialize, the initialized notice, then the one tool call.
@@ -116,21 +127,20 @@ export function createSetlistSource({ key, fetch = globalThis.fetch, now = () =>
   async function lookUp(date) {
     const signal = AbortSignal.timeout(timeoutMs);
     try {
-      const slug = await listed(date, signal);
-      const text = setlistText(await tracks(slug, signal));
-      return text ? { ok: true, text, slug } : { ok: false, reason: 'not-posted', detail: '' };
+      const { slug, sure } = await listed(date, signal);
+      const item = await tracks(slug, signal), text = setlistText(item);
+      return text ? { ok: true, text, slug, sure, item } : { ok: false, reason: 'not-posted', detail: '' };
     } catch (e) {
       if (e instanceof Miss) return { ok: false, reason: e.reason, detail: e.message === e.reason ? '' : e.message };
       return { ok: false, reason: 'unreadable', detail: '' };
     }
   }
 
-  function night(date) {
-    const kept = cache.get(date);
-    if (kept && now() - kept.at < cacheMs) return kept.answer;
-    const answer = lookUp(date);
-    cache.set(date, { at: now(), answer });
-    return answer;
+  async function night(date, songs = null) {
+    let kept = cache.get(date);
+    if (!kept || now() - kept.at >= cacheMs) cache.set(date, kept = { at: now(), answer: lookUp(date) });
+    const { item, ...answer } = await kept.answer;
+    return answer.ok ? { ...answer, read: readTracks(setsOf(item), songs) } : answer;
   }
 
   return Object.freeze({ night });

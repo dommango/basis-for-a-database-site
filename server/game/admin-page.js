@@ -44,7 +44,7 @@ function fromLine(fill, i, sourceOn) {
   if (!fill) return '';
   if (!fill.ok) return `<p class="from meta" role="status">${esc((MISSED[fill.reason] || MISSED.unreadable)(i))}</p>`;
   const warn = fill.unknown.length ? `<p class="warn">Not in the archive, so check the spelling (a debut is fine): ${esc(fill.unknown.join(', '))}</p>` : '';
-  return `<p class="from" role="status">Pre-filled from discobiscuits.net (${esc(fill.slug)}). Check it against the night, then confirm: nothing is scored until you do.</p>${warn}`;
+  return `<p class="from" role="status">Pre-filled from discobiscuits.net (${esc(fill.slug)}). It confirms itself once it’s finished there, or confirm it now.</p>${warn}`;
 }
 
 function nightForm(n, i, draft, fill, sourceOn) {
@@ -61,7 +61,7 @@ function nightForm(n, i, draft, fill, sourceOn) {
 
 function nightCard(run, n, i, cards, draft, fill, sourceOn) {
   const s = n.setlist;
-  const status = s ? `Confirmed ${when(s.confirmedAt)}: ${plural(s.sets.flat().length + s.encore.length, 'song')}, ${plural(s.segues, 'segue')}`
+  const status = s ? `Confirmed ${s.auto ? 'by itself ' : ''}${when(s.confirmedAt)}: ${plural(s.sets.flat().length + s.encore.length, 'song')}, ${plural(s.segues, 'segue')}`
     : n.started ? 'Started; no setlist confirmed yet' : `Starts ${when(n.startsAt)}`;
   const fiveLine = `Tonight’s Five: ${n.fives} in, ${FIVE_WORDS[n.five]}`;
   const entries = run.id === SIXER.id && i === FIVE_FROM ? `Sixer Cards: ${cards} in · ${fiveLine}` : fiveLine;
@@ -82,7 +82,7 @@ export function nightsPage({ runs, message, warn = [], error, draft, prefill = {
 ${message ? `<p class="msg" role="status">${esc(message)}</p>` : ''}
 ${warn.length ? `<p class="warn" role="alert">Not in the archive, so check the spelling (a debut is fine): ${esc(warn.join(', '))}</p>` : ''}
 ${error ? `<p class="msg" role="alert">${esc(error)}</p>` : ''}
-<p class="count">Once a night has started, its setlist is pre-filled from discobiscuits.net as soon as it's posted there: check it and confirm, or paste it yourself. The Sixer Card and Tonight's Five score only from what is confirmed here, and the songs it played come off the nights after it. A night can be corrected by confirming it again.</p>
+<p class="count">Each night confirms itself from discobiscuits.net, usually within a few hours of the show, and follows corrections made there for two days. There is nothing to do here unless one is wrong or missing. A night you confirm yourself is never changed. The Sixer Card and Tonight's Five score only from what is confirmed here, and the songs it played come off the nights after it. A night can be corrected by confirming it again.</p>
 ${runs.map(({ run, nights, cards }) => `<h2>${esc(run.title)}</h2>\n${nights.map((n, i) => nightCard(run, n, i, cards, draft, prefill[n.date], sourceOn)).join('\n')}`).join('\n')}
 <form method="post" action="${GAME_ADMIN_PATH}/logout" class="out"><button type="submit">Sign out</button></form>`);
 }

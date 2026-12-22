@@ -4,7 +4,7 @@ import { NameTakenError } from './store-errors.js';
 import { jamPlayerOf, playerOf } from './player.js';
 
 const CARD = `name, picks, opener, closer, segues, created_at AS "createdAt", updated_at AS "updatedAt"`;
-const NIGHT = `night, text, sets, encore, segues, counted, confirmed_at AS "confirmedAt"`;
+const NIGHT = `night, text, sets, encore, segues, counted, auto, confirmed_at AS "confirmedAt"`;
 const FIVE = `night, name, picks, opener, encore, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NAME_INDEXES = new Set(['idx_game_cards_run_name', 'idx_game_fives_run_night_name']);
 const JAM = 'name, secs, points, key_hash AS "keyHash"';
@@ -81,16 +81,17 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
     },
 
     // A night's confirmed setlist, entered again to correct it. `counted` replaces what is kept only when
-    // given (nights.js, confirmNight).
+    // given (nights.js, confirmNight). One the server confirms itself (`auto`) never replaces a person's: null.
     async saveNight(run, fields) {
       const rows = await query(
-        `INSERT INTO game_nights (run, night, text, sets, encore, segues, counted) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7::jsonb)
+        `INSERT INTO game_nights (run, night, text, sets, encore, segues, counted, auto) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7::jsonb, $8)
          ON CONFLICT (run, night) DO UPDATE SET text = EXCLUDED.text, sets = EXCLUDED.sets, encore = EXCLUDED.encore,
-           segues = EXCLUDED.segues, confirmed_at = now(), counted = COALESCE(EXCLUDED.counted, game_nights.counted)
+           segues = EXCLUDED.segues, confirmed_at = now(), counted = COALESCE(EXCLUDED.counted, game_nights.counted), auto = EXCLUDED.auto
+         WHERE game_nights.auto OR NOT EXCLUDED.auto
          RETURNING ${NIGHT}`,
-        [run, fields.night, fields.text, JSON.stringify(fields.sets), JSON.stringify(fields.encore), fields.segues, fields.counted ? JSON.stringify(fields.counted) : null],
+        [run, fields.night, fields.text, JSON.stringify(fields.sets), JSON.stringify(fields.encore), fields.segues, fields.counted ? JSON.stringify(fields.counted) : null, !!fields.auto],
       );
-      return night(rows[0]);
+      return rows[0] ? night(rows[0]) : null;
     },
 
     async nights(run) {

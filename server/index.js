@@ -13,6 +13,7 @@ import { createPgGameStore } from './game/store-pg.js';
 import { createFileGameStore } from './game/store-file.js';
 import { createJamSongs } from './game/jam.js';
 import { createSetlistSource } from './game/source.js';
+import { TICK, createAutoConfirm } from './game/auto.js';
 
 // The page keeps serving whatever happens here: a database that cannot be reached or
 // migrated at boot only fails each feedback or game call until a later call migrates it.
@@ -63,13 +64,15 @@ const { page, previewPage, landings, assets } = readDist(undefined, {
   pwa: true,
 });
 const stores = await openStores();
+const songs = fromArchive(assets, (raw) => new Set(raw.songs.map((row) => row[0])), 'game card titles are not checked');
+const source = createSetlistSource({ key: config.DISCOBISCUITS_API_KEY });
 const app = createApp({
   config, logger, page, previewPage, landings, assets,
   feedback: { store: stores.feedback, adminToken: config.FEEDBACK_ADMIN_TOKEN },
   game: { store: stores.game, adminToken: config.FEEDBACK_ADMIN_TOKEN,
-    songs: fromArchive(assets, (raw) => new Set(raw.songs.map((row) => row[0])), 'game card titles are not checked'),
+    songs,
     jam: { songOf: fromArchive(assets, createJamSongs, 'Name That Jam has no daily board') },
-    source: createSetlistSource({ key: config.DISCOBISCUITS_API_KEY }) },
+    source },
 });
 
 const server = app.listen(config.PORT, () => {
@@ -83,9 +86,15 @@ const server = app.listen(config.PORT, () => {
   });
 });
 
+// Each night's setlist confirms itself (game/auto.js); the source is checked at boot and once a day.
+const auto = createAutoConfirm({ store: stores.game, source, songs, logger });
+const timers = auto ? [setInterval(auto.tick, TICK), setInterval(auto.check, 24 * 3600_000)] : [];
+if (auto) auto.check().then(auto.tick);
+
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     logger.info('shutting down', { signal });
+    timers.forEach(clearInterval);
     server.close();
   });
 }

@@ -1,5 +1,5 @@
-// /admin/game: where each night's setlist is confirmed from discobiscuits.net, the golden
-// source, once the night has started. With a source (source.js, on when DISCOBISCUITS_API_KEY is
+// /admin/game: where a night's setlist can be confirmed or corrected by hand, once the night has started.
+// Nobody has to: auto.js confirms each night from discobiscuits.net, the golden source, once it is finished there. With a source (source.js, on when DISCOBISCUITS_API_KEY is
 // set) a started night with no setlist yet is pre-filled from it, for one tap to confirm; without
 // one, or when the source has nothing yet, the setlist is pasted. It opens with the site's admin token
 // (FEEDBACK_ADMIN_TOKEN) under a cookie of its own; with no token configured it does not
@@ -42,13 +42,12 @@ export function createGameAdminRouter({ store, token, songs = null, runs = RUNS,
   async function prefills(nights, draft) {
     if (!source) return {};
     const wanted = nights.filter((n) => n.started && !n.setlist && !(draft && draft.night === n.date));
-    const answers = await Promise.all(wanted.map((n) => source.night(n.date)));
+    const answers = await Promise.all(wanted.map((n) => source.night(n.date, songs)));
     return Object.fromEntries(wanted.map((n, k) => {
       const a = answers[k];
       if (!a.ok && TROUBLE.has(a.reason)) logger.warn('sixer setlist prefill failed', { night: n.date, reason: a.reason, detail: a.detail });
       if (!a.ok) return [n.date, a];
-      const read = parseSetlist(a.text, songs);
-      return [n.date, { ...a, unknown: read.ok ? read.unknown : [] }];
+      return [n.date, { ...a, unknown: a.read.unknown }];
     }));
   }
 
