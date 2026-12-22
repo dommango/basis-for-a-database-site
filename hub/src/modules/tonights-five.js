@@ -1,8 +1,9 @@
-// Tonight's Five: five songs for one Ardmore night, from the songs the run hasn't played yet, one of
-// them tagged for the night's opener and one for its encore. Night 1 is open from the start; every
-// later night opens once the night before it has a confirmed setlist. A five changes freely until the
-// server's clock reaches its start, every five for it is shown then, and it is scored once its own
-// setlist is in (sixer-score.js). Songs are worth what they are on the Sixer Card.
+// Tonight's Five: five songs for one night of a run (five-runs.js), from the songs the run hasn't played
+// yet, one of them tagged for the night's opener and one for its encore. On the runs after Ardmore every
+// night is open from the start, and a pick played on a later night earns half; at Ardmore each night opened
+// once the night before it had a confirmed setlist. A five changes freely until the server's clock reaches
+// its start, every five for it is shown then, and it is scored once its own setlist is in (sixer-score.js).
+// The page opens on the run the server says is on now; the others, over or still to come, are a press away.
 (function () {
   const { el, fmt } = HUB;
   const SHARED = Object.freeze({ copied: 'Picture copied: paste it into a post.', saved: 'Picture saved.' });
@@ -12,6 +13,7 @@
   const same = (a, b) => !!a && !!b && JSON.stringify(fields(a)) === JSON.stringify(fields(b));
   const own = (f) => ({ night: f.night, picks: [...f.picks], opener: f.opener || '', encore: f.encore || '' });
   const nightName = (i) => `Night ${i + 1}`;
+  const ON_MS = 5 * 3600_000;   // how long after its start a night with no setlist yet is still being played
 
   // The run's nights as a page with no game server knows them: no setlists, so nothing open.
   function offlineNights(RUN) {
@@ -19,9 +21,12 @@
       setlist: null, five: i < HUB.sixer.FIVE_FROM ? 'none' : 'waiting', fives: 0 }));
   }
 
-  // The night to show first: the one open now, else the latest one played, else the next one waiting.
-  function firstNight(nights) {
+  // The night to show first: on a run whose nights open together the one being played, then the first one
+  // open, else the latest one played, else the next one waiting.
+  function firstNight(nights, run, now = Date.now()) {
     const { FIVE_FROM } = HUB.sixer;
+    const on = run.openAll ? nights.findIndex((n) => n.five === 'started' && !n.setlist && now < Date.parse(n.startsAt) + ON_MS) : -1;
+    if (on >= 0) return on;
     const open = nights.findIndex((n) => n.five === 'open');
     if (open >= 0) return open;
     for (let i = nights.length - 1; i >= FIVE_FROM; i--) if (nights[i].five === 'started') return i;
@@ -36,13 +41,16 @@
   }
 
   function poster(root, ctx) {
-    const S = HUB.sixer, prices = S.prices(ctx);
+    const S = HUB.sixer, run = HUB.fiveRuns.current(), prices = HUB.fiveRuns.prices(run, ctx);
     if (prices.rows.length < S.PICKS) return HUB.tooThin(root, `The archive offers fewer than ${S.PICKS} songs to pick from, so there is no five to pick.`);
     const kept = HUB.sixerApi.readFiveDraft();
-    const v = { ctx, prices, server: undefined, nights: offlineNights(S.RUN), fives: [], mine: new Map(), i: null, five: null,
+    // run: the run shown; asked: the one the reader chose, or null for whichever is on now.
+    const v = { ctx, run, asked: null, prices, server: undefined, nights: offlineNights(run), fives: [], mine: new Map(), i: null, five: null,
       kept, name: kept ? kept.name : '', gone: false };
     v.lede = el('p', { class: 'lede sx-lede' });
     v.result = el('section', { class: 'sx-last', 'aria-label': 'The last night scored', hidden: true });
+    v.runs = el('div', { class: 'switch sx-runs', role: 'group', 'aria-label': 'Runs' }, HUB.fiveRuns.list().map((x) => el('button', { type: 'button', 'data-run': x.id, text: x.short })).reverse());
+    v.swap = el('p', { class: 'sx-swap', hidden: true });
     v.lock = el('p', { class: 'sx-countdown', role: 'timer' });
     v.tabs = el('div', { class: 'switch sx-nights', role: 'group', 'aria-label': 'Nights' });
     v.note = el('p', { class: 'sx-count mono' });
@@ -60,18 +68,35 @@
       v.trap, v.acts, v.status]);
     // Once a night has closed its entry is hidden, so Share and the status line move above its board.
     v.shareRow = el('div', { class: 'sx-calls' });
-    v.pool = HUB.sixerPool.make({ heading: 'Songs not yet played this run, and their points', rows: prices.rows, window: prices.window,
+    v.pool = HUB.sixerPool.make({ heading: 'Songs not yet played this run, and their points', rows: prices.rows, window: prices.window, tiers: prices.tiers,
       picked: () => (v.five ? v.five.picks : []), onPick: (t) => toggle(v, t) });
     v.entry = el('div', { class: 'sx-grid' }, [el('section', { class: 'sx-card', 'aria-label': 'Your five' }, [v.head, v.picksEl, v.form]), v.pool.el]);
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every five for the night' });
     v.runBoard = el('section', { class: 'sx-cards', 'aria-label': 'The run so far' });
     // A night's board is hidden until its picks lock, then leads the page; on an open night the last result does.
-    root.append(v.lede, v.lock, v.tabs, v.note, v.meanwhile, v.shareRow, v.board, v.result, v.entry, v.runBoard, el('p', { class: 'sx-rules muted', text:
-      `How it scores: each of your ${S.FIVE} songs earns its Sixer Card points if it is played that night. Tag one as the opener for ${HUB.sixerScore.OPENER_BONUS} more if it opens the night, `
-      + `and one for the encore for ${HUB.sixerScore.ENCORE_BONUS} more if it is played in the encore. A song played earlier in the run can't be picked. `
-      + 'Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.' }));
-    choose(v, firstNight(v.nights));
+    v.rules = el('p', { class: 'sx-rules muted' });
+    root.append(v.lede, v.runs, v.lock, v.tabs, v.note, v.swap, v.meanwhile, v.shareRow, v.board, v.result, v.entry, v.runBoard, v.rules);
+    choose(v, firstNight(v.nights, run));
     return v;
+  }
+
+  function rulesFor(run) {
+    const { FIVE } = HUB.sixer, { OPENER_BONUS, ENCORE_BONUS } = HUB.sixerScore, { least, most } = HUB.fiveRuns.POINTS;
+    const worth = run.openAll ? `each of your ${FIVE} songs earns its points if it is played that night, from ${least} for a likely one to ${most} for a long shot. Played on a later night of the run instead, it earns half. `
+      : `each of your ${FIVE} songs earns its Sixer Card points if it is played that night. `;
+    return `How it scores: ${worth}Tag one as the opener for ${OPENER_BONUS} more if it opens the night, and one for the encore for ${ENCORE_BONUS} more if it is played in the encore. `
+      + 'A song played earlier in the run can\'t be picked. Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.';
+  }
+
+  function ledeFor(run) {
+    if (!run.openAll) return `: five songs for one Ardmore night, every night of the run from Night ${HUB.sixer.FIVE_FROM + 1}. Each night locks at 8:00 pm Eastern, 7:00 on Night 1.`;
+    return `: five songs for each night ${run.place}. Pick any night ahead of time; each one locks at show time.`;
+  }
+
+  // The songs on a saved five that an earlier night has since played: they can't score again, so say so.
+  function played(five, rows) {
+    const offered = new Set(rows.map((r) => r.title));
+    return five.picks.filter((t) => !offered.has(t));
   }
 
   // Show night i: its pool, and the reader's five for it (kept, saved or blank) if it is open.
@@ -82,16 +107,21 @@
     const saved = v.mine.get(night.date);
     const start = v.kept && v.kept.night === night.date ? v.kept : saved ? own(saved) : blank(night.date);
     v.five = usable(start, rows);
+    const gone = night.five === 'open' ? played(start, rows) : [];
+    v.swap.hidden = !gone.length;
+    v.swap.textContent = gone.length ? `Already played this run: ${gone.join(', ')}. Pick ${gone.length === 1 ? 'another song' : 'other songs'} and save again.` : '';
     v.nameEl.value = v.name;
     render(v);
   }
 
   function render(v) {
     const S = HUB.sixer, night = v.nights[v.i], open = night.five === 'open';
-    v.lede.replaceChildren(el('b', { text: S.RUN.title }), `: five songs for one Ardmore night, every night of the run from Night ${S.FIVE_FROM + 1}. Each night locks at 8:00 pm Eastern, 7:00 on Night 1.`);
+    v.lede.replaceChildren(el('b', { text: v.run.title }), ledeFor(v.run));
+    v.rules.textContent = rulesFor(v.run);
+    for (const b of v.runs.children) b.setAttribute('aria-pressed', String(b.dataset.run === v.run.id));
     renderLock(v);
     v.tabs.replaceChildren(...v.nights.slice(S.FIVE_FROM).map((n, k) => el('button', { type: 'button', 'data-i': String(k + S.FIVE_FROM),
-      'aria-pressed': String(k + S.FIVE_FROM === v.i), text: `${nightName(k + S.FIVE_FROM)} · ${S.dayWords(k + S.FIVE_FROM)}` })));
+      'aria-pressed': String(k + S.FIVE_FROM === v.i), text: `${nightName(k + S.FIVE_FROM)} · ${v.run.dayWords(k + S.FIVE_FROM)}` })));
     v.note.textContent = noteFor(v, night);
     v.meanwhile.hidden = !v.server || night.five !== 'waiting';
     v.entry.hidden = !open;
@@ -134,15 +164,24 @@
     load(v).finally(() => { v.asking = false; });
   }
 
+  // When a run that follows another opens: once that one is scored, by its opening time at the latest.
+  function opening(run) {
+    const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(run.opensAt));
+    const before = run.after && HUB.fiveRuns.byId(run.after);
+    return `by noon ET on ${day.replace(',', '')}${before ? `, or as soon as ${before.short}’s last setlist is in` : ''}`;
+  }
+
   // The count is held back until it says something worth reading: ten or more fives.
   function noteFor(v, night) {
-    const S = HUB.sixer, i = v.i, show = night.fives >= 10, ins = `${fmt(night.fives)} five${night.fives === 1 ? '' : 's'}`;
+    const S = HUB.sixer, W = v.run, i = v.i, show = night.fives >= 10, ins = `${fmt(night.fives)} five${night.fives === 1 ? '' : 's'}`;
     if (v.server === null) return 'This copy of the page can’t reach the game, so fives can only be picked on the site itself.';
     if (night.five === 'open') {
-      return show ? `${nightName(i)}: ${ins} in so far. Picks lock at ${S.startWords(i)}.` : `${nightName(i)} is open for picks. Picks lock at ${S.startWords(i)}.`;
+      const where = W.at.length > 1 ? ` ${W.where(i)}` : '';
+      return show ? `${nightName(i)}${where}: ${ins} in so far. Picks lock at ${W.startWords(i)}.` : `${nightName(i)}${where} is open for picks. Picks lock at ${W.startWords(i)}.`;
     }
-    if (night.five === 'waiting' && i === S.FIVE_FROM) return `${nightName(i)} is open for picks until ${S.startWords(i)}.`;
-    if (night.five === 'waiting') return `${nightName(i)} opens by noon ET on ${S.openingDay(i)}, as soon as ${nightName(i - 1)}’s setlist is in. It locks at ${S.shortStart(i)}.`;
+    if (night.five === 'waiting' && W.openAll) return `${nightName(i)} ${W.where(i)} opens for picks ${opening(W)}. It locks at ${W.startWords(i)}.`;
+    if (night.five === 'waiting' && i === S.FIVE_FROM) return `${nightName(i)} is open for picks until ${W.startWords(i)}.`;
+    if (night.five === 'waiting') return `${nightName(i)} opens by noon ET on ${W.openingDay(i)}, as soon as ${nightName(i - 1)}’s setlist is in. It locks at ${W.shortStart(i)}.`;
     if (night.setlist) return show ? `${nightName(i)}’s setlist is in: ${ins} scored.` : `${nightName(i)}’s setlist is in.`;
     return show ? `${nightName(i)} has started: ${ins} locked in, scored once its setlist is in.` : `${nightName(i)} has started, scored once its setlist is in.`;
   }
@@ -174,7 +213,7 @@
     const ok = !!saved && (night.five !== 'open' || same(v.five, own(saved)));
     v.share.hidden = !ok;
     if (!ok) return;
-    const F = HUB.fiveShare.facts(saved, v.i, night.started, night.setlist, v.prices);
+    const F = HUB.fiveShare.facts(saved, v.i, night.started, night.setlist, v.prices, v.run.id, HUB.fiveBoard.laterOf(v, v.i));
     const key = JSON.stringify(F);
     if (key === v.pictureOf) return;
     v.pictureOf = key;
@@ -186,7 +225,7 @@
   async function sharePicture(v, picture, tell) {
     let blob;
     try { blob = await picture; } catch (e) { return tell('The picture could not be made in this browser.', 'error'); }
-    const how = await HUB.fiveShare.share(blob);
+    const how = await HUB.fiveShare.share(blob, v.run);
     if (!v.gone && SHARED[how]) tell(SHARED[how], 'sent');
     return how;
   }
@@ -231,7 +270,7 @@
   }
 
   async function submit(v) {
-    const S = HUB.sixer, f = v.five, name = v.name.trim();
+    const S = HUB.sixer, f = v.five, name = v.name.trim(), i = v.i;
     if (f.picks.length < S.FIVE) return say(v, `Pick ${S.FIVE - f.picks.length} more song${S.FIVE - f.picks.length === 1 ? '' : 's'}.`, 'error');
     if (name.length < 2) return say(v, 'Give a name of 2 to 24 characters for the board.', 'error');
     v.save.disabled = true;
@@ -240,21 +279,23 @@
     v.save.disabled = false;
     if (v.gone) return undefined;
     if (r.status === 423) {
-      say(v, `Too late: ${nightName(v.i)} has started and its fives are locked.`, 'error');
+      say(v, `Too late: ${nightName(i)} has started and its fives are locked.`, 'error');
       return load(v);
     }
     if (!r.ok) return say(v, refusal(r), 'error');
     v.mine = new Map(v.mine).set(f.night, { ...own(f), name });
     renderEntry(v);
-    say(v, `Saved. You can change it until ${S.startWords(v.i)}.`, 'sent');
+    say(v, `Saved. You can change it until ${v.run.startWords(i)}.`, 'sent');
     return load(v);
   }
 
   // What the server says: each night's state, setlist and count of fives, every five of the nights
   // played, and this device's own fives and name; read on load and again after each save of the reader's own.
   async function load(v) {
-    const [state, mine] = await Promise.all([HUB.sixerApi.state(), HUB.sixerApi.mine()]);
-    if (v.gone) return;
+    const asked = v.asked, [state, mine] = await Promise.all([HUB.sixerApi.state(asked), HUB.sixerApi.mine(asked)]);
+    if (v.gone || v.asked !== asked) return;
+    const run = state.ok && state.data.run && HUB.fiveRuns.byId(state.data.run.id);
+    if (run) setRun(v, run, state.data.prior);
     v.server = state.ok ? state.data : v.server || null;
     if (state.ok && Array.isArray(state.data.nights)) {
       v.nights = state.data.nights;
@@ -266,17 +307,45 @@
       const latest = fives[fives.length - 1];
       if (!v.name) v.name = latest ? latest.name : mine.data ? mine.data.name : (HUB.sixerApi.readDraft() || {}).name || '';
     }
-    choose(v, v.loaded && v.server ? keepOrFirst(v) : firstNight(v.nights));
+    choose(v, v.loaded && v.server ? keepOrFirst(v) : firstNight(v.nights, v.run));
     v.loaded = true;
   }
+
+  // The page turns to a run: its words, and its prices worked out once from the setlists before it.
+  function setRun(v, run, prior = []) {
+    const key = JSON.stringify([run.id, prior]);
+    if (key === v.runKey) return;
+    v.runKey = key;
+    if (run.id !== v.run.id) v.loaded = false;
+    v.run = run;
+    v.prices = HUB.fiveRuns.prices(run, v.ctx, prior);
+    v.pool.setPrices(v.prices);
+    v.pictureOf = null;
+    v.resultOf = null;
+  }
+
+  // The reader turns to another run: nothing of the last one stays while the server is asked.
+  function turn(v, id) {
+    const run = HUB.fiveRuns.byId(id);
+    if (run.id === v.run.id) return;
+    say(v, '', '');
+    v.asked = id;
+    v.nights = offlineNights(run);
+    v.fives = [];
+    v.mine = new Map();
+    setRun(v, run);
+    choose(v, 0);
+    load(v);
+  }
   // After a reload of the state, stay on the night shown unless it has just opened a newer one.
-  const keepOrFirst = (v) => (v.nights.some((n) => n.five === 'open') && v.nights[v.i].five !== 'open' ? firstNight(v.nights) : v.i);
+  const keepOrFirst = (v) => (v.nights.some((n) => n.five === 'open') && v.nights[v.i].five !== 'open' ? firstNight(v.nights, v.run) : v.i);
 
   function mount(v) {
     if (v.thin) return { destroy() {} };
     const off = [];
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
     v.pool.wire(on);
+    on(v.runs, 'click', (e) => { const b = e.target.closest('button'); if (b) turn(v, b.dataset.run); });
     on(v.tabs, 'click', (e) => { const b = e.target.closest('button'); if (b) { say(v, '', ''); choose(v, Number(b.dataset.i)); } });
     on(v.picksEl, 'click', (e) => {
       const drop = e.target.closest('.sx-drop'), t = e.target.closest('.sx-tag');
@@ -291,29 +360,32 @@
     return { destroy() { v.gone = true; clearInterval(lockTimer); off.forEach((f) => f()); } };
   }
 
-  // Fill the empty places with the songs played most in the window that the run hasn't played yet.
+  // Fill the empty places with the likeliest songs the run hasn't played yet, leaving out any the reader has
+  // already saved for another of its open nights.
   function likeliest(v) {
     const S = HUB.sixer, night = v.nights[v.i];
     if (night.five !== 'open') return `${nightName(v.i)} isn’t open for picks, so there is no five to fill.`;
     const room = S.FIVE - v.five.picks.length;
     if (!room) return `Your five is full, worth up to ${most(v.five, v.prices)} points. Take one off to make room.`;
-    const add = v.pool.rows.filter((r) => !v.five.picks.includes(r.title)).sort((a, b) => b.rate - a.rate || a.title.localeCompare(b.title)).slice(0, room);
+    const elsewhere = new Set(v.run.openAll ? v.nights.filter((n) => n.five === 'open' && n !== night).flatMap((n) => (v.mine.get(n.date) || { picks: [] }).picks) : []);
+    const add = v.pool.rows.filter((r) => !v.five.picks.includes(r.title) && !elsewhere.has(r.title)).sort((a, b) => b.rate - a.rate || a.title.localeCompare(b.title)).slice(0, room);
     changed(v, { ...v.five, picks: [...v.five.picks, ...add.map((r) => r.title)] });
+    if (v.run.openAll) return `Added ${add.length === 1 ? 'the likeliest song' : `the ${add.length} likeliest songs`} the run hasn’t played yet: up to ${most(v.five, v.prices)} points.`;
     return `Added ${add.length} of the songs played most in the last ${v.prices.window} setlists that the run hasn’t played yet: up to ${most(v.five, v.prices)} points.`;
   }
 
-  // The staples the run hasn't played yet: the 1-point songs a room expects any night now.
+  // The cheapest songs the run hasn't played yet: the ones a room expects any night now.
   function stillWaiting(v) {
-    const rows = HUB.sixerScore.pool(v.prices, v.nights, v.nights.length).filter((r) => r.tier === 'staple');
-    if (v.nights[v.i].five === 'open') v.pool.showTier('staple');
-    if (!rows.length) return 'The run has played every staple.';
+    const [tier] = v.prices.tiers, rows = HUB.sixerScore.pool(v.prices, v.nights, v.nights.length).filter((r) => r.tier === tier.id);
+    if (v.nights[v.i].five === 'open') v.pool.showTier(tier.id);
+    if (!rows.length) return `The run has played every ${tier.one}.`;
     const names = rows.slice(0, 3).map((r) => r.title);
-    return `${fmt(rows.length)} staple${rows.length === 1 ? ' hasn’t' : 's haven’t'} been played this run yet, led by ${names.join(', ')}.`;
+    return `${fmt(rows.length)} ${rows.length === 1 ? `${tier.one} hasn’t` : `${tier.name} haven’t`} been played this run yet, led by ${names.join(', ')}.`;
   }
 
   const tries = [
     { label: 'Fill it with the likeliest', run: likeliest },
-    { label: 'Staples still waiting', run: stillWaiting },
+    { label: 'Likely songs still waiting', run: stillWaiting },
   ];
 
   // The tile: five places, two filled in.
@@ -325,6 +397,6 @@
 
   HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', badge: 'Every night of the run', badgeTone: 'accent',
     does: () => HUB.homeGames.words().five,
-    how: 'Pick five songs for one Ardmore night. Each night locks at 8:00 pm Eastern, 7:00 on Night 1.',
+    how: 'Pick five songs for one night of the run. Each night locks at show time.',
     art, tries, poster, mount });
 })();

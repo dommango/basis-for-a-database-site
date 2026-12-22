@@ -9,7 +9,7 @@
 // Share sheet, or, inside an in-app browser with neither, a line to open a real one. Phones and
 // tablets only (a coarse pointer): a desktop browser never sees it, even one that offers an
 // install. Dismissing is for good (long-segue:pwa-hint-dismissed localStorage); never shown
-// already standalone. Until the Ardmore run is over (RUN_OVER), never shown to a browser
+// already standalone. Until the last run of the games is over (RUN_OVER), never shown to a browser
 // holding a player key, and taken down the moment one is made (HUB.pwa.keyMinted), in this
 // tab or, through the storage event, any other tab of the same browser.
 (function () {
@@ -37,10 +37,10 @@
   // (Android/Chrome) does a saved card follow the fan into the installed copy — the one place
   // the hint may promise the card comes along.
   const CARD_CARRIES = !IOS && !IN_APP.test(navigator.userAgent);
-  // The morning after Night 6 (20 December), Eastern. Until then a browser holding a player key
+  // The morning after Colorado's last night (9 January), Eastern. Until then a browser holding a player key
   // (HUB.sixerApi.deviceKey: a saved Sixer Card or Tonight's Five) is never offered the install,
   // on any platform, so no fan mid-run moves to a copy that may not carry their key.
-  const RUN_OVER = Date.parse('2026-12-21T00:00:00-05:00');
+  const RUN_OVER = Date.parse('2027-01-10T00:00:00-05:00');
 
   function playingThisRun() {
     return Date.now() < RUN_OVER && !!HUB.sixerApi.deviceKey(false);

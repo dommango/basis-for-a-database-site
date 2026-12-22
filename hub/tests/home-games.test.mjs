@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const HUB = { fmt: (n) => Number(n).toLocaleString('en-US') };
-for (const file of ['modules/sixer-card-prices.js', 'core/home-games.js']) {
+for (const file of ['modules/sixer-card-prices.js', 'modules/five-runs.js', 'core/home-games.js']) {
   // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
   new Function('HUB', readFileSync(join(src, file), 'utf8'))(HUB);
 }
@@ -19,7 +19,7 @@ const eastern = (text) => Date.parse(`${text}:00-05:00`);
 // The server's answer at a moment, with the first `scored` nights' setlists in (server/game/nights.js).
 function game(at, scored, { cards = 0, fives = 0 } = {}) {
   const locked = at >= Date.parse(RUN.locksAt);
-  return { locked, entries: cards, cards: locked ? Array(cards).fill({}) : [],
+  return { run: { id: RUN.id }, locked, entries: cards, cards: locked ? Array(cards).fill({}) : [],
     nights: RUN.nights.map((date, i) => {
       const started = at >= Date.parse(RUN.starts[i]);
       return { date, started, setlist: i < scored ? {} : null, five: started ? 'started' : i === 0 || i <= scored ? 'open' : 'waiting', fives };
@@ -91,6 +91,29 @@ test('with no word from the server, nothing is said to be open, shut or scored',
   const w = words(null, eastern('2026-12-16T15:00'));
   assert.deepEqual([w.countdown, w.card, w.five, w.tonight], ['Night 3 at 8:00 pm ET on Wednesday.', 'Cards are locked. Scores land after each night.',
     'Call five songs for each Ardmore night, before it starts.', 'Six nights at Ardmore: play along →']);
+});
+
+test('Portland: every night open at once, told in Pacific time, the next one open while a setlist is still to come', () => {
+  const P = HUB.fiveRuns.byId('portland-2026');
+  const on = (iso, scored) => {
+    const t = Date.parse(iso);
+    return words({ run: { id: P.id }, locked: false, entries: 0, cards: [], nights: P.nights.map((date, i) => {
+      const started = t >= Date.parse(P.starts[i]);
+      return { date, started, setlist: i < scored ? {} : null, five: started ? 'started' : 'open', fives: 0 };
+    }) }, t);
+  };
+  const week = on('2026-12-25T18:00:00Z', 0);
+  assert.deepEqual([week.five, week.card, week.tonight], ['Night 1 is open. Call five before Thu 8 pm PT.', 'Final board: all six Ardmore nights scored.', null]);
+  assert.match(week.countdown, /^Night 1’s five locks in 6 days, /);
+  assert.equal(on('2026-12-31T20:00:00Z', 0).tonight, 'Tonight in Portland: call your five before 8 pm PT →');
+  assert.equal(on('2027-01-01T06:00:00Z', 0).tonight, 'Night 1 is on: fives are locked →');
+  assert.equal(on('2027-01-01T17:00:00Z', 0).tonight, 'Night 1 is played: scores land once the setlist’s in →');
+  assert.equal(on('2027-01-01T17:00:00Z', 1).tonight, 'Night 1 is scored: see how you did →');
+  assert.equal(on('2027-01-01T21:00:00Z', 0).tonight, 'Tonight in Portland: call your five before 8 pm PT →');
+  assert.equal(on('2027-01-03T20:00:00Z', 3).five, 'Final: three nights of fives, scored.');
+  for (let t = Date.parse(P.opensAt); t < Date.parse(P.starts[2]) + 48 * HOUR; t += HOUR) {
+    for (const line of [words(null, t).five, on(new Date(t).toISOString(), 0).five]) assert.ok(line.split(' ').length <= 12 && !/undefined|null|NaN/.test(line), line);
+  }
 });
 
 test('every tile line of the run, hour by hour, fits a tile: 12 words', () => {

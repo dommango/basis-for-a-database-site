@@ -5072,8 +5072,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await ctx.close();
   });
 
-  await r.check('A7-pwa-player-key', 'Until the morning after Night 6, a browser holding a player key is never offered the install, on any platform or trigger; after it, the hint is back', async () => {
-    const during = '2026-12-20T23:30:00-05:00';
+  await r.check('A7-pwa-player-key', 'Until the morning after the last run’s last night, a browser holding a player key is never offered the install, on any platform or trigger; after it, the hint is back', async () => {
+    const during = '2027-01-09T23:30:00-05:00';
     {
       const { ctx, page } = await openPwa({ userAgent: IOS_UA, at: during, playerKey: true });
       await revisit(page);
@@ -5095,7 +5095,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       await ctx.close();
     }
     {
-      const { ctx, page } = await openPwa({ userAgent: IOS_UA, at: '2026-12-21T00:30:00-05:00', playerKey: true });
+      const { ctx, page } = await openPwa({ userAgent: IOS_UA, at: '2027-01-10T00:30:00-05:00', playerKey: true });
       await revisit(page);
       const state = await page.evaluate(() => window.HUB.pwa.state());
       assert(state.shown && state.variant === 'ios', 'the hint did not come back once the run was over: ' + JSON.stringify(state));

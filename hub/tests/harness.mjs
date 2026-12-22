@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { chromium } from 'playwright';
 import { wrapPage } from '../skeleton.mjs';
-import { SIXER, PICKS, FIVE, FIVE_FROM } from '../../server/game/run.js';
+import { RUNS, PICKS, FIVE, FIVE_FROM } from '../../server/game/run.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const resultsDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'test-results');
@@ -19,11 +19,12 @@ export const ICONS = ['/favicon-32.png', '/apple-touch-icon.png'];
 // unconditionally like the icons above, since no other check's page links to them.
 const PWA_FILES = ['/manifest.webmanifest', '/sw.js', '/icon-192.png', '/icon-512.png'];
 // The run as the game server describes it (server/game/route.js publicRun).
-const SIXER_RUN = { id: SIXER.id, title: SIXER.title, venue: SIXER.venue, nights: SIXER.nights, locksAt: SIXER.locksAt, starts: SIXER.starts, picks: PICKS, five: FIVE, fiveFrom: FIVE_FROM };
+const publicRun = (run) => ({ id: run.id, title: run.title, venue: run.venue, nights: run.nights, locksAt: run.locksAt, starts: run.starts, picks: PICKS, five: FIVE, fiveFrom: FIVE_FROM });
+const runOn = (at) => RUNS.filter((run) => !run.opensAt || at >= Date.parse(run.opensAt)).pop();
 // The run's nights as a server with no setlist confirmed yet tells them at `at`.
-const sixerNights = (at) => SIXER.nights.map((date, i) => {
-  const started = at >= Date.parse(SIXER.starts[i]);
-  return { date, startsAt: SIXER.starts[i], started, setlist: null, five: i < FIVE_FROM ? 'none' : started ? 'started' : i === FIVE_FROM ? 'open' : 'waiting', fives: 0 };
+const runNights = (run, at) => run.nights.map((date, i) => {
+  const started = at >= Date.parse(run.starts[i]), open = run.openAll ? at >= Date.parse(run.opensAt) : i === FIVE_FROM;
+  return { date, startsAt: run.starts[i], started, setlist: null, five: i < FIVE_FROM ? 'none' : started ? 'started' : open ? 'open' : 'waiting', fives: 0 };
 });
 
 // /       the real page and data
@@ -62,9 +63,9 @@ export function serve(opts = {}) {
     // and tests/tonights-five.mjs play the real one.
     if (file === '/api/game/sixer' && req.method === 'GET') {
       res.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' });
-      const at = Date.now();
-      return res.end(JSON.stringify({ success: true, data: { run: SIXER_RUN, locked: at >= Date.parse(SIXER.locksAt), now: new Date(at).toISOString(), entries: 0, cards: [],
-        nights: sixerNights(at), fives: [] } }));
+      const at = Date.now(), asked = new URL(req.url, 'http://x').searchParams.get('run'), run = RUNS.find((x) => x.id === asked) || runOn(at);
+      return res.end(JSON.stringify({ success: true, data: { run: publicRun(run), locked: at >= Date.parse(run.locksAt), now: new Date(at).toISOString(), entries: 0, cards: [],
+        nights: runNights(run, at), fives: [], prior: [] } }));
     }
     // Name That Jam asks for the day's board when it opens: nobody on it. tests/name-that-jam-board.mjs plays the real one.
     if (file === '/api/game/jam' && req.method === 'GET') {

@@ -105,10 +105,11 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
       return (await settled(run, 'cards')).length;
     },
 
-    // A night's confirmed setlist, entered again to correct it.
+    // A night's confirmed setlist, entered again to correct it; firstAt stays when it first went in.
     saveNight(run, fields) {
       return serial(async () => {
-        const night = { ...fields, run, confirmedAt: now().toISOString() };
+        const at = now().toISOString(), before = (await all()).nights.find((n) => n.run === run && n.night === fields.night);
+        const night = { ...fields, run, firstAt: before ? before.firstAt : at, confirmedAt: at };
         await append('night', night);
         return publicNight(night);
       });

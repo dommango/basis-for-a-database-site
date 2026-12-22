@@ -28,7 +28,7 @@
   const BUSTOUT_GAP = 50;
   const OFFER_MIN = 5;
   const TIERS = Object.freeze([
-    Object.freeze({ id: 'staple', points: 1, name: 'staples', min: 0.12 }),
+    Object.freeze({ id: 'staple', points: 1, name: 'staples', one: 'staple', min: 0.12 }),
     Object.freeze({ id: 'regular', points: 2, name: 'regulars', min: 0.06 }),
     Object.freeze({ id: 'rare', points: 5, name: 'rarities', min: 0 }),
     Object.freeze({ id: 'bustout', points: 12, name: 'bust-outs', min: null }),
@@ -59,7 +59,7 @@
     return Object.freeze({
       rows: Object.freeze(rows),
       byTitle: new Map(rows.map((r) => [r.title, r])),
-      window, from: n ? prior[from].date : null, to: n ? prior[n - 1].date : null,
+      tiers: TIERS, window, from: n ? prior[from].date : null, to: n ? prior[n - 1].date : null,
     });
   }
 
@@ -78,28 +78,32 @@
     return memo.get(ctx);
   }
 
-  // Night i's start as Eastern time tells it ("8:00 pm Eastern on Tuesday 15 December"), and its day
-  // ("Tue", or "Tuesday 15 December" when long).
-  const EASTERN = { timeZone: 'America/New_York' };
-  function startParts(i) {
-    return Object.fromEntries(new Intl.DateTimeFormat('en-GB', { ...EASTERN, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
-      .formatToParts(new Date(RUN.starts[i])).map((x) => [x.type, x.value]));
+  // The words for a run's times, in its own zone (Eastern unless it says): zone's name, and its short name.
+  const ZONES = Object.freeze({ 'America/New_York': ['Eastern', 'ET'], 'America/Denver': ['Mountain', 'MT'], 'America/Los_Angeles': ['Pacific', 'PT'] });
+  function wordsFor({ nights, starts, zone = 'America/New_York' }) {
+    const [zoneName, zoneShort] = ZONES[zone];
+    const parts = (i, timeZone) => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
+      .formatToParts(new Date(starts[i])).map((x) => [x.type, x.value]));
+    const clock = (p) => `${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()}`;
+    // Night i's start: "8:00 pm Eastern on Tuesday 15 December", and elsewhere with Eastern beside it,
+    // "8:00 pm Pacific (11:00 pm Eastern) on Thursday 31 December".
+    function startWords(i) {
+      const p = parts(i, zone), east = zoneName === 'Eastern' ? '' : ` (${clock(parts(i, 'America/New_York'))} Eastern)`;
+      return `${clock(p)} ${zoneName}${east} on ${p.weekday} ${p.day} ${p.month}`;
+    }
+    // The same moment told short: "8:00 pm ET on Tuesday".
+    function shortStart(i) {
+      const p = parts(i, zone);
+      return `${clock(p)} ${zoneShort} on ${p.weekday}`;
+    }
+    // Its day: "Tue", or "Tuesday 15 December" when long.
+    const dayWords = (i, long) => new Intl.DateTimeFormat('en-GB', long ? { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' } : { timeZone: 'UTC', weekday: 'short' })
+      .format(new Date(`${nights[i]}T12:00:00Z`));
+    // The day night i opens for picks, the one after the night before it: "Thursday" for Ardmore's Night 4.
+    const openingDay = (i) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long' })
+      .format(new Date(Date.parse(`${nights[i - 1]}T12:00:00Z`) + 86400000));
+    return { zoneShort, startWords, shortStart, dayWords, openingDay };
   }
-  const clockWords = (p) => `${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()}`;
-  function startWords(i) {
-    const p = startParts(i);
-    return `${clockWords(p)} Eastern on ${p.weekday} ${p.day} ${p.month}`;
-  }
-  // The same moment told short: "8:00 pm ET on Tuesday".
-  function shortStart(i) {
-    const p = startParts(i);
-    return `${clockWords(p)} ET on ${p.weekday}`;
-  }
-  const dayWords = (i, long) => new Intl.DateTimeFormat('en-GB', long ? { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' } : { timeZone: 'UTC', weekday: 'short' })
-    .format(new Date(`${RUN.nights[i]}T12:00:00Z`));
-  // The day night i opens for picks, the one after the night before it: "Thursday" for Night 4.
-  const openingDay = (i) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long' })
-    .format(new Date(Date.parse(`${RUN.nights[i - 1]}T12:00:00Z`) + 86400000));
 
   // The time left to an ISO timestamp ("7 hr, 19 min"), or null once it has passed: the words the
   // game pages and the home screen (core/home-games.js) all count down in.
@@ -112,5 +116,5 @@
     return parts.join(', ');
   }
 
-  HUB.sixer = Object.freeze({ RUN, PICKS, CALL_POINTS, FIVE, FIVE_FROM, WINDOW, BUSTOUT_GAP, OFFER_MIN, TIERS, priceList, ceiling, prices, startWords, shortStart, dayWords, openingDay, countdownWords });
+  HUB.sixer = Object.freeze({ RUN, PICKS, CALL_POINTS, FIVE, FIVE_FROM, WINDOW, BUSTOUT_GAP, OFFER_MIN, TIERS, priceList, ceiling, prices, wordsFor, ...wordsFor(RUN), countdownWords });
 })();

@@ -50,6 +50,7 @@ async function nightsContract(store) {
   await tick();
   const fixed = await store.saveNight('run-1', { ...NIGHT, sets: [['Helicopters']], segues: 0 });
   assert.ok(fixed.confirmedAt > saved.confirmedAt);
+  assert.deepEqual([fixed.firstAt, saved.firstAt === saved.confirmedAt], [saved.firstAt, true]);
   await store.saveNight('run-1', { ...NIGHT, night: '2026-12-15' });
   await store.saveNight('run-2', NIGHT);
   assert.deepEqual((await store.nights('run-1')).map((n) => [n.night, n.segues]), [['2026-12-14', 0], ['2026-12-15', 1]]);

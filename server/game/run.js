@@ -14,6 +14,39 @@ export const SIXER = Object.freeze({
     '2026-12-19T01:00:00Z', '2026-12-20T01:00:00Z', '2026-12-21T01:00:00Z']),
 });
 
+// The runs after it, played as Tonight's Five only: Portland, then Colorado, two games with a board each.
+// Every night opens with the run (`openAll`) and locks at the show time its venue lists, in its own
+// `zone`. A run opens at `opensAt`; one that follows another (`after`) opens sooner, once every night of
+// that run has its setlist. The page works a run's prices out from the archive before the first of these
+// runs and the setlists of the run it follows (nights.js, priorNights).
+// hub/src/modules/five-runs.js carries the same runs; tests/five-runs.test.mjs holds the two to each other.
+export const PORTLAND = Object.freeze({
+  id: 'portland-2026',
+  title: 'Portland New Year’s run',
+  venue: 'Revolution Hall',
+  zone: 'America/Los_Angeles',
+  nights: Object.freeze(['2026-12-31', '2027-01-01', '2027-01-02']),
+  starts: Object.freeze(['2027-01-01T04:00:00Z', '2027-01-02T04:00:00Z', '2027-01-03T04:00:00Z']),
+  locksAt: '2027-01-01T04:00:00Z',
+  openAll: true,
+  opensAt: '2026-12-21T17:00:00Z',
+});
+export const COLORADO = Object.freeze({
+  id: 'colorado-2027',
+  title: 'Colorado run',
+  venue: 'Aspen, Beaver Creek and Denver',
+  zone: 'America/Denver',
+  nights: Object.freeze(['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09']),
+  starts: Object.freeze(['2027-01-06T03:00:00Z', '2027-01-07T02:00:00Z', '2027-01-08T03:00:00Z',
+    '2027-01-09T03:00:00Z', '2027-01-10T03:00:00Z']),
+  locksAt: '2027-01-06T03:00:00Z',
+  openAll: true,
+  opensAt: '2027-01-04T17:00:00Z',
+  after: 'portland-2026',
+});
+// In the order they are played.
+export const RUNS = Object.freeze([SIXER, PORTLAND, COLORADO]);
+
 // A card holds this many songs, plus a call on the run's first and last song.
 export const PICKS = 12;
 // Tonight's Five: this many songs for one night, every night of the run - Night FIVE_FROM + 1 on.

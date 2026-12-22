@@ -40,10 +40,11 @@
   }
 
   const call = (path, body) => request(BASE + path, body);
-  const state = () => call('');
-  function mine() {
+  // run: a run's id, or nothing for the one on now.
+  const state = (run) => call(run ? `?run=${run}` : '');
+  function mine(run) {
     const key = deviceKey(false);
-    return key ? call('/mine', { key }) : Promise.resolve({ ok: true, status: 200, data: null, error: null, json: { fives: [] } });
+    return key ? call('/mine', run ? { key, run } : { key }) : Promise.resolve({ ok: true, status: 200, data: null, error: null, json: { fives: [] } });
   }
   const save = (card, trap) => call('/card', { ...card, key: deviceKey(true), website: trap });
   const five = (entry, trap) => call('/five', { ...entry, key: deviceKey(true), website: trap });

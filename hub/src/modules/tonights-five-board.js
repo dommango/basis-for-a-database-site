@@ -17,10 +17,12 @@
 
   const tick = () => el('span', { class: 'sx-tick', role: 'img', 'aria-label': 'Played:', text: '✓' });
 
+  const halfMark = () => el('span', { class: 'sx-tick', role: 'img', 'aria-label': 'Played later, half points:', text: '½' });
+
   function picksLine(picks, score, entry) {
-    const hits = new Set(score ? score.hits : []);
+    const hits = new Set(score ? score.hits : []), late = new Set((score && score.late) || []);
     return el('span', { class: 'sx-entry-picks' }, picks.flatMap((t, k) => [k ? ' · ' : '',
-      hits.has(t) ? el('span', { class: 'sx-hit' }, [tick(), '\u00a0' + t + tagNote(t, entry)]) : el('span', { text: t + tagNote(t, entry) })]));
+      hits.has(t) || late.has(t) ? el('span', { class: 'sx-hit' }, [hits.has(t) ? tick() : halfMark(), '\u00a0' + t + tagNote(t, entry)]) : el('span', { text: t + tagNote(t, entry) })]));
   }
 
   const badgeList = (names) => (names.length ? el('span', { class: 'sx-badges' }, names.map((b) => el('span', { class: 'sx-badge', text: b }))) : null);
@@ -90,9 +92,12 @@
   // The reader's own five in a night's fives: the one under the name they saved that night's under.
   const isMine = (v, f) => v.mine.has(f.night) && v.mine.get(f.night).name === f.name;
 
+  // The songs played after night i, on a run that gives half points for them.
+  const laterOf = (v, i) => (v.run.openAll ? HUB.sixerScore.laterThan(v.nights, i) : null);
+
   // v: the view (its nights, fives, prices, the reader's own fives and the night shown, v.i); n: that night.
   function night(section, v, n) {
-    const rows = n.five === 'started' ? HUB.sixerScore.nightBoard(v.fives.filter((f) => f.night === n.date), n.setlist, v.prices) : [];
+    const rows = n.five === 'started' ? HUB.sixerScore.nightBoard(v.fives.filter((f) => f.night === n.date), n.setlist, v.prices, laterOf(v, v.nights.indexOf(n))) : [];
     section.hidden = !rows.length;
     if (!rows.length) return section.replaceChildren();
     const own = rows.find((r) => isMine(v, r)), s = own && scoreOf(own);
@@ -105,24 +110,24 @@
   const nightPicks = (v, player) => v.nights.flatMap((n, i) => {
     const f = n.setlist && v.fives.find((x) => x.night === n.date && x.player === player);
     if (!f) return [];
-    const score = HUB.sixerScore.fiveScore(f, n.setlist, v.prices);
+    const score = HUB.sixerScore.fiveScore(f, n.setlist, v.prices, laterOf(v, i));
     return [line(`Night ${i + 1} · ${pointsWords(score.points)}`), picksLine(f.picks, score, f)];
   });
 
   // A player may go by another name on another night, so the reader's row is found by their public id,
   // read off any of their own fives.
   function run(section, v) {
-    const rows = HUB.sixerScore.fiveRunBoard(v.fives, v.nights, v.prices);
+    const rows = HUB.sixerScore.fiveRunBoard(v.fives, v.nights, v.prices, v.run.openAll);
     section.hidden = !rows.length;
     if (!rows.length) return section.replaceChildren();
     const mine = v.fives.find((f) => isMine(v, f)), own = mine && rows.find((r) => r.player === mine.player);
     const scoreFor = (r) => ({ points: r.points, hits: r.hits, of: r.nights * HUB.sixer.FIVE });
     const nightsWords = (r) => `${r.nights} night${r.nights === 1 ? '' : 's'}`;
-    return fill(section, { title: `The run so far · ${fmt(rows.length)} player${rows.length === 1 ? '' : 's'}`, link: own && 'Jump to my place',
+    return fill(section, { title: `${v.nights.every((n) => n.setlist) ? 'The run’s final board' : 'The run so far'} · ${fmt(rows.length)} player${rows.length === 1 ? '' : 's'}`, link: own && 'Jump to my place',
       result: own && `Your run so far · ${pointsWords(own.points)} after ${nightsWords(own)} · ${place(own.rank)} of ${fmt(rows.length)} · ${playedWords(own.hits, scoreFor(own).of)}`,
       items: rows.map((r) => row({ key: r.player, rank: r.rank, name: r.name, score: scoreFor(r), you: r === own }, [
         line(`${nightsWords(r)} · best night ${r.best} · ${playedWords(r.hits, scoreFor(r).of)}`), ...nightPicks(v, r.player)])) });
   }
 
-  HUB.fiveBoard = Object.freeze({ night, run, row, redraw, line, picksLine, badgeList, tick, jump, place, pointsWords, playedWords, scoreOf });
+  HUB.fiveBoard = Object.freeze({ night, run, laterOf, row, redraw, line, picksLine, badgeList, tick, jump, place, pointsWords, playedWords, scoreOf });
 })();

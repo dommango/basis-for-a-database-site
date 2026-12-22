@@ -1,0 +1,175 @@
+// Acceptance checks for Tonight's Five on the runs after Ardmore, Portland and Colorado, played end to end on a
+// phone against the real game server: WR1 to WR8.
+// Usage: node tests/winter-runs.mjs   (after the export and build; holds on the fixture archive too)
+//
+// Served as in tests/tonights-five.mjs: the site's own app, a throwaway file store, and one clock for the server,
+// the store and the page that this suite moves through the runs.
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { browser, reporter, assert } from './harness.mjs';
+import { readDist } from '../../server/static.js';
+import { createApp } from '../../server/app.js';
+import { createFileGameStore } from '../../server/game/store-file.js';
+import { COLORADO, PORTLAND } from '../../server/game/run.js';
+
+const HOUR = 3600_000;
+const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const dir = await mkdtemp(join(tmpdir(), 'winter-runs-'));
+const clock = { at: Date.parse('2026-12-28T17:00:00Z') };
+const store = createFileGameStore({ dir, now: () => new Date(clock.at) });
+const { page: html, previewPage, landings, assets } = readDist(dist);
+const songs = new Set(JSON.parse(assets.get('/data.json').body.toString('utf8')).songs.map((row) => row[0]));
+const quiet = { info() {}, warn() {}, error() {} };
+const roomy = { limit: 1000, windowMs: 60_000 };
+const app = createApp({ config: { NODE_ENV: 'test', PORT: 0 }, logger: quiet, page: html, previewPage, landings, assets,
+  game: { store, songs, rateLimits: { card: roomy, five: roomy, mine: roomy, state: roomy }, now: () => clock.at } });
+const server = app.listen(0, '127.0.0.1');
+await new Promise((resolve) => server.once('listening', resolve));
+const base = `http://127.0.0.1:${server.address().port}`;
+const b = await browser();
+const r = reporter();
+const phone = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const errors = [];
+
+async function open(ctx = phone) {
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 4(00|23|25)/.test(m.text())) errors.push(m.text()); });
+  await page.clock.setFixedTime(new Date(clock.at));
+  await page.goto(`${base}/#tonights-five`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'tonights-five' && window.__hub.view('tonights-five').loaded, null, { timeout: 15000 });
+  r.setPage(page);
+  return page;
+}
+const seen = (page) => page.evaluate(() => {
+  const v = window.__hub.view('tonights-five'), q = (s) => document.querySelector(`#tonights-five ${s}`);
+  const text = (s) => { const n = q(s); return n && n.getClientRects().length ? n.innerText : null; };
+  return { run: v.run.id, i: v.i, picks: v.five.picks, note: text('.sx-count'), lede: text('p'), swap: text('.sx-swap'), rules: q('.sx-rules').textContent, open: !q('.sx-grid').hidden, status: text('.sx-status'),
+    runs: [...document.querySelectorAll('#tonights-five .sx-runs button')].map((x) => [x.textContent, x.getAttribute('aria-pressed')]), tabs: document.querySelectorAll('#tonights-five .sx-nights button').length,
+    first: text('.sx-song'), result: text('.sx-last'), board: text('section[aria-label="The run so far"]'), wide: document.documentElement.scrollWidth - innerWidth };
+});
+const rowsOf = (page) => page.evaluate(() => window.__hub.view('tonights-five').prices.rows.map(({ title, points, rate }) => ({ title, points, rate })));
+const tab = (page, i) => page.locator(`#tonights-five .sx-nights button[data-i="${i}"]`).tap();
+const turn = async (page, id) => {
+  await page.locator(`#tonights-five .sx-runs button[data-run="${id}"]`).tap();
+  await page.waitForFunction((want) => { const v = window.__hub.view('tonights-five'); return v.run.id === want && v.loaded && v.server && v.server.run.id === want; }, id, { timeout: 5000 });
+};
+const pick = async (page, titles) => {
+  for (const t of titles) await page.evaluate((title) => [...document.querySelectorAll('#tonights-five .sx-song')].find((n) => n.dataset.title === title).click(), t);
+};
+const save = async (page) => {
+  await page.locator('#tonights-five .sx-save').tap();
+  await page.waitForFunction(() => /^(?!Saving).+/.test(document.querySelector('#tonights-five .sx-status').textContent), null, { timeout: 5000 });
+};
+const played = (run, i, sets, encore = []) => store.saveNight(run.id, { night: run.nights[i], text: '', sets, encore, segues: 0 });
+
+let rows = [];
+const points = (t) => rows.find((x) => x.title === t).points;
+await r.check('WR1', 'Portland leads: three nights, all open, each song with its chance, told in Pacific time with Eastern beside it, and nothing wider than the phone', async () => {
+  const page = await open(), s = await seen(page);
+  rows = await rowsOf(page);
+  assert(s.run === PORTLAND.id && s.i === 0 && s.tabs === 3 && s.open, JSON.stringify(s));
+  assert(JSON.stringify(s.runs) === JSON.stringify([['Colorado', 'false'], ['Portland', 'true'], ['Ardmore', 'false']]), JSON.stringify(s.runs));
+  assert(s.note === 'Night 1 is open for picks. Picks lock at 8:00 pm Pacific (11:00 pm Eastern) on Thursday 31 December.', s.note);
+  assert(/% a night/.test(s.first), s.first);
+  assert(/from 2 for a likely one to 20 for a long shot/.test(s.rules) && /it earns half/.test(s.rules), s.rules);
+  assert(rows.every((x) => x.points === Math.max(2, Math.min(20, Math.round(0.5 / x.rate)))), 'a price is off its chance');
+  await tab(page, 2);
+  const last = await seen(page);
+  assert(last.open && /^Night 3 is open for picks\. .* on Saturday 2 January\.$/.test(last.note), last.note);
+  assert(last.wide <= 0, `${last.wide}px too wide`);
+  await page.close();
+});
+
+const T = rows.map((x) => x.title);
+await r.check('WR2', 'Every night can be saved ahead of time, and the likeliest-songs fill for one night leaves out what is saved for another', async () => {
+  const page = await open();
+  await pick(page, T.slice(0, 5));
+  await page.locator('#tonights-five .sx-name').fill('Winter Fan');
+  await save(page);
+  assert(/^Saved/.test((await seen(page)).status), (await seen(page)).status);
+  await tab(page, 1);
+  await page.evaluate(() => { const v = window.__hub.view('tonights-five'); window.HUB.registry.get('tonights-five').tries.find((t) => /fill|likeliest/i.test(t.label)).run(v); });
+  const filled = (await seen(page)).picks;
+  assert(filled.length === 5 && filled.every((t) => !T.slice(0, 5).includes(t)), JSON.stringify(filled));
+  await save(page);
+  assert(/^Saved/.test((await seen(page)).status), (await seen(page)).status);
+  const kept = await store.fives(PORTLAND.id, [...PORTLAND.nights]);
+  assert(kept.length === 2 && kept.every((f) => f.name === 'Winter Fan'), JSON.stringify(kept));
+  await page.close();
+});
+
+await r.check('WR3', 'Once a night is played, a pick saved for a later night that it used up is named, and the page still opens on the next open night', async () => {
+  clock.at = Date.parse(PORTLAND.starts[0]) + 4 * HOUR;
+  await played(PORTLAND, 0, [[T[0], T[5]], [T[1]]], [T[2]]);
+  const page = await open(), s = await seen(page);
+  assert(s.i === 1 && s.open, JSON.stringify([s.i, s.note]));
+  assert(s.swap && s.swap.startsWith(`Already played this run: ${T[5]}.`), String(s.swap));
+  assert(!s.picks.includes(T[5]), 'a used-up song is still picked');
+  assert(s.result && s.board, 'no result or board for the scored night');
+  await page.close();
+});
+
+await r.check('WR4', 'A pick played on a later night earns half, on the reader’s result, and the run’s board', async () => {
+  clock.at = Date.parse(PORTLAND.starts[1]) + 4 * HOUR;
+  await played(PORTLAND, 1, [[T[3], 'A Song Nobody Picked']]);
+  const page = await open();
+  const total = await page.evaluate(() => { const v = window.__hub.view('tonights-five'); return window.HUB.sixerScore.fiveRunBoard(v.fives, v.nights, v.prices, true)[0].points; });
+  const want = points(T[0]) + points(T[1]) + points(T[2]) + Math.ceil(points(T[3]) / 2);
+  assert(total === want, `${total}, wanted ${want}`);
+  await tab(page, 0);
+  const board = await page.locator('#tonights-five section[aria-label="Every five for the night"]').evaluate((n) => n.textContent);
+  assert(board.includes(`${want} points`) && board.includes(T[3]), `want ${want}: ${board}`);
+  assert(await page.locator('#tonights-five [aria-label="Played later, half points:"]').count() >= 1, 'no half mark');
+  await page.close();
+});
+
+await r.check('WR5', 'Colorado, still to come, shows its five nights and when they open; a five for it is refused', async () => {
+  const page = await open();
+  await turn(page, COLORADO.id);
+  const s = await seen(page);
+  assert(s.tabs === 5 && !s.open && s.note === 'Night 1 in Aspen opens for picks by noon ET on Monday 4 January, or as soon as Portland’s last setlist is in. It locks at 8:00 pm Mountain (10:00 pm Eastern) on Tuesday 5 January.', s.note);
+  await page.close();
+});
+
+let colorado = [];
+await r.check('WR6', 'With Portland’s last setlist in, Colorado leads: its own board, songs played in Portland on offer again, at prices that count Portland', async () => {
+  clock.at = Date.parse(PORTLAND.starts[2]) + 14 * HOUR;
+  await played(PORTLAND, 2, [[T[6], T[7]]]);
+  const page = await open(), s = await seen(page);
+  colorado = await rowsOf(page);
+  assert(s.run === COLORADO.id && s.i === 0 && s.open && !s.board, JSON.stringify([s.run, s.i, s.open, s.board]));
+  const of = (list, t) => list.find((x) => x.title === t);
+  assert(of(colorado, T[6]) && of(colorado, T[6]).rate < of(rows, T[6]).rate, 'a song just played in Portland is not less likely');
+  await pick(page, [T[0], ...colorado.map((x) => x.title).filter((t) => t !== T[0]).slice(0, 4)]);
+  await page.locator('#tonights-five .sx-name').fill('Winter Fan');
+  await save(page);
+  assert(/until 8:00 pm Mountain \(10:00 pm Eastern\) on Tuesday 5 January\.$/.test((await seen(page)).status), (await seen(page)).status);
+  await tab(page, 1);
+  assert(/^Night 2 in Beaver Creek is open for picks\. Picks lock at 7:00 pm Mountain/.test((await seen(page)).note), (await seen(page)).note);
+  await page.close();
+});
+
+await r.check('WR7', 'Portland’s final board and Ardmore stay a press away, each at its own prices', async () => {
+  const page = await open();
+  await turn(page, PORTLAND.id);
+  const s = await seen(page);
+  assert(/The run’s final board/i.test(s.board) && /Winter Fan/.test(s.board), String(s.board));
+  assert(JSON.stringify(await rowsOf(page)) === JSON.stringify(rows), 'Portland’s prices moved');
+  await turn(page, 'sixer-2026');
+  const ardmore = await seen(page);
+  assert(ardmore.tabs === 6 && /Sixer Card points/.test(ardmore.rules) && !/it earns half/.test(ardmore.rules), JSON.stringify(ardmore));
+  const card = await page.evaluate(() => window.HUB.sixer.prices(window.__hub.view('tonights-five').ctx).rows.map((x) => x.points).join());
+  assert(card === (await rowsOf(page)).map((x) => x.points).join(), 'Ardmore’s prices are not the Sixer Card’s');
+  await page.close();
+});
+
+await r.check('WR8', 'No errors anywhere in the runs', async () => { assert(!errors.length, errors.join(' | ')); });
+
+const failed = r.summary();
+await b.close();
+server.close();
+await rm(dir, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);

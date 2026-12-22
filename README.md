@@ -124,7 +124,7 @@ hub/            The page itself
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
                  biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, name-that-jam-board.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
-                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs and tonights-five.mjs, which hold on any archive; jam-fixture.mjs
+                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs and winter-runs.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
                  beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
@@ -965,7 +965,9 @@ when that view is on the site.
 
 ## Tonight's Five
 
-The same run's nightly game, every night of the run from Night 1: five songs for one
+A nightly game, first played on the Sixer Card's run and then on two of its own, Portland (31 December
+2026 to 2 January 2027) and Colorado (5 to 9 January 2027), each with its own board. At Ardmore, every
+night of the run from Night 1: five songs for one
 night, picked from the songs the run hasn't played yet at their Sixer Card points, with
 one tagged as the opener (5 more if it opens the night) and one as the encore (3 more if
 it's played in the encore). Night 1 opens as soon as the run does, with the archive's
@@ -983,6 +985,23 @@ night starts, then shows under its name with a short player id (a hash of the ke
 so the run's board can add a player's nights together and mark the reader's own. A saved
 five shares as a picture too, scored once its night is in
 (`hub/src/modules/tonights-five-share.js`).
+
+Portland and Colorado (`RUNS` in `server/game/run.js`, held to `hub/src/modules/five-runs.js` by
+`hub/tests/five-runs.test.mjs`) play by newer rules:
+
+- Every night is open from the start of its run and locks at the show time its venue lists.
+- A song is worth half a point over its chance of being played on any one night, from 2 to 20. The chance
+  comes from how often it has been played lately and how long since its last play; `five-runs.js` holds the
+  fitted weights and how they were tried.
+- A pick played on a later night of the run instead earns half its points, rounded up.
+- Prices are fixed for the whole run. Portland's come from the archive before 31 December; Colorado's count
+  Portland's setlists too, which the server sends with the run (`prior`).
+- Colorado opens once Portland's last setlist is confirmed at `/admin/game`, or at noon Eastern on 4 January
+  if that comes first. A Portland setlist first confirmed after noon on the 4th changes no price.
+
+`GET /api/game/sixer` answers for the run on now, or for the one named in `?run=`; the page's own switch
+shows the others, so Ardmore's final board stays up at its Sixer Card prices. The routes keep their first name.
+Tested by `hub/tests/winter-runs.mjs` and `server/tests/game-runs.test.mjs`.
 
 A saved card can be shared as a picture: a story-sized PNG (1080 by 1920) of the name, the
 twelve songs and their points, both calls and the segue guess (and its score once nights are in), drawn in the page

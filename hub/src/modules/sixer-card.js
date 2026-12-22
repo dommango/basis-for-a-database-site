@@ -169,7 +169,7 @@
     v.late.hidden = !v.locked;
     if (!v.locked) return;
     const jam = HUB.registry.get('name-that-jam');
-    v.late.replaceChildren('Missed the lock? Pick five songs for each night from Night 2 in ', el('a', { href: '#tonights-five', text: 'Tonight’s Five' }),
+    v.late.replaceChildren('Missed the lock? Pick five songs for a night at a time in ', el('a', { href: '#tonights-five', text: 'Tonight’s Five' }),
       ...(jam ? [', or play ', el('a', { href: '#name-that-jam', text: jam.title }), ' any day'] : []), '.');
   }
 
@@ -277,7 +277,7 @@
   // What the server says: whether the run has started and how many cards are in, read on load and
   // again after each save of the reader's own.
   function loadState(v) {
-    return HUB.sixerApi.state().then((r) => {
+    return HUB.sixerApi.state(HUB.sixer.RUN.id).then((r) => {
       if (v.gone) return;
       v.server = r.ok ? r.data : v.server || null;
       if (r.ok) { v.locked = r.data.locked; v.cards = r.data.cards || []; v.nights = r.data.nights || []; }
@@ -289,7 +289,7 @@
   // ...and this device's own card.
   function load(v) {
     loadState(v);
-    HUB.sixerApi.mine().then((r) => {
+    HUB.sixerApi.mine(HUB.sixer.RUN.id).then((r) => {
       if (v.gone || !r.ok || !r.data) return;
       v.saved = ownCard(r.data);
       if (!v.drafted || v.locked) showSaved(v);

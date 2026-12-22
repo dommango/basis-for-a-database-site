@@ -3,10 +3,10 @@
 // many entries are in. Server-rendered, no
 // script, made to read on a phone, in the triage page's dress; every value is escaped on the way out.
 import { esc, layout } from '../feedback/admin-page.js';
-import { FIVE_FROM } from './run.js';
+import { FIVE_FROM, SIXER } from './run.js';
 
 export const GAME_ADMIN_PATH = '/admin/game';
-export const GAME_ADMIN_TITLE = 'Sixer nights';
+export const GAME_ADMIN_TITLE = 'Game nights';
 
 const EXTRA = `<style>
 textarea{width:100%;font:15px/1.5 ui-monospace,monospace;padding:8px 12px;color:var(--text);background:var(--bg);border:1px solid var(--rule);border-radius:0}
@@ -18,7 +18,7 @@ form.night input{width:100%}
 h2{font-size:1rem;margin:0 0 4px}
 </style>`;
 
-const FIVE_WORDS = Object.freeze({ waiting: 'opens once the night before is confirmed', open: 'open', started: 'locked' });
+const FIVE_WORDS = Object.freeze({ waiting: 'opens once the night before it is confirmed', open: 'open', started: 'locked' });
 const DAY = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 const day = (date) => DAY.format(new Date(`${date}T12:00:00Z`));
 const when = (iso) => `${iso.replace('T', ' ').slice(0, 16)} UTC`;
@@ -59,12 +59,12 @@ function nightForm(n, i, draft, fill, sourceOn) {
 </form>`;
 }
 
-function nightCard(n, i, cards, draft, fill, sourceOn) {
+function nightCard(run, n, i, cards, draft, fill, sourceOn) {
   const s = n.setlist;
   const status = s ? `Confirmed ${when(s.confirmedAt)}: ${plural(s.sets.flat().length + s.encore.length, 'song')}, ${plural(s.segues, 'segue')}`
     : n.started ? 'Started; no setlist confirmed yet' : `Starts ${when(n.startsAt)}`;
   const fiveLine = `Tonight’s Five: ${n.fives} in, ${FIVE_WORDS[n.five]}`;
-  const entries = i === FIVE_FROM ? `Sixer Cards: ${cards} in · ${fiveLine}` : fiveLine;
+  const entries = run.id === SIXER.id && i === FIVE_FROM ? `Sixer Cards: ${cards} in · ${fiveLine}` : fiveLine;
   return `<section class="note" id="night-${esc(n.date)}">
 <h2>Night ${i + 1} · ${esc(day(n.date))}</h2>
 <p class="meta"><span>${esc(status)}</span><span>${esc(entries)}</span></p>
@@ -73,16 +73,16 @@ ${n.started ? nightForm(n, i, draft, fill, sourceOn) : ''}
 </section>`;
 }
 
-// nights: nights.js's nightRows. message: what the last confirm did; warn: titles to check;
+// runs: the runs that have opened, newest first: { run, nights (nights.js's nightRows), cards }. message: what the last confirm did; warn: titles to check;
 // error: why it was refused, with draft (what was sent) kept in its form. prefill: admin.js's
 // lookups by night; sourceOn: whether this server reads discobiscuits.net at all.
-export function nightsPage({ run, nights, cards, message, warn = [], error, draft, prefill = {}, sourceOn = false }) {
+export function nightsPage({ runs, message, warn = [], error, draft, prefill = {}, sourceOn = false }) {
   return layout(GAME_ADMIN_TITLE, `${EXTRA}
-<h1>${esc(run.title)}: nights</h1>
+<h1>${GAME_ADMIN_TITLE}</h1>
 ${message ? `<p class="msg" role="status">${esc(message)}</p>` : ''}
 ${warn.length ? `<p class="warn" role="alert">Not in the archive, so check the spelling (a debut is fine): ${esc(warn.join(', '))}</p>` : ''}
 ${error ? `<p class="msg" role="alert">${esc(error)}</p>` : ''}
-<p class="count">Once a night has started, its setlist is pre-filled from discobiscuits.net as soon as it's posted there: check it and confirm, or paste it yourself. The Sixer Card and Tonight's Five score only from what is confirmed here, and the night after it opens for Tonight's Five. A night can be corrected by confirming it again.</p>
-${nights.map((n, i) => nightCard(n, i, cards, draft, prefill[n.date], sourceOn)).join('\n')}
+<p class="count">Once a night has started, its setlist is pre-filled from discobiscuits.net as soon as it's posted there: check it and confirm, or paste it yourself. The Sixer Card and Tonight's Five score only from what is confirmed here, and the songs it played come off the nights after it. A night can be corrected by confirming it again.</p>
+${runs.map(({ run, nights, cards }) => `<h2>${esc(run.title)}</h2>\n${nights.map((n, i) => nightCard(run, n, i, cards, draft, prefill[n.date], sourceOn)).join('\n')}`).join('\n')}
 <form method="post" action="${GAME_ADMIN_PATH}/logout" class="out"><button type="submit">Sign out</button></form>`);
 }
