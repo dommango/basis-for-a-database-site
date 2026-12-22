@@ -4965,6 +4965,21 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await ctx.close();
   });
 
+  await r.check('A7-pwa-cracked', 'The hint never covers Bisco Cracked: away and taking no room while it is open, back on the home screen', async () => {
+    const { ctx, page } = await openPwa({ userAgent: IOS_UA });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    await page.locator('.pwa-hint').waitFor({ state: 'visible' });
+    await page.evaluate(() => { location.hash = '#biscuits-cracked'; });
+    await page.locator('#biscuits-cracked').waitFor();
+    await page.locator('.pwa-hint').waitFor({ state: 'hidden' });
+    const room = await page.evaluate(() => getComputedStyle(document.getElementById('biscuits-cracked')).getPropertyValue('--pwa-hint').trim());
+    assert(room === '0px', 'the story still keeps room for the hint: ' + room);
+    await page.evaluate(() => { location.hash = ''; });
+    await page.locator('.pwa-hint').waitFor({ state: 'visible' });
+    await ctx.close();
+  });
+
   await r.check('A7-pwa-inapp', 'Inside an in-app browser the hint tells the fan to open Safari or Chrome instead of offering Share steps, with no Sixer Card promise (the card stays in that webview)', async () => {
     const { ctx, page } = await openPwa({ userAgent: INAPP_UA });
     await page.reload({ waitUntil: 'load' });

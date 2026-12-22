@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS18, on the sample fans. The story plays a
+// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS19, on the sample fans. The story plays a
 // soundtrack of six songs, so most cards carry the song on: a check that needs a card with a song of its own uses
 // the first card that brings a new one in (turn).
 // Usage: node tests/biscuits-cracked-sound.mjs   (after python3 -I export.py && node build.mjs)
@@ -633,6 +633,34 @@ await r.check('BS18', 'A card whose song never sounds stands no longer than 3,00
     assert(!g.playing.includes(keyOf(ms[card])), `card ${card}'s tape played: ` + JSON.stringify(g.playing));
     assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
     out.push(`card ${card} stood ${Math.round(g.stood)} ms`);
+    await ctx.close();
+  }
+  return out.join(', ');
+});
+
+await r.check('BS19', 'When archive.org sits on the first song (its size never answered), the next backup is raced 2.5 s in and sounds under the first card, named as what plays; a song that comes in time is never raced', async () => {
+  const out = [];
+  for (const stuck of [true, false]) {
+    const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, reducedMotion: 'reduce' });
+    await mockTapes(page);
+    const m = (await moments(page))[0], [next] = await backupsOf(page, 0);
+    assert(next && next.date !== m.date, 'the first card has no backup on another night');
+    const held = `https://archive.org/download/${m.date}/`;
+    await page.route(ARCHIVE, async (route) => {
+      if (route.request().url().startsWith(held)) await sleep(stuck ? 20000 : 600);
+      return route.fallback().catch(() => {});
+    });
+    const from = Date.now();
+    await press(page);
+    const plays = stuck ? next : m;
+    await upAt(page, keyOf(plays), 6000);
+    const took = Date.now() - from;
+    assert((await story(page)).at === 0, 'the story left the first card before its song came');
+    const got = await foot(page), want = await wanted(page, plays);
+    assert(got === want, `the line reads "${got}", wanted "${want}"`);
+    if (!stuck) assert(!log.requests.some((u) => u.startsWith(`https://archive.org/download/${next.date}/`)), 'a backup was asked for though the song came in time');
+    assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+    out.push(`${stuck ? 'stuck' : 'slow'}: ${took} ms`);
     await ctx.close();
   }
   return out.join(', ');

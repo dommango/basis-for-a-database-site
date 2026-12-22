@@ -5,7 +5,9 @@
 // song in, and the cards after it carry it on, so the song changes only at a part's first card, not at every card.
 // A tape that will not come (relisten has no source for it, it errors, or nothing of it arrives for
 // HUB.crackedMixer.WAIT ms) gives way to the part's backups: a category song's spare, then the song's other takes
-// on tape.
+// on tape. Before that, a tape nothing of which has come is raced: HEDGE ms in, while nothing sounds, the part's next
+// backup is asked for beside it (RELAY ms in while another song plays on), and the first to come is the one that plays.
+// archive.org can sit on a request for 10 s that it answers at once for another file.
 // While a card is up the next card's tape is found and primed at its cue, ready at gain 0 (HUB.crackedMixer), so at
 // the hand-off it plays at once. While nothing sounds yet (a slow link), a tape an earlier card was still finding
 // stays wanted, so the first to come plays rather than each being dropped at the next hand-off. Every hand-off is a crossfade on equal-power curves that starts once the
@@ -25,6 +27,7 @@
 (function () {
   const { t } = HUB.crackedParts;
   const IN = 1000, SEGUE = 1000, SET = 2000, SKIP = 250, AWAY = 250, WAIT = 3000, FIRST = 6000;
+  const HEDGE = 2500, RELAY = 6000, LOOK = 250;
 
   const keyOf = (m) => (m && !m.carry ? `${m.show.i}:${m.k}:${m.cue}` : null);
 
@@ -94,6 +97,47 @@
       return tapes.get(show.i);
     }
 
+    // The first slice of slot s's tape s.c, raced against its next backup if nothing of it comes in time (HEDGE while the
+    // story is silent, RELAY while another song plays on). Whichever comes first is given, and the other let go; a tape
+    // that is coming in, however slowly, is never raced. o: what the mixer asks a slice with.
+    function race(s, tape, cue, o) {
+      const began = performance.now(), runs = [], slice = HUB.crackedSlice.slice;
+      let moving = false, over = false, timer = 0;
+      return new Promise((done) => {
+        const end = (won, got) => {
+          if (over) { if (got) URL.revokeObjectURL(got.url); return; }
+          if (!got && runs.some((x) => x !== won && !x.done)) return;
+          over = true;
+          clearTimeout(timer);
+          for (const x of runs) if (x !== won) x.ctl.abort();
+          if (got && won.c !== s.c) { s.c = won.c; s.m = won.m; got = { ...got, as: { key: keyOf(won.m), tape: won.tape, j: won.cue.j } }; }
+          done(got);
+        };
+        const enter = (c, tp, q) => {
+          const x = { c, m: s.cands[c], tape: tp, cue: q, ctl: new AbortController(), done: false };
+          runs.push(x);
+          slice(tp.tracks[q.j], q.at, { signal: x.ctl.signal, secs: o.secs, arrived: () => { moving = true; o.arrived(); } })
+            .then((got) => { x.done = true; end(x, got); });
+        };
+        // The next backup with a tape joins; nothing changes when none has one.
+        const join = async (from) => {
+          for (let c = from; c < s.cands.length; c++) {
+            const tp = await tapeOf(s.cands[c].show), q = tp && HUB.tapeCue(s.cands[c].show, tp, s.cands[c].k, s.cands[c].cue);
+            if (over || moving) return;
+            if (q) { enter(c, tp, q); return; }
+          }
+        };
+        const look = () => {
+          if (over || moving) return;
+          if (performance.now() - began >= (s.want && !audible() ? HEDGE : RELAY)) { join(s.c + 1); return; }
+          timer = setTimeout(look, LOOK);
+        };
+        o.signal.addEventListener('abort', () => { for (const x of runs) x.ctl.abort(); end(null, null); }, { once: true });
+        enter(s.c, tape, cue);
+        timer = setTimeout(look, LOOK);
+      });
+    }
+
     // Try slot s's tapes in order from s.c until one plays, priming it on a voice of its own.
     async function find(s) {
       if (s.state !== 'idle') return;
@@ -106,7 +150,7 @@
         if (!cue) continue;
         if (!owns(s)) s.voice = mix.take(keyOf(m), s, keep());
         s.m = m;
-        const loaded = mix.load(s.voice, keyOf(m), tape, cue);
+        const loaded = mix.load(s.voice, keyOf(m), tape, cue, (o) => race(s, tape, cue, o));
         if (s.want) bringIn(s);
         const ok = await loaded;
         if (!alive || !on || s.token !== token) return;
