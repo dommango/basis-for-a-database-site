@@ -106,7 +106,12 @@ test('a night is asked for at most once a minute, then again', async () => {
 test('tracks are read whole: a title keeps its commas, takes the archive’s spelling, and a soundcheck is left out', async () => {
   const item = { showSlug: SLUG, sets: [{ label: 'Soundcheck', tracks: [{ position: 1, songTitle: 'Crickets' }] },
     { label: 'S1', tracks: [{ position: 1, songTitle: 'straight, no chaser', segue: '>' }, { position: 2, songTitle: 'New One (2)' }] }] };
-  const { read } = await createSetlistSource({ key: KEY, fetch: fakeSource({ reply: { setlists: [item] } }).fetch }).night(NIGHT, new Set(['Straight, No Chaser', 'Crickets']));
+  const known = new Set(['Straight, No Chaser', 'Crickets']);
+  const { read, text } = await createSetlistSource({ key: KEY, fetch: fakeSource({ reply: { setlists: [item] } }).fetch }).night(NIGHT, known);
+  assert.equal(text, 'Set 1: straight, no chaser > New One (2)');
+  assert.deepEqual(parseSetlist(text, known).sets, [['Straight, No Chaser', 'New One']]);
+  const pasted = parseSetlist('Set 1: Crickets, Straight, No Chaser*, Crickets > Straight, No Chaser\nEncore: No Chaser, Crickets', known);
+  assert.deepEqual([pasted.sets, pasted.encore, pasted.segues], [[['Crickets', 'Straight, No Chaser', 'Crickets', 'Straight, No Chaser']], ['No Chaser', 'Crickets'], 1]);
   assert.deepEqual(read, { sets: [['Straight, No Chaser', 'New One (2)']], encore: [], segues: 1, unknown: ['New One (2)'] });
 });
 

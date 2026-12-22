@@ -32,7 +32,8 @@ class Miss extends Error {
 }
 
 // Its sets in label order, each its tracks by position, a set of no known kind (a soundcheck) left out.
-const setsOf = (item) => [...(item?.sets || [])].filter((s) => /^[SE]\d+$/.test(s?.label)).sort((a, b) => rank(a) - rank(b)).map((set) => ({
+const playedSets = (item) => [...(item?.sets || [])].filter((s) => /^[SE]\d+$/.test(s?.label)).sort((a, b) => rank(a) - rank(b));
+const setsOf = (item) => playedSets(item).map((set) => ({
   encore: set.label.startsWith('E'),
   tracks: [...(set.tracks || [])].filter((t) => typeof t?.songTitle === 'string' && t.songTitle.trim()).sort((a, b) => a.position - b.position)
     .map((t) => ({ title: t.songTitle.trim(), segue: /^-?>$/.test(t.segue || '') })),
@@ -42,7 +43,7 @@ const setsOf = (item) => [...(item?.sets || [])].filter((s) => /^[SE]\d+$/.test(
 // E1, E2), its label first, songs parted by ", " and a segue (a track whose segue is ">") by " > ".
 // '' when it holds no tracks.
 export function setlistText(item) {
-  const lines = [...(item?.sets || [])].sort((a, b) => rank(a) - rank(b)).flatMap((set) => {
+  const lines = playedSets(item).flatMap((set) => {
     const tracks = [...(set.tracks || [])].filter((t) => typeof t?.songTitle === 'string' && t.songTitle.trim())
       .sort((a, b) => a.position - b.position);
     if (!tracks.length) return [];

@@ -12,7 +12,7 @@ import { ADMIN_RATE_LIMIT, LOGIN_RATE_LIMIT, guard } from '../feedback/admin.js'
 import { loginPage } from '../feedback/admin-page.js';
 import { slidingWindowLimiter } from '../feedback/rate-limit.js';
 import { GAME_ADMIN_PATH, GAME_ADMIN_TITLE, nightsPage } from './admin-page.js';
-import { confirmNight, nightRows, runOpen } from './nights.js';
+import { confirmNight, nightRows, runOpen, songsOf } from './nights.js';
 import { RUNS, nightStarted } from './run.js';
 import { SETLIST_MAX, parseSetlist } from './setlist.js';
 
@@ -47,14 +47,18 @@ export function createGameAdminRouter({ store, token, songs = null, runs = RUNS,
       const a = answers[k];
       if (!a.ok && TROUBLE.has(a.reason)) logger.warn('sixer setlist prefill failed', { night: n.date, reason: a.reason, detail: a.detail });
       if (!a.ok) return [n.date, a];
-      return [n.date, { ...a, unknown: a.read.unknown }];
+      const read = parseSetlist(a.text, songs);
+      return [n.date, { ...a, unknown: read.ok ? read.unknown : [] }];
     }));
   }
+
+  // A night that confirmed itself has had nobody look at its titles, so any the archive doesn't know are named.
+  const unknownIn = (n) => ({ ...n, unknown: songs && n.setlist?.auto ? songsOf(n.setlist).filter((t) => !songs.has(t)) : [] });
 
   async function page(res, extra = {}, status = 200) {
     // Every run that has opened, the newest first; the one before a run stays up to be corrected.
     const at = now(), up = [];
-    for (const run of [...runs].reverse()) if (await runOpen(store, run, at)) up.push({ run, nights: await nightRows(store, run, at), cards: await store.count(run.id) });
+    for (const run of [...runs].reverse()) if (await runOpen(store, run, at)) up.push({ run, nights: (await nightRows(store, run, at)).map(unknownIn), cards: await store.count(run.id) });
     const prefill = await prefills(up.flatMap((x) => x.nights), extra.draft);
     return res.status(status).type('html').send(nightsPage({ runs: up, prefill, sourceOn: !!source, ...extra }));
   }

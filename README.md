@@ -943,7 +943,9 @@ Each night's setlist confirms itself (`server/game/auto.js`): every ten minutes 
 discobiscuits.net for the nights that want one (`server/game/source.js`: the REST listing finds the
 night's show and the MCP `get_setlists` tool gives its tracks, with `DISCOBISCUITS_API_KEY`). A setlist is
 taken as finished once the night started five hours ago or more, it has an encore, and it has read the same
-for 40 minutes; one with no encore waits until 14 hours after the start. The server keeps following
+for 40 minutes; one with no encore waits until 14 hours after the start. The night whose
+setlist opens the next run must be whole for two hours, as that run's prices keep it as it stands; short of that
+it is taken three hours before the next run opens anyway. The server keeps following
 corrections there for 48 hours. It logs a warning if a night has no setlist after 18 hours, and checks at
 boot and daily that the source still answers (`setlist source checked`).
 

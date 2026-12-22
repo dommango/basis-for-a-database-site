@@ -69,6 +69,7 @@ function nightCard(run, n, i, cards, draft, fill, sourceOn) {
 <h2>Night ${i + 1} · ${esc(day(n.date))}</h2>
 <p class="meta"><span>${esc(status)}</span><span>${esc(entries)}</span></p>
 ${s ? setsList(s) : ''}
+${n.unknown?.length ? `<p class="warn">Not in the archive, so check the spelling (a debut is fine): ${esc(n.unknown.join(', '))}</p>` : ''}
 ${n.started ? nightForm(n, i, draft, fill, sourceOn) : ''}
 </section>`;
 }

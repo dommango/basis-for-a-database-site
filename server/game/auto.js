@@ -7,6 +7,8 @@
 //   - the night started at least EARLIEST ago (1 am after an 8 pm show, past midnight on New Year's Eve);
 //   - it has an encore and at least FULL songs, or MORNING has gone by since the start and it has THIN of them;
 //   - it has read the same for SETTLED.
+// The night that opens the next run is held to more, as that run's prices then keep it as it stands: it must be
+// whole for SETTLED_LAST, and one that never gets there is taken only LAST_CALL before the next run opens anyway.
 // What has been read, and since when, is kept in memory: a restart only starts that wait again.
 import { confirmNight, runOpen, songsOf } from './nights.js';
 import { RUNS } from './run.js';
@@ -14,6 +16,8 @@ import { RUNS } from './run.js';
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 export const EARLIEST = 5 * HOUR;
 export const SETTLED = 40 * MINUTE;
+export const SETTLED_LAST = 2 * HOUR;
+export const LAST_CALL = 3 * HOUR;
 export const MORNING = 14 * HOUR;
 export const TICK = 10 * MINUTE;
 const FULL = 8, THIN = 5;
@@ -31,15 +35,17 @@ export function createAutoConfirm({ store, source, songs = null, runs = RUNS, lo
   const warned = new Set();
   let running = false;
 
-  function finished(night, read, age) {
+  // opens: when the next run opens at the latest, if confirming this night would open it now; else null.
+  function finished(night, read, age, opens) {
     const count = songsOf(read).length, key = JSON.stringify([read.sets, read.encore, read.segues]);
     const before = seen.get(night), since = before && before.key === key ? before.since : now();
     seen.set(night, { key, since });
-    const whole = read.encore.length ? count >= FULL || (age >= MORNING && count >= THIN) : age >= MORNING && count >= THIN;
-    return whole && age >= EARLIEST && now() - since >= SETTLED;
+    const whole = read.encore.length > 0 && count >= FULL, pressed = opens !== null && now() >= opens - LAST_CALL;
+    const thin = count >= THIN && (opens === null ? age >= MORNING : pressed);
+    return (whole || thin) && age >= EARLIEST && now() - since >= (opens === null || pressed ? SETTLED : SETTLED_LAST);
   }
 
-  async function look(run, i, held) {
+  async function look(run, i, held, opens) {
     const night = run.nights[i], age = now() - Date.parse(run.starts[i]);
     if (age < EARLIEST - SETTLED - TICK || age > (held ? CORRECTED_FOR : GIVES_UP) || (held && !held.auto)) return;
     // A little under the hour, so a tick that lands early is not skipped.
@@ -51,11 +57,11 @@ export function createAutoConfirm({ store, source, songs = null, runs = RUNS, lo
       logger.warn('night still has no setlist', { run: run.id, night, reason: answer.ok ? 'unfinished' : answer.reason });
     }
     if (!answer.ok || !answer.sure) return;
-    if (!finished(night, answer.read, age) || (held && same(held, answer.read))) return;
+    if (!finished(night, answer.read, age, held ? null : opens) || (held && same(held, answer.read))) return;
     const { sets, encore, segues, unknown } = answer.read;
     const saved = await confirmNight(store, run, { night, text: answer.text, sets, encore, segues, auto: true }, now(), runs);
     if (!saved) return;       // a person confirmed it meanwhile
-    logger.info(held ? 'night corrected by itself' : 'night confirmed by itself', { run: run.id, night, songs: songsOf(saved).length, segues, unknown: unknown.length });
+    logger.info(held ? 'night corrected by itself' : 'night confirmed by itself', { run: run.id, night, songs: songsOf(saved).length, segues, unknown });
   }
 
   // One look at every night that wants one. A night that fails is logged and tried again next time.
@@ -67,8 +73,12 @@ export function createAutoConfirm({ store, source, songs = null, runs = RUNS, lo
         const at = now();
         if (at < Date.parse(run.starts[0]) || at > Date.parse(run.starts[run.starts.length - 1]) + GIVES_UP || !(await runOpen(store, run, at))) continue;
         const held = new Map((await store.nights(run.id)).map((n) => [n.night, n]));
+        const next = runs.find((r) => r.after === run.id);
         for (let i = 0; i < run.nights.length; i++) {
-          try { await look(run, i, held.get(run.nights[i]) || null); } catch (error) {
+          const night = run.nights[i], opens = next && at < Date.parse(next.opensAt) && run.nights.every((n) => n === night || held.has(n)) ? Date.parse(next.opensAt) : null;
+          try {
+            await look(run, i, held.get(night) || null, opens);
+          } catch (error) {
             logger.warn('night could not be confirmed by itself', { run: run.id, night: run.nights[i], error: error instanceof Error ? error.message : String(error) });
           }
         }

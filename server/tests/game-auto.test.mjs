@@ -82,13 +82,40 @@ test('Portland’s three nights confirm themselves and open Colorado, whose pric
     for (const [i, date] of [N1, N2, N3].entries()) {
       answers[date] = posted([songs(9, `N${i}`)], ['Bye']);
       assert.equal(await runOpen(store, COLORADO, clock.at || Date.parse(PORTLAND.starts[0])), false);
-      await until(i, 6.5);
+      await until(i, i === 2 ? 7.5 : 6.5);
     }
     assert.equal(await runOpen(store, COLORADO, clock.at), true);
     answers[N3] = posted([songs(10, 'N2')], ['Bye']);
     await until(2, 10);
     const last = (await store.nights(PORTLAND.id))[2];
     assert.deepEqual([last.sets[0].length, last.counted.sets[0].length], [10, 9]);
+  });
+});
+
+test('a half-entered last night never opens Colorado; the whole setlist does, and is what counts', async () => {
+  await play(async ({ clock, answers, until, night, store }) => {
+    answers[N1] = posted([songs(9, 'A')], ['Bye']);
+    answers[N2] = posted([songs(9, 'B')], ['Bye']);
+    answers[N3] = posted([songs(5, 'C')]);
+    await until(2, 20);
+    assert.equal(await night(N3), null);
+    assert.equal(await runOpen(store, COLORADO, clock.at), false);
+    answers[N3] = posted([songs(5, 'C'), songs(6, 'D')], ['Bye']);
+    await until(2, 25);
+    assert.equal((await night(N3)).counted.sets.length, 2);
+    assert.equal(await runOpen(store, COLORADO, clock.at), true);
+  });
+});
+
+test('a last night that is never finished is still taken, and counted, shortly before Colorado opens', async () => {
+  await play(async ({ answers, until, night }) => {
+    for (const date of [N1, N2]) answers[date] = posted([songs(9)], ['Bye']);
+    answers[N3] = posted([songs(9, 'C')]);
+    const opens = (Date.parse(COLORADO.opensAt) - Date.parse(PORTLAND.starts[2])) / HOUR;
+    await until(2, opens - 3.2);
+    assert.equal(await night(N3), null);
+    await until(2, opens - 0.1);
+    assert.equal((await night(N3)).counted.sets[0].length, 9);
   });
 });
 
