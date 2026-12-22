@@ -103,7 +103,7 @@ test('Portland: every night open at once, told in Pacific time, the next one ope
     }) }, t);
   };
   const week = on('2026-12-25T18:00:00Z', 0);
-  assert.deepEqual([week.five, week.card, week.tonight], ['Night 1 is open. Call five before Thu 8 pm PT.', 'Final board: all six Ardmore nights scored.', null]);
+  assert.deepEqual([week.five, week.card, week.tonight], ['Night 1 is open. Call five before Thu 8 pm PT.', 'Ardmore’s over: see every card from all six nights.', null]);
   assert.match(week.countdown, /^Night 1’s five locks in 6 days, /);
   assert.equal(on('2026-12-31T20:00:00Z', 0).tonight, 'Tonight in Portland: call your five before 8 pm PT →');
   assert.equal(on('2027-01-01T06:00:00Z', 0).tonight, 'Night 1 is on: fives are locked →');

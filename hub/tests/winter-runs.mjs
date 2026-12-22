@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five on the runs after Ardmore, Portland and Colorado, played end to end on a
-// phone against the real game server: WR1 to WR8.
+// phone against the real game server: WR1 to WR12.
 // Usage: node tests/winter-runs.mjs   (after the export and build; holds on the fixture archive too)
 //
 // Served as in tests/tonights-five.mjs: the site's own app, a throwaway file store, and one clock for the server,
@@ -13,6 +13,7 @@ import { readDist } from '../../server/static.js';
 import { createApp } from '../../server/app.js';
 import { createFileGameStore } from '../../server/game/store-file.js';
 import { COLORADO, PORTLAND } from '../../server/game/run.js';
+import { confirmNight } from '../../server/game/nights.js';
 
 const HOUR = 3600_000;
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -63,7 +64,7 @@ const save = async (page) => {
   await page.locator('#tonights-five .sx-save').tap();
   await page.waitForFunction(() => /^(?!Saving).+/.test(document.querySelector('#tonights-five .sx-status').textContent), null, { timeout: 5000 });
 };
-const played = (run, i, sets, encore = []) => store.saveNight(run.id, { night: run.nights[i], text: '', sets, encore, segues: 0 });
+const played = (run, i, sets, encore = []) => confirmNight(store, run, { night: run.nights[i], text: '', sets, encore, segues: 0 }, clock.at);
 
 let rows = [];
 const points = (t) => rows.find((x) => x.title === t).points;
@@ -166,7 +167,59 @@ await r.check('WR7', 'Portland’s final board and Ardmore stay a press away, ea
   await page.close();
 });
 
-await r.check('WR8', 'No errors anywhere in the runs', async () => { assert(!errors.length, errors.join(' | ')); });
+await r.check('WR8', 'Picks not yet saved for one night are still there after picking for another, and after a reload', async () => {
+  const page = await open(), [a, c] = colorado.slice(-2).map((x) => x.title);
+  await page.evaluate(() => window.__hub.view('tonights-five').pool.showTier('long'));
+  await tab(page, 2);
+  await page.evaluate((t) => { const v = window.__hub.view('tonights-five'); v.pool.setRows(v.pool.rows.filter((x) => t.includes(x.title))); v.pool.render(); }, [a, c]);
+  await pick(page, [a]);
+  await tab(page, 3);
+  await page.evaluate((t) => { const v = window.__hub.view('tonights-five'); v.pool.setRows(v.pool.rows.filter((x) => t.includes(x.title))); v.pool.render(); }, [a, c]);
+  await pick(page, [c]);
+  await tab(page, 2);
+  assert(JSON.stringify((await seen(page)).picks) === JSON.stringify([a]), JSON.stringify((await seen(page)).picks));
+  await page.close();
+  const again = await open();
+  await tab(again, 3);
+  assert(JSON.stringify((await seen(again)).picks) === JSON.stringify([c]), JSON.stringify((await seen(again)).picks));
+  await again.close();
+});
+
+await r.check('WR9', 'Turning to another run or night while a five is being saved says which one was saved', async () => {
+  const page = await open();
+  let go; const held = new Promise((resolve) => { go = resolve; });
+  await page.route('**/api/game/sixer/five', async (route) => { await held; await route.continue(); });
+  await tab(page, 4);
+  await page.evaluate(() => { const v = window.__hub.view('tonights-five'); window.HUB.registry.get('tonights-five').tries[0].run(v); });
+  await page.locator('#tonights-five .sx-save').tap();
+  await turn(page, PORTLAND.id);
+  go();
+  await page.waitForFunction(() => /^Colorado, Night 5: Saved\. .*Saturday 9 January\.$/.test(document.querySelector('#tonights-five .sx-status').textContent), null, { timeout: 5000 });
+  assert((await seen(page)).run === PORTLAND.id, 'the page left the run it was turned to');
+  await page.close();
+});
+
+await r.check('WR10', 'A run that can’t be reached says so and can be pressed again', async () => {
+  const page = await open();
+  await page.route('**/api/game/sixer?run=*', (route) => route.abort());
+  await page.locator('#tonights-five .sx-runs button[data-run="portland-2026"]').tap();
+  await page.waitForFunction(() => /can’t be reached right now\. Press Portland to try again\.$/.test(document.querySelector('#tonights-five .sx-count').textContent), null, { timeout: 5000 });
+  await page.unroute('**/api/game/sixer?run=*');
+  await turn(page, PORTLAND.id);
+  assert(/setlist is in/.test((await seen(page)).note), (await seen(page)).note);
+  for (let k = errors.length - 1; k >= 0; k--) if (/ERR_FAILED/.test(errors[k])) errors.splice(k, 1);
+  await page.close();
+});
+
+await r.check('WR11', 'The home screen counts down to Colorado even when its page was built thinking Portland was on', async () => {
+  const page = await phone.newPage();
+  await page.clock.setFixedTime(new Date(clock.at));
+  await page.goto(base + '/', { waitUntil: 'load' });
+  await page.waitForFunction(() => { const n = document.querySelector('.games-countdown'); return n && n.getClientRects().length && /^Night 1’s five locks in /.test(n.textContent); }, null, { timeout: 15000 });
+  await page.close();
+});
+
+await r.check('WR12', 'No errors anywhere in the runs', async () => { assert(!errors.length, errors.join(' | ')); });
 
 const failed = r.summary();
 await b.close();

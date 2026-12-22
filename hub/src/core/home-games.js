@@ -58,7 +58,7 @@
   }
 
   function cardTile(s, game) {
-    if (!cards(s.run)) return 'Final board: all six Ardmore nights scored.';
+    if (!cards(s.run)) return 'Ardmore’s over: see every card from all six nights.';
     if (s.last < 0) {
       const n = cardCount(game, false);
       return n ? `${HUB.fmt(n)} cards in so far. Call twelve songs by ${lockTime(s.run, 0)}.` : `Call twelve songs for the six nights. Locks ${lockTime(s.run, 0)}.`;
@@ -143,7 +143,7 @@
   }
   function countdownLine() {
     const text = words(game).countdown;
-    countdownEl = text ? el('p', { class: 'games-countdown mono', text }) : null;
+    countdownEl = el('p', { class: 'games-countdown mono', hidden: !text, text: text || '' });
     return countdownEl;
   }
 

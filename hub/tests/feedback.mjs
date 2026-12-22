@@ -87,7 +87,7 @@ const linkHrefs = (page) => page.evaluate(() =>
     const posts = log.requests.filter((q) => q.url.includes('/api/feedback'));
     assert(!posts.length, 'the page reached the feedback endpoint unasked');
     const local = log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
-    assert(local.every((u) => u === '/' || u === '/data.json' || u === '/api/game/sixer'), 'local: ' + local.join(', '));
+    assert(local.every((u) => u === '/' || u === '/data.json' || /^\/api\/game\/sixer(\?run=sixer-2026)?$/.test(u)), 'local: ' + local.join(', '));
   });
 
   await r.check('F2', 'Cmd/Ctrl+Shift+F opens it, and the same keys in a text box do not', async () => {

@@ -130,8 +130,7 @@ export function createGameRouter({ store, logger, songs = null, runs = RUNS, rat
     if (!run) return refuse(res, 400, 'run: no such run');
     const locked = isLocked(run, at);
     const [entries, cards] = locked ? await store.list(run.id).then((list) => [list.length, list]) : [await store.count(run.id), []];
-    const [{ nights, fives }, before] = await Promise.all([nightsState(store, run, at), priorNights(store, run)]);
-    const prior = before.map(({ night, sets, encore }) => ({ night, sets, encore }));
+    const [{ nights, fives }, prior] = await Promise.all([nightsState(store, run, at), priorNights(store, run)]);
     return res.json({ success: true, data: { run: publicRun(run), locked, now: new Date(at).toISOString(), entries, cards, nights, fives, prior } });
   });
 

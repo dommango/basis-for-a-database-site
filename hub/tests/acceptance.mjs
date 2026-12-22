@@ -798,7 +798,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     // The page's own server: the page, its data, the Sixer Card's game state (server/game/route.js) and Name
     // That Jam's board (server/game/jam-route.js).
     const local = log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
-    assert(local.every((u) => u === '/' || u === '/data.json' || u === '/api/game/sixer' || /^\/api\/game\/jam\?day=\d+$/.test(u)), 'local: ' + local.join(', '));
+    assert(local.every((u) => u === '/' || u === '/data.json' || /^\/api\/game\/sixer(\?run=sixer-2026)?$/.test(u) || /^\/api\/game\/jam\?day=\d+$/.test(u)), 'local: ' + local.join(', '));
   });
   await r.check('A13', 'Frame time under 20 ms on a 4x CPU throttle (busiest loop: Song connections)', async () => {
     const cdp = await ctx.newCDPSession(page);
@@ -2974,7 +2974,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const other = outside(log, base);
     assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
     const local = log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
-    assert(local.every((u) => u === '/' || u === '/data.json' || u === '/api/game/sixer'), 'local: ' + local.join(', '));
+    assert(local.every((u) => u === '/' || u === '/data.json' || /^\/api\/game\/sixer(\?run=sixer-2026)?$/.test(u)), 'local: ' + local.join(', '));
   });
   await ctx.close();
 }
@@ -5126,7 +5126,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await sleep(200);
     const after = await page.evaluate(() => window.HUB.pwa.state());
     assert(!after.shown && !after.dismissedForGood && !(await page.evaluate(() => document.querySelector('.pwa-hint'))), 'after the key was made: ' + JSON.stringify(after));
-    await page.clock.setFixedTime(new Date('2026-12-21T00:30:00-05:00'));
+    await page.clock.setFixedTime(new Date('2027-01-10T00:30:00-05:00'));
     await revisit(page);
     assert((await page.evaluate(() => window.HUB.pwa.state())).shown, 'the hint did not come back once the run was over');
     await ctx.close();

@@ -4,7 +4,7 @@ import { NameTakenError } from './store-errors.js';
 import { jamPlayerOf, playerOf } from './player.js';
 
 const CARD = `name, picks, opener, closer, segues, created_at AS "createdAt", updated_at AS "updatedAt"`;
-const NIGHT = `night, text, sets, encore, segues, first_at AS "firstAt", confirmed_at AS "confirmedAt"`;
+const NIGHT = `night, text, sets, encore, segues, counted, confirmed_at AS "confirmedAt"`;
 const FIVE = `night, name, picks, opener, encore, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NAME_INDEXES = new Set(['idx_game_cards_run_name', 'idx_game_fives_run_night_name']);
 const JAM = 'name, secs, points, key_hash AS "keyHash"';
@@ -12,7 +12,7 @@ const UNIQUE_VIOLATION = '23505';
 
 const at = (v) => new Date(v).toISOString();
 const iso = (row) => ({ ...row, createdAt: at(row.createdAt), updatedAt: at(row.updatedAt) });
-const night = (row) => ({ ...row, firstAt: at(row.firstAt), confirmedAt: at(row.confirmedAt) });
+const night = (row) => ({ ...row, confirmedAt: at(row.confirmedAt) });
 const publicFive = ({ keyHash, ...row }) => ({ ...iso(row), player: playerOf(keyHash) });
 const publicJam = (day, { keyHash, ...row }) => ({ ...row, player: jamPlayerOf(day, keyHash) });
 
@@ -80,14 +80,15 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
       return (await query('SELECT count(*)::int AS n FROM game_cards WHERE run = $1', [run]))[0].n;
     },
 
-    // A night's confirmed setlist, entered again to correct it; first_at stays when it first went in.
+    // A night's confirmed setlist, entered again to correct it. `counted` replaces what is kept only when
+    // given (nights.js, confirmNight).
     async saveNight(run, fields) {
       const rows = await query(
-        `INSERT INTO game_nights (run, night, text, sets, encore, segues) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6)
+        `INSERT INTO game_nights (run, night, text, sets, encore, segues, counted) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7::jsonb)
          ON CONFLICT (run, night) DO UPDATE SET text = EXCLUDED.text, sets = EXCLUDED.sets, encore = EXCLUDED.encore,
-           segues = EXCLUDED.segues, confirmed_at = now()
+           segues = EXCLUDED.segues, confirmed_at = now(), counted = COALESCE(EXCLUDED.counted, game_nights.counted)
          RETURNING ${NIGHT}`,
-        [run, fields.night, fields.text, JSON.stringify(fields.sets), JSON.stringify(fields.encore), fields.segues],
+        [run, fields.night, fields.text, JSON.stringify(fields.sets), JSON.stringify(fields.encore), fields.segues, fields.counted ? JSON.stringify(fields.counted) : null],
       );
       return night(rows[0]);
     },

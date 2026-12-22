@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { withGameApp } from './helpers.mjs';
 import { createFileGameStore } from '../game/store-file.js';
 import { COLORADO, PORTLAND, SIXER } from '../game/run.js';
+import { confirmNight } from '../game/nights.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,10 +20,11 @@ const played = (night, songs) => ({ night, text: 'x', sets: [songs], encore: [],
 async function play(at, run) {
   const dir = await mkdtemp(join(tmpdir(), 'game-runs-')), clock = { at };
   const store = createFileGameStore({ dir, now: () => new Date(clock.at) });
+  const confirm = (night, songs) => confirmNight(store, PORTLAND, played(night, songs), clock.at);
   const post = (base, path, body) => fetch(`${base}/api/game/sixer${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const state = async (base, id) => (await (await fetch(`${base}/api/game/sixer${id ? `?run=${id}` : ''}`)).json()).data;
   try {
-    await withGameApp({ store, songs: new Set(SONGS), now: () => clock.at, adminToken: 'test-admin-token-0123456789' }, ({ base }) => run({ base, store, clock, post, state }));
+    await withGameApp({ store, songs: new Set(SONGS), now: () => clock.at, adminToken: 'test-admin-token-0123456789' }, ({ base }) => run({ base, store, clock, post, state, confirm }));
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
@@ -42,12 +44,12 @@ test('Portland is on once it opens, with all its nights open; Ardmore is still t
 });
 
 test('a night locks at its own start with the others still open, and a song already played this run is refused for them', async () => {
-  await play(start(PORTLAND, 0), async ({ base, store, clock, post, state }) => {
+  await play(start(PORTLAND, 0), async ({ base, clock, post, state, confirm }) => {
     assert.equal((await post(base, '/five', five(PORTLAND.nights[0]))).status, 423);
     assert.equal((await post(base, '/five', five(PORTLAND.nights[1]))).status, 201);
     assert.deepEqual((await state(base)).nights.map((n) => n.five), ['started', 'open', 'open']);
     clock.at += 3 * HOUR;
-    await store.saveNight(PORTLAND.id, played(PORTLAND.nights[0], ['Crickets']));
+    await confirm(PORTLAND.nights[0], ['Crickets']);
     const again = await post(base, '/five', five(PORTLAND.nights[1]));
     assert.equal(again.status, 400);
     assert.match((await again.json()).error, /Crickets was already played this run/);
@@ -56,27 +58,29 @@ test('a night locks at its own start with the others still open, and a song alre
 });
 
 test('Colorado opens as soon as Portland’s last setlist is in, counting all three toward its prices', async () => {
-  await play(start(PORTLAND, 2) + 4 * HOUR, async ({ base, store, post, state }) => {
-    for (const night of PORTLAND.nights.slice(0, 2)) await store.saveNight(PORTLAND.id, played(night, ['Helicopters']));
+  await play(start(PORTLAND, 2) + 4 * HOUR, async ({ base, post, state, confirm }) => {
+    for (const night of PORTLAND.nights.slice(0, 2)) await confirm(night, ['Helicopters']);
     assert.equal((await state(base)).run.id, PORTLAND.id);
     assert.deepEqual((await state(base, COLORADO.id)).nights.map((n) => n.five), Array(5).fill('waiting'));
     assert.equal((await post(base, '/five', five(COLORADO.nights[0]))).status, 425);
-    await store.saveNight(PORTLAND.id, played(PORTLAND.nights[2], ['Crickets']));
+    await confirm(PORTLAND.nights[2], ['Crickets']);
     const s = await state(base);
     assert.deepEqual([s.run.id, s.nights.every((n) => n.five === 'open'), s.prior.map((n) => n.night)], [COLORADO.id, true, [...PORTLAND.nights]]);
     assert.equal((await post(base, '/five', five(COLORADO.nights[0]))).status, 201);
+    await confirm(PORTLAND.nights[2], ['Crickets', 'I-Man']);
+    assert.deepEqual((await state(base)).prior, s.prior, 'a correction made once Colorado is open moved its prices');
   });
 });
 
-test('Colorado opens at its time with a Portland setlist missing; one confirmed after that, or a correction, changes which count no more', async () => {
-  await play(start(PORTLAND, 2) + 4 * HOUR, async ({ base, store, clock, state }) => {
-    await store.saveNight(PORTLAND.id, played(PORTLAND.nights[0], ['Helicopters']));
+test('Colorado opens at its time with a Portland setlist missing; one confirmed after that, or a correction, changes no price', async () => {
+  await play(start(PORTLAND, 2) + 4 * HOUR, async ({ base, clock, state, confirm }) => {
+    await confirm(PORTLAND.nights[0], ['Helicopters']);
     clock.at = Date.parse(COLORADO.opensAt);
     assert.deepEqual([(await state(base)).run.id, (await state(base)).prior.map((n) => n.night)], [COLORADO.id, [PORTLAND.nights[0]]]);
     clock.at += HOUR;
-    await store.saveNight(PORTLAND.id, played(PORTLAND.nights[1], ['Crickets']));
-    await store.saveNight(PORTLAND.id, played(PORTLAND.nights[0], ['Helicopters', 'I-Man']));
-    assert.deepEqual((await state(base)).prior.map((n) => n.night), [PORTLAND.nights[0]]);
+    await confirm(PORTLAND.nights[1], ['Crickets']);
+    await confirm(PORTLAND.nights[0], ['Helicopters', 'I-Man']);
+    assert.deepEqual((await state(base)).prior, [{ night: PORTLAND.nights[0], sets: [['Helicopters']], encore: [] }]);
   });
 });
 
@@ -85,7 +89,7 @@ test('the admin page takes each run’s nights, the newest run first', async () 
     const form = (path, fields, cookie) => fetch(`${base}/admin/game${path}`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', ...(cookie ? { cookie } : {}) }, body: new URLSearchParams(fields).toString() });
     const cookie = (await form('/login', { token: 'test-admin-token-0123456789' })).headers.get('set-cookie').split(';')[0];
     const page = await (await form('/night', { night: PORTLAND.nights[0], setlist: 'Set 1: Helicopters > Crickets' }, cookie)).text();
-    assert.match(page, /Night 1 confirmed: 2 songs, 1 segue\./);
+    assert.match(page, /Portland New Year’s run, Night 1 confirmed: 2 songs, 1 segue\./);
     assert.ok(page.indexOf(PORTLAND.title) > 0 && page.indexOf(PORTLAND.title) < page.indexOf('Bisco Sixer'), 'Portland is not first');
     assert.doesNotMatch(page, new RegExp(COLORADO.title));
     assert.deepEqual((await store.nights(PORTLAND.id)).map((n) => n.night), [PORTLAND.nights[0]]);

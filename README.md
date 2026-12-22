@@ -994,10 +994,11 @@ Portland and Colorado (`RUNS` in `server/game/run.js`, held to `hub/src/modules/
   comes from how often it has been played lately and how long since its last play; `five-runs.js` holds the
   fitted weights and how they were tried.
 - A pick played on a later night of the run instead earns half its points, rounded up.
-- Prices are fixed for the whole run. Portland's come from the archive before 31 December; Colorado's count
+- Prices don't move with the run's own setlists. Portland's come from the archive before 31 December; Colorado's count
   Portland's setlists too, which the server sends with the run (`prior`).
 - Colorado opens once Portland's last setlist is confirmed at `/admin/game`, or at noon Eastern on 4 January
-  if that comes first. A Portland setlist first confirmed after noon on the 4th changes no price.
+  if that comes first. Once Colorado is open,
+  a late or corrected Portland setlist changes none of its prices.
 
 `GET /api/game/sixer` answers for the run on now, or for the one named in `?run=`; the page's own switch
 shows the others, so Ardmore's final board stays up at its Sixer Card prices. The routes keep their first name.

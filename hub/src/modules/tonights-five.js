@@ -46,7 +46,7 @@
     const kept = HUB.sixerApi.readFiveDraft();
     // run: the run shown; asked: the one the reader chose, or null for whichever is on now.
     const v = { ctx, run, asked: null, prices, server: undefined, nights: offlineNights(run), fives: [], mine: new Map(), i: null, five: null,
-      kept, name: kept ? kept.name : '', gone: false };
+      kept: kept ? kept.nights : {}, name: kept ? kept.name : '', gone: false };
     v.lede = el('p', { class: 'lede sx-lede' });
     v.result = el('section', { class: 'sx-last', 'aria-label': 'The last night scored', hidden: true });
     v.runs = el('div', { class: 'switch sx-runs', role: 'group', 'aria-label': 'Runs' }, HUB.fiveRuns.list().map((x) => el('button', { type: 'button', 'data-run': x.id, text: x.short })).reverse());
@@ -105,7 +105,7 @@
     const night = v.nights[i], rows = HUB.sixerScore.pool(v.prices, v.nights, i);
     v.pool.setRows(rows);
     const saved = v.mine.get(night.date);
-    const start = v.kept && v.kept.night === night.date ? v.kept : saved ? own(saved) : blank(night.date);
+    const start = night.five === 'open' && v.kept[night.date] ? v.kept[night.date] : saved ? own(saved) : blank(night.date);
     v.five = usable(start, rows);
     const gone = night.five === 'open' ? played(start, rows) : [];
     v.swap.hidden = !gone.length;
@@ -174,6 +174,8 @@
   // The count is held back until it says something worth reading: ten or more fives.
   function noteFor(v, night) {
     const S = HUB.sixer, W = v.run, i = v.i, show = night.fives >= 10, ins = `${fmt(night.fives)} five${night.fives === 1 ? '' : 's'}`;
+    if (v.server === undefined) return 'Checking where the run stands…';
+    if (v.server === null && v.asked) return `The game can’t be reached right now. Press ${W.short} to try again.`;
     if (v.server === null) return 'This copy of the page can’t reach the game, so fives can only be picked on the site itself.';
     if (night.five === 'open') {
       const where = W.at.length > 1 ? ` ${W.where(i)}` : '';
@@ -237,8 +239,8 @@
 
   function changed(v, five) {
     v.five = five;
-    v.kept = { ...five, name: v.name };
-    HUB.sixerApi.writeFiveDraft(v.kept);
+    v.kept = { ...v.kept, [five.night]: five };
+    HUB.sixerApi.writeFiveDraft({ name: v.name, nights: v.kept });
     renderEntry(v);
   }
 
@@ -270,7 +272,7 @@
   }
 
   async function submit(v) {
-    const S = HUB.sixer, f = v.five, name = v.name.trim(), i = v.i;
+    const S = HUB.sixer, f = v.five, name = v.name.trim(), i = v.i, run = v.run;
     if (f.picks.length < S.FIVE) return say(v, `Pick ${S.FIVE - f.picks.length} more song${S.FIVE - f.picks.length === 1 ? '' : 's'}.`, 'error');
     if (name.length < 2) return say(v, 'Give a name of 2 to 24 characters for the board.', 'error');
     v.save.disabled = true;
@@ -278,14 +280,17 @@
     const r = await HUB.sixerApi.five({ ...f, name }, v.trap.value);
     v.save.disabled = false;
     if (v.gone) return undefined;
+    // The reader may have turned to another night or run since: then what is said names the one saved.
+    const here = v.run.id === run.id;
+    const tell = (text, state) => say(v, here && v.i === i ? text : `${run.short}, ${nightName(i)}: ${text}`, state);
     if (r.status === 423) {
-      say(v, `Too late: ${nightName(i)} has started and its fives are locked.`, 'error');
+      tell(`Too late: ${nightName(i)} has started and its fives are locked.`, 'error');
       return load(v);
     }
-    if (!r.ok) return say(v, refusal(r), 'error');
-    v.mine = new Map(v.mine).set(f.night, { ...own(f), name });
+    if (!r.ok) return tell(refusal(r), 'error');
+    if (here) v.mine = new Map(v.mine).set(f.night, { ...own(f), name });
     renderEntry(v);
-    say(v, `Saved. You can change it until ${v.run.startWords(i)}.`, 'sent');
+    tell(`Saved. You can change it until ${run.startWords(i)}.`, 'sent');
     return load(v);
   }
 
@@ -327,9 +332,10 @@
   // The reader turns to another run: nothing of the last one stays while the server is asked.
   function turn(v, id) {
     const run = HUB.fiveRuns.byId(id);
-    if (run.id === v.run.id) return;
+    if (run.id === v.run.id && v.server !== null) return;
     say(v, '', '');
     v.asked = id;
+    v.server = undefined;
     v.nights = offlineNights(run);
     v.fives = [];
     v.mine = new Map();

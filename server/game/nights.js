@@ -5,12 +5,11 @@ import { FIVE_FROM, RUNS, nightStarted } from './run.js';
 
 const runBefore = (run) => RUNS.find((r) => r.id === run.after) || null;
 
-// The setlists of the run this one follows that count toward its prices: those in by the time it opens at
-// the latest. One first confirmed after that changes no price fans have already picked at.
+// The setlists of the run this one follows that count toward its prices, as they stood when it opened.
 export async function priorNights(store, run) {
   const before = runBefore(run);
   if (!before) return [];
-  return (await store.nights(before.id)).filter((n) => Date.parse(n.firstAt) <= Date.parse(run.opensAt));
+  return (await store.nights(before.id)).filter((n) => n.counted).map((n) => ({ night: n.night, ...n.counted }));
 }
 
 // Has the run opened for picks: always, for one with no opening time.
@@ -18,6 +17,14 @@ export async function runOpen(store, run, at) {
   if (!run.opensAt || at >= Date.parse(run.opensAt)) return true;
   const before = runBefore(run);
   return !!before && (await priorNights(store, run)).length === before.nights.length;
+}
+
+// Confirm a night's setlist, or correct it. Until the run that follows opens, its prices count the setlist as
+// confirmed; from then on they keep what they had, so no price fans have picked at moves.
+export async function confirmNight(store, run, night, at, runs = RUNS) {
+  const after = runs.find((r) => r.after === run.id);
+  const counted = after && !(await runOpen(store, after, at)) ? { sets: night.sets, encore: night.encore } : null;
+  return store.saveNight(run.id, { ...night, counted });
 }
 
 // The run on now: the last one to have opened.
