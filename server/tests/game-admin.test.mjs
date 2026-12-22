@@ -87,11 +87,11 @@ const SLUG = `${N1}-ardmore-music-hall-ardmore-pa`;
 const PREFILL = 'Set 1: Helicopters > Shelby Rose, Big New Song\nEncore: Crickets';
 
 test('a started night is pre-filled from the source, says so, and saves only when confirmed', async () => {
-  const source = fakeSource({ [N1]: { ok: true, text: PREFILL, slug: SLUG } });
+  const source = fakeSource({ [N1]: { ok: true, text: PREFILL, slug: SLUG, read: { unknown: ['Big New Song'] } } });
   await withGameApp({ songs: SONGS, adminToken: TOKEN, source, now: clock(AFTER_N1).now }, async ({ base, store }) => {
     const cookie = await signIn(base);
     const page = await (await fetch(`${base}/admin/game`, { headers: { cookie } })).text();
-    assert.match(page, new RegExp(`Pre-filled from discobiscuits.net \\(${SLUG}\\)\\. Check it against the night, then confirm`));
+    assert.match(page, new RegExp(`Pre-filled from discobiscuits.net \\(${SLUG}\\)\\. It confirms itself`));
     assert.match(page, /check the spelling \(a debut is fine\): Big New Song/);
     assert.match(page, /<textarea name="setlist" rows="6" required>Set 1: Helicopters &gt; Shelby Rose, Big New Song\nEncore: Crickets<\/textarea>/);
     assert.deepEqual(source.asked, [N1]);

@@ -16,7 +16,17 @@ const SEGUE = /\s*(?:->|→|>)\s*/;
 const FOOTNOTE = /(\s*\[\d+\]|\s*\(\d+\)|[*^†‡#~+]+)+\s*$/;
 
 const fold = (t) => t.toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
-const clean = (t) => t.replace(FOOTNOTE, '').replace(/\s+/g, ' ').trim();
+const clean = (t) => t.replaceAll(HELD, ',').replace(FOOTNOTE, '').replace(/\s+/g, ' ').trim();
+
+// A comma inside a title the archive knows ("Straight, No Chaser") is held out of the way of the split.
+const HELD = '\u0000';
+const escaped = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’‘`]/g, "['’‘`]").replace(/\s+/g, '\\s+');
+function commaTitles(songs) {
+  const titles = [...(songs || [])].filter((t) => t.includes(',')).sort((a, b) => b.length - a.length);
+  if (!titles.length) return (line) => line;
+  const whole = new RegExp(`(?<=^\\s*|[,>→]\\s*)(?:${titles.map(escaped).join('|')})(?=\\s*(?:$|,|->|>|→|[*^†‡#~+[(]))`, 'gi');
+  return (line) => line.replace(whole, (t) => t.replaceAll(',', HELD));
+}
 
 // { song titles in the order played, segues } for one stretch of a set's text.
 function readSongs(body) {
@@ -33,12 +43,26 @@ function readSongs(body) {
   return { titles, segues };
 }
 
+// A source's sets, [{ encore, tracks: [{ title, segue }] }] in order, read the same way but with no text between:
+// a title keeps its commas and marks. A segue on a set's last track runs into nothing.
+export function readTracks(list, songs = null) {
+  const known = new Map(songs ? [...songs].map((t) => [fold(t), t]) : []), unknown = new Set();
+  let segues = 0;
+  const read = list.filter((s) => s.tracks.length).map(({ encore, tracks }) => ({ encore, titles: tracks.map(({ title, segue }, k) => {
+    if (segue && k < tracks.length - 1) segues += 1;
+    const match = known.get(fold(title));
+    if (songs && !match) unknown.add(title);
+    return match || title;
+  }) }));
+  return { sets: read.filter((s) => !s.encore).map((s) => s.titles), encore: read.filter((s) => s.encore).flatMap((s) => s.titles), segues, unknown: [...unknown] };
+}
+
 // { ok: true, sets, encore, segues, unknown } or { ok: false, error }. `songs`: the archive's
 // titles (a Set), or null to keep every title as typed.
 export function parseSetlist(text, songs = null) {
   if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'paste the setlist' };
   if (text.length > SETLIST_MAX) return { ok: false, error: `the setlist is over ${SETLIST_MAX} characters` };
-  const known = new Map(songs ? [...songs].map((t) => [fold(t), t]) : []);
+  const known = new Map(songs ? [...songs].map((t) => [fold(t), t]) : []), hold = commaTitles(songs);
   const fresh = new Map(); // a title the archive doesn't know, as first typed
   const sets = [], encore = [], unknown = [];
   let current = null, segues = 0;
@@ -49,7 +73,7 @@ export function parseSetlist(text, songs = null) {
     const label = line.match(LABEL);
     if (label) current = label.groups.encore ? encore : (sets.push([]), sets[sets.length - 1]);
     if (!current) return { ok: false, error: `line ${n + 1}: start each set with its label, like "Set 1:" or "Encore:"` };
-    const read = readSongs(label ? line.slice(label[0].length) : line);
+    const read = readSongs(hold(label ? line.slice(label[0].length) : line));
     segues += read.segues;
     for (const typed of read.titles) {
       if (typed.length > TITLE_MAX) return { ok: false, error: `line ${n + 1}: a title over ${TITLE_MAX} characters` };

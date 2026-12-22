@@ -1,5 +1,5 @@
-// /admin/game: where each night's setlist is confirmed from discobiscuits.net, the golden
-// source, once the night has started. With a source (source.js, on when DISCOBISCUITS_API_KEY is
+// /admin/game: where a night's setlist can be confirmed or corrected by hand, once the night has started.
+// Nobody has to: auto.js confirms each night from discobiscuits.net, the golden source, once it is finished there. With a source (source.js, on when DISCOBISCUITS_API_KEY is
 // set) a started night with no setlist yet is pre-filled from it, for one tap to confirm; without
 // one, or when the source has nothing yet, the setlist is pasted. It opens with the site's admin token
 // (FEEDBACK_ADMIN_TOKEN) under a cookie of its own; with no token configured it does not
@@ -12,7 +12,7 @@ import { ADMIN_RATE_LIMIT, LOGIN_RATE_LIMIT, guard } from '../feedback/admin.js'
 import { loginPage } from '../feedback/admin-page.js';
 import { slidingWindowLimiter } from '../feedback/rate-limit.js';
 import { GAME_ADMIN_PATH, GAME_ADMIN_TITLE, nightsPage } from './admin-page.js';
-import { confirmNight, nightRows, runOpen } from './nights.js';
+import { confirmNight, nightRows, runOpen, songsOf } from './nights.js';
 import { RUNS, nightStarted } from './run.js';
 import { SETLIST_MAX, parseSetlist } from './setlist.js';
 
@@ -42,7 +42,7 @@ export function createGameAdminRouter({ store, token, songs = null, runs = RUNS,
   async function prefills(nights, draft) {
     if (!source) return {};
     const wanted = nights.filter((n) => n.started && !n.setlist && !(draft && draft.night === n.date));
-    const answers = await Promise.all(wanted.map((n) => source.night(n.date)));
+    const answers = await Promise.all(wanted.map((n) => source.night(n.date, songs)));
     return Object.fromEntries(wanted.map((n, k) => {
       const a = answers[k];
       if (!a.ok && TROUBLE.has(a.reason)) logger.warn('sixer setlist prefill failed', { night: n.date, reason: a.reason, detail: a.detail });
@@ -52,10 +52,13 @@ export function createGameAdminRouter({ store, token, songs = null, runs = RUNS,
     }));
   }
 
+  // A night that confirmed itself has had nobody look at its titles, so any the archive doesn't know are named.
+  const unknownIn = (n) => ({ ...n, unknown: songs && n.setlist?.auto ? songsOf(n.setlist).filter((t) => !songs.has(t)) : [] });
+
   async function page(res, extra = {}, status = 200) {
     // Every run that has opened, the newest first; the one before a run stays up to be corrected.
     const at = now(), up = [];
-    for (const run of [...runs].reverse()) if (await runOpen(store, run, at)) up.push({ run, nights: await nightRows(store, run, at), cards: await store.count(run.id) });
+    for (const run of [...runs].reverse()) if (await runOpen(store, run, at)) up.push({ run, nights: (await nightRows(store, run, at)).map(unknownIn), cards: await store.count(run.id) });
     const prefill = await prefills(up.flatMap((x) => x.nights), extra.draft);
     return res.status(status).type('html').send(nightsPage({ runs: up, prefill, sourceOn: !!source, ...extra }));
   }

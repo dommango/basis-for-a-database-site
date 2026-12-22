@@ -53,7 +53,8 @@ test('with no key there is no source', () => {
 test('a night is found by its date in the listing, an Ardmore show first, and read over one MCP session with the key', async () => {
   const { fetch, calls } = fakeSource();
   const answer = await createSetlistSource({ key: KEY, fetch }).night(NIGHT);
-  assert.deepEqual(answer, { ok: true, text: TEXT, slug: SLUG });
+  assert.deepEqual(answer, { ok: true, text: TEXT, slug: SLUG, sure: true,
+    read: { sets: [['Helicopters', 'Shelby Rose', 'Basis for a Day'], ['I-Man', 'Crickets', 'Svenghali']], encore: ['Home Again'], segues: 3, unknown: [] } });
   assert.match(calls[0].url, /\/api\/v1\/shows\?from=2026-12-14&statsOnly=false&limit=100$/);
   assert.deepEqual(calls.slice(1).map((c) => JSON.parse(c.init.body).method), ['initialize', 'notifications/initialized', 'tools/call']);
   for (const { init } of calls) {
@@ -100,4 +101,22 @@ test('a night is asked for at most once a minute, then again', async () => {
   clock.at = 61_000;
   await source.night(NIGHT);
   assert.equal(calls.length, 8);
+});
+
+test('tracks are read whole: a title keeps its commas, takes the archive’s spelling, and a soundcheck is left out', async () => {
+  const item = { showSlug: SLUG, sets: [{ label: 'Soundcheck', tracks: [{ position: 1, songTitle: 'Crickets' }] },
+    { label: 'S1', tracks: [{ position: 1, songTitle: 'straight, no chaser', segue: '>' }, { position: 2, songTitle: 'New One (2)' }] }] };
+  const known = new Set(['Straight, No Chaser', 'Crickets']);
+  const { read, text } = await createSetlistSource({ key: KEY, fetch: fakeSource({ reply: { setlists: [item] } }).fetch }).night(NIGHT, known);
+  assert.equal(text, 'Set 1: straight, no chaser > New One (2)');
+  assert.deepEqual(parseSetlist(text, known).sets, [['Straight, No Chaser', 'New One']]);
+  const pasted = parseSetlist('Set 1: Crickets, Straight, No Chaser*, Crickets > Straight, No Chaser\nEncore: No Chaser, Crickets', known);
+  assert.deepEqual([pasted.sets, pasted.encore, pasted.segues], [[['Crickets', 'Straight, No Chaser', 'Crickets', 'Straight, No Chaser']], ['No Chaser', 'Crickets'], 1]);
+  assert.deepEqual(read, { sets: [['Straight, No Chaser', 'New One (2)']], encore: [], segues: 1, unknown: ['New One (2)'] });
+});
+
+test('two shows listed that day with neither at a run’s hall leave the answer unsure', async () => {
+  const listing = [{ slug: SLUG.replace('ardmore-music-hall', 'a-bar'), date: NIGHT }, { slug: 'x', date: NIGHT }];
+  const item = { ...ITEM, showSlug: listing[0].slug };
+  assert.equal((await createSetlistSource({ key: KEY, fetch: fakeSource({ listing, reply: { setlists: [item] } }).fetch }).night(NIGHT)).sure, false);
 });

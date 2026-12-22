@@ -106,11 +106,12 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
     },
 
     // A night's confirmed setlist, entered again to correct it. `counted` replaces what is kept only when
-    // given (nights.js, confirmNight).
+    // given (nights.js, confirmNight). One the server confirms itself (`auto`) never replaces a person's: null.
     saveNight(run, fields) {
       return serial(async () => {
         const at = now().toISOString(), before = (await all()).nights.find((n) => n.run === run && n.night === fields.night);
-        const night = { ...fields, run, counted: fields.counted || (before && before.counted) || null, confirmedAt: at };
+        if (fields.auto && before && !before.auto) return null;
+        const night = { ...fields, run, auto: !!fields.auto, counted: fields.counted || (before && before.counted) || null, confirmedAt: at };
         await append('night', night);
         return publicNight(night);
       });

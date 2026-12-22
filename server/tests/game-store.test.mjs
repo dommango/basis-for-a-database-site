@@ -54,6 +54,12 @@ async function nightsContract(store) {
   assert.equal(fixed.counted, null);
   await store.saveNight('run-3', { ...NIGHT, counted });
   assert.deepEqual((await store.saveNight('run-3', NIGHT)).counted, counted);
+  // The server's own confirm gives way to a person's, never the other way round.
+  assert.equal(await store.saveNight('run-3', { ...NIGHT, auto: true, segues: 9 }), null);
+  assert.deepEqual((await store.nights('run-3')).map((n) => [n.segues, n.auto]), [[1, false]]);
+  assert.equal((await store.saveNight('run-4', { ...NIGHT, auto: true })).auto, true);
+  assert.equal((await store.saveNight('run-4', { ...NIGHT, auto: true, segues: 2 })).segues, 2);
+  assert.equal((await store.saveNight('run-4', NIGHT)).auto, false);
   await store.saveNight('run-1', { ...NIGHT, night: '2026-12-15' });
   await store.saveNight('run-2', NIGHT);
   assert.deepEqual((await store.nights('run-1')).map((n) => [n.night, n.segues]), [['2026-12-14', 0], ['2026-12-15', 1]]);
