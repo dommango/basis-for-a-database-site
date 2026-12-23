@@ -64,7 +64,7 @@ instead. Every test is offline — no live network.
   `api.relisten.net` and `archive.org`.
   When `SENTRY_LOADER_KEY` is configured (`server/config.js`), the Sentry
   loader script (`js.sentry-cdn.com`) and its report host are also allowed.
-  Nothing else, and not before Play. The vendor IDs come from server config,
+  Nothing else, and not sooner. The vendor IDs come from server config,
   never a literal in the page source, so the test harness — which passes
   none — loads nothing new and the default run of A7 is unaffected; separate
   checks (A7-visits, A7-errors) cover the GoatCounter and Sentry cases.

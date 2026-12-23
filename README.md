@@ -160,7 +160,7 @@ hub/            The page itself
                  cards and each one's soundtrack for the five invented fans in sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
                  name-that-jam.test.mjs: Call the Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, the nights to pick from, lengths, points out of ten, badges, share text,
-                 saved games, the replay of a sent game, the days a board is open and its order, from modules/name-that-jam-game.js, on derived-harness.mjs;
+                 saved games, the replay of a sent game, the days a board is open, when a day is over everywhere and the board's order, from modules/name-that-jam-game.js, and each clip's loudness, from modules/name-that-jam-level.js, on derived-harness.mjs;
                  tile-art-bounds.test.mjs: the Unfinished, Dissect a show and Segue Network home tiles' art stays inside
                  its 120x46 canvas, from modules/unfinished.js, modules/one-show.js and modules/connections.js, on that harness;
                  contrast.test.mjs: text colours in src/styles/tokens.css
@@ -430,7 +430,7 @@ names no song or night, the day kept on reload, a missing tape said plainly, a l
 first-letter hints on a day of the easier rules, and, on a day that scores the night, the night list before and after
 the song is settled, the year on request, a night scored without the song, a night picked first giving nothing away,
 two shows on one date told apart, giving no night asked about first, long venue names inside their own rows, the board's
-scores clear of the feedback button, and yesterday's answer held until its day is over everywhere; with both tape hosts stubbed), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
+scores clear of the feedback button, yesterday's answer held until its day is over everywhere, a tape that never starts said plainly, and a lost slice streamed only on a press; with both tape hosts stubbed), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
 reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, and a board that is empty or can't be reached), the
