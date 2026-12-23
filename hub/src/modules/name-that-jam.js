@@ -112,7 +112,7 @@
     const counts = [`Played ${st.played}`, `named ${st.won}`, scored || st.nights ? `nights ${st.nights}` : null,
       `${fmt(st.points)} pts`, `streak ${st.streak}`, `best ${st.best}`].filter(Boolean).join(' · ');
     v.shareSaid = el('span', { class: 'nj-said', role: 'status' });
-    v.end.replaceChildren(
+    v.end.replaceChildren(...[
       el('p', { class: 'nj-verdict' }, g.r === 'won'
         ? [`Named in ${g.g[g.g.length - 1][0]} s for ${G.points(g)} point${G.points(g) === 1 ? '' : 's'}: `, el('b', { text: v.p.title }), '.']
         : ['Not this time. It was ', el('b', { text: v.p.title }), '.']),
@@ -128,7 +128,8 @@
       el('div', { class: 'nj-go' }, [
         el('button', { type: 'button', class: 'btn nj-share', text: 'Share your squares' }),
         el('button', { type: 'button', class: 'link nj-open', text: 'Open the night' }), v.shareSaid]),
-      el('p', { class: 'muted nj-next', text: 'A new jam comes up at midnight, your time.' }));
+      el('p', { class: 'muted nj-next', text: 'A new jam comes up at midnight, your time.' }),
+    ].filter(Boolean));
     v.shareText = G.shareText(v.p.day, g, new URL('#name-that-jam', location.href).href);
   }
 

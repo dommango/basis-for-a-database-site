@@ -47,10 +47,10 @@ const nightsOf = (page) => page.evaluate(() => {
   const others = all.filter(has).map((s) => D.showKey[s.i]).filter((k) => k !== mine);
   return { mine, others: others.slice(0, 2), never: D.showKey[all.find((s) => !has(s)).i], of: others.length + 1, all: all.length };
 });
-// `asking` while the list is still open; `mine` is the result line, which stands in the list's place until the end
+// `asking` while the list is on screen; `mine` is the result line, which stands in the list's place until the end
 // of the day takes it; `inEnd` once it has.
 const nightState = (page) => page.evaluate(() => ({
-  asking: !document.querySelector('.nj-nlist').hidden,
+  asking: !!document.querySelector('.nj-nlist').getClientRects().length,
   inEnd: !!document.querySelector('.nj-end .nj-nmine'),
   rows: document.querySelectorAll('.nj-night').length,
   says: document.querySelector('.nj-nsay').textContent,
@@ -66,6 +66,7 @@ const state = (page) => page.evaluate(() => ({
   status: document.querySelector('.nj-status').textContent,
   asking: !document.querySelector('.nj-ask').hidden,
   verdict: document.querySelector('.nj-verdict')?.textContent || '',
+  end: document.querySelector('.nj-end').textContent,
   grid: [...document.querySelectorAll('.nj-grid i')].map((i) => i.className.replace('nj-', '')).join(' '),
   stats: document.querySelector('.nj-stats')?.textContent || '',
 }));
@@ -211,6 +212,8 @@ await r.check('NJ8', 'On a day of the easier rules, a wrong name shows the night
   await listen(page, 4);
   await name(page, { i: t.song, title: t.title });
   assert(!(await clues()).length, 'hints still shown once the day is over');
+  const { verdict, end } = await state(page);
+  assert(verdict && !/null/.test(end), 'the end of a day with no night to score reads: ' + end);
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();
   return two.join(' ');
@@ -250,6 +253,7 @@ await r.check('NJ9', 'On a day that scores the night, every night in the archive
   const after = await nightState(page), s = await state(page);
   assert(/^Named in 1 s for 5 points/.test(s.verdict), JSON.stringify(s));
   assert(after.badge === '10 of 10Bisco Elite', JSON.stringify(after.badge));
+  assert(!/null/.test(s.end), 'the end of a day with the night found reads: ' + s.end);
   assert(/^You had the night: /.test(after.mine) && !after.asking && after.inEnd, JSON.stringify(after));
   const order = await page.evaluate(() => [...document.querySelector('.nj-end').children].map((x) => x.className));
   assert(order.indexOf('nj-verdict') < order.indexOf('nj-nmine') && order.indexOf('nj-nmine') < order.indexOf('nj-badge'),
@@ -296,7 +300,10 @@ await r.check('NJ11', 'The night stands on its own: a wrong name at every length
   const t = await today(page), n = await nightsOf(page);
   await page.click(`.nj-night[data-key="${n.mine}"]`);
   await sleep(50);
-  for (const [i, secs] of [1, 2, 4, 8, 16].entries()) { await listen(page, secs); await name(page, t.wrong[i]); }
+  await listen(page, 1);
+  assert((await state(page)).asking && !(await nightState(page)).asking, 'the night list is still on screen after the pick, with the song being named');
+  await name(page, t.wrong[0]);
+  for (const [i, secs] of [2, 4, 8, 16].entries()) { await listen(page, secs); await name(page, t.wrong[i + 1]); }
   const s = await state(page), end = await nightState(page);
   assert(s.verdict === `Not this time. It was ${t.title}.`, JSON.stringify(s));
   assert(end.badge === '3 of 10Custy', JSON.stringify(end.badge));
