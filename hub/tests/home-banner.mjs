@@ -1,4 +1,4 @@
-// Acceptance checks for the home screen's announcement banner (src/core/home-banner.js): HB1 to HB9.
+// Acceptance checks for the home screen's announcement banner (src/core/home-banner.js): HB1 to HB10.
 // Usage: node tests/home-banner.mjs   (after the export and build; holds on the fixture archive too)
 import { serve, browser, reporter, assert } from './harness.mjs';
 
@@ -193,6 +193,22 @@ await r.check('HB9', 'A pointer or the focus already on it as the archive arrive
     await at(page, BOARD, `${way} gone`);
     await context.close();
   }
+});
+
+await r.check('HB10', 'With the focus on it, it holds still while the reader is in another window, and keeps their place', async () => {
+  const { context, page } = await open();
+  await page.focus('.banner-item.on');
+  await page.evaluate(() => { window.blurs = 0; window.addEventListener('blur', () => { window.blurs += 1; }); });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  const other = await context.newPage();
+  await other.bringToFront();
+  await page.waitForFunction(() => window.blurs > 0, null, { timeout: 5000, polling: 50 });
+  assert(await page.evaluate(() => !document.hidden && !document.hasFocus()), 'the page should be in view without the focus');
+  await page.clock.runFor(DWELL * 3);
+  await at(page, PICKS, 'in another window');
+  assert(await page.evaluate(() => document.activeElement.matches('.banner-item.on')), 'the focus was lost');
+  await context.close();
 });
 
 await b.close();
