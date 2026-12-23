@@ -1,9 +1,12 @@
-// Name That Jam's daily board, on the page's own server (no outside host, so acceptance check A7 sees it
+// Name That Jam's boards, the day's and the all-time one, on the page's own server (no outside host, so acceptance check A7 sees it
 // as part of the page):
 //   GET  /api/game/jam?day=N  everyone on day N's board: a public name, a short player id for that
 //                             day, the length the jam was named at (0 when it was not), whether the
 //                             night was found and the points
 //   POST /api/game/jam        put this device's finished game on its day's board
+//   POST /api/game/jam/all    the all-time board: every day's points added up by player, the first 20 (a place, a
+//                             name, the points and the days played) and, for a device that sends its key, its own
+//                             row. A POST only so the key stays out of addresses and logs; it saves nothing
 // A game is sent as the names given and the length each was given at, the night picked and whether the
 // reader asked for the year, never as a score or a claim to have won: the server plays them through the
 // page's own rules against the day's song and night (jam.js) and works out the points itself. A night that
@@ -12,7 +15,8 @@
 // its night are ever sent back; the board says only whether the night was found.
 // Privacy is the Sixer Card's: no accounts, a public name plus a random key the device keeps, stored only as
 // its SHA-256 hash. The device's key for this game is its own, so nothing here ties a player to their cards,
-// and their public id is a new one each day (player.js), so it ties no day's game to another's.
+// and their public id is a new one each day (player.js), so it ties no day's game to another's. The all-time board
+// adds a device's days up by that stored hash and sends no id at all, nor which days they were (jam-totals.js).
 // A day is the player's own calendar date, so a board takes games while that date is today anywhere on Earth.
 import express from 'express';
 import { z } from 'zod';
@@ -22,6 +26,7 @@ import { jamGame } from './jam.js';
 import { BODY_LIMIT, HONEYPOT, MAX_PLAYERS_PER_IP, bodyErrors, bodyOf, firstIssue, hashKey, keyField, nameField, refuse, tooManyPlayers } from './route.js';
 
 export const JAM_PATH = '/api/game/jam';
+export const JAM_ALL_PATH = `${JAM_PATH}/all`;
 export const JAM_RATE_LIMITS = Object.freeze({
   save: { limit: 60, windowMs: 15 * 60_000 },
   board: { limit: 300, windowMs: 60_000 },
@@ -43,6 +48,7 @@ export const jamSchema = z.object({
   // Whether the reader asked for the year. It costs nothing and shows nowhere yet; it is kept so it can.
   revealed: z.boolean().optional(),
 });
+const allSchema = z.object({ key: keyField.optional() });
 const dayParam = z.string().regex(/^\d{1,6}$/, 'not a day').transform(Number);
 
 // `takeOf`: a day -> its take, { title, key, nights } (jam.js), or null when the archive could not be read;
@@ -51,6 +57,7 @@ export function createJamRouter({ store, takeOf = null, logger, rateLimits = {},
   const router = express.Router();
   const limits = { ...JAM_RATE_LIMITS, ...rateLimits };
   const limiter = (name) => slidingWindowLimiter({ ...limits[name], now });
+  const boards = limiter('board'); // both boards are read under the one limit
 
   // One address's players are counted per day, and a day's count is dropped once its board closes: this game
   // has no last night, so the counts would otherwise only grow.
@@ -61,7 +68,7 @@ export function createJamRouter({ store, takeOf = null, logger, rateLimits = {},
     return caps.get(day);
   }
 
-  router.get(JAM_PATH, limiter('board'), async (req, res) => {
+  router.get(JAM_PATH, boards, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const parsed = dayParam.safeParse(req.query.day);
     if (!parsed.success) return refuse(res, 400, 'day: which day’s board');
@@ -102,6 +109,15 @@ export function createJamRouter({ store, takeOf = null, logger, rateLimits = {},
     cap.commit(ip, day, keyHash);
     logger.info('name that jam score saved', { day, points: saved.points });
     return res.status(201).json({ success: true, data: saved });
+  });
+
+  router.post(JAM_ALL_PATH, boards, express.json({ limit: BODY_LIMIT }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const parsed = allSchema.safeParse(bodyOf(req));
+    if (!parsed.success) return refuse(res, 400, firstIssue(parsed.error));
+    if (!store || !takeOf) return refuse(res, 503, OFF);
+    const { key } = parsed.data;
+    return res.json({ success: true, data: await store.allTime(key ? hashKey(key) : null) });
   });
 
   router.use(JAM_PATH, bodyErrors);

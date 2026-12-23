@@ -187,8 +187,8 @@ server/         Express app: serves hub/dist/
   feedback/     POST /api/feedback (reader notes) and /admin/feedback (the private triage page)
   game/         the Sixer Card's and Tonight's Five's /api/game/sixer routes, the run and its locks, the stores,
                  the setlist reader, /admin/game (where each night's setlist is confirmed) and its
-                 discobiscuits.net pre-fill (source.js); and Name That Jam's daily board at /api/game/jam
-                 (jam-route.js), its answers worked out by the page's own rules (jam.js)
+                 discobiscuits.net pre-fill (source.js); and Name That Jam's daily and all-time boards at /api/game/jam
+                 (jam-route.js), its answers worked out by the page's own rules (jam.js) and its totals in jam-totals.js
   tests/        node:test unit/integration tests
 ```
 
@@ -429,7 +429,7 @@ the song is settled, the year on request, a night scored without the song, a nig
 and two shows on one date told apart; with both tape hosts stubbed), the Name That Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
-reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, and a night sent with its game and scored out of ten), the
+reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, and a board that is empty or can't be reached), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
@@ -1079,12 +1079,25 @@ finds their own row by it, and since it is a new one each day it ties no day's g
 One game per device per day, the first standing, and a name is one device's for that day. A day is the
 player's own calendar date, so its board takes games while that date is today anywhere on Earth.
 
+A switch beside the day's board, which is always shown first, turns to the all-time one
+(`hub/src/modules/name-that-jam-alltime.js`): every day stored since #1 added up by player, as a place, a name, the
+points and the days played. Equal points go to fewer days played, then to whoever reached the total first. It shows
+the first 20, and the reader's own row under them when they stand further down. Days before `NIGHTS_FROM` were
+worth up to 5 points and later ones up to 10, which the board says. `POST /api/game/jam/all` gives it, under the
+day's board's rate limit: the device's key goes in the body, only if it has one already, so the server can find its
+row, and nothing is saved. The adding up is done on the server by the stored key hash (`server/game/jam-totals.js`,
+and the same in SQL in `store-pg.js`), under the name a player used last, so two players who share a name stay two
+rows. A row carries no id and no list of days. Names are public, though, so a player who keeps one name can be
+followed from board to board by it, and one who changes it carries the whole total to the new name.
+
 What the server can't check is how many seconds someone really heard, or whether they looked the song up:
 `data.json` is public and the pick is worked out in the page. The night is in the same position — the page asks
 `api.relisten.net` for the night's recording by its date on the first press of a length, so the date is in the
 browser's own network tab whether or not the reader asked for the year. The server does make sure that the name
 is right, that the night is one in the archive and whether it was the right one, that the lengths go
-up, and that a device scores once a day.
+up, and that a device scores once a day. So a made-up perfect score, sent from a private window by someone who
+looked the answers up, stands on the day's board, and it counts for good on the all-time one, which only adds the
+days up.
 
 ## CI
 

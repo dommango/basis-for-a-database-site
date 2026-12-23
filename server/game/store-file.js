@@ -11,6 +11,7 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { NameTakenError } from './store-errors.js';
 import { jamPlayerOf, playerOf } from './player.js';
+import { addUp } from './jam-totals.js';
 
 const FILE = 'game.ndjson';
 
@@ -164,6 +165,12 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
     async jams(day) {
       await queue;
       return (await all()).jams.filter((j) => j.day === day).map(publicJam);
+    },
+
+    // Every day's games added up by device (jam-totals.js), with the row of the device `keyHash` names, if any.
+    async allTime(keyHash = null) {
+      await queue;
+      return addUp((await all()).jams, keyHash);
     },
   });
 }

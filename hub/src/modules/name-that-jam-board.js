@@ -5,12 +5,14 @@
 // what comes back is what the board shows. This device keeps a key of its
 // own for this game (long-segue:jam-key; the server keeps only a hash of it), and the name and public player id its
 // last game went up under (long-segue:jam-board): the id, good for that day's board only, is how it finds its own
-// row, and the name is filled in again on later days.
+// row, and the name is filled in again on later days. A switch turns the day's board to the all-time one
+// (name-that-jam-alltime.js), which is asked for only then; the day's is always the one shown first.
 (function () {
   const { el, fmt } = HUB;
   const URL_BASE = '/api/game/jam';
   const KEY = 'jam-key';
   const KEPT = 'jam-board';
+  const UNREACHABLE = 'The board can’t be reached right now. Your own games and streak are still kept in this browser.';
 
   function deviceKey() {
     const kept = HUB.storage.get(KEY);
@@ -40,11 +42,12 @@
     return 'The board is not taking scores right now. Try again soon.';
   }
 
-  function row(e, you) {
+  // One row of either board: `words` is what stands at its end.
+  function row(e, you, words) {
     return el('li', { class: you ? 'sx-entry sx-you' : 'sx-entry', tabindex: you ? '-1' : null }, [el('div', { class: 'nj-row' }, [
       el('span', { class: 'num sx-rank', text: String(e.rank) }), el('b', { text: e.name }),
       you ? el('span', { class: 'sx-you-tag', text: 'you' }) : null,
-      el('span', { class: 'num sx-score', text: scoreWords(e) })])]);
+      el('span', { class: 'num sx-score', text: words })])]);
   }
 
   // day: the puzzle's number; game(): the reader's game for it (name-that-jam-game.js). A game goes up only once
@@ -60,9 +63,13 @@
     const add = el('button', { type: 'button', class: 'btn nj-add', text: 'Put me on the board' });
     const status = el('p', { class: 'sx-status', role: 'status' });
     const form = el('div', { class: 'nj-join' }, [el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: 'Your name on the board' }), name]), trap,
-      el('p', { class: 'sx-hint muted', text: 'Everyone sees this name and your score, never the songs you tried. No account.' }), add]);
+      el('p', { class: 'sx-hint muted', text: 'Everyone sees this name and your score, on today’s board and added up on the all-time one, never the songs you tried. No account.' }), add]);
     const list = el('ol', { class: 'sx-board' });
-    const box = el('section', { class: 'sx-cards nj-board', 'aria-label': 'Today’s board', hidden: true }, [heading, cadence, own, form, status, list]);
+    const today = el('div', { class: 'nj-today' }, [heading, cadence, own, form, status, list]);
+    const all = HUB.jamAllTime({ key: () => HUB.storage.get(KEY), row, unreachable: UNREACHABLE });
+    const tabs = [['today', 'Today'], ['all', 'All time']].map(([which, text]) => el('button', { type: 'button', 'data-board': which, 'aria-pressed': String(which === 'today'), text }));
+    const box = el('section', { class: 'sx-cards nj-board', 'aria-label': 'Name That Jam’s boards', hidden: true }, [
+      el('div', { class: 'switch', role: 'group', 'aria-label': 'Which board' }, tabs), today, all.el]);
 
     const mine = () => (entries && kept.player && entries.find((e) => e.player === kept.player)) || null;
 
@@ -79,7 +86,7 @@
       heading.textContent = n ? `Today’s board · ${fmt(n)} player${n === 1 ? '' : 's'}` : 'Today’s board';
       own.hidden = !!n && !me;
       own.textContent = me ? `You’re ${HUB.fiveBoard.place(me.rank)} of ${fmt(n)}.`
-        : entries ? 'Nobody’s on it yet.' : 'The board can’t be reached right now. Your own games and streak are still kept in this browser.';
+        : entries ? 'Nobody’s on it yet.' : UNREACHABLE;
       form.hidden = !entries || !ready() || !!me;
     }
 
@@ -88,7 +95,7 @@
     function show(next) {
       entries = next && HUB.jamGame.board(next);
       const me = mine(), held = list.contains(document.activeElement);
-      list.replaceChildren(...(entries || []).map((e) => row(e, e === me)));
+      list.replaceChildren(...(entries || []).map((e) => row(e, e === me, scoreWords(e))));
       render();
       if (held && me) focusMine();
     }
@@ -124,13 +131,26 @@
       load();
     }
 
-    function wire(on) {
-      on(add, 'click', save);
-      on(name, 'keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
-      on(document, 'visibilitychange', () => { if (!document.hidden && !entries) load(); });
+    // The all-time board is asked for afresh each time it is turned to, so a score just added is in it.
+    function turnTo(which) {
+      for (const b of tabs) b.setAttribute('aria-pressed', String(b.dataset.board === which));
+      today.hidden = which !== 'today';
+      all.el.hidden = which !== 'all';
+      if (which === 'all') all.load();
     }
 
-    return Object.freeze({ el: box, render, load, wire, close() { gone = true; } });
+    function wire(on) {
+      for (const b of tabs) on(b, 'click', () => turnTo(b.dataset.board));
+      on(add, 'click', save);
+      on(name, 'keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+      on(document, 'visibilitychange', () => {
+        if (document.hidden) return;
+        if (!entries) load();
+        if (!all.el.hidden && !all.loaded()) all.load();
+      });
+    }
+
+    return Object.freeze({ el: box, render, load, wire, close() { gone = true; all.close(); } });
   }
 
   HUB.jamBoard = jamBoard;

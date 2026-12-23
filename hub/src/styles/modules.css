@@ -106,6 +106,8 @@
 .nj-board{max-width:560px}
 .nj-board p{margin:0 0 10px}
 .nj-cadence{font-size:.875rem}
+.nj-board .switch{margin-bottom:10px}
+.nj-apart{margin-top:14px}
 .nj-own[hidden],.nj-join[hidden]{display:none}
 .nj-join{display:grid;justify-items:start;gap:10px;margin-bottom:10px}
 .nj-join .sx-field{width:100%}
