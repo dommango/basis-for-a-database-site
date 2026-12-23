@@ -5,7 +5,7 @@
 // by year plays through every year on either chart. It counts nothing, so it asserts no figure from any
 // one archive; acceptance.mjs holds the real archive's figures.
 // Usage: node tests/smoke.mjs   (after a build: npm run build or npm run build:fixture, from the root)
-import { serve, browser, reporter, assert, sleep, showAllTries } from './harness.mjs';
+import { serve, browser, reporter, assert, sleep, showAllTries, stubTapeLookup, jamLookup } from './harness.mjs';
 
 // The page wrapped as a preview, so the held-back views are offered and opened too.
 const { server, base } = await serve({ preview: true });
@@ -13,8 +13,9 @@ const b = await browser();
 const r = reporter();
 const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
-// The tape hosts, allowed only after a reader presses Play; the Try pass below answers them offline.
-const TAPE = [/^https:\/\/api\.relisten\.net\//, /^https:\/\/(?:[a-z0-9-]+\.)*archive\.org\//];
+// The tape hosts, allowed only after a reader presses Play, but for Call the Jam's lookup as it opens
+// (stubTapeLookup answers it); the Try pass below answers them offline.
+const ARCHIVE = /^https:\/\/(?:[a-z0-9-]+\.)*archive\.org\//;
 const PAGES = ['home', 'about', 'dictionary', 'whats-new'];
 const ALLOW_THIN = process.env.SMOKE_ALLOW_THIN === '1';
 
@@ -25,8 +26,10 @@ async function open() {
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('request', (q) => log.requests.push({ url: q.url(), type: q.resourceType() }));
+  await stubTapeLookup(page);
   await page.goto(base + '/', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+  log.jam = await jamLookup(page);
   // Every error a view's own boundary catches passes through HUB.reportError: keep them for the checks.
   await page.evaluate(() => {
     window.__viewErrors = [];
@@ -93,7 +96,7 @@ await r.check('S3-A7', 'One external script, Google Fonts, data.json and the gam
   const { requests } = first.log;
   const scripts = requests.filter((q) => q.type === 'script');
   assert(scripts.length === 1 && scripts[0].url === D3, 'scripts: ' + scripts.map((s) => s.url).join(', '));
-  const other = requests.filter((q) => !q.url.startsWith(base) && !FONTS.test(q.url) && q.url !== D3 && !q.url.startsWith('data:'));
+  const other = requests.filter((q) => !q.url.startsWith(base) && !FONTS.test(q.url) && q.url !== D3 && !q.url.startsWith('data:') && q.url !== first.log.jam);
   assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
   // The page's own server: the page, its data, the Sixer Card's game state (server/game/route.js) and Name That Jam's board (server/game/jam-route.js).
   const local = requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
@@ -103,7 +106,7 @@ await first.ctx.close();
 
 // Every Try, on a fresh page with the tape hosts answered offline: a Try may press Play.
 const second = await open();
-for (const pattern of TAPE) await second.page.route(pattern, (route) => route.abort('blockedbyclient'));
+await second.page.route(ARCHIVE, (route) => route.abort('blockedbyclient'));
 for (const v of views.filter((x) => x.tries)) {
   await r.check(`S4-${v.id}`, `every Try on ${v.id} returns without an error`, async () => {
     await go(second.page, second.log, v.id);

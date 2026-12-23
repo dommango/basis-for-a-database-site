@@ -2,7 +2,7 @@
 // phone shots also laid out on one contact sheet, then Bisco Cracked's contact sheets: every card of the
 // five sample fans, and five frames of every hand-off, at each width on one picture.
 // Usage: node tests/screens.mjs [outDir] [cracked|views]   ("cracked": its sheets only; "views": no Cracked sheets)
-import { serve, browser, sleep } from './harness.mjs';
+import { serve, browser, sleep, stubTapeLookup } from './harness.mjs';
 import { mkdirSync } from 'node:fs';
 import { FANS, FRAMES, openStory, story, start, settle, go, showCard, holdAt, release, segueStarted } from './cracked-story.mjs';
 
@@ -18,6 +18,7 @@ const phoneCells = [];
 for (const [tag, vp, mobile] of onlyCracked ? [] : WIDTHS) {
   const ctx = await b.newContext({ viewport: vp, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
+  await stubTapeLookup(page);
   await page.goto(base + '/');
   await page.waitForFunction(() => window.__hub && window.__hub.ready);
   await sleep(1200);

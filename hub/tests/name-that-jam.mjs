@@ -1,9 +1,9 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ15. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ21. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
 // On its own: npm --prefix hub run test:name-that-jam
-import { serve, browser, reporter, assert, sleep } from './harness.mjs';
+import { serve, browser, reporter, assert, sleep, showAllTries } from './harness.mjs';
 import { mockTapes, rangeOf, RELISTEN, ARCHIVE, PHONE, DESK } from './cracked-story.mjs';
 
 const { server, base } = await serve();
@@ -20,16 +20,27 @@ const KEY = 'long-segue:jam';
 // names its own, so what these checks expect never depends on the date they run.
 const SONG_ONLY_NOON = Date.UTC(2026, 11, 22, 17);
 
+// Counts, in the page, every audio element told to play and every audio context made, and keeps the gains clips rise to.
+const countPlays = () => {
+  window.__sound = { plays: 0, contexts: 0, gains: [] };
+  const { play } = HTMLMediaElement.prototype, ramp = AudioParam.prototype.linearRampToValueAtTime, AC = window.AudioContext;
+  HTMLMediaElement.prototype.play = function () { window.__sound.plays++; return play.call(this); };
+  AudioParam.prototype.linearRampToValueAtTime = function (v, t) { if (v) window.__sound.gains.push(v); return ramp.call(this, v, t); };
+  window.AudioContext = class extends AC { constructor(...a) { super(...a); window.__sound.contexts++; } };
+};
+const sounds = (page) => page.evaluate(() => window.__sound);
+
 async function open(ctx, o = {}) {
   const page = await ctx.newPage();
   await page.clock.setFixedTime(o.at || SONG_ONLY_NOON);
+  await page.addInitScript(countPlays);
   const log = { errors: [], requests: [], ranges: 0 };
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('request', (q) => { log.requests.push(q.url()); if (ARCHIVE.test(q.url()) && rangeOf(q)) log.ranges++; });
-  await page.goto(base + '/#' + VIEW, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 20000 });
   await mockTapes(page, o);
+  await page.goto(base + '/' + (o.home ? '' : '#' + VIEW), { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 20000 });
   await sleep(300);
   r.setPage(page);
   return { page, log };
@@ -76,7 +87,7 @@ const state = (page) => page.evaluate(() => ({
 async function listen(page, secs) {
   await page.click(`.nj-len[data-secs="${secs}"]`);
   await page.waitForFunction((s) => /^(Heard|Not that one|Pick)/.test(document.querySelector('.nj-status').textContent) || !!document.querySelector('.nj-verdict')
-    || /would not come/.test(document.querySelector('.nj-status').textContent), secs, { timeout: 20000 });
+    || /would not load/.test(document.querySelector('.nj-status').textContent), secs, { timeout: 20000 });
 }
 async function name(page, song) {
   await page.fill('.nj-find', song.title);
@@ -86,19 +97,25 @@ async function name(page, song) {
 
 const desk = await b.newContext({ ...DESK, permissions: ['clipboard-read', 'clipboard-write'] });
 
-await r.check('NJ1', 'Name That Jam opens on five lengths, shortest first, with nothing to name yet and nothing asked of the tape hosts', async () => {
+await r.check('NJ1', 'Name That Jam opens on five lengths, shortest first, with nothing to name yet; the clip is fetched as it opens, and nothing plays', async () => {
   const { page, log } = await open(desk);
   const s = await state(page);
   const lens = await page.$$eval('.nj-len', (n) => n.map((x) => x.textContent));
   assert(s.lens === 5 && lens.join('|') === '1 s5 pts|2 s4 pts|4 s3 pts|8 s2 pts|16 s1 pt' && !s.asking && /^Pick a length/.test(s.status), JSON.stringify({ s, lens }));
-  assert(!tapeAsked(log).length && !outside(log).length && !log.errors.length, [...log.errors, ...outside(log)].slice(0, 3).join('; '));
+  await page.waitForFunction(() => window.__hub.view('name-that-jam').sound.load().then((c) => !!c), null, { timeout: 10000 });
+  assert(log.ranges === 1 && tapeAsked(log).some((u) => RELISTEN.test(u)), 'the clip was not fetched once as the page opened: ' + tapeAsked(log).join(' '));
+  const quiet = await sounds(page);
+  assert(quiet.plays === 0 && quiet.contexts === 0, 'something sounded, or was made ready to, before a press: ' + JSON.stringify(quiet));
+  assert(!outside(log).filter((u) => !TAPE.some((re) => re.test(u))).length && !log.errors.length, [...log.errors, ...outside(log)].slice(0, 3).join('; '));
   await page.close();
 });
 
-await r.check('NJ2', 'Pressing 1 s asks relisten and archive.org for a slice of the take, plays a second of it, then asks for a name', async () => {
+await r.check('NJ2', 'Pressing 1 s plays a second of the clip already fetched, asking the tape hosts for nothing more, then asks for a name', async () => {
   const { page, log } = await open(desk);
-  const t0 = Date.now();
+  await page.evaluate(() => window.__hub.view('name-that-jam').sound.load());
+  const asked = tapeAsked(log).length, t0 = Date.now();
   await listen(page, 1);
+  assert(tapeAsked(log).length === asked, 'the press asked the tape hosts again: ' + tapeAsked(log).slice(asked).join(' '));
   const s = await state(page);
   assert(/^Heard 1 s\. Name it for 5 points/.test(s.status) && s.asking && s.heard.join() === '1', JSON.stringify(s));
   assert(tapeAsked(log).some((u) => RELISTEN.test(u)) && log.ranges >= 1, 'no relisten lookup or byte-range slice: ' + tapeAsked(log).slice(0, 4).join(' '));
@@ -142,7 +159,7 @@ await r.check('NJ5', 'When relisten has no tape the page says so, keeps the day 
   const { page, log } = await open(ctx, { relisten: false });
   await listen(page, 4);
   const s = await state(page);
-  assert(/would not come/.test(s.status) && !s.asking && !s.heard.length, JSON.stringify(s));
+  assert(/would not load.*archive\.org/.test(s.status) && !/relisten/.test(s.status) && !s.asking && !s.heard.length, JSON.stringify(s));
   assert(!outside(log).filter((u) => !RELISTEN.test(u)).length, outside(log).slice(0, 3).join('; '));
   await ctx.close();
 });
@@ -196,7 +213,7 @@ await r.check('NJ7', 'Enter names a song only when it is the one match; with sev
 
 await r.check('NJ8', 'On a day of the easier rules, a wrong name shows the night’s year and a second the song’s first letter, never the venue', async () => {
   const ctx = await b.newContext(DESK);
-  const at = await (async () => { const p = await ctx.newPage(); await p.goto(base + '/#' + VIEW); await p.waitForFunction(() => window.HUB && window.HUB.jamGame);
+  const at = await (async () => { const p = await ctx.newPage(); await mockTapes(p); await p.goto(base + '/#' + VIEW); await p.waitForFunction(() => window.HUB && window.HUB.jamGame);
     const from = await p.evaluate(() => window.HUB.jamGame.EASIER_FROM); await p.close(); return Date.UTC(2026, 11, 11 + from + 1, 17); })();
   const { page, log } = await open(ctx, { at });
   const t = await today(page);
@@ -225,6 +242,7 @@ await r.check('NJ8', 'On a day of the easier rules, a wrong name shows the night
 // Noon on the first day the night is scored, read off the page's own rules.
 const nightNoon = await (async () => {
   const p = await desk.newPage();
+  await mockTapes(p);
   await p.goto(base + '/#' + VIEW);
   await p.waitForFunction(() => window.HUB && window.HUB.jamGame);
   const from = await p.evaluate(() => window.HUB.jamGame.NIGHTS_FROM);
@@ -288,6 +306,7 @@ await r.check('NJ10', 'The year is there for the asking, costs nothing, and puts
   await listen(page, 1);
   await name(page, { i: t.song, title: t.title });
   await page.click('.nj-nskip');
+  await page.click('.nj-ngive');
   await sleep(50);
   const s = await state(page), end = await nightState(page);
   assert(/for 5 points/.test(s.verdict) && end.badge === '5 of 10Wannabe Wook', JSON.stringify({ verdict: s.verdict, badge: end.badge }));
@@ -417,6 +436,110 @@ await r.check('NJ15', 'Two shows on one date at one venue read apart in the list
   }
   assert(said[0][0] !== said[1][0] && said[1][0].includes('(show 2)'), JSON.stringify(said));
   return said[1][1];
+});
+
+await r.check('NJ16', 'The home screen, tile and all, asks the tape hosts for nothing; opening Call the Jam does', async () => {
+  const { page, log } = await open(desk, { home: true });
+  await page.locator('.tile[data-id="name-that-jam"]').scrollIntoViewIfNeeded();
+  await sleep(400);
+  assert(!tapeAsked(log).length, 'the home screen asked for ' + tapeAsked(log).join(' '));
+  await page.click('.tile[data-id="name-that-jam"]');
+  await page.waitForFunction(() => window.__hub.active() === 'name-that-jam');
+  await sleep(400);
+  assert(tapeAsked(log).length && (await sounds(page)).plays === 0, 'opening the page fetched nothing, or played');
+  await page.close();
+});
+
+await r.check('NJ17', 'A press before the clip is in joins the fetch under way; one that failed as the page opened is asked for again by the press', async () => {
+  const slow = await open(await b.newContext(DESK), { delay: 700 });
+  await listen(slow.page, 1);
+  assert(/^Heard 1 s/.test((await state(slow.page)).status) && slow.log.ranges === 1, `${slow.log.ranges} slices; ${(await state(slow.page)).status}`);
+  await slow.page.context().close();
+  const ctx = await b.newContext(DESK);
+  await ctx.addInitScript(() => {
+    const real = window.fetch;
+    let lost = false;
+    window.fetch = (u, o) => { if (!lost && String(u).includes('api.relisten.net')) { lost = true; return Promise.reject(new TypeError('lost')); } return real(u, o); };
+  });
+  const { page, log } = await open(ctx);
+  assert(!tapeAsked(log).length, 'the first lookup was not lost');
+  await listen(page, 1);
+  assert(/^Heard 1 s/.test((await state(page)).status), (await state(page)).status);
+  await ctx.close();
+});
+
+await r.check('NJ18', 'A clip rises to a gain worked out from its own loudness, a quiet tape turned up and a loud one down', async () => {
+  const got = [];
+  for (const amp of [0.03, 0.3]) {
+    const ctx = await b.newContext(DESK);
+    const { page } = await open(ctx, { amp });
+    await listen(page, 1);
+    got.push((await sounds(page)).gains[0] * amp);
+    await ctx.close();
+  }
+  assert(got.every((x) => Math.abs(x - 0.09) < 0.01), 'a square wave of either size should come out at 0.09: ' + got.join(', '));
+  return got.map((x) => x.toFixed(3)).join(' and ');
+});
+
+await r.check('NJ19', 'No night guess asks first: Keep looking leaves the night open, a night can still be picked while it asks, and only Give no night ends it', async () => {
+  for (const size of [PHONE, DESK]) {
+    const ctx = await b.newContext(size);
+    const { page, log } = await open(ctx, { at: nightNoon });
+    const kept = () => page.evaluate(() => Object.values(window.__hub.view('name-that-jam').record.days)[0] || null);
+    const asks = () => page.evaluate(() => !!document.querySelector('.nj-nsure').getClientRects().length);
+    assert(!(await asks()), 'it asks before it is pressed');
+    await page.click('.nj-nskip');
+    assert(await asks() && !(await kept()) && (await nightState(page)).asking, 'one press ended the night, or asked nothing');
+    const tall = await page.$$eval('.nj-nsure button', (n) => n.map((x) => x.getBoundingClientRect().height));
+    assert(tall.every((h) => h >= 44), 'too small to tap: ' + tall.join());
+    await page.click('.nj-nkeep');
+    assert(!(await asks()) && !(await kept()) && await page.evaluate(() => document.activeElement.className.includes('nj-nskip')), 'Keep looking did not put things back');
+    await page.click('.nj-nskip');
+    await page.click('.nj-ngive');
+    assert((await kept()).skip === true && !(await asks()) && !(await nightState(page)).asking, JSON.stringify(await kept()));
+    assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+    await ctx.close();
+  }
+});
+
+await r.check('NJ20', 'Every night row holds its own text at phone and desktop widths, and the feedback button never covers the board’s scores on a phone', async () => {
+  for (const size of [PHONE, DESK]) {
+    const ctx = await b.newContext(size);
+    await ctx.route('**/api/game/jam?day=*', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: { day: 1, entries: Array.from({ length: 12 }, (_, i) => ({ player: `p${i}`, name: `Player with a long name ${i}`, secs: 2, points: 9, night: true })) } }) }));
+    const { page } = await open(ctx, { at: nightNoon });
+    const spilt = await page.$$eval('.nj-night', (rows) => rows.filter((x) => x.scrollHeight > x.clientHeight + 1
+      || (x.nextElementSibling && x.lastElementChild.getBoundingClientRect().bottom > x.nextElementSibling.getBoundingClientRect().top + 1)).map((x) => x.textContent));
+    assert(!spilt.length, `${spilt.length} rows spill at ${size.viewport.width} px: ${spilt[0]}`);
+    const under = await page.evaluate(() => {
+      const fb = document.querySelector('.fb-open').getBoundingClientRect();
+      return [...document.querySelectorAll('.nj-board .sx-score')].filter((x) => x.getBoundingClientRect().right > fb.left).length;
+    });
+    const scores = await page.locator('.nj-board .sx-score').count();
+    assert(scores === 12 && !under, `${under} of ${scores} scores reach under the feedback button at ${size.viewport.width} px`);
+    await ctx.close();
+  }
+});
+
+await r.check('NJ21', 'Yesterday’s jam is told only once its day is over everywhere; until then the Try says when, and names nothing', async () => {
+  const said = async (timezoneId, at) => {
+    const ctx = await b.newContext({ ...DESK, timezoneId });
+    const { page } = await open(ctx, { at });
+    const title = await page.evaluate(() => { const v = window.__hub.view('name-that-jam'), G = HUB.jamGame, D = window.__hub.ctx().data; return D.songs[G.pick(G.archivePools(D), v.p.day - 1).song].title; });
+    await showAllTries(page, VIEW);
+    await page.click(`#${VIEW} [data-try="1"]`);
+    await sleep(100);
+    const text = await page.textContent(`#${VIEW} .try-answer`);
+    await ctx.close();
+    return { text, named: text.includes(title) };
+  };
+  // Half past midnight on 23 December in Auckland, where the 22nd has still to be played in most of the world.
+  const [early, before, after] = await Promise.all([said('Pacific/Auckland', Date.UTC(2026, 11, 22, 11, 30)),
+    said('America/New_York', Date.UTC(2026, 11, 22, 11, 59)), said('America/New_York', Date.UTC(2026, 11, 22, 12, 0))]);
+  assert(!early.named && /out at 1:00 AM tomorrow, your time/.test(early.text), JSON.stringify(early));
+  assert(!before.named && /out at 7:00 AM, your time/.test(before.text), JSON.stringify(before));
+  assert(after.named, JSON.stringify({ named: after.named }));
+  return early.text;
 });
 
 await desk.close();

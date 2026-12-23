@@ -14,7 +14,7 @@ import { loadHub, fixture } from './derived-harness.mjs';
 const win = {};
 // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
 new Function('window', readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'util.js'), 'utf8'))(win);
-const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js']);
+const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js', 'name-that-jam-level.js']);
 HUB.hash01 = win.HUB.hash01;
 const G = HUB.jamGame;
 const MARLON = '2025-10-31';
@@ -45,6 +45,30 @@ test('the days open anywhere on Earth run from the last place still in one to th
   assert.deepEqual(at(10), { from: 4, to: 6 });
   assert.deepEqual(at(11, 59), { from: 4, to: 6 });
   assert.deepEqual(at(12), { from: 5, to: 6 });
+});
+
+test('a day is closed everywhere from noon UTC the day after, 7:00 am Eastern, and not a moment sooner', () => {
+  const noon = Date.UTC(2026, 11, 16, 12);   // #4 is 15 December
+  assert.equal(G.closesAt(4), noon);
+  assert.equal(G.closedEverywhere(4, noon - 1), false);
+  assert.equal(G.closedEverywhere(4, noon), true);
+  assert.equal(G.closedEverywhere(5, noon), false);
+  for (let day = 1; day < 400; day += 37) {
+    assert.equal(G.closedEverywhere(day, G.closesAt(day)), true);
+    assert.equal(G.closedEverywhere(day, G.closesAt(day) - 1), false);
+  }
+});
+
+test('every clip is brought to one level, short of clipping its peaks or turning near-silence into hiss', () => {
+  const { gainFor, LEVEL, PLAIN, PEAK, MOST } = HUB.jamLevel;
+  const wave = (amp, n = 4000) => Float32Array.from({ length: n }, (_, i) => (i % 40 < 20 ? amp : -amp));
+  for (const amp of [0.03, 0.1, 0.5]) assert.ok(Math.abs(gainFor([wave(amp)]) * amp - LEVEL) < 1e-6);
+  assert.ok(Math.abs(gainFor([wave(0.1), wave(0.1)]) - LEVEL / 0.1) < 1e-6);
+  const clap = wave(0.02);
+  clap[7] = 0.9;
+  assert.ok(gainFor([clap]) * 0.9 <= PEAK + 1e-6);
+  assert.equal(gainFor([wave(0.0001)]), MOST);
+  assert.equal(gainFor([new Float32Array(100)]), PLAIN);
 });
 
 test('a take can be the answer only on tape, five minutes or longer, of a song fans know that is no jam vehicle', () => {
