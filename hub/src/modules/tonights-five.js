@@ -54,6 +54,7 @@
     v.lock = el('p', { class: 'sx-countdown', role: 'timer' });
     v.tabs = el('div', { class: 'switch sx-nights', role: 'group', 'aria-label': 'Nights' });
     v.note = el('p', { class: 'sx-count mono' });
+    v.cardLink = el('p', { hidden: true }, el('a', { class: 'link', href: '#sixer-card', text: 'Every Sixer Card from this run →', onclick: HUB.hub.go('sixer-card') }));
     v.meanwhile = el('p', { class: 'sx-meanwhile', hidden: true }, ['While you wait: ',
       el('a', { class: 'link', href: '#name-that-jam', text: 'today’s Name That Jam →', onclick: HUB.hub.go('name-that-jam') })]);
     v.head = el('h2', { class: 'label sx-h' });
@@ -75,7 +76,7 @@
     v.runBoard = el('section', { class: 'sx-cards', 'aria-label': 'The run so far' });
     // A night's board is hidden until its picks lock, then leads the page; on an open night the last result does.
     v.rules = el('p', { class: 'sx-rules muted' });
-    root.append(v.lede, v.runs, v.lock, v.tabs, v.note, v.swap, v.meanwhile, v.shareRow, v.board, v.result, v.entry, v.runBoard, v.rules);
+    root.append(v.lede, v.runs, v.lock, v.tabs, v.note, v.cardLink, v.swap, v.meanwhile, v.shareRow, v.board, v.result, v.entry, v.runBoard, v.rules);
     choose(v, firstNight(v.nights, run));
     return v;
   }
@@ -123,6 +124,7 @@
     v.tabs.replaceChildren(...v.nights.slice(S.FIVE_FROM).map((n, k) => el('button', { type: 'button', 'data-i': String(k + S.FIVE_FROM),
       'aria-pressed': String(k + S.FIVE_FROM === v.i), text: `${nightName(k + S.FIVE_FROM)} · ${v.run.dayWords(k + S.FIVE_FROM)}` })));
     v.note.textContent = noteFor(v, night);
+    v.cardLink.hidden = v.run.id !== S.RUN.id;
     v.meanwhile.hidden = !v.server || night.five !== 'waiting';
     v.entry.hidden = !open;
     const home = open ? v.form : v.shareRow;
@@ -394,14 +396,15 @@
     { label: 'Likely songs still waiting', run: stillWaiting },
   ];
 
-  // The tile: five places, two filled in.
+  // The tile: five places, two filled in, low enough to leave the countdown (core/home-games.js) room above them.
   function art() {
-    const cells = Array.from({ length: 5 }, (_, i) => ['rect', { x: 22 + i * 16, y: 14, width: 12, height: 12,
+    const cells = Array.from({ length: 5 }, (_, i) => ['rect', { x: 22 + i * 16, y: 30, width: 12, height: 12,
       fill: i < 2 ? 'var(--return)' : 'none', stroke: i < 2 ? 'none' : 'var(--rule)', 'stroke-width': 0.9 }]);
     return HUB.tileArt(cells);
   }
 
-  HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', badge: 'Every night of the run', badgeTone: 'accent',
+  HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', badge: () => HUB.homeGames.words().fiveBadge, badgeTone: 'accent',
+    top: () => HUB.homeGames.countdownNode(),
     does: () => HUB.homeGames.words().five,
     how: 'Pick five songs for one night of the run. Each night locks at show time.',
     art, tries, poster, mount });

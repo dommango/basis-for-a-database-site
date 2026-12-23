@@ -51,7 +51,7 @@ const REGISTRY = await (async () => {
     // Every view also needs a heading of its own to go to once it leaves the Workshop.
     const heading = (m) => GROUPS.findIndex(([id]) => id === (m.key ? 'key' : m.group));
     return registry.shelves().flatMap((s) => s.views.map((m) => ({ m, shelf: s.id }))).map(({ m, shelf }) => ({
-      id: m.id, title: m.title, preview: m.preview, teaser: m.teaser, group: m.group, shelf, heading: heading(m) >= 0, by: m.by,
+      id: m.id, title: m.title, preview: m.preview, teaser: m.teaser, retired: m.retired(), group: m.group, shelf, heading: heading(m) >= 0, by: m.by,
       does: ['string', 'function'].includes(typeof m.does), how: ['string', 'function'].includes(typeof m.how), parts: ['art', 'poster', 'mount'].filter((k) => typeof m[k] === 'function'),
       tries: m.tries.map((t) => ({ label: t.label, run: typeof t.run === 'function' })) }));
   });
@@ -66,6 +66,8 @@ const HELD = REGISTRY.filter((m) => m.preview).map((m) => m.id);
 const TEASERS = REGISTRY.filter((m) => m.preview && m.teaser);
 const OFFERED = VIEWS.filter((id) => !HELD.includes(id));
 const TITLES = REGISTRY.map((m) => m.title);
+// A view whose tile has had its time (the Sixer Card, days after its run) keeps its place in the Menu and the Next links.
+const TILED = REGISTRY.filter((m) => !m.retired).map((m) => m.id);
 const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 // A7 allows exactly these two hosts, and only once the reader presses Hear the tape. The
@@ -247,7 +249,8 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
 }
 
 // ---------- Desktop run: the home screen, opening views, and the checks that hold across all of them ----------
-const OFFERED_TITLES = TITLES.filter((_, i) => !HELD.includes(VIEWS[i]));
+const OFFERED_TILES = OFFERED.filter((id) => TILED.includes(id));
+const OFFERED_TITLES = REGISTRY.filter((m) => OFFERED_TILES.includes(m.id)).map((m) => m.title);
 const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records'];
 {
   const { page, log, ctx } = await open('/');
@@ -273,7 +276,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
       'doors: ' + home.doors.join(', '));
     assert(JSON.stringify(home.groups) === JSON.stringify(GROUPS), 'headings: ' + home.groups.join(', '));
     assert(JSON.stringify(home.tiles.map((t) => t.name)) === JSON.stringify(OFFERED_TITLES), 'tiles read ' + home.tiles.map((t) => t.name).join(', '));
-    assert(JSON.stringify(home.tiles.map((t) => t.id)) === JSON.stringify(OFFERED), 'tile order: ' + home.tiles.map((t) => t.id).join(', '));
+    assert(JSON.stringify(home.tiles.map((t) => t.id)) === JSON.stringify(OFFERED_TILES), 'tile order: ' + home.tiles.map((t) => t.id).join(', '));
     const thin = home.tiles.filter((t) => !t.art || t.does.length < 12 || t.does.split(' ').length > 12);
     assert(!thin.length, 'tiles without a picture or a short line: ' + thin.map((t) => t.id).join(', '));
     assert(!home.mounted.length && home.main, 'a view was mounted behind the home screen: ' + home.mounted.join(','));
@@ -309,7 +312,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     await sleep(300);
     const home = await page.evaluate(() => ({ page: window.__hub.page(), hash: location.hash, tiles: document.querySelectorAll('.tile').length,
       shown: !document.getElementById('top').hidden, mounted: window.__hub.mounted().length }));
-    assert(home.page === 'home' && home.hash === '' && home.shown && home.tiles === OFFERED.length && home.mounted === 0, JSON.stringify(home));
+    assert(home.page === 'home' && home.hash === '' && home.shown && home.tiles === OFFERED_TILES.length && home.mounted === 0, JSON.stringify(home));
     await go(page, 'timelines');
     await page.locator('.deck-back').click();
     await sleep(200);
@@ -3261,7 +3264,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await r.check('JM1', 'On a phone the Menu is on every view, top and foot of the page, lists every tile under its heading, and goes straight to the one picked', async () => {
       assert(!(await page.locator('.deck-jump').isVisible()), 'the Menu shows on the home screen, over the same list as tiles');
       const want = JSON.stringify(await tiled(page));
-      assert(JSON.stringify(await listed(page)) === want, 'the Menu does not list the tiles: ' + JSON.stringify(await listed(page)));
+      const menuTiles = (await listed(page)).map(([name, views]) => [name, views.filter(([id]) => TILED.includes(id))]);
+      assert(JSON.stringify(menuTiles) === want, 'the Menu does not list the tiles: ' + JSON.stringify(await listed(page)));
       await go(page, VIEWS[0]);
       for (const [i, id] of VIEWS.entries()) {
         for (const foot of [false, true]) {
@@ -4647,7 +4651,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   const preview = await open('/', { base: previewBase });
   await r.check('HB2', 'The preview page offers every view, in tile order, the held-back ones on the Workshop shelf, and Every show with its Look-alikes switch and Try', async () => {
     const tiles = await tileIds(preview.page);
-    assert(JSON.stringify(tiles) === JSON.stringify(VIEWS), 'tile order: ' + tiles.join(', '));
+    assert(JSON.stringify(tiles) === JSON.stringify(TILED), 'tile order: ' + tiles.join(', '));
     const workshop = await preview.page.evaluate(() => {
       const shelf = document.getElementById('group-workshop')?.closest('.tile-group');
       return shelf && { name: shelf.querySelector('h2').textContent, last: shelf === shelf.parentElement.lastElementChild,
@@ -4657,7 +4661,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       'the Workshop shelf does not hold exactly the held-back views, last: ' + JSON.stringify(workshop));
     assert(!(await preview.page.locator('.tile-soon').count()), 'a teaser tile is on the page that shows held-back views');
     const names = await preview.page.evaluate(() => [...document.querySelectorAll('.tile .tile-name')].map((t) => t.textContent));
-    assert(JSON.stringify(names) === JSON.stringify(TITLES), 'tiles read ' + names.join(', '));
+    assert(JSON.stringify(names) === JSON.stringify(REGISTRY.filter((m) => !m.retired).map((m) => m.title)), 'tiles read ' + names.join(', '));
     await go(preview.page, 'every-show');
     const fp = await lookAlikes(preview.page);
     assert(fp.switch && fp.tries.some((t) => /look-alike/i.test(t)), 'Look-alikes is missing: ' + JSON.stringify(fp));

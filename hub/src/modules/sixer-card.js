@@ -365,7 +365,8 @@
     ]);
   }
 
-  HUB.register({ id: 'sixer-card', by: 'dommango', order: 2.5, group: 'games', title: 'Sixer Card', badge: 'Ardmore run', badgeTone: 'accent',
+  HUB.register({ id: 'sixer-card', by: 'dommango', order: 2.5, group: 'games', title: 'Sixer Card', badge: () => HUB.homeGames.words().cardBadge, badgeTone: 'accent',
+    last: () => HUB.homeGames.cardStage() !== 'run', retired: () => HUB.homeGames.cardStage() === 'gone',
     does: () => HUB.homeGames.words().card,
     how: 'Pick twelve songs for the six Ardmore shows. Locks 7:00 pm Eastern, 14 December.',
     art, tries, poster, mount });

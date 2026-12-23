@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five on the runs after Ardmore, Portland and Colorado, played end to end on a
-// phone against the real game server: WR1 to WR12.
+// phone against the real game server: WR1 to WR13.
 // Usage: node tests/winter-runs.mjs   (after the export and build; holds on the fixture archive too)
 //
 // Served as in tests/tonights-five.mjs: the site's own app, a throwaway file store, and one clock for the server,
@@ -215,8 +215,27 @@ await r.check('WR11', 'The home screen counts down to Colorado even when its pag
   const page = await phone.newPage();
   await page.clock.setFixedTime(new Date(clock.at));
   await page.goto(base + '/', { waitUntil: 'load' });
-  await page.waitForFunction(() => { const n = document.querySelector('.games-countdown'); return n && n.getClientRects().length && /^Night 1’s five locks in /.test(n.textContent); }, null, { timeout: 15000 });
+  await page.waitForFunction(() => { const t = document.querySelector('a.tile[data-id="tonights-five"]'); return t && /^Night 1 locks in \d/.test(t.querySelector('.tile-count').textContent) && t.querySelector('.tile-badge').textContent === 'Colorado run'; }, null, { timeout: 15000 });
   await page.close();
+});
+
+await r.check('WR13', 'At its longest the countdown stays on one line above the tile’s picture, down to a 320 px phone', async () => {
+  const at = Date.parse('2026-12-21T17:01:00Z');
+  for (const width of [320, 375, 1280]) {
+    const ctx = await b.newContext({ viewport: { width, height: 812 } }), page = await ctx.newPage();
+    await page.route('**/api/game/sixer', (route) => route.abort());
+    await page.clock.setFixedTime(new Date(at));
+    await page.goto(base + '/', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('.tile-count-value'), null, { timeout: 15000 });
+    const box = await page.evaluate(() => {
+      const tile = document.querySelector('a.tile[data-id="tonights-five"]'), n = tile.querySelector('.tile-count-value'), v = n.getBoundingClientRect();
+      const range = document.createRange(); range.selectNodeContents(n);
+      return { text: n.textContent, right: range.getBoundingClientRect().right, edge: tile.querySelector('.tile-pic').getBoundingClientRect().right, bottom: v.bottom,
+        art: Math.min(...[...tile.querySelectorAll('.tile-art rect')].map((x) => x.getBoundingClientRect().top)) };
+    });
+    assert(/^10 days, 10 hr, 59 min$/.test(box.text) && box.right <= box.edge && box.bottom <= box.art, `${width}: ${JSON.stringify(box)}`);
+    await ctx.close();
+  }
 });
 
 await r.check('WR12', 'No errors anywhere in the runs', async () => { assert(!errors.length, errors.join(' | ')); });
