@@ -1,6 +1,6 @@
-// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW9: archive.org answering each request after 1, 9
+// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW15: archive.org answering each request after 1, 9
 // and 20 s, never answering, failing as the page opens, refusing slices on top of being slow, and never
-// being asked at all. The tape hosts are
+// being asked at all; then the item's own server, raced against the usual address. The tape hosts are
 // answered in the page (cracked-story.mjs's mockTapes); the page's clock starts at a fixed day and runs. Needs an
 // archive with tapes, so this suite runs with the real one.
 // Usage: node tests/name-that-jam-wait.mjs   (after a build)
@@ -12,17 +12,20 @@ const { server, base } = await serve();
 const r = reporter();
 const b = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const NOON = Date.UTC(2026, 11, 22, 17);
+const METADATA = /^https:\/\/archive\.org\/metadata\//, CORS = { 'access-control-allow-origin': '*' };
+const OWN = 'ia600000.us.archive.org', MOVED = 'ia800000.us.archive.org';
 const SLOW = /The tape host, archive\.org, is slow to answer\./;
 
 // Call the Jam opened on a page of its own. o.hold keeps every archive.org request unanswered until release();
-// o.lose(request, n) says whether the nth one fails outright; the rest of o goes to mockTapes.
+// o.lose(request, n) says whether the nth one fails outright; the rest of o goes to mockTapes. The lookup of the item's
+// own server is kept out of all that and finds nothing, unless o.metadata(route, n) answers the nth one.
 async function open(o = {}) {
   const ctx = await b.newContext(DESK), page = await ctx.newPage();
   await page.clock.install({ time: NOON });
   if (o.saved) await page.addInitScript((v) => localStorage.setItem('long-segue:jam', v), JSON.stringify(o.saved));
-  const asked = [], held = [];
+  const asked = [], held = [], lookups = [];
   let holding = !!o.hold;
-  page.on('request', (q) => { if (ARCHIVE.test(q.url())) asked.push({ q, kind: q.method() === 'HEAD' ? 'HEAD' : rangeOf(q) ? 'range' : 'whole', failed: false }); });
+  page.on('request', (q) => { if (METADATA.test(q.url())) lookups.push(q.url()); else if (ARCHIVE.test(q.url())) asked.push({ q, kind: q.method() === 'HEAD' ? 'HEAD' : rangeOf(q) ? 'range' : 'whole', failed: false }); });
   page.on('requestfailed', (q) => { const a = asked.find((x) => x.q === q); if (a) a.failed = true; });
   await mockTapes(page, o);
   let n = 0;
@@ -31,10 +34,12 @@ async function open(o = {}) {
     if (holding) return held.push(route);
     return route.fallback();
   });
+  let m = 0;
+  await page.route(METADATA, (route) => (o.metadata ? o.metadata(route, ++m) : route.fulfill({ status: 404, headers: CORS, body: '' })));
   await page.goto(`${base}/#name-that-jam`, { waitUntil: 'load' });
   await page.waitForSelector('.nj-len', { timeout: 20000 });
   const count = (kind) => asked.filter((a) => a.kind === kind).length;
-  return { ctx, page, asked, held, count, release() { holding = false; held.splice(0).forEach((x) => x.fallback()); } };
+  return { ctx, page, asked, held, lookups, count, release() { holding = false; held.splice(0).forEach((x) => x.fallback()); } };
 }
 const look = (page) => page.evaluate(() => {
   const line = document.querySelector('.nj-wait'), bar = line.querySelector('.nj-wait-bar');
@@ -258,6 +263,111 @@ JW.push(r.check('JW9', 'Another player taking the speakers ends a press at once,
     await t.ctx.close();
   };
   await Promise.all([fetching(), starting(), named()]);
+}));
+
+// What archive.org says of the item asked about: every track of it on `server`.
+const names = (server) => (route) => {
+  const item = route.request().url().split('/').pop();
+  const files = ['filler', ...Array.from({ length: 60 }, (_, k) => `t${k}`)].map((f) => ({ name: `${f}.mp3`, size: String(44 + 8000 * 900) }));
+  return route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ server, dir: `/9/items/${item}`, files }) });
+};
+const hostOf = (a) => new URL(a.q.url()).host;
+const from = (t, host) => t.asked.filter((a) => hostOf(a) === host);
+
+JW.push(r.check('JW10', 'With the usual address unanswered, the clip comes from the server the item’s metadata names, by one range and no size request, and a press plays it', async () => {
+  const t = await open({ metadata: names(OWN), hold: true });
+  for (let i = 0; i < 50 && !t.held.some((x) => new URL(x.request().url()).host === OWN); i++) await sleep(100);
+  const own = t.held.find((x) => new URL(x.request().url()).host === OWN);
+  assert(own && !t.asked.some((a) => a.failed), 'the item’s own server was not asked, or a request was dropped: ' + tally(t));
+  await own.fallback();
+  await loaded(t.page, 10000);
+  await press(t.page);
+  await status(t.page, /^Heard 1 s/, 8000);
+  const usual = from(t, 'archive.org'), direct = from(t, OWN);
+  assert(t.lookups.length === 1 && usual.length === 1 && usual[0].kind === 'HEAD', `${t.lookups.length} lookups; ${tally(t)}`);
+  assert(direct.length === 1 && direct[0].kind === 'range' && /\/9\/items\/[^/]+\/t\d+\.mp3$/.test(direct[0].q.url()), direct.map((a) => a.q.url()).join(', '));
+  await t.ctx.close();
+}));
+
+JW.push(r.check('JW11', 'The usual address brings the clip when the item’s own server fails, hangs or is slow to be named, and when the metadata is no use or names another site', async () => {
+  const never = () => {};
+  const cases = {
+    'its range fails': { metadata: names(OWN), lose: (q) => new URL(q.url()).host === OWN },
+    'the lookup fails': { metadata: (route) => route.abort('connectionreset') },
+    'the lookup hangs': { metadata: never },
+    'not JSON': { metadata: (route) => route.fulfill({ status: 200, headers: CORS, body: '<html>' }) },
+    'an empty item': { metadata: (route) => route.fulfill({ status: 200, headers: CORS, body: '{}' }) },
+    'another site': { metadata: names('archive.org.example.com') },
+  };
+  await Promise.all(Object.entries(cases).map(async ([what, o]) => {
+    const t = await open({ delay: 500, ...o }), foreign = [];
+    t.page.on('request', (q) => { if (/example\.com/.test(q.url())) foreign.push(q.url()); });
+    await press(t.page);
+    await status(t.page, /^Heard 1 s/, 10000);
+    const usual = from(t, 'archive.org');
+    assert(usual.map((a) => a.kind).join() === 'HEAD,range' && !usual.some((a) => a.failed) && !foreign.length, `${what}: ${tally(t)}; ${foreign}`);
+    await t.ctx.close();
+  }));
+}));
+
+JW.push(r.check('JW12', 'After both ways fail the server is looked up afresh, so an item that has moved is found where it is now', async () => {
+  const t = await open({ metadata: (route, n) => names(n === 1 ? OWN : MOVED)(route), lose: (q) => new URL(q.url()).host !== MOVED });
+  await loaded(t.page, 10000);
+  await press(t.page);
+  await status(t.page, /^Heard 1 s/, 8000);
+  assert(t.lookups.length === 2 && from(t, OWN).length === 1 && from(t, MOVED).length === 1, `${t.lookups.length} lookups; ${t.asked.map(hostOf).join(', ')}`);
+  await t.ctx.close();
+}));
+
+const until = async (ok, why) => { for (let i = 0; i < 80 && !ok(); i++) await sleep(100); assert(ok(), why()); };
+const usualLost = (n) => (t) => from(t, 'archive.org').filter((a) => a.failed).length === n;
+
+JW.push(r.check('JW13', 'With the lookup of the item’s own server hung, a usual address that fails as the page opens is still quietly tried again, and a press between tries asks at once; the server is not looked up twice at a time', async () => {
+  const quietly = async () => {
+    const t = await open({ metadata: () => {}, lose: (q, n) => n === 1 });
+    await loaded(t.page, 10000);
+    assert(tally(t) === 'HEAD failed, HEAD, range' && t.lookups.length === 1, `${t.lookups.length} lookups; ${tally(t)}`);
+    await press(t.page);
+    await status(t.page, /^Heard 1 s/, 8000);
+    await t.ctx.close();
+  };
+  const pressed = async () => {
+    const t = await open({ metadata: () => {}, lose: (q, n) => n <= 3 });
+    await until(() => usualLost(3)(t), () => 'three tries were not lost: ' + tally(t));
+    await press(t.page);
+    await status(t.page, /^Heard 1 s/, 6000);
+    assert(tally(t) === 'HEAD failed, HEAD failed, HEAD failed, HEAD, range' && t.lookups.length === 1, `${t.lookups.length} lookups; ${tally(t)}`);
+    await t.ctx.close();
+  };
+  await Promise.all([quietly(), pressed()]);
+}));
+
+JW.push(r.check('JW14', 'With the lookup of the item’s own server hung and the usual address refusing slices, a press streams the track without waiting for that server', async () => {
+  const t = await open({ metadata: () => {}, ranges: false });
+  await press(t.page);
+  await status(t.page, /^Heard 1 s/, 10000);
+  assert(t.count('whole') >= 1 && t.lookups.length === 1, `${t.lookups.length} lookups; ${tally(t)}`);
+  await t.ctx.close();
+}));
+
+JW.push(r.check('JW15', 'With every try by the usual address lost, the wait goes on while the item’s own server is still being asked: it ends with that server’s clip, or once that fails too', async () => {
+  const run = async (comes) => {
+    const waits = [], t = await open({ metadata: (route) => { waits.push(route); }, lose: (q) => new URL(q.url()).host === 'archive.org' });
+    for (const [n, ms] of [[1, 1000], [2, 3000], [3, 9000], [4, 27000]]) {
+      await until(() => usualLost(n)(t), () => `${n} tries were not lost: ${tally(t)}`);
+      await sleep(200);
+      await t.page.clock.runFor(ms);
+    }
+    await until(() => usualLost(5)(t), () => 'five tries were not lost: ' + tally(t));
+    await sleep(300);
+    assert((await look(t.page)).waiting && t.lookups.length === 1, `gave up on the item’s own server; ${t.lookups.length} lookups`);
+    if (comes) await names(OWN)(waits[0]); else await waits[0].abort('connectionreset');
+    await loaded(t.page, 8000);
+    assert(from(t, OWN).length === (comes ? 1 : 0) && usualLost(5)(t), tally(t));
+    if (comes) { await press(t.page); await status(t.page, /^Heard 1 s/, 8000); }
+    await t.ctx.close();
+  };
+  await Promise.all([run(true), run(false)]);
 }));
 
 await Promise.all(JW);

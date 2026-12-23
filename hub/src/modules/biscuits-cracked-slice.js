@@ -44,10 +44,11 @@
   // the slice reaches the end of the track), or null when it cannot be had. o.secs() may name a shorter length once
   // the size is known; o.signal aborts it; o.arrived() is called as its bytes come in. o.patient is for a caller that
   // tries again by itself: its HEAD is never dropped for being slow, and its lost ranges don't count towards ending slices.
+  // o.head(url, o) finds the track's { size, src } some other way than sizeOf, and what its host refuses ends no slices.
   // The caller revokes the address once done with it.
   async function slice(track, at, o = {}) {
     if (off) return null;
-    const head = await sizeOf(track.url, o);
+    const head = await (o.head || sizeOf)(track.url, o);
     if (!head || off || (o.signal && o.signal.aborted)) return null;
     const per = head.size / track.secs, secs = (o.secs && o.secs()) || SECS;
     const from = Math.min(Math.floor(per * at), head.size - 1), to = Math.min(head.size, Math.floor(per * (at + secs))) - 1;
@@ -59,7 +60,7 @@
       return null;
     }
     misses = 0;
-    if (res.status === 200) { off = true; res.body.cancel().catch(() => {}); return null; }
+    if (res.status === 200) { off = off || !o.head; res.body.cancel().catch(() => {}); return null; }
     if (res.status !== 206) { res.body.cancel().catch(() => {}); return null; }
     const parts = await read(res, o.arrived).catch(() => null);
     if (!parts) return null;

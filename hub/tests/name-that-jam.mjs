@@ -665,7 +665,7 @@ await r.check('NJ27', 'Named or lost, the tape plays on from where the clip bega
   for (const won of [true, false]) {
     const ctx = await b.newContext(DESK);
     const { page, log } = await open(ctx, { at: nightNoon });
-    const t = await today(page), whole = () => log.requests.filter((u) => ARCHIVE.test(u)).length;
+    const t = await today(page), whole = () => log.requests.filter((u) => ARCHIVE.test(u) && !/\/metadata\//.test(u)).length;
     await page.click('.nj-len[data-secs="16"]');
     await page.waitForFunction(() => !!document.querySelector('.nj-find').getClientRects().length, null, { timeout: 10000 });
     const before = whole();
