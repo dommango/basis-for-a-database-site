@@ -47,15 +47,15 @@
     return v;
   }
 
-  // The night list for the day, over every night the take's song was played. Left out altogether on a day whose
-  // rules don't score a night.
+  // The night list for the day. Left out altogether on a day whose rules don't score a night.
   function nightList(v) {
     const G = HUB.jamGame, { ctx, p } = v;
     if (!G.rulesFor(p.day).nights) return Object.freeze({ el: el('div', { hidden: true }), render() {}, result: () => null, wire() {}, narrowTo() {} });
     return HUB.jamNights.finder({
-      nights: G.nights(ctx.data, p.take.song),
+      nights: G.nights(ctx.data),
+      listed: () => G.listed(ctx.data, game(v), p.take.song),
       keyOf: (s) => ctx.data.showKey[s.i],
-      state: () => { const g = game(v); return { open: G.canPickNight(v.record, p.day), picked: g.night, right: g.right, skip: g.skip, over: done(v) }; },
+      state: () => { const g = game(v); return { open: G.canPickNight(v.record, p.day), settled: !!g.r, over: done(v), picked: g.night, right: g.right, skip: g.skip }; },
       onPick: (key) => pickNight(v, key),
     });
   }
@@ -68,7 +68,8 @@
   function saying(v, g, can) {
     const G = HUB.jamGame;
     if (done(v)) return '';
-    if (g.r) return 'That’s the song. Say which night it was, or give none, to see how you did.';
+    if (g.r === 'won') return 'That’s the song. Say which night it was, or give none, to see how you did.';
+    if (g.r) return 'Not that one, and that was the last name. Say which night it was, or give none, to see how you did.';
     if (!g.h) return 'Pick a length to hear the jam.';
     return can ? `Heard ${g.h} s. Name it for ${G.POINTS[g.h]} point${G.POINTS[g.h] === 1 ? '' : 's'}, or hear more.`
       : 'Not that one. Hear a longer stretch to name it again.';
@@ -138,6 +139,7 @@
 
   // A length pressed: inside the press the sound is unlocked, then the clip plays. A listen past the longest heard
   // raises it, once the tape has really started.
+  // Once it has played, the song box is ready to type in, unless the reader is already typing or picking a night.
   async function listen(v, secs) {
     if (!v.sound) v.sound = HUB.jamSound(v.p.take.show, v.p.take.k, HUB.jamGame.startAt(v.p.take.show, v.p.take.k, v.p.day));
     v.sound.open();
@@ -152,7 +154,8 @@
     if (mine !== v.listens) return;
     v.status = out === 'failed' ? 'The tape would not come from relisten.net. Press a length to try again.' : '';
     render(v);
-    if (out === 'played' && !v.ask.hidden) v.box.focus();
+    const at = document.activeElement, busy = at && (at.matches('input, textarea') || v.nights.el.contains(at));
+    if (out === 'played' && !v.ask.hidden && !busy) v.box.focus();
   }
 
   function name(v, i) {

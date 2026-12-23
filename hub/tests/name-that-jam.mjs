@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ12. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ14. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
@@ -38,12 +38,14 @@ const today = (page) => page.evaluate(() => {
   const wrong = D.songs.filter((s) => s.i !== v.p.take.song && s.timesPlayed >= 40 && /^[A-Za-z ]+$/.test(s.title)).slice(0, 5).map((s) => ({ i: s.i, title: s.title }));
   return { song: v.p.take.song, title: v.p.title, date: v.p.take.show.date, venue: v.p.take.show.venue.name, wrong };
 });
-// The day's own night, and two nights the song was played that are not it.
+// The day's own night, two nights the song was played that are not it, one it was not played on, how many nights it
+// was played, and how many the archive has.
 const nightsOf = (page) => page.evaluate(() => {
   const v = window.__hub.view('name-that-jam'), D = window.__hub.ctx().data;
   const mine = D.showKey[v.p.take.show.i];
-  const others = window.HUB.jamGame.nights(D, v.p.take.song).map((s) => D.showKey[s.i]).filter((k) => k !== mine);
-  return { mine, others: others.slice(0, 2), of: others.length + 1 };
+  const has = (s) => s.tracks.some((t) => t.song === v.p.take.song), all = D.shows.filter((s) => s.countable);
+  const others = all.filter(has).map((s) => D.showKey[s.i]).filter((k) => k !== mine);
+  return { mine, others: others.slice(0, 2), never: D.showKey[all.find((s) => !has(s)).i], of: others.length + 1, all: all.length };
 });
 // `asking` while the list is still open; `mine` is the result line, which stands in the list's place until the end
 // of the day takes it; `inEnd` once it has.
@@ -224,13 +226,13 @@ const nightNoon = await (async () => {
   return Date.UTC(2026, 11, 11 + from, 17);
 })();
 
-await r.check('NJ9', 'On a day that scores the night, every night the song was played is listed, typing narrows them, and the song and the night together score ten of ten', async () => {
+await r.check('NJ9', 'On a day that scores the night, every night in the archive is listed until the song is named, then its own; typing narrows them, and both together score ten of ten', async () => {
   const ctx = await b.newContext({ ...DESK, permissions: ['clipboard-read', 'clipboard-write'] });
   const { page, log } = await open(ctx, { at: nightNoon });
   const t = await today(page), n = await nightsOf(page);
   const before = await nightState(page);
-  assert(before.asking && before.rows === n.of && n.of > 20, JSON.stringify({ rows: before.rows, of: n.of }));
-  assert(/One of them is the tape\.$/.test(before.says), before.says);
+  assert(before.asking && before.rows === n.all && n.all > n.of, JSON.stringify({ rows: before.rows, n }));
+  assert(/^[\d,]+ nights in the archive\. One of them is the tape\.$/.test(before.says), before.says);
   // The box reads a night as loosely as the song box reads a title, and the pick is always a tap on a row.
   await page.fill('.nj-nfind', t.date.slice(0, 7));
   const few = await nightState(page);
@@ -239,7 +241,10 @@ await r.check('NJ9', 'On a day that scores the night, every night the song was p
   await listen(page, 1);
   await name(page, { i: t.song, title: t.title });
   const mid = await state(page);
-  assert(!mid.verdict && /which night/i.test(mid.status), JSON.stringify(mid));
+  assert(!mid.verdict && /^That’s the song\. .*which night/.test(mid.status), JSON.stringify(mid));
+  await page.fill('.nj-nfind', '');
+  const own = await nightState(page);
+  assert(own.rows === n.of && /this song was played/.test(own.says), JSON.stringify({ rows: own.rows, says: own.says, of: n.of }));
   await page.click(`.nj-night[data-key="${n.mine}"]`);
   await sleep(50);
   const after = await nightState(page), s = await state(page);
@@ -257,7 +262,7 @@ await r.check('NJ9', 'On a day that scores the night, every night the song was p
   for (const said of [t.title, t.date, t.venue, t.date.slice(0, 4)]) assert(!text.includes(said), 'the share text gives it away: ' + text);
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();
-  return `${n.of} nights listed, narrowed to ${few.rows}`;
+  return `${n.all} nights listed, then the song’s ${n.of}`;
 });
 
 await r.check('NJ10', 'The year is there for the asking, costs nothing, and puts itself in the night finder’s box', async () => {
@@ -311,17 +316,59 @@ await r.check('NJ12', 'On a phone the night finder is tappable and the page does
     return { tall: list.getBoundingClientRect().height, scrolls: list.scrollHeight > list.clientHeight + 1,
       row: row.getBoundingClientRect().height, wide: row.getBoundingClientRect().width <= innerWidth };
   });
-  assert(wide <= 1, `${wide} px too wide with ${n.of} nights listed`);
+  assert(wide <= 1, `${wide} px too wide with ${n.all} nights listed`);
   assert(box.tall <= 520 && box.scrolls, `the night list is ${Math.round(box.tall)} px tall and ${box.scrolls ? 'scrolls' : 'does not scroll'}`);
   assert(box.row >= 44 && box.wide, `a night row is ${Math.round(box.row)} px tall`);
   // A row deep in the list can still be reached and tapped.
   await page.click(`.nj-night[data-key="${n.others[1]}"]`);
   await sleep(50);
   const end = await nightState(page);
-  assert(/^You said /.test(end.mine) && !end.asking && !end.inEnd, JSON.stringify(end));
+  assert(/^You picked /.test(end.mine) && !end.asking && !end.inEnd, JSON.stringify(end));
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();
-  return `${n.of} nights, ${Math.round(box.tall)} px of list, rows ${Math.round(box.row)} px`;
+  return `${n.all} nights, ${Math.round(box.tall)} px of list, rows ${Math.round(box.row)} px`;
+});
+
+await r.check('NJ13', 'A night picked first is only repeated back, right or wrong, and is still spent after a reload; a lost song is not called right, and leaves its own nights and the year', async () => {
+  const lines = [];
+  for (const pick of ['mine', 'never']) {
+    const ctx = await b.newContext(DESK);
+    const { page } = await open(ctx, { at: nightNoon });
+    const n = await nightsOf(page);
+    await page.click(`.nj-night[data-key="${n[pick]}"]`);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('.nj-nlist'), null, { timeout: 20000 });
+    const s = await nightState(page);
+    assert(!s.asking && /^You picked /.test(s.mine) && !(await page.$('.nj-nmine s')), `${pick}: ${JSON.stringify(s)}`);
+    lines.push(s.mine.replace(/^You picked .*/, 'You picked'));
+    await ctx.close();
+  }
+  assert(lines[0] === lines[1], 'a right pick reads differently from a wrong one: ' + lines.join(' / '));
+  const ctx = await b.newContext(DESK);
+  const { page, log } = await open(ctx, { at: nightNoon });
+  const t = await today(page), n = await nightsOf(page);
+  await listen(page, 16);
+  await name(page, t.wrong[0]);
+  const s = await state(page), night = await nightState(page);
+  assert(!/That’s the song/.test(s.status) && /which night/.test(s.status) && !s.verdict, JSON.stringify(s));
+  assert(night.asking && night.rows === n.of && night.clues === `From a night in ${t.date.slice(0, 4)}.`, JSON.stringify(night));
+  assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
+  await ctx.close();
+});
+
+await r.check('NJ14', 'A clip that ends while a night is being typed leaves the typing where it is; otherwise the song box is ready', async () => {
+  const ctx = await b.newContext(DESK);
+  const { page, log } = await open(ctx, { at: nightNoon });
+  const at = () => page.evaluate(() => document.activeElement.className);
+  await page.click('.nj-len[data-secs="1"]');
+  await page.focus('.nj-nfind');
+  await page.waitForFunction(() => /^Heard/.test(document.querySelector('.nj-status').textContent), null, { timeout: 20000 });
+  await page.keyboard.type('200');
+  assert(await at() === 'nj-nfind' && (await nightState(page)).find === '200', `the typing went to ${await at()}`);
+  await listen(page, 2);
+  assert(await at() === 'nj-find', `after a clip the focus is on ${await at()}`);
+  assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
+  await ctx.close();
 });
 
 await desk.close();

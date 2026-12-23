@@ -11,10 +11,10 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-22
-- Name That Jam now asks which night the tape was made on, as well as the song. Search the nights that song was played and pick one; each scores on its own, out of ten together.
-- Every Name That Jam now ends with a badge, from Likely a Narc to Bisco Elite, and your best one so far sits beside your streak.
-- Ask for the year of a Name That Jam night whenever you like, free, and the list of nights narrows to that year.
-- A Name That Jam take no longer comes round again until every other one has had its day.
+- From 26 December, Name That Jam also asks which night the tape was made on. Search every show and pick one; the song and the night each score on their own, out of ten together.
+- From 26 December, each Name That Jam ends with a badge, from Likely a Narc to Bisco Elite, and your best one so far sits beside your streak.
+- From 26 December, you can ask for the year of a Name That Jam night whenever you like, free, and the list of nights narrows to that year.
+- Name That Jam takes played from 26 December on won’t come round again until nearly all the others have had their day. Ones from before then still can.
 - Tonight’s Five now scores each night by itself, a few hours after the show, once discobiscuits.net has the full setlist.
 - Tonight’s Five is back for Portland, 31 December to 2 January, then Colorado, 5 to 9 January. Each run has its own board, and you can pick every night ahead of time.
 - Every song in Tonight’s Five now shows its chance of being played. Long shots earn the most, and a pick played later in the run still earns half.

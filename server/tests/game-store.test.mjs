@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFile, mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDb, migrate, sharedMigration } from '../db.js';
@@ -85,6 +85,10 @@ async function nightsContract(store) {
 
 const jam = (over = {}) => ({ day: 5, keyHash: hash('a'), name: 'Sam', secs: 2, points: 9, night: true, revealed: true, ...over });
 
+// What a store must have kept of whether the reader asked for the year, over the games jamContract saves on days 5 and 6.
+const ASKED = [[5, 'Sam', true], [5, 'Alex', true], [6, 'Sam', false]];
+const asked = (rows) => rows.filter((x) => x.day < 7).map((x) => [x.day, x.name, x.revealed]);
+
 // Name That Jam's board: one game per device per day, the first one standing; a name is one device's for
 // the day only; listed in the order they came in, with no key and a player id that is the device's for that day only.
 async function jamContract(store) {
@@ -94,7 +98,7 @@ async function jamContract(store) {
   assert.deepEqual(await store.saveJam(jam({ name: 'Sammy', secs: 1, points: 10 })), first);
   await assert.rejects(store.saveJam(jam({ keyHash: hash('b'), name: 'SAM' })), (e) => e.code === 'name-taken');
   await store.saveJam(jam({ keyHash: hash('b'), name: 'Alex', secs: 0, points: 3, night: true }));
-  await store.saveJam(jam({ keyHash: hash('b'), name: 'Sam', day: 6, night: false, points: 4 }));
+  await store.saveJam(jam({ keyHash: hash('b'), name: 'Sam', day: 6, night: false, points: 4, revealed: false }));
   assert.deepEqual((await store.jams(5)).map((e) => [e.name, e.secs, e.points, e.night]), [['Sam', 2, 9, true], ['Alex', 0, 3, true]]);
   assert.deepEqual((await store.jams(6)).map((e) => e.night), [false], 'a game with no night found says so');
   // Whether the reader asked for the year is kept, and never sent back to any board.
@@ -110,7 +114,11 @@ async function jamContract(store) {
 }
 
 test('the file store keeps Name That Jam’s board', async () => {
-  await withDir((dir) => jamContract(createFileGameStore({ dir })));
+  await withDir(async (dir) => {
+    await jamContract(createFileGameStore({ dir }));
+    const lines = (await readFile(join(dir, 'game.ndjson'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+    assert.deepEqual(asked(lines.filter((x) => x.event === 'jam').map((x) => x.jam)), ASKED);
+  });
 });
 
 // game_jams as the Postgres store's own statements see it: its two unique indexes, and the columns they name.
@@ -118,18 +126,21 @@ function jamTable() {
   let rows = [];
   const shown = ({ name, secs, points, night, keyHash }) => ({ name, secs, points, night, keyHash });
   return {
-    async query(text, [day, keyHash, name, secs, points, night]) {
+    rows: () => rows,
+    async query(text, [day, keyHash, name, secs, points, night, revealed]) {
       const here = rows.filter((x) => x.day === day);
       if (!/INSERT INTO game_jams/.test(text)) return { rows: here.filter((x) => !keyHash || x.keyHash === keyHash).map(shown) };
       if (here.some((x) => x.keyHash === keyHash || x.name.toLowerCase() === name.toLowerCase())) return { rows: [] };
-      rows = [...rows, { day, keyHash, name, secs, points, night }];
+      rows = [...rows, { day, keyHash, name, secs, points, night, revealed }];
       return { rows: rows.slice(-1).map(shown) };
     },
   };
 }
 
 test('the Postgres store keeps Name That Jam’s board', async () => {
-  await jamContract(createPgGameStore(jamTable()));
+  const table = jamTable();
+  await jamContract(createPgGameStore(table));
+  assert.deepEqual(asked(table.rows()), ASKED);
 });
 
 test('the file store keeps the game store contract', async () => {

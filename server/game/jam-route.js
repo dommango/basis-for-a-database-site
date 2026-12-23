@@ -6,7 +6,7 @@
 // A game is sent as the names given and the length each was given at, the night picked and whether the
 // reader asked for the year, never as a score or a claim to have won: the server plays them through the
 // page's own rules against the day's song and night (jam.js) and works out the points itself. A night that
-// is not one the song was really played on is refused. One game per device per day, and the first one sent
+// is not in the archive is refused; any other wrong one, the song's own or not, just scores nothing. One game per device per day, and the first one sent
 // stands. The names a player tried are not kept, and neither they nor the song or its night are ever sent
 // back; the board says only whether the night was found.
 // Privacy is the Sixer Card's: no accounts, a public name plus a random key the device keeps, stored only as
@@ -82,9 +82,9 @@ export function createJamRouter({ store, takeOf = null, logger, rateLimits = {},
     if (!take) return refuse(res, 503, OFF);
     const played = jamGame.replay(guesses, take.title);
     if (!played) return refuse(res, 422, 'guesses: not a finished game of that day’s jam');
-    // A night only counts on a day whose rules score one, and only where the song was really played that night.
+    // A night only counts on a day whose rules score one, and must be one the page could have listed.
     const scores = jamGame.rulesFor(day).nights;
-    if (night && scores && !take.nights.includes(night)) return refuse(res, 422, 'night: not a night that song was played');
+    if (night && scores && !take.nights.has(night)) return refuse(res, 422, 'night: not a night of the archive');
     const whole = scores ? jamGame.withNight(played, night, take.key) : played;
 
     const keyHash = hashKey(key), ip = req.ip || 'unknown', cap = capFor(day, open);

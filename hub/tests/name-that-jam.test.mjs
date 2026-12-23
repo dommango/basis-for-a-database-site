@@ -253,11 +253,11 @@ test('the streak runs to today, or to yesterday while today is open; points add 
   const rec = (days) => G.readRecord(JSON.stringify({ days }));
   const won = (s) => ({ h: s, g: [[s, 'x']], r: 'won' }), lost = { h: 16, g: [[16, 'x']], r: 'lost' };
   assert.deepEqual({ ...G.stats(rec({ 1: won(1), 2: won(4), 3: won(16) }), 3) },
-    { played: 3, won: 3, points: 9, nights: 0, bestBadge: 'Wannabe Wook', streak: 3, best: 3 });
+    { played: 3, won: 3, points: 9, nights: 0, bestBadge: '', streak: 3, best: 3 });
   assert.equal(G.stats(rec({ 1: won(1), 2: won(1), 3: { h: 2, g: [], r: '' } }), 3).streak, 2);
   assert.equal(G.stats(rec({ 1: won(1) }), 3).streak, 0);
   assert.deepEqual({ ...G.stats(rec({ 1: won(2), 2: won(2), 3: lost, 4: won(8) }), 4) },
-    { played: 4, won: 3, points: 10, nights: 0, bestBadge: 'Custy', streak: 1, best: 2 });
+    { played: 4, won: 3, points: 10, nights: 0, bestBadge: '', streak: 1, best: 2 });
 });
 
 const NIGHTS = G.NIGHTS_FROM;
@@ -286,6 +286,27 @@ test('every score out of ten earns a badge, worst to best, with nothing right at
   // Every score the game can really reach has a badge, and the top of the game is the best of them.
   assert.equal(G.badge(G.MAX_SCORE), 'Bisco Elite');
   assert.equal(G.badge(0), 'Likely a Narc');
+});
+
+test('a night picked, or the year asked for, before a note is heard is still there after a reload, so neither can be had twice', () => {
+  const reload = (r) => G.readRecord(JSON.stringify(r));
+  const picked = reload(G.pickNight(G.readRecord(''), NIGHTS, '2003-04-11', false));
+  assert.deepEqual([G.game(picked, NIGHTS).night, G.game(picked, NIGHTS).right], ['2003-04-11', false]);
+  assert.equal(G.canPickNight(picked, NIGHTS), false, 'a reload gave the night guess back');
+  assert.equal(G.game(G.pickNight(picked, NIGHTS, '2001-11-02', true), NIGHTS).night, '2003-04-11');
+  const waved = reload(G.pickNight(G.readRecord(''), NIGHTS, '', false));
+  assert.equal(G.canPickNight(waved, NIGHTS), false, 'a reload took back the night waved off');
+  const asked = reload(G.reveal(G.readRecord(''), NIGHTS));
+  assert.equal(G.game(asked, NIGHTS).shown, true, 'a reload forgot the year was asked for');
+  assert.equal(G.canReveal(asked, NIGHTS), false);
+  // Both together, then a listen and the song: the day finishes as it would have without the reload.
+  const both = reload(G.pickNight(asked, NIGHTS, '2001-11-02', true));
+  assert.equal(G.canPickNight(both, NIGHTS), false);
+  const end = G.game(reload(G.guess(G.heard(both, NIGHTS, 1), NIGHTS, 'Right', true)), NIGHTS);
+  assert.deepEqual([end.night, end.right, end.shown, G.score(end, NIGHTS)], ['2001-11-02', true, true, 10]);
+  // A day with a name or a result but nothing heard is no game at all.
+  const junk = G.readRecord(JSON.stringify({ days: { 15: { h: 0, g: [[1, 'x']], r: '' }, 16: { h: 0, g: [], r: 'won' } } }));
+  assert.deepEqual(Object.keys(junk.days), []);
 });
 
 test('the night is picked once, from the first screen to the last, and neither waits on the song', () => {
@@ -327,10 +348,44 @@ test('the year is there for the asking, free, until a wrong name has already giv
   const missed = G.guess(G.heard(G.readRecord(''), NIGHTS, 1), NIGHTS, 'Wrong', false);
   assert.deepEqual(said(missed), ['year 2004']);
   assert.equal(G.canReveal(missed, NIGHTS), false);
-  assert.deepEqual(said(G.guess(G.heard(missed, NIGHTS, 2), NIGHTS, 'Wrong again', false)), ['year 2004', 'letter M']);
+  const twice = G.guess(G.heard(missed, NIGHTS, 2), NIGHTS, 'Wrong again', false);
+  assert.deepEqual(said(twice), ['year 2004', 'letter M']);
+  // Named or lost, the year stays while the night is still open, and goes with the letter once the day is over.
+  assert.deepEqual(said(G.guess(G.heard(twice, NIGHTS, 4), NIGHTS, title, true)), ['year 2004']);
+  const lost = G.guess(G.heard(twice, NIGHTS, 16), NIGHTS, 'Wrong', false);
+  assert.deepEqual(said(lost), ['year 2004']);
+  assert.deepEqual(said(G.pickNight(lost, NIGHTS, '2004-07-04', true)), []);
+  // The right name is no miss: it gives no year away, and leaves it there to ask for.
+  const won = G.guess(G.heard(G.readRecord(''), NIGHTS, 1), NIGHTS, title, true);
+  assert.deepEqual(said(won), []);
+  assert.equal(G.canReveal(won, NIGHTS), true, 'the year can’t be asked for once the song is named');
+  assert.deepEqual(said(G.reveal(won, NIGHTS)), ['year 2004']);
+  assert.equal(G.canReveal(G.pickNight(won, NIGHTS, '', false), NIGHTS), false, 'the year is still offered once the day is over');
 });
 
-test('the nights to pick from are every countable night the song was played, and never another song’s', () => {
+test('the nights listed are every countable one while the song is open, whatever the song, and its own once it is named or lost', () => {
+  const A = archive([
+    { date: '2001-11-02', songs: [['Helicopters'], ['Spaga']] },
+    { date: '2002-02-02', countable: false, songs: [['Helicopters']] },
+    { date: '2003-04-11', songs: [['Spaga']] },
+    { date: '2004-01-01', songs: [] },
+    { date: '2005-06-07', songs: [['Helicopters']] },
+  ]);
+  const D = { shows: A.shows, showKey: A.shows.map((s) => A.key(s)) };
+  const at = (r, title) => G.listed(D, G.game(r, NIGHTS), A.songs.find((s) => s.title === title).i).map((s) => s.date);
+  const every = ['2001-11-02', '2003-04-11', '2004-01-01', '2005-06-07'];
+  const fresh = G.readRecord(''), missed = G.guess(G.heard(fresh, NIGHTS, 1), NIGHTS, 'Wrong', false);
+  for (const open of [fresh, G.heard(fresh, NIGHTS, 1), missed, G.reveal(fresh, NIGHTS)]) {
+    for (const title of ['Helicopters', 'Spaga']) assert.deepEqual(at(open, title), every, title);
+  }
+  const named = G.guess(G.heard(fresh, NIGHTS, 1), NIGHTS, 'Right', true), lost = G.guess(G.heard(missed, NIGHTS, 16), NIGHTS, 'Wrong', false);
+  for (const settled of [named, lost]) {
+    assert.deepEqual(at(settled, 'Helicopters'), ['2001-11-02', '2005-06-07']);
+    assert.deepEqual(at(settled, 'Spaga'), ['2001-11-02', '2003-04-11']);
+  }
+});
+
+test('a song’s own nights are every countable night it was played, and never another song’s', () => {
   const A = archive([
     { date: '2001-11-02', songs: [['Helicopters'], ['Spaga']] },
     { date: '2003-04-11', songs: [['Spaga']] },
@@ -356,11 +411,17 @@ test('from the night rules on, no take comes round again until the pool has been
     assert.equal(new Set(walk).size, round, 'a take came round twice inside one walk of the pool');
   }
   for (let d = 1; d < picks.length; d++) assert.notEqual(picks[d].song, picks[d - 1].song, `day ${d + 1} repeats day ${d}`);
-  // Before those rules a take may still come round again, which is what they changed.
-  const before = Array.from({ length: NIGHTS - 1 }, (_, d) => G.pick(p, d + 1).key);
-  assert.deepEqual(before, picks.slice(0, NIGHTS - 1).map((t) => t.key), 'a day already played changed its take');
   // A day still picks the same take every time it is asked.
   assert.deepEqual(picks.map((t) => t.key), Array.from({ length: picks.length }, (_, d) => G.pick(p, d + 1).key));
+});
+
+test('the days before the night rules keep the takes they were published with, repeats and all', () => {
+  // Recorded from the draw as it stood before any take was drawn only once. The pool is small enough that takes
+  // came round again within these days, so drawing them once here would change the list.
+  const published = ['2006-07-16#1', '2001-02-11#0', '2010-02-10#0', '2006-07-16#1', '2010-02-10#1', '2005-06-15#1', '2009-01-19#0',
+    '2003-04-13#0', '2011-03-11#1', '2002-03-12#0', '2008-09-18#1', '2003-04-13#1', '2001-02-11#1', '2011-03-11#1'];
+  const p = pools(archive(many(12)));
+  assert.deepEqual(published.map((_, d) => G.pick(p, d + 1).key), published);
 });
 
 test('the share text of a day that scores the night gives the score out of ten and a square for the night, and still names nothing', () => {
@@ -393,4 +454,8 @@ test('the best badge ever earned is kept beside the streak, over the days that a
   // A day whose night is still open is not scored for the badge yet.
   assert.equal(G.stats(rec({ [NIGHTS]: dayOf({ secs: 1 }) }), NIGHTS).bestBadge, '', 'a day with its night still open earned a badge');
   assert.equal(G.stats(G.readRecord(''), NIGHTS).bestBadge, '');
+  // Nor does a day played before the night was scored, however well it went: it never had a badge to earn.
+  const old = { h: 1, g: [[1, 'x']], r: 'won' };
+  assert.equal(G.stats(rec({ [NIGHTS - 1]: old }), NIGHTS).bestBadge, '');
+  assert.equal(G.stats(rec({ [NIGHTS - 1]: old, [NIGHTS]: dayOf({ secs: 16, skip: true }) }), NIGHTS).bestBadge, 'Noob');
 });

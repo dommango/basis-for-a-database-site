@@ -1,6 +1,7 @@
-// Name That Jam's night list: the real performances of the day's song, one of which is the night the day's take was
-// taped on. The reader picks one of them, and never types one, so the question stays "which of these nights?"
-// however many there are — a median two hundred and thirty-six of them, three hundred and eighty at worst.
+// Name That Jam's night list: real nights, one of which is the night the day's take was taped on. The reader picks
+// one of them, and never types one, so the question stays "which of these nights?" however many there are. Until the
+// song is named or lost they are every night in the archive, and nothing here, the count and the wording included,
+// may say anything about the song; after it they are the nights that song was played.
 //
 // It is the song search again, pointed at nights: the same box, the same rows (classes of its own, styled with the
 // song's, so neither finder's buttons answer to the other's selectors) and the same loose reading of what was typed
@@ -11,7 +12,7 @@
 // night, the list goes and what it was is shown with the rest of the day's result.
 //
 // The page is name-that-jam.js; which nights are listed at all is a rule, so it lives in name-that-jam-game.js
-// (`nights`), which the server runs too.
+// (`listed`).
 (function () {
   const { el, fmt } = HUB;
 
@@ -39,10 +40,12 @@
     return out;
   }
 
-  // The list for one day. `nights` are the shows to pick from and `keyOf` gives each its archive key; `state()`
-  // answers { open, picked, right, skip } — whether a pick can still be made, the key picked, whether it was the
-  // night, and whether the reader asked for none. `onPick(key)` is called with the key tapped, or '' for no night.
-  function finder({ nights, keyOf, state, onPick }) {
+  // The list for one day. `nights` are all the shows a pick may name, `listed()` those of them to pick from now, and
+  // `keyOf` gives each its archive key; `state()` answers { open, settled, over, picked, right, skip } — whether a
+  // pick can still be made, whether the song is named or lost, whether the day is over, the key picked, whether it
+  // was the night, and whether the reader asked for none. `onPick(key)` is called with the key tapped, or '' for no night.
+  function finder({ nights, listed, keyOf, state, onPick }) {
+    let drawnSettled = null; // whether the song was settled when the list was last drawn
     const rows = nights.map((show) => Object.freeze({ show, key: keyOf(show), hay: haystack(show) }));
     const heading = el('h2', { class: 'label nj-nh', text: 'Which night is it?' });
     const says = el('p', { class: 'nj-nsay muted' });
@@ -58,19 +61,23 @@
       [el('span', { text: x.show.date }), el('span', { class: 'nj-nwhere mono muted', text: where(x.show) })]);
 
     function draw() {
-      const shown = narrow(rows, find.value);
+      const { settled } = state(), now = new Set(listed());
+      const pool = rows.filter((x) => now.has(x.show)), shown = narrow(pool, find.value);
+      drawnSettled = settled;
       list.replaceChildren(...(shown.length
         ? grouped(shown).flatMap((g) => [el('p', { class: 'nj-nyear label', text: g.head }), ...g.rows.map(rowOf)])
-        : [el('p', { class: 'muted', text: 'No night of this song reads like that.' })]));
-      says.textContent = shown.length === rows.length
-        ? `${fmt(rows.length)} night${rows.length === 1 ? '' : 's'} this song was played. One of them is the tape.`
-        : `${fmt(shown.length)} of ${fmt(rows.length)} nights.`;
+        : [el('p', { class: 'muted', text: settled ? 'No night of this song reads like that.' : 'No night reads like that.' })]));
+      says.textContent = shown.length === pool.length
+        ? `${fmt(pool.length)} night${pool.length === 1 ? '' : 's'} ${settled ? 'this song was played' : 'in the archive'}. One of them is the tape.`
+        : `${fmt(shown.length)} of ${fmt(pool.length)} nights.`;
     }
 
-    // What the pick was, written into `said`.
+    // What the pick was, written into `said`. While the song is open it only repeats the pick back, right or wrong,
+    // since a verdict on the night would say something about the song.
     function fill(s) {
       const mine = rows.find((x) => x.key === s.picked);
       said.replaceChildren(...(s.skip ? ['You gave no night.']
+        : !s.settled ? ['You picked ', el('b', { text: mine ? label(mine.show) : s.picked }), '.']
         : s.right ? ['You had the night: ', el('b', { text: label(mine.show) }), '.']
           : ['You said ', el('s', { text: mine ? label(mine.show) : s.picked }), '.']));
     }
@@ -80,7 +87,7 @@
     function render() {
       const s = state();
       for (const n of [says, find, list, none]) n.hidden = !s.open;
-      if (s.open) { box.hidden = false; if (!list.childElementCount) draw(); return; }
+      if (s.open) { box.hidden = false; if (drawnSettled !== s.settled) draw(); return; }
       fill(s);
       if (!s.over) box.append(said);
       box.hidden = s.over;

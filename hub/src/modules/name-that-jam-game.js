@@ -22,14 +22,15 @@
 // name earns a hint: the year of the night, then the song's first letter.
 //
 // From NIGHTS_FROM on the night is played too. The reader names the song and picks the night it was played, from a
-// list of the song's real performances, and may give either, both or neither: the two never wait on each other. The
+// list of real nights, and may give either, both or neither: the two never wait on each other. Until the song is
+// named or lost the list is every night in the archive, so nothing about it gives the song away; from then on it is
+// the nights that song was played. The
 // night is worth NIGHT_POINTS, and both together COMBO_POINTS more, so a day is scored out of ten and earns a BADGES
 // name. The year of the night is the reader's to ask for, whenever they like, at no cost to the score: the first of
 // the nudges a wrong name earns, asked for rather than waited for, while the song's first letter is still only
 // earned. That they asked is kept with the day (`shown`) and sent with the game, so the board knows it, though
-// nothing is made of it yet. From NIGHTS_FROM on a take is also
-// drawn only once before any comes round again, since a repeat would hand a reader who remembers it the night for
-// nothing.
+// nothing is made of it yet. A take drawn from NIGHTS_FROM on is also drawn only once before any of those comes round
+// again, since a repeat would hand a reader who remembers it the night for nothing.
 //
 // Days keep the rules they were played on, so no day already played changes its song, its hints or its night.
 (function () {
@@ -167,37 +168,46 @@
     return take;
   }
 
-  // The nights a reader picks from, and the only ones a pick may name: every countable night `song` was played,
-  // oldest first, as the archive's own shows. The whole catalogue of it, since the year is the reader's to ask for
-  // rather than something the list gives away.
-  const nights = (D, song) => Object.freeze(D.shows.filter((s) => s.countable && s.tracks.some((t) => t.song === song)));
+  // Every countable night, oldest first, as the archive's own shows: the only ones a pick may name. Given a `song`,
+  // the nights it was played.
+  const nights = (D, song = null) => Object.freeze(D.shows.filter((s) => s.countable && (song === null || s.tracks.some((t) => t.song === song))));
+
+  // The nights listed for a game whose take is of `song`: all of them while the song is open, so the list says
+  // nothing about it, and the song's own once it is named or lost.
+  const listed = (D, g, song) => nights(D, g.r ? song : null);
 
   // Where day `day`'s clip starts in the take, in seconds from its top.
   const startAt = (show, k, day) => Math.round((show.tracks[k].tapeSecs || show.tracks[k].secs) * rulesFor(day).start);
 
+  // How many wrong names a game has had: the right one is the last of a game that was won.
+  const misses = (g) => g.g.length - (g.r === 'won' ? 1 : 0);
+
   // The hints on screen now, as [{ kind, text }]: the year of the take's night, the song's first letter or digit.
-  // Only while the game is open; a finished one shows the song and the night. A wrong name earns them in the rules'
+  // Only while the day is open; a finished one shows the song and the night. The letter goes once the song is named
+  // or lost, and the year stays as long as the night is being looked for. A wrong name earns them in the rules'
   // own order, and under rules that let the year be revealed, asking for it brings that one forward.
   function hints(g, day, take, title) {
     const r = rulesFor(day);
-    if (g.r) return [];
+    if (over(g, day)) return [];
     const said = { year: take.show.date.slice(0, 4), letter: ((title.match(/[A-Za-z0-9]/) || [title[0] || ''])[0]).toUpperCase() };
-    const earned = r.hints.filter((h) => g.g.length >= h.after || (r.reveal && g.shown && h.kind === 'year'));
+    const earned = r.hints.filter((h) => (h.kind === 'year' || !g.r) && (misses(g) >= h.after || (r.reveal && g.shown && h.kind === 'year')));
     return earned.map((h) => Object.freeze({ kind: h.kind, text: said[h.kind] }));
   }
 
   // The reader's saved games, read from storage: { days: { [day]: { h: longest heard, g: [[secs, title]], r, night,
   // right, skip, shown } } }, r 'won', 'lost' or ''; `night` the show key picked for the night and `right` whether it
-  // was the one, `skip` set where the reader asked for no night, `shown` whether they asked for the year.
+  // was the one, `skip` set where the reader asked for no night, `shown` whether they asked for the year. `h` is 0
+  // on a day whose night was picked, or year asked for, before any of it was heard: no song can have been named yet.
   // Anything that is not that shape is dropped, a day at a time; a day saved before the night was played reads as one
   // with no night picked and no year asked for, which is what it was.
   function readRecord(text) {
     let raw;
     try { raw = JSON.parse(text || '{}'); } catch (e) { raw = {}; }
     const days = {};
+    const isHeard = (v) => LADDER.includes(v.h) || (v.h === 0 && !v.g.length && v.r !== 'won' && v.r !== 'lost');
     const isGuess = (x) => Array.isArray(x) && LADDER.includes(x[0]) && typeof x[1] === 'string';
     for (const [k, v] of Object.entries((raw && typeof raw.days === 'object' && raw.days) || {})) {
-      if (!/^-?\d+$/.test(k) || !v || !LADDER.includes(v.h) || !Array.isArray(v.g) || !v.g.every(isGuess)) continue;
+      if (!/^-?\d+$/.test(k) || !v || !Array.isArray(v.g) || !v.g.every(isGuess) || !isHeard(v)) continue;
       days[k] = Object.freeze({ h: v.h, g: Object.freeze(v.g.map((x) => Object.freeze([x[0], x[1]]))), r: v.r === 'won' || v.r === 'lost' ? v.r : '',
         night: NIGHT_KEY.test(v.night) ? v.night : '', right: v.right === true, skip: v.skip === true, shown: v.shown === true });
     }
@@ -224,7 +234,7 @@
   // asked already nor earned it with a wrong name.
   function canReveal(record, day) {
     const g = game(record, day), r = rulesFor(day);
-    return r.reveal && !g.r && !g.shown && !r.hints.some((h) => h.kind === 'year' && g.g.length >= h.after);
+    return r.reveal && !over(g, day) && !g.shown && !r.hints.some((h) => h.kind === 'year' && misses(g) >= h.after);
   }
 
   // A new record with the year asked for on `day`. It costs nothing; that it was asked is kept and sent on.
@@ -320,7 +330,8 @@
     return [`Name That Jam #${day} · ${named} · ${score(g, day)}/${MAX_SCORE}`, squares(g), nightSquare(g), url].join('\n');
   }
 
-  // Games played and won, points, the nights found, the best badge ever earned, the streak of wins running to today
+  // Games played and won, points, the nights found, the best badge ever earned (only a finished day that scores the
+  // night earns one), the streak of wins running to today
   // (or to yesterday while today is open), and the longest streak ever. The streak is the song's alone, so a night
   // missed never breaks it.
   function stats(record, today) {
@@ -334,14 +345,14 @@
     }
     let streak = 0;
     for (let k = record.days[today] && record.days[today].r ? today : today - 1; won.has(k); k--) streak++;
-    const scored = done.filter(([k, v]) => over(v, k));
+    const scored = done.filter(([k, v]) => rulesFor(k).nights && over(v, k));
     const top = scored.reduce((a, [k, v]) => Math.max(a, score(v, k)), 0);
     return Object.freeze({ played: done.length, won: won.size, points: done.reduce((a, [k, v]) => a + score(v, k), 0),
       nights: done.filter(([, v]) => v.right).length, bestBadge: scored.length ? badge(top) : '', streak, best });
   }
 
   HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, RULES, BADGES, SQUARE, EXCLUDED_SHOWS,
-    rulesFor, dayNumber, openDays, pools, archivePools, pick, nights, startAt, hints,
+    rulesFor, dayNumber, openDays, pools, archivePools, pick, nights, listed, startAt, hints,
     readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
     replay, withNight, namedAt, board, points, score, badge, squares, nightSquare, shareText, stats });
 })();
