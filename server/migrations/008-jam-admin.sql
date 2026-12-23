@@ -1,6 +1,6 @@
--- What /admin/game/jams (server/game/jam-admin.js) keeps for Name That Jam. Nothing here is needed by the routes
--- the page calls, and every column that was there before is left as it was, so a server from before this file
--- runs on unchanged beside it.
+-- What /admin/game/jams (server/game/jam-admin.js) keeps for Name That Jam. The boards' own queries
+-- (server/game/store-pg.js) read removed_at and game_jam_hidden_names too. It only adds: every column that was
+-- there before is left as it was, so a server from before this file runs on unchanged beside it.
 --
 -- A score taken off the boards stays in game_jams with the time it was removed; restoring it clears that.
 -- A player whose name is hidden keeps every game and point: the boards show a stand-in for the name.

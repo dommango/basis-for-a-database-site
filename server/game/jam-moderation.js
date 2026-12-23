@@ -43,7 +43,7 @@ export const changes = (action, { removed, hidden }) => ({
 const mean = (xs) => (xs.length ? xs.reduce((sum, x) => sum + x, 0) / xs.length : null);
 
 // A day's numbers from its rows, a removed score counting only as removed. The lengths are of the games that named
-// the song (`secs` is 0 where it was not); null stands for a number nobody has set. store-pg.js asks for the same in SQL.
+// the song (`secs` is 0 where it was not); null stands for a number nobody has set. jam-moderation-pg.js asks for the same in SQL.
 export function numbersOf(rows) {
   const on = rows.filter((r) => !r.removed), lengths = on.filter((r) => r.secs > 0).map((r) => r.secs), points = on.map((r) => r.points);
   return {
