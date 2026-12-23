@@ -22,11 +22,11 @@
     return take && Object.freeze({ day, take, title: ctx.data.songs[take.song].title });
   }
 
-  function poster(root, ctx) {
+  function poster(root, ctx, at) {
     const G = HUB.jamGame, p = puzzle(ctx, G.dayNumber(new Date()));
     if (!p) return HUB.tooThin(root, 'No take on record is on tape and long enough to play, so there is no jam to name.');
     const songs = HUB.jamNames.index(ctx.data.songs.filter((s) => !/^unknown$/.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed));
-    const v = { ctx, p, songs, only: null, record: G.readRecord(HUB.storage.get(STORE)), status: '' };
+    const v = { ctx, p, songs, only: null, step: at.step, record: G.readRecord(HUB.storage.get(STORE)), status: '' };
     v.title = el('p', { class: 'lede nj-title' });
     v.ladder = el('div', { class: 'nj-ladder', role: 'group', 'aria-label': 'How many seconds you need' },
       G.LADDER.map((secs) => el('button', { type: 'button', class: 'nj-len', 'data-secs': secs }, [
@@ -223,6 +223,7 @@
     v.nights.wire(on);
     v.board.wire(on);
     v.board.load();
+    if (v.step === 'all-time') v.board.landOnAll();
     return { destroy() { v.board.close(); clearTimeout(v.saidTimer); v.sound.close(); off.forEach((f) => f()); } };
   }
 

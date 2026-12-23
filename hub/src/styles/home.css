@@ -19,6 +19,22 @@
 .home-next{font-size:.9375rem;line-height:1.5;color:var(--text-muted)}
 .night + .home-next{margin-top:12px}
 
+/* The announcements: one line at a time in a strip, its Next and Close at the right. Every item sits in the one cell,
+   so the strip is as tall as its tallest and nothing below moves as it turns. */
+.home-banner:not([hidden]){display:flex;align-items:stretch;min-width:0;box-shadow:inset 0 0 0 1px var(--rule);transition:box-shadow var(--t-tick) var(--ease-out)}
+.home-banner:has(.banner-item:hover),.home-banner:has(.banner-item:focus-visible){box-shadow:inset 0 0 0 1px var(--segue)}
+.banner-items{flex:1 1 auto;display:grid;min-width:0}
+.banner-item{grid-area:1/1;display:flex;flex-wrap:wrap;align-items:baseline;align-content:center;gap:2px 14px;min-width:0;min-height:48px;padding:8px 16px;
+  font-size:.9375rem;line-height:1.4;text-decoration:none;visibility:hidden;opacity:0;transition:opacity var(--t-step) var(--ease-out)}
+.banner-item.on{visibility:visible;opacity:1}
+.banner-name{color:var(--return)}
+.banner-next{flex:none;display:inline-flex;align-items:center;gap:4px;min-width:44px;min-height:44px;padding:0 6px 0 10px}
+.banner-next[hidden]{display:none}
+.banner-next:hover{color:var(--now)}
+.banner-count{font-size:.75rem;color:var(--text-muted)}
+.banner-close{flex:none;height:auto;min-height:44px}
+.home-banner :focus-visible{outline-offset:-3px}
+
 /* The two doors: today's date in other years, and the newest night. */
 .doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-height:72px}
 .door{display:grid;gap:4px;line-height:1.35;align-content:start;padding:12px 16px;min-width:0;text-align:left;text-decoration:none;color:var(--text);font:inherit;

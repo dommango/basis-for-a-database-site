@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-23
+- New: a strip under the home screen’s title points out what’s on, starting with the Portland picks and the all-time Call the Jam board. Close it and it stays away until there’s something new.
 - Call the Jam starts sooner: the clip loads as you open the page, so a press plays it almost at once. Quiet tapes now play about as loud as the rest.
 - Call the Jam now asks before you give up the night, and Yesterday’s jam waits until that day is over all around the world.
 - Fixed: in Call the Jam on phones, long venue names no longer overlap the next night, and the feedback button no longer covers the scores.

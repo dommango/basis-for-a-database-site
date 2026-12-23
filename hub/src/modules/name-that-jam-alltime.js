@@ -12,7 +12,7 @@
   function jamAllTime({ key, row, unreachable }) {
     let data = null, asks = 0, gone = false;
     const { POINTS, LADDER, MAX_SCORE } = HUB.jamGame;
-    const heading = el('h2', { class: 'label sx-h', text: 'All-time board' });
+    const heading = el('h2', { class: 'label sx-h', tabindex: '-1', text: 'All-time board' });
     const rules = el('p', { class: 'nj-cadence muted', text: `Days before 26 December were worth up to ${POINTS[LADDER[0]]} points, later days up to ${MAX_SCORE}.` });
     const own = el('p', { class: 'nj-own', role: 'status' });
     const list = el('ol', { class: 'sx-board' });
@@ -45,7 +45,7 @@
       } else if (!data) say(unreachable);
     }
 
-    return Object.freeze({ el: box, load, loaded: () => !!data, close() { gone = true; } });
+    return Object.freeze({ el: box, load, loaded: () => !!data, focus: () => heading.focus({ preventScroll: true }), close() { gone = true; } });
   }
 
   HUB.jamAllTime = jamAllTime;

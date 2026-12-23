@@ -16,6 +16,8 @@
   // States lens, whose address the bar then shows. #road still lands: its old name leads to tour-map, then here.
   const MOVED = Object.freeze({ 'your-shows': Object.freeze({ id: 'biscuits-cracked', step: 'shows' }),
     'tour-map': Object.freeze({ id: 'follow-the-tour', step: 'states' }) });
+  // Addresses that open a view on one of its steps: a link to them lands there, and the bar then shows the view's own address.
+  const STEPS = Object.freeze({ 'call-the-jam-all-time': Object.freeze({ id: 'name-that-jam', step: 'all-time' }) });
   const HOME = Object.freeze({ page: 'home' });
   let ctx = null;
   let counted = null;
@@ -28,6 +30,7 @@
     if (name === 'sixer-card-rules') return { page: 'sixer-card-rules', notice: null };
     const m = RE.exec(name);
     const id = m && (OLD_NAMES[m[1]] || m[1]);
+    if (Object.hasOwn(STEPS, name)) return { page: 'view', ...STEPS[name], show: null, year: null, notice: null };
     if (id && Object.hasOwn(MOVED, id)) return { page: 'view', ...MOVED[id], show: null, year: null, notice: null };
     if (!id || !HUB.registry.get(id)) {
       return { ...HOME, notice: name ? `"#${name}" is not an address here. Showing the home screen.` : null };

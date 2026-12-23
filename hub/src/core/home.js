@@ -1,5 +1,5 @@
 // The home screen: the title, on a phone one line about the run on now (core/home-games.js), the band's
-// next announced show (core/upcoming.js), two doors, every night as a strip with the disc that reads it (core/home-strip.js), the night under the disc drawn (core/home-night.js), then one
+// next announced show (core/upcoming.js), the announcements (core/home-banner.js), two doors, every night as a strip with the disc that reads it (core/home-strip.js), the night under the disc drawn (core/home-night.js), then one
 // tile per view sorted under plain headings. The title carries the weight wave; behind it,
 // echo outlines step down the rating ramp like 60s poster lettering (aria-hidden ornaments; the
 // readable word stays in text colour). It sits on one line on wide screens and breaks after "a" on a phone.
@@ -55,6 +55,7 @@
     const lede = el('p', { class: 'home-lede mono', id: 'home-lede', role: 'status' });
     root.replaceChildren(el('div', { class: 'home wrap' }, [
       el('div', { class: 'home-head' }, [el('div', { class: 'home-title-row' }, [h1]), HUB.homeGames.line(), el('div', { class: 'home-sub' }, [lede])]),
+      HUB.homeBanner.build(),
       el('div', { class: 'doors', id: 'home-doors' }),
       el('div', { class: 'strip', id: 'home-strip', role: 'group', 'aria-label': 'Every night' }),
       el('div', { class: 'strip-foot', id: 'home-strip-foot' }),
@@ -79,6 +80,7 @@
   function failure(root, err) {
     root.querySelector('#home-tiles').removeAttribute('aria-busy');
     root.querySelector('.home-tonight').remove();
+    root.querySelector('.home-banner').remove();
     const msg = err.kind === 'integrity' || err.kind === 'version'
       ? 'The archive file looks incomplete. Nothing has been drawn, so no chart shows partial data.'
       : 'The archive could not load. Check your connection and reload.';
@@ -159,8 +161,9 @@
       if (strip) strip.show(on);
       if (on && night) night.resize();
       HUB.homeGames.shown(on);
+      HUB.homeBanner.shown(on);
     },
-    motionChanged() { if (strip) strip.motionChanged(); },
+    motionChanged() { if (strip) strip.motionChanged(); HUB.homeBanner.motionChanged(); },
     strip: () => strip,
   });
 })();

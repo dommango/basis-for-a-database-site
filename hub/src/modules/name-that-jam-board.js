@@ -6,7 +6,7 @@
 // own for this game (long-segue:jam-key; the server keeps only a hash of it), and the name and public player id its
 // last game went up under (long-segue:jam-board): the id, good for that day's board only, is how it finds its own
 // row, and the name is filled in again on later days. A switch turns the day's board to the all-time one
-// (name-that-jam-alltime.js), which is asked for only then; the day's is always the one shown first.
+// (name-that-jam-alltime.js), which is asked for only then; the day's is the one shown first, except from a link to the all-time one.
 (function () {
   const { el, fmt } = HUB;
   const URL_BASE = '/api/game/jam';
@@ -55,14 +55,14 @@
   function jamBoard({ day, game }) {
     let kept = readKept(), entries, asks = 0, gone = false; // entries: undefined until the server answers, null where it can't be reached
     const ready = () => HUB.jamGame.over(game(), day);
-    const heading = el('h2', { class: 'label sx-h' });
+    const heading = el('h2', { class: 'label sx-h', text: 'Today’s board' });
     const cadence = el('p', { class: 'nj-cadence muted', text: 'New game each day, and a fresh board with it.' });
-    const own = el('p', { class: 'nj-own' });
+    const own = el('p', { class: 'nj-own', hidden: true });
     const name = el('input', { class: 'sx-input sx-name', type: 'text', maxlength: '24', autocomplete: 'nickname', spellcheck: 'false', value: kept.name });
     const trap = el('input', { class: 'fb-trap', type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
     const add = el('button', { type: 'button', class: 'btn nj-add', text: 'Put me on the board' });
     const status = el('p', { class: 'sx-status', role: 'status' });
-    const form = el('div', { class: 'nj-join' }, [el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: 'Your name on the board' }), name]), trap,
+    const form = el('div', { class: 'nj-join', hidden: true }, [el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: 'Your name on the board' }), name]), trap,
       el('p', { class: 'sx-hint muted', text: 'Everyone sees this name and your score, on today’s board and added up on the all-time one, never the songs you tried. No account.' }), add]);
     const list = el('ol', { class: 'sx-board' });
     const today = el('div', { class: 'nj-today' }, [heading, cadence, own, form, status, list]);
@@ -80,8 +80,8 @@
 
     // Everything but the rows, so typing a name is never interrupted by a redraw.
     function render() {
-      box.hidden = entries === undefined;
       if (entries === undefined) return;
+      box.hidden = false;
       const me = mine(), n = entries ? entries.length : 0;
       heading.textContent = n ? `Today’s board · ${fmt(n)} player${n === 1 ? '' : 's'}` : 'Today’s board';
       own.hidden = !!n && !me;
@@ -139,6 +139,18 @@
       if (which === 'all') all.load();
     }
 
+    // A link to the all-time board (core/router.js) lands on it, whatever the day's board is still waiting for. It waits
+    // for the page to have been opened, which starts it at the top.
+    function landOnAll() {
+      turnTo('all');
+      box.hidden = false;
+      requestAnimationFrame(() => {
+        if (gone) return;
+        box.scrollIntoView({ behavior: 'instant', block: 'start' });
+        all.focus();
+      });
+    }
+
     function wire(on) {
       for (const b of tabs) on(b, 'click', () => turnTo(b.dataset.board));
       on(add, 'click', save);
@@ -150,7 +162,7 @@
       });
     }
 
-    return Object.freeze({ el: box, render, load, wire, close() { gone = true; all.close(); } });
+    return Object.freeze({ el: box, render, load, wire, landOnAll, close() { gone = true; all.close(); } });
   }
 
   HUB.jamBoard = jamBoard;

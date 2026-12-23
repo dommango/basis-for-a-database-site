@@ -24,6 +24,7 @@
     "test:sixer-card": "node tests/sixer-card.mjs",
     "test:tonights-five": "node tests/tonights-five.mjs",
     "test:winter-runs": "node tests/winter-runs.mjs",
+    "test:home-banner": "node tests/home-banner.mjs",
     "test:biscuits-cracked": "node tests/biscuits-cracked.mjs",
     "test:biscuits-cracked-sound": "node tests/biscuits-cracked-sound.mjs",
     "test:biscuits-cracked-play": "node tests/biscuits-cracked-play.mjs",
@@ -32,8 +33,8 @@
     "test:biscuits-cracked-shows": "node tests/biscuits-cracked-shows.mjs",
     "test:name-that-jam": "node tests/name-that-jam.mjs",
     "test:name-that-jam-board": "node tests/name-that-jam-board.mjs",
-    "test:fixture": "python3 -m unittest test_fixture_archive test_gazetteer test_lma && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run test:smoke && npm run test:biscuits-cracked-shows && npm run test:sixer-card && npm run test:tonights-five && npm run test:winter-runs",
-    "test": "npm run test:archive && npm run test:export && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run build && npm run test:site-pages && npm run test:cracked-fans && npm run test:smoke && npm run test:acceptance && npm run test:follow-the-tour && npm run test:follow-the-tour-sound && npm run test:biscuits-cracked && npm run test:biscuits-cracked-sound && npm run test:biscuits-cracked-play && npm run test:biscuits-cracked-slice && npm run test:biscuits-cracked-film && npm run test:biscuits-cracked-shows && npm run test:name-that-jam && npm run test:name-that-jam-board && npm run test:feedback && npm run test:sixer-card && npm run test:tonights-five && npm run test:winter-runs"
+    "test:fixture": "python3 -m unittest test_fixture_archive test_gazetteer test_lma && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run test:smoke && npm run test:biscuits-cracked-shows && npm run test:sixer-card && npm run test:tonights-five && npm run test:winter-runs && npm run test:home-banner",
+    "test": "npm run test:archive && npm run test:export && npm run test:build && npm run test:changelog && npm run test:derived && npm run test:tape && npm run test:white-whale && npm run test:eras && npm run test:records && npm run test:contrast && npm run build && npm run test:site-pages && npm run test:cracked-fans && npm run test:smoke && npm run test:acceptance && npm run test:follow-the-tour && npm run test:follow-the-tour-sound && npm run test:biscuits-cracked && npm run test:biscuits-cracked-sound && npm run test:biscuits-cracked-play && npm run test:biscuits-cracked-slice && npm run test:biscuits-cracked-film && npm run test:biscuits-cracked-shows && npm run test:name-that-jam && npm run test:name-that-jam-board && npm run test:feedback && npm run test:sixer-card && npm run test:tonights-five && npm run test:winter-runs && npm run test:home-banner"
   },
   "description": "The Disco Biscuits archive, played as one show.",
   "devDependencies": {

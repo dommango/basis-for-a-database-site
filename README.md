@@ -24,7 +24,8 @@ from a SQLite archive of ~1,925 shows and ~11,676 segues. The home screen
 draws every night as one strip of dots with a disc you move along it, and
 under it the night at the disc's centre (one played on today's date to begin
 with, or on a date the band never played, a highly rated one that changes each day), every part of it a door, and lists its tiles under five headings, the
-live games first, then Follow the Tour and Segue Network. Each tile opens its own interactive view: every show as its
+live games first, then Follow the Tour and Segue Network. A banner under its title, which a reader can
+close, points out what's on, one thing at a time. Each tile opens its own interactive view: every show as its
 fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, segues year by
 year, the chains one song led into, the songs left open one night and
 finished on a later one, and more. On every page but the home screen, the Menu in
@@ -124,7 +125,7 @@ hub/            The page itself
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
                  biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, name-that-jam-board.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
-                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs and winter-runs.mjs, which hold on any archive; jam-fixture.mjs
+                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs and home-banner.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
                  beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
@@ -433,14 +434,16 @@ two shows on one date told apart, giving no night asked about first, long venue 
 scores clear of the feedback button, yesterday's answer held until its day is over everywhere, a tape that never starts said plainly, and a lost slice streamed only on a press; with both tape hosts stubbed), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
-reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, and a board that is empty or can't be reached), the
+reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, a link straight to it, and a board that is empty or can't be reached), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
 Five suite (`tests/tonights-five.mjs`: a night waiting for the night before, a five picked, tagged, saved and shared,
 a name held by another device, a save after the night starts refused, fives scored once the setlist is in, last night's
 result above the entry, a player's own row marked and linked to on every board, a row opening its picks by tap or key, the
-Sixer Card's late-fan link and its scored board, and a copy with no game server). `node
+Sixer Card's late-fan link and its scored board, and a copy with no game server), and the home banner suite
+(`tests/home-banner.mjs`: the home screen's announcements turning by themselves, held still under the pointer, the focus
+and reduced motion, closed for good, taken down once out of date, each opening what it announces, and at phone and desk width). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes, data dictionary and What's new pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
@@ -511,7 +514,7 @@ under `archive/`. `test:fixture` runs the Python tests for the fixture, the
 gazetteer and the tape facts, the `node:test` suites that run on synthetic
 data (the build checks, the changelog, the derived views, the tape, the white
 whale, the eras, the Record book and the colour contrast) and the Playwright
-smoke, Bisco Cracked shows-step, Sixer Card and Tonight's Five suites on the fixture-built page. `npm run test:server:fixture` runs the
+smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs and home banner suites on the fixture-built page. `npm run test:server:fixture` runs the
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
@@ -1101,7 +1104,7 @@ finds their own row by it, and since it is a new one each day it ties no day's g
 One game per device per day, the first standing, and a name is one device's for that day. A day is the
 player's own calendar date, so its board takes games while that date is today anywhere on Earth.
 
-A switch beside the day's board, which is always shown first, turns to the all-time one
+A switch beside the day's board, which is shown first unless a link opened the all-time one (`#call-the-jam-all-time`), turns to that one
 (`hub/src/modules/name-that-jam-alltime.js`): every day stored since #1 added up by player, as a place, a name, the
 points and the days played. Equal points go to fewer days played, then to whoever reached the total first. It shows
 the first 20, and the reader's own row under them when they stand further down. Days before `NIGHTS_FROM` were
