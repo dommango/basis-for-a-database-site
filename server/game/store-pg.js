@@ -7,7 +7,7 @@ const CARD = `name, picks, opener, closer, segues, created_at AS "createdAt", up
 const NIGHT = `night, text, sets, encore, segues, counted, auto, confirmed_at AS "confirmedAt"`;
 const FIVE = `night, name, picks, opener, encore, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NAME_INDEXES = new Set(['idx_game_cards_run_name', 'idx_game_fives_run_night_name']);
-const JAM = 'name, secs, points, key_hash AS "keyHash"';
+const JAM = 'name, secs, points, night, key_hash AS "keyHash"';
 const UNIQUE_VIOLATION = '23505';
 
 const at = (v) => new Date(v).toISOString();
@@ -128,10 +128,11 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
 
     // A device's game for one day of Name That Jam. The first one saved stands: a later save gives it back
     // unchanged. Nothing saved and nothing of this device's there means the name is another device's.
+    // `revealed` is kept but never read back, so no board shows who asked for the year.
     async saveJam(fields) {
-      const { day, keyHash, name, secs, points } = fields;
-      const saved = await query(`INSERT INTO game_jams (day, key_hash, name, secs, points) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT DO NOTHING RETURNING ${JAM}`, [day, keyHash, name, secs, points]);
+      const { day, keyHash, name, secs, points, night = false, revealed = false } = fields;
+      const saved = await query(`INSERT INTO game_jams (day, key_hash, name, secs, points, night, revealed) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT DO NOTHING RETURNING ${JAM}`, [day, keyHash, name, secs, points, night, revealed]);
       const [row] = saved.length ? saved : await query(`SELECT ${JAM} FROM game_jams WHERE day = $1 AND key_hash = $2`, [day, keyHash]);
       if (!row) throw new NameTakenError(name);
       return publicJam(day, row);

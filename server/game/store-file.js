@@ -20,7 +20,7 @@ const byNight = (a, b) => (a.night < b.night ? -1 : a.night > b.night ? 1 : 0);
 const publicCard = ({ keyHash: _hidden, run: _run, ...card }) => card;
 const ownFive = ({ keyHash: _hidden, run: _run, ...five }) => five;
 const publicFive = (five) => ({ ...ownFive(five), player: playerOf(five.keyHash) });
-const publicJam = ({ day, name, secs, points, keyHash }) => ({ name, secs, points, player: jamPlayerOf(day, keyHash) });
+const publicJam = ({ day, name, secs, points, night = false, keyHash }) => ({ name, secs, points, night, player: jamPlayerOf(day, keyHash) });
 const publicNight = ({ run: _run, ...night }) => night;
 
 const IDS = Object.freeze({

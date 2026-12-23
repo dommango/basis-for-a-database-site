@@ -158,7 +158,7 @@ hub/            The page itself
                  song in, and the backup takes, from modules/biscuits-cracked-soundtrack.js; cracked-fans.test.mjs: the same
                  cards and each one's soundtrack for the five invented fans in sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
-                 name-that-jam.test.mjs: Name That Jam's day's take under each day's rules, clip start, hints, song finder, lengths, points, share text,
+                 name-that-jam.test.mjs: Name That Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, the nights to pick from, lengths, points out of ten, badges, share text,
                  saved games, the replay of a sent game, the days a board is open and its order, from modules/name-that-jam-game.js, on derived-harness.mjs;
                  tile-art-bounds.test.mjs: the Unfinished and Inside one show home tiles' art stays inside
                  its 120x46 canvas, from modules/unfinished.js and modules/one-show.js, on that harness;
@@ -423,12 +423,13 @@ the story's sound on inside the same press and asking only the two tape hosts, C
 Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
 Name That Jam suite (`tests/name-that-jam.mjs`: neither tape host asked before a length is pressed, a 1 s press
 fetching a byte-range slice and asking for a name, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
-names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, and the year and
-first-letter hints on a day of the easier rules; with both
-tape hosts stubbed), the Name That Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
+names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, the year and
+first-letter hints on a day of the easier rules, and, on a day that scores the night, the night list before and after
+the song is settled, the year on request, a night scored without the song, a night picked first giving nothing away,
+and two shows on one date told apart; with both tape hosts stubbed), the Name That Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
-reader's row after a save, and the next day's board knowing the reader's name but not yesterday's player id), the
+reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, and a night sent with its game and scored out of ten), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
@@ -1021,8 +1022,9 @@ address.
 ## Name That Jam
 
 A game for every day, whatever the band is doing: name the day's song from 1, 2, 4, 8 or 16 seconds of
-tape, fewer seconds scoring more. Each day's take is picked from `data.json` by the day's number
-(`hub/src/modules/name-that-jam-game.js`), and a reader's games and streak are kept in their own browser.
+tape, fewer seconds scoring more, and say which night that tape was made on. Each day's take is picked from
+`data.json` by the day's number (`hub/src/modules/name-that-jam-game.js`), and a reader's games, streak and best
+badge are kept in their own browser.
 
 A day is played by one set of `RULES`. The game opened (#1 to #7) with the clip a third of the way into the take,
 songs played 40 times or more, and the Marlon era every third day. From `EASIER_FROM` (#8, 19 December 2026) the
@@ -1033,13 +1035,44 @@ Days before `EASIER_FROM` keep their rules, so no day already played changes its
 by `hub/src/modules/name-that-jam-names.js`, which ignores punctuation, takes run-together words, initials, a
 one-letter slip in a longer word, and a short list of fans' own names for a few songs (`ALIASES`).
 
+From `NIGHTS_FROM` (#15, 26 December 2026) the night is played as well, and a day is scored out of ten.
+
+- **The night.** The reader picks it from a list of real nights, never types it, so the question stays a
+  recognition one. Until the song is named or lost the list is every countable night in the archive, and nothing on
+  it, the count and the wording included, says anything about the song; from then on it is the nights that song was
+  played (`listed` in `name-that-jam-game.js`; a median 237 of them, 380 at worst). A night picked before the song
+  is settled is only repeated back, with no word on whether it was right. `hub/src/modules/name-that-jam-nights.js` is the song search again, pointed at nights: the same
+  box and rows, the same loose reading of what was typed (`name-that-jam-names.js`'s `fold`), and a night answers
+  to its date, venue, city and state, a typed month or whole date (`2001-11`) finding only the nights in it. The
+  second show on one date is marked `show 2`, as everywhere else on the site. Rows are grouped by year inside a scrolling list, 44 px to a row, so the
+  longest list is still tappable on a phone.
+- **They pull independently.** The song and the night are two separate actions: either can be given first, and
+  neither waits on the other. Naming the song at one second leaves the night to play, and losing it at sixteen
+  does too. The day is over, and only then scored and shown, once the song is named or lost **and** the night is
+  picked or waved off with No night guess (`over`).
+- **Scoring, out of `MAX_SCORE` (10).** The song's `POINTS` as before (5 down to 1), `NIGHT_POINTS` (3) for the
+  night, and `COMBO_POINTS` (2) more for both. Each stands without the other: a wrong name never blocks the
+  night's credit, and a wrong night never touches the song's points or the streak, which stays the song's alone.
+- **The badge** the score earns, worst to best (`BADGES`): 0 **Likely a Narc**, 1–2 **Noob**, 3–4 **Custy**,
+  5–6 **Wannabe Wook**, 7 **Flat Brim Scenester**, 8 **Jaded Vet**, 9–10 **Bisco Elite**. The best one ever earned
+  sits beside the streak on the reader's own shelf; days before `NIGHTS_FROM` earned none, so they don't count.
+- **The year is theirs for the asking**, free, for as long as the day is open, the song named or not: Show me the year gives the same fact a
+  wrong name would have earned, and puts itself in the night finder's box so that year's nights are what they are
+  looking at. That it was asked for is kept with the day and sent with the game (`revealed`); nothing is made of
+  it yet.
+- **No take drawn from #15 on comes round again** until its pool has been walked (`once`): a round of 782 all-timer takes and 184
+  Marlon-era ones, so about two and a half years before a repeat, since a repeat would hand the night to anyone
+  who remembered it. Takes from #1 to #14 aren't counted as drawn, so one of those can still come up. Days before `NIGHTS_FROM` keep the draw, the hints and the score they were played on.
+
 Under the game is the day's board (`hub/src/modules/name-that-jam-board.js`): a place, a name, the
-seconds and the points, most points first and equal points sharing a place. A finished game goes on it only when
-the reader gives a name and presses Put me on the board. `POST /api/game/jam` takes the names they gave and
-the length each was given at, never a score: the server (`server/game/jam-route.js`) works out the day's song
-and plays the game through the page's own rules (`server/game/jam.js` runs those files, so the two can't
-differ), refuses one that breaks them, and stores only the result. `GET /api/game/jam?day=N` gives a day's
-board. Neither the names tried nor the song is stored or sent back. Privacy, rate limits, the honeypot and the 25 players per address are
+seconds, whether the night was found and the points, most points first and equal points sharing a place. A
+finished game goes on it only when the reader gives a name and presses Put me on the board. `POST /api/game/jam`
+takes the names they gave, the length each was given at, the show key they picked for the night and whether they
+asked for the year, never a score: the server (`server/game/jam-route.js`) works out the day's song and the night
+it came from and plays the game through the page's own rules (`server/game/jam.js` runs those files, so the two
+can't differ), refuses one that breaks them — including a night that is not in the archive — and stores only
+the result. `GET /api/game/jam?day=N` gives a day's board. Neither the names tried, the night picked, the song nor its night is stored or sent back; whether the year
+was asked for is stored but not sent back. Privacy, rate limits, the honeypot and the 25 players per address are
 the Sixer Card's, counted per day, and the device key is this game's own, so a player here is not tied to their cards.
 The short player id beside each name is a hash of the day and the key hash (`server/game/player.js`): the reader's browser
 finds their own row by it, and since it is a new one each day it ties no day's game to another's.
@@ -1047,8 +1080,11 @@ One game per device per day, the first standing, and a name is one device's for 
 player's own calendar date, so its board takes games while that date is today anywhere on Earth.
 
 What the server can't check is how many seconds someone really heard, or whether they looked the song up:
-`data.json` is public and the pick is worked out in the page. It does make sure that the name is right, that the
-lengths go up, and that a device scores once a day.
+`data.json` is public and the pick is worked out in the page. The night is in the same position — the page asks
+`api.relisten.net` for the night's recording by its date on the first press of a length, so the date is in the
+browser's own network tab whether or not the reader asked for the year. The server does make sure that the name
+is right, that the night is one in the archive and whether it was the right one, that the lengths go
+up, and that a device scores once a day.
 
 ## CI
 

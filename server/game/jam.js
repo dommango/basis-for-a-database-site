@@ -1,9 +1,9 @@
-// Name That Jam on the server: each day's song, and the rules a sent game is played through. Both are the
-// page's own (hub/src/modules/name-that-jam-game.js over core/data.js's reading of data.json), run here
-// rather than written out twice, so the page and the server cannot disagree on a day's song or on what
-// naming it is worth. The page's scripts hang what they own off one HUB, so each is compiled as a function
-// of it. They are read as this module loads: an image built without them stops at boot rather than serving
-// a board that can check nothing.
+// Name That Jam on the server: each day's song and night, and the rules a sent game is played through. Both
+// are the page's own (hub/src/modules/name-that-jam-game.js over core/data.js's reading of data.json), run
+// here rather than written out twice, so the page and the server cannot disagree on a day's song, on which
+// night it came from, or on what either is worth. The page's scripts hang what they own off one HUB, so each
+// is compiled as a function of it. They are read as this module loads: an image built without them stops at
+// boot rather than serving a board that can check nothing.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,18 +28,25 @@ function loadRules() {
 const HUB = loadRules();
 export const jamGame = HUB.jamGame;
 
-// The archive as the page reads it (data.json, parsed) -> each day's song title, or null when the archive has
-// no take long enough to play. Only what picks a day is kept of it.
+// The archive as the page reads it (data.json, parsed) -> each day's take: its song `title`, the `key` of the night
+// it was taped on, and `nights`, the keys of every countable night in the archive, which are the only ones a pick may
+// name, the same set every day. Null when the archive has no take long enough to play. Only what a day needs is kept of it, and each day is
+// worked out once.
 export function createJamSongs(raw) {
   const data = HUB.data.read(raw), pools = jamGame.archivePools(data);
   const slim = (takes) => takes.map(({ key, song }) => ({ key, song }));
   const kept = pools.map((p) => ({ loved: slim(p.loved), marlon: slim(p.marlon) }));
   const titles = data.songs.map((s) => s.title);
+  const nights = new Set(jamGame.nights(data).map((s) => data.showKey[s.i]));
   const days = new Map();
   return (day) => {
     if (!days.has(day)) {
       const take = jamGame.pick(kept, day);
-      days.set(day, take ? titles[take.song] : null);
+      days.set(day, take ? Object.freeze({
+        title: titles[take.song],
+        key: take.key.split('#')[0],
+        nights,
+      }) : null);
     }
     return days.get(day);
   };
