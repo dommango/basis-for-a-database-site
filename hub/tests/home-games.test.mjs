@@ -109,16 +109,6 @@ test('Tonight’s Five names its run from the run’s own data, by the clock wit
   assert.deepEqual([w.fiveBadge, w.countdown.label, w.five], [C.title, 'Night 1 locks in', 'Night 1 is open. Call five before Tue 8 pm MT.']);
 });
 
-test('the server not answering: the tile says so and still counts down, but a night under way is told by the clock', () => {
-  const failed = (text) => words(null, eastern(text), true);
-  const w = failed('2026-12-29T23:00');
-  assert.equal(w.five, 'The game can’t be reached right now. Try again soon.');
-  assert.deepEqual(w.countdown, { label: 'Night 1 locks in', value: '2 days, 0 hr, 0 min' });
-  assert.equal(failed('2027-01-01T00:00').five, 'Fives are locked. Scores land once the setlist’s in.');
-  const g = game(eastern('2026-12-16T11:00'), 2);
-  assert.equal(words(g, eastern('2026-12-16T11:00'), true).five, 'Night 3 is open. Call five before 8 pm ET.');
-});
-
 test('with no word from the server, nothing is said to be open, shut or scored', () => {
   const w = words(null, eastern('2026-12-16T15:00'));
   assert.deepEqual([w.countdown, w.card, w.five, w.tonight], [{ label: 'Night 3 locks in', value: '5 hr, 0 min' }, 'Cards are locked. Scores land after each night.',
@@ -138,7 +128,7 @@ test('Portland: every night open at once, told in Pacific time, the next one ope
   assert.deepEqual([week.five, week.card, week.tonight], ['Night 1 is open. Call five before Thu 8 pm PT.', RESULTS, null]);
   assert.equal(week.countdown.label, 'Night 1 locks in');
   assert.match(week.countdown.value, /^6 days, /);
-  assert.equal(on('2027-01-01T17:00:00Z', 0).five, 'Night 2 is open. Night 1’s scores land with its setlist.');
+  assert.equal(on('2027-01-01T17:00:00Z', 0).five, 'Night 2 is open. Call five before 8 pm PT.');
   assert.equal(on('2026-12-31T20:00:00Z', 0).tonight, 'Tonight in Portland: call your five before 8 pm PT →');
   assert.equal(on('2027-01-01T06:00:00Z', 0).tonight, 'Night 1 is on: fives are locked →');
   assert.equal(on('2027-01-01T17:00:00Z', 0).tonight, 'Night 1 is played: scores land once the setlist’s in →');

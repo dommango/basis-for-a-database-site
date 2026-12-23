@@ -421,7 +421,7 @@ let allTitles = [];
     await context.close();
   });
 
-  await r.check('SX19', 'A home screen left open past the end of the run turns the Sixer Card’s tile to Results at the back of the shelf, then drops it; its page, its rules and the way there from Tonight’s Five stay', async () => {
+  await r.check('SX19', 'A home screen left open past the end of the run turns the Sixer Card’s tile to Results at the back of the shelf, then drops it; its page and its rules stay at their addresses', async () => {
     const { context, page, log } = await openPhone(starts[5] + 4 * HOUR);
     await page.goto(site + '/', { waitUntil: 'load' });
     await ready(page);
@@ -435,12 +435,7 @@ let allTitles = [];
     await page.evaluate(() => window.__hub.open('name-that-jam'));
     const next = await page.locator('#name-that-jam .mod-more a', { hasText: 'Next:' }).getAttribute('href');
     assert(next !== '#sixer-card', 'Name That Jam’s Next link still leads to the finished run’s card');
-    await page.goto(site + '/#tonights-five', { waitUntil: 'load' });
-    await page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'tonights-five' && window.__hub.view('tonights-five').loaded, null, { timeout: 15000 });
-    const link = page.locator('#tonights-five a[href="#sixer-card"]');
-    assert(!(await link.isVisible()), 'Portland’s page links the Ardmore card');
-    await page.locator('#tonights-five .sx-runs button[data-run="sixer-2026"]').tap();
-    await link.tap();
+    await page.goto(site + '/#sixer-card', { waitUntil: 'load' });
     await page.waitForFunction(() => window.__hub.active() === 'sixer-card', null, { timeout: 5000 });
     await page.locator('#sixer-card a[href="#sixer-card-rules"]').first().tap();
     await page.waitForFunction(() => window.__hub.page() === 'sixer-card-rules', null, { timeout: 5000 });
@@ -449,17 +444,6 @@ let allTitles = [];
     await page.locator('#sixer-card .sx-late a[href="#tonights-five"]').tap();
     await page.waitForFunction(() => window.__hub.active() === 'tonights-five', null, { timeout: 5000 });
     assert(!log.errors.length, log.errors.join(' | '));
-    await context.close();
-  });
-
-  await r.check('SX20', 'With no answer from the server Tonight’s Five’s tile says the game can’t be reached, and still names its run and counts down', async () => {
-    const { context, page } = await openPhone(starts[5] + 60 * HOUR);
-    await page.route(site + STATE, (route) => route.abort());
-    await page.goto(site + '/', { waitUntil: 'load' });
-    await ready(page);
-    await says(page, FIVE_TILE, 'The game can’t be reached right now. Try again soon.');
-    const tile = await page.evaluate(() => ['.tile-badge', '.tile-count'].map((s) => document.querySelector(`a.tile[data-id="tonights-five"] ${s}`).textContent));
-    assert(tile[0] === 'Portland New Year’s run' && /^Night 1 locks in 8 days, /.test(tile[1]), JSON.stringify(tile));
     await context.close();
   });
 

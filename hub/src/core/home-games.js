@@ -79,14 +79,11 @@
     return `${n ? `${HUB.fmt(n)} cards locked in` : 'Cards are locked'}. Scores land after each night.`;
   }
 
-  // failed: the server was asked and has never answered on this page, so what only it knows can't be told.
-  function fiveTile(s, game, now, failed) {
-    if (failed && !game && s.kind !== 'on') return 'The game can’t be reached right now. Try again soon.';
+  function fiveTile(s, game, now) {
     if (s.kind === 'on') {
       const n = fivesLocked(game, s.i);
       return `${n ? `${HUB.fmt(n)} fives locked in` : 'Fives are locked'}. Scores land once the setlist’s in.`;
     }
-    if (s.kind === 'open' && s.i > 0 && !s.scored[s.i - 1]) return `${nightName(s.i)} is open. ${nightName(s.i - 1)}’s scores land with its setlist.`;
     if (s.kind === 'open') {
       const day = s.run.nights[s.i] === dateIn(s.run.zone, now) ? '' : `${s.run.dayWords(s.i)} `;
       return `${nightName(s.i)} is open. Call five before ${day}${lockTime(s.run, s.i)}.`;
@@ -118,13 +115,13 @@
   }
 
   // Every line for one moment; null where there is nothing to say.
-  function words(game = null, now = Date.now(), failed = false) {
+  function words(game = null, now = Date.now()) {
     const s = standing(game, now);
     return Object.freeze({ kind: s.kind, countdown: countdown(s, now), card: cardTile(s, game, now), cardBadge: cardBadge(now),
-      five: fiveTile(s, game, now, failed), fiveBadge: s.run.title, tonight: tonight(s, game, now) });
+      five: fiveTile(s, game, now), fiveBadge: s.run.title, tonight: tonight(s, game, now) });
   }
 
-  let game = null, failed = false, home = null, timer = null, pressed = false;
+  let game = null, home = null, timer = null, pressed = false;
 
   function put(node, text) {
     if (!node) return;
@@ -133,7 +130,7 @@
   }
   function update() {
     if (!home) return;
-    const w = words(game, Date.now(), failed), part = (id, cls) => home.querySelector(`a.tile[data-id="${id}"] ${cls}`);
+    const w = words(game), part = (id, cls) => home.querySelector(`a.tile[data-id="${id}"] ${cls}`);
     putCountdown(part('tonights-five', '.tile-count'), w.countdown);
     put(part('tonights-five', '.tile-badge'), w.fiveBadge);
     put(part('tonights-five', '.tile-does'), w.five);
@@ -187,9 +184,7 @@
   // A failed ask, or one overtaken by a later answer, leaves the last good answer standing.
   async function ask() {
     const r = await HUB.sixerApi.state();
-    failed = !r.ok || !Array.isArray(r.data.nights);
-    if (failed) return update();
-    if (game && r.data.now < game.now) return;
+    if (!r.ok || !Array.isArray(r.data.nights) || (game && r.data.now < game.now)) return;
     game = r.data;
     update();
   }
