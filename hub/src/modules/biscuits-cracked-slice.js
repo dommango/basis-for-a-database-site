@@ -39,7 +39,7 @@
     }
   }
 
-  // SECS seconds of track ({ url, secs }) from second `at`: { url: a blob: address to play, at, secs, last } (last:
+  // SECS seconds of track ({ url, secs }) from second `at`: { url: a blob: address to play, blob, at, secs, last } (last:
   // the slice reaches the end of the track), or null when it cannot be had. o.secs() may name a shorter length once
   // the size is known; o.signal aborts it; o.arrived() is called as its bytes come in. The caller revokes the
   // address once done with it.
@@ -62,7 +62,7 @@
     const parts = await read(res, o.arrived).catch(() => null);
     if (!parts) return null;
     const blob = new Blob(parts, { type: res.headers.get('content-type') || 'audio/mpeg' });
-    return { url: URL.createObjectURL(blob), at, secs: (to + 1 - from) / per, last: to + 1 >= head.size };
+    return { url: URL.createObjectURL(blob), blob, at, secs: (to + 1 - from) / per, last: to + 1 >= head.size };
   }
 
   HUB.crackedSlice = Object.freeze({ slice, SECS });
