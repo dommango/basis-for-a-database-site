@@ -4,7 +4,7 @@
 // one, or when the source has nothing yet, the setlist is pasted. It opens with the site's admin token
 // (FEEDBACK_ADMIN_TOKEN) under a cookie of its own; with no token configured it does not
 // exist (404). Every response is noindex and uncached, every request is rate-limited per
-// address, and token attempts have a tighter limit of their own. Name That Jam's boards are looked after one
+// address, and token attempts have a tighter limit of their own. Call the Jam's boards are looked after one
 // page down, at /admin/game/jams (jam-admin.js), under the same sign-in.
 import express from 'express';
 import { z } from 'zod';

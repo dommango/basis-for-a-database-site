@@ -163,8 +163,8 @@
     loadState(v).finally(() => { v.asking = false; });
   }
 
-  // Once cards lock, a fan who missed it is pointed to the games still open: Tonight's Five, and Name
-  // That Jam once that is on the site.
+  // Once cards lock, a fan who missed it is pointed to the games still open: Tonight's Five, and Call
+  // the Jam once that is on the site.
   function renderLate(v) {
     v.late.hidden = !v.locked;
     if (!v.locked) return;

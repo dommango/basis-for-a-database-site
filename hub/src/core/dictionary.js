@@ -80,7 +80,7 @@
     return ['The pictures', [
       ['show fingerprint', `One night as a disc. The ring is the setlist, clockwise from the top, and a gap is where the band stopped. Blue is an all-timer. The centre is setlist rarity, from grey (heavy rotation) to amber (long gone). Tap ${HUB.fingerprintCard.ASK} by a big one to see it explained.`],
       ['song fingerprint', 'One song as a disc. Each year gets a slice, with a longer bar for a year they played it more. A break in the ring is a new drummer. The centre fills blue by how often the song ran straight into the next one.'],
-      ['look-alikes', 'Nights whose setlists read most alike, by the songs and segue pairs they share. Sharing something the band rarely plays counts for more. Nights like this one, on Inside one show, goes by songs alone.'],
+      ['look-alikes', 'Nights whose setlists read most alike, by the songs and segue pairs they share. Sharing something the band rarely plays counts for more. Nights like this one, on Dissect a show, goes by songs alone.'],
     ]];
   }
 
@@ -93,8 +93,8 @@
       ['likely song, long shot', `What a Tonight’s Five song is worth from Portland on. Each one shows its chance of being played on any one night, from how often and how lately the band has played it. A likely song earns ${HUB.fiveRuns.POINTS.least} or 3 points, a long shot up to ${HUB.fiveRuns.POINTS.most}. Played on a later night of the run, a pick earns half.`],
       ['lock', 'When picks close. After that nobody can change theirs, and everyone’s are shown.'],
       ['call', `A guess at what the band will play. Sixer Card also takes two calls on where a song lands: the first song of Night 1 and the last of Night 6, ${CALL_POINTS} points each, on top of your ${PICKS} songs. In Tonight’s Five, tag one of your ${FIVE} to open the night (${OPENER_BONUS} more points) and one for the encore (${ENCORE_BONUS} more).`],
-      ['seconds', `In Name That Jam, how much of the tape you ask to hear: ${list(secs)}. Naming it in ${LADDER[0]} second scores ${POINTS[LADDER[0]]} points, and each longer listen scores one less.`],
-      ['squares', 'Your Name That Jam result to share, one square per length. Green is named, red is a wrong name, white is a length you heard without naming it and black is one you didn’t need. From 26 December a second line has one square for the night: green is right, red is wrong and black is no night given.'],
+      ['seconds', `In Call the Jam, how much of the tape you ask to hear: ${list(secs)}. Naming it in ${LADDER[0]} second scores ${POINTS[LADDER[0]]} points, and each longer listen scores one less.`],
+      ['squares', 'Your Call the Jam result to share, one square per length. Green is named, red is a wrong name, white is a length you heard without naming it and black is one you didn’t need. From 26 December a second line has one square for the night: green is right, red is wrong and black is no night given.'],
       ['white whale', 'In Bisco Cracked, the song you’ve never caught that you should have by now, going by how often the band played it in the years you saw them.'],
     ]];
   }

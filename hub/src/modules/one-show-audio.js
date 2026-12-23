@@ -1,4 +1,4 @@
-// Hear the tape: Inside one show's way into the player (core/player.js). Pressing it hands this night to the player
+// Hear the tape: Dissect a show's way into the player (core/player.js). Pressing it hands this night to the player
 // in the page's frame, from the song at the playhead; the player asks api.relisten.net for the recording and streams
 // its archive.org mp3s, and the bar at the foot of the page plays it on whatever page the reader goes to. While the
 // player holds this night the arcs follow its tape, and a song on the arcs jumps the tape to it. If the request

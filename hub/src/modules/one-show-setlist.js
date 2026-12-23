@@ -1,5 +1,5 @@
 // The plain-text setlist, biscuithead/PT form: "Set I: A, B > C", bust-outs, debuts and the
-// source's own marks on a play (inverted, dyslexic, unfinished, beginning/middle/ending only) inline. One formatter, so Inside one show's text setlist and its song tooltip never disagree
+// source's own marks on a play (inverted, dyslexic, unfinished, beginning/middle/ending only) inline. One formatter, so Dissect a show's text setlist and its song tooltip never disagree
 // about where a `>` prints. A dangling `>` at the end of a set prints exactly as upstream wrote
 // it: the segue bit is read off the track itself, not derived.segueAt, which drops it because
 // there is no next track in the same set to join.

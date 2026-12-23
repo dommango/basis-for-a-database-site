@@ -1,4 +1,4 @@
-// Name That Jam's board for the day: everyone who put today's game on it, most points first, kept by the page's own
+// Call the Jam's board for the day: everyone who put today's game on it, most points first, kept by the page's own
 // server (server/game/jam-route.js). A finished game goes up only when the reader gives a name and presses the
 // button. It is sent as the names they gave and the length each was given at, the night they picked and whether
 // they asked for the year; the server checks them against the day's song and night and works out the points, and
@@ -68,7 +68,7 @@
     const today = el('div', { class: 'nj-today' }, [heading, cadence, own, form, status, list]);
     const all = HUB.jamAllTime({ key: () => HUB.storage.get(KEY), row, unreachable: UNREACHABLE });
     const tabs = [['today', 'Today'], ['all', 'All time']].map(([which, text]) => el('button', { type: 'button', 'data-board': which, 'aria-pressed': String(which === 'today'), text }));
-    const box = el('section', { class: 'sx-cards nj-board', 'aria-label': 'Name That Jam’s boards', hidden: true }, [
+    const box = el('section', { class: 'sx-cards nj-board', 'aria-label': 'Call the Jam’s boards', hidden: true }, [
       el('div', { class: 'switch', role: 'group', 'aria-label': 'Which board' }, tabs), today, all.el]);
 
     const mine = () => (entries && kept.player && entries.find((e) => e.player === kept.player)) || null;

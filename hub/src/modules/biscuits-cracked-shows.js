@@ -1,7 +1,7 @@
 // Bisco Cracked's shows step, where a reader says which nights they were at without leaving the view: a box that
 // takes a pasted list in any shape (core/paste-dates.js), the way to copy that list out of Phantasy Tour, a search
 // for one show at a time, and one press into the story: Crack it, with sound, or beside it Crack it, without. Every
-// change is saved as it is made, to the one list Inside one show and Every show also mark (core/attended.js), so a
+// change is saved as it is made, to the one list Dissect a show and Every show also mark (core/attended.js), so a
 // reader who leaves half way loses nothing. Phantasy Tour is a plain link the reader opens in a tab of their own: the
 // step asks no host for anything. With sound, the story's sound button is pressed inside the same press (its first
 // tape is asked of api.relisten.net and archive.org then), the one gesture a phone needs to let the tapes play.

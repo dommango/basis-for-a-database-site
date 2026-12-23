@@ -1,4 +1,4 @@
-// Name That Jam's sound: the day's take, heard for just the seconds the reader asked for. Bisco Cracked's tape path:
+// Call the Jam's sound: the day's take, heard for just the seconds the reader asked for. Bisco Cracked's tape path:
 // the night's recording from api.relisten.net (HUB.fetchTape), the take found on it (HUB.tapeCue), and CLIP_SECS
 // (name-that-jam-game.js) of it from the clip's start fetched by byte range from archive.org (HUB.crackedSlice), so
 // one listen costs a few hundred KB; where a slice cannot be had the track streams from the start (a #t= fragment). One <audio> through a

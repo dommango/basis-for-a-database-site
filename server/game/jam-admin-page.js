@@ -5,7 +5,7 @@ import { ACTIONS } from './jam-moderation.js';
 import { jamGame } from './jam.js';
 
 export const JAM_ADMIN_PATH = '/admin/game/jams';
-export const JAM_ADMIN_TITLE = 'Name That Jam boards';
+export const JAM_ADMIN_TITLE = 'Call the Jam boards';
 export const NOTE_MAX = 500;
 const NIGHTS_PATH = '/admin/game'; // admin-page.js's GAME_ADMIN_PATH, which links here
 
@@ -105,7 +105,7 @@ ${spans([scoreWords(r), `sent ${when(r.createdAt)}`])}
 export function dayPage({ day, board, numbers: counted, log, error, draft }) {
   const { flagged, note } = draft || board;
   return layout(`${JAM_ADMIN_TITLE}: #${day}`, `${EXTRA}
-<h1>Name That Jam #${day} · ${esc(dateOf(day))}</h1>
+<h1>Call the Jam #${day} · ${esc(dateOf(day))}</h1>
 <p><a href="${JAM_ADMIN_PATH}">Every day</a></p>
 ${alert(error)}
 ${numbers({ day, ...counted })}

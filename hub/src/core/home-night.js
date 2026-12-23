@@ -1,4 +1,4 @@
-// The home screen's first picture: one real night, drawn the way Inside one show draws it, with
+// The home screen's first picture: one real night, drawn the way Dissect a show draws it, with
 // every part a door. Play this night plays its tape in the player bar without leaving home, picking it up
 // where it stopped if the player already holds the night. A night played on today's date leads; failing
 // that, the top-rated night. Deal another night draws a different one, and the strip above
@@ -59,7 +59,7 @@
     return [rating, plural(n, 'song'), plural(segues, 'segue'), plural(ctx.derived.returns(show).length, 'reprise')].filter(Boolean).join(' · ');
   }
 
-  // The setlist line, in the form Inside one show prints: "Set I: A > B, C". Each song is a link to Song connections.
+  // The setlist line, in the form Dissect a show prints: "Set I: A > B, C". Each song is a link to Segue Network.
   function setlistLine(show, ctx, openSong) {
     const out = [];
     show.tracks.forEach((t, k) => {
@@ -121,7 +121,7 @@
       parts.said.textContent = `Dealt ${show.date}, ${where(show)}.`;
       if (opts.onDeal) opts.onDeal(show);
     });
-    // A song in the drawing is a door to Song connections; pointing at one rings it.
+    // A song in the drawing is a door to Segue Network; pointing at one rings it.
     parts.stage.addEventListener('click', (e) => {
       const k = e.target.closest('[data-k]');
       if (k) openSong(show.tracks[+k.dataset.k].song)(e);

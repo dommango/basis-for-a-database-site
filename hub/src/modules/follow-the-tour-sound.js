@@ -3,7 +3,7 @@
 // Which night, which track and where its beats fall were all measured once, offline
 // (hub/analyse_jam.py), so this asks api.relisten.net for exactly that recording and streams
 // that one track from archive.org — the same two hosts, the same boundary check and the same
-// tape reader as Hear the tape in Inside one show. Nothing is fetched until the reader presses
+// tape reader as Hear the tape in Dissect a show. Nothing is fetched until the reader presses
 // play.
 //
 // The tape is also the tour's clock: `clock()` is where the jam is, in seconds, and the map
@@ -31,7 +31,7 @@
     return track && track.tapeSecs === Math.round(JAM.secs) ? show : null;
   }
 
-  // Find the jam on the tape the way Inside one show does, through the baked lengths.
+  // Find the jam on the tape the way Dissect a show does, through the baked lengths.
   function locate(show, tape) {
     const map = HUB.tapeMap(show, tape.tracks);
     const at = map ? map[JAM.track] : -1;

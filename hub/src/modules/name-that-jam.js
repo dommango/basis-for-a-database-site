@@ -1,4 +1,4 @@
-// Name That Jam: say how many seconds you need, hear that much of today's take, name the song and say which night it
+// Call the Jam: say how many seconds you need, hear that much of today's take, name the song and say which night it
 // was taped on. The rules live in name-that-jam-game.js, the song finder in name-that-jam-names.js, the night finder
 // in name-that-jam-nights.js, the sound in name-that-jam-sound.js and the shared boards in
 // name-that-jam-board.js; this file is the page. Games are kept in this browser (long-segue:jam), so the streak is
@@ -78,7 +78,7 @@
 
   function render(v) {
     const G = HUB.jamGame, g = game(v), can = G.canGuess(v.record, v.p.day);
-    v.title.textContent = `Name That Jam #${v.p.day}`;
+    v.title.textContent = `Call the Jam #${v.p.day}`;
     for (const b of v.ladder.children) b.classList.toggle('heard', +b.dataset.secs <= g.h);
     v.said.textContent = v.status || saying(v, g, can);
     const clues = G.hints(g, v.p.day, v.p.take, v.p.title);
@@ -234,7 +234,7 @@
     } },
     { label: 'Yesterday’s jam', run(v) {
       const y = puzzle(v.ctx, v.p.day - 1);
-      return `Name That Jam #${y.day} was ${y.title}, from ${night(v.ctx, y.take.show)}.`;
+      return `Call the Jam #${y.day} was ${y.title}, from ${night(v.ctx, y.take.show)}.`;
     } },
   ];
 
@@ -257,7 +257,7 @@
     ]);
   }
 
-  HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'games', title: 'Name That Jam', badge: 'New game each day', badgeTone: 'accent',
+  HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'games', title: 'Call the Jam', badge: 'New game each day', badgeTone: 'accent',
     does: 'Name the song from seconds of tape, daily.',
     art, tries, poster, mount });
 })();

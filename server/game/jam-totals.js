@@ -1,4 +1,4 @@
-// Name That Jam's all-time board: each device's games from every day added up, by the stored key hash and
+// Call the Jam's all-time board: each device's games from every day added up, by the stored key hash and
 // under the name it used last. Most points lead; on equal points fewer days played, then whoever reached the
 // total first (a later game worth nothing moves nobody's total). Each player has a place of their own.
 // A row is a place, a name, the points and the days: no id, so nothing on it can be matched to a row on a day's

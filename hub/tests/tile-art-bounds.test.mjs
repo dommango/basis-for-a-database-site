@@ -2,7 +2,7 @@
 // overflow:hidden. Unfinished is one fixed drawing, so its shapes are checked as they are. Inside one
 // show scales from archive data: its arc heights are capped at base-2 (#10), and its track spacing
 // shrinks to fit a show with enough tracks (up to the tile's own tracks<=22 cutoff) to run past the
-// right edge.
+// right edge. Segue Network's songs sit at fixed places round the middle one, checked with every place filled.
 // It loads the real modules/unfinished.js, modules/one-show.js and core/home.js (for the real
 // HUB.tileArt/HUB.tileX), with HUB.svg stubbed to a plain object instead of a DOM node, so the
 // formula runs in node with no browser. Usage: node --test tests/tile-art-bounds.test.mjs
@@ -19,7 +19,7 @@ const makeDerived = loadDerived();
 
 // Loads core/home.js (the real tileArt/tileX) and one module, against a HUB whose el/svg build
 // plain {tag, attrs, children} objects instead of DOM nodes. Returns the view's registered art().
-function loadArt(moduleFile) {
+function loadArt(moduleFile, helpers = []) {
   let art;
   const HUB = {
     register: (def) => { art = def.art; },
@@ -28,7 +28,7 @@ function loadArt(moduleFile) {
     fmt: (n) => String(n), mmss: () => '', term: (w) => w, markWords: () => [],
   };
   new Function('HUB', read('core/home.js'))(HUB);
-  new Function('HUB', read(`modules/${moduleFile}`))(HUB);
+  for (const file of [...helpers, moduleFile]) new Function('HUB', read(`modules/${file}`))(HUB);
   if (typeof art !== 'function') throw new Error(`${moduleFile} never registered an art()`);
   return art;
 }
@@ -107,4 +107,28 @@ test('inside-one-show tile: an ordinary short night keeps its original, unscaled
   // under the 108-unit threshold), that gap stays exactly 8 * 8.6 units.
   const [x1, x2] = arcBounds(rows[0].attrs.d);
   assert.ok(Math.abs(x2 - x1 - 8 * 8.6) < 1e-9, `short-night spacing changed: got ${x2 - x1}, expected ${8 * 8.6}`);
+});
+
+// One song that segued into eight others, each of which led on to two more of its own.
+function fullNetwork() {
+  const night = (songs, i) => ({ date: `2010-01-${String(i + 1).padStart(2, '0')}`, venue: 'A', votes: 20, cal: 4,
+    songs: songs.map((s, k) => [s, 0, k < songs.length - 1 ? 1 : 0, 300]) });
+  return Array.from({ length: 8 }, (_, i) => [['Middle', `Ring ${i}`, `Outer ${i}a`], ['Middle', `Ring ${i}`, `Outer ${i}b`]]).flat().map(night);
+}
+
+test('segue-network tile: a full network stays inside the 120x46 canvas, and every song on it is tied to another', () => {
+  const art = loadArt('connections.js', ['connections-graph.js']);
+  const root = art({ derived: makeDerived(fixture(fullNetwork())) });
+  const dots = shapesOf(root, 'circle').map((c) => c.attrs), ties = shapesOf(root, 'line').map((l) => l.attrs);
+  assert.equal(dots.length, 25, 'one in the middle, eight round it, sixteen outside');
+  for (const { cx, cy, r } of dots) {
+    assert.ok(cx - r >= 0 && cx + r <= 120 && cy - r >= 0 && cy + r <= 46, `a song at (${cx}, ${cy}) ± ${r} leaves the canvas`);
+    assert.ok(ties.some((t) => (t.x1 === cx && t.y1 === cy) || (t.x2 === cx && t.y2 === cy)), `the song at (${cx}, ${cy}) has no tie`);
+  }
+});
+
+test('segue-network tile: an archive with no segues draws an empty picture', () => {
+  const art = loadArt('connections.js', ['connections-graph.js']);
+  const root = art({ derived: makeDerived(fixture([{ date: '2010-01-01', venue: 'A', songs: [['A', 0, 0, 300], ['B', 0, 0, 300]], votes: 20, cal: 5 }])) });
+  assert.equal(root.children.length, 0);
 });

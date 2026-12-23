@@ -177,7 +177,7 @@ await r.check('TF5', 'Night 1 defaults the view once it has started, locked and 
   assert(s2.i === 1 && s2.entryHidden, JSON.stringify(s2));
   assert(s2.note === 'Night 2 opens by noon ET on Tuesday, as soon as Night 1’s setlist is in. It locks at 8:00 pm ET on Tuesday.', 'note: ' + s2.note);
   assert(!s.meanwhile && s2.meanwhile && s2.result === null, JSON.stringify({ s: s.meanwhile, s2: s2.meanwhile, result: s2.result }));
-  assert(await A.page.locator('#tonights-five .sx-meanwhile a').getAttribute('href') === '#name-that-jam', 'the waiting screen does not link Name That Jam');
+  assert(await A.page.locator('#tonights-five .sx-meanwhile a').getAttribute('href') === '#name-that-jam', 'the waiting screen does not link Call the Jam');
   await A.page.locator('#tonights-five .sx-nights button[data-i="3"]').click();
   const s4 = await five(A.page);
   assert(s4.note === 'Night 4 opens by noon ET on Thursday, as soon as Night 3’s setlist is in. It locks at 8:00 pm ET on Friday.', 'note: ' + s4.note);

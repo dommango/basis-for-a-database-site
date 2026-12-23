@@ -1,4 +1,4 @@
-// Name That Jam's boards, the day's and the all-time one, on the page's own server (no outside host, so acceptance check A7 sees it
+// Call the Jam's boards, the day's and the all-time one, on the page's own server (no outside host, so acceptance check A7 sees it
 // as part of the page):
 //   GET  /api/game/jam?day=N  everyone on day N's board: a public name, a short player id for that
 //                             day, the length the jam was named at (0 when it was not), whether the
@@ -96,7 +96,7 @@ export function createJamRouter({ store, takeOf = null, logger, rateLimits = {},
     const whole = scores ? jamGame.withNight(played, night, take.key) : played;
 
     const keyHash = hashKey(key), ip = req.ip || 'unknown', cap = capFor(day, open);
-    if (!cap.reserve(ip, day, keyHash)) return refuse(res, 400, tooManyPlayers('Name That Jam'));
+    if (!cap.reserve(ip, day, keyHash)) return refuse(res, 400, tooManyPlayers('Call the Jam'));
     let saved;
     try {
       saved = await store.saveJam({ day, keyHash, name, secs: jamGame.namedAt(whole), points: jamGame.score(whole, day),

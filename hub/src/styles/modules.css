@@ -17,7 +17,7 @@
 /* On a phone the arranging switches would push the dots below the first screen: the dots come first, the switches under them. */
 @media (max-width:560px){.dots-controls{order:1}}
 
-/* Song connections: full-bleed canvas with a light pool */
+/* Segue Network: full-bleed canvas with a light pool */
 .web-stage{background:radial-gradient(ellipse at 50% 50%, rgba(251,242,208,.045), transparent 65%)}
 .web-stage canvas{touch-action:pan-y}
 
@@ -51,7 +51,7 @@
 .fp-parts li{display:flex;gap:10px}
 .fp-n{flex:none;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 0 0 1px var(--text-muted)}
 .fp-facts{gap:4px;padding-top:10px;box-shadow:inset 0 1px 0 var(--rule);font:.8125rem/1.5 var(--mono);color:var(--text-muted);overflow-wrap:anywhere}
-/* Name That Jam: the five lengths, doubling, then the finder; squares green named, red a wrong name, light heard, dark not */
+/* Call the Jam: the five lengths, doubling, then the finder; squares green named, red a wrong name, light heard, dark not */
 .nj-ladder{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
 .nj-len{min-height:56px;min-width:72px;display:grid;justify-items:start;gap:2px;padding:8px 12px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);color:var(--text)}
 .nj-len:hover,.nj-len:focus-visible{box-shadow:inset 0 0 0 1px var(--text-muted)}

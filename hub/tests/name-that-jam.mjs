@@ -123,7 +123,7 @@ await r.check('NJ3', 'A wrong name needs a longer listen; naming it at 2 s score
   await page.click('.nj-share');
   await sleep(200);
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  assert(/^Name That Jam #\d+ · 2 s · 4 pts\n🟥🟩⬛⬛⬛\nhttp:\/\/[^\n]+#name-that-jam$/u.test(text), JSON.stringify(text));
+  assert(/^Call the Jam #\d+ · 2 s · 4 pts\n🟥🟩⬛⬛⬛\nhttp:\/\/[^\n]+#name-that-jam$/u.test(text), JSON.stringify(text));
   assert(!text.includes(t.title) && !text.includes(t.date) && !text.includes(t.venue), 'the share text gives it away: ' + text);
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await page.close();
@@ -265,7 +265,7 @@ await r.check('NJ9', 'On a day that scores the night, every night in the archive
   await page.click('.nj-share');
   await sleep(200);
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  assert(/^Name That Jam #\d+ · 1 s · 10\/10\n🟩⬛⬛⬛⬛\n🟩\nhttp:\/\/[^\n]+#name-that-jam$/u.test(text), JSON.stringify(text));
+  assert(/^Call the Jam #\d+ · 1 s · 10\/10\n🟩⬛⬛⬛⬛\n🟩\nhttp:\/\/[^\n]+#name-that-jam$/u.test(text), JSON.stringify(text));
   for (const said of [t.title, t.date, t.venue, t.date.slice(0, 4)]) assert(!text.includes(said), 'the share text gives it away: ' + text);
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();

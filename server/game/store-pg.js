@@ -11,7 +11,7 @@ const NIGHT = `night, text, sets, encore, segues, counted, auto, confirmed_at AS
 const FIVE = `night, name, picks, opener, encore, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NAME_INDEXES = new Set(['idx_game_cards_run_name', 'idx_game_fives_run_night_name']);
 const JAM = 'name, secs, points, night, key_hash AS "keyHash"';
-// Name That Jam's all-time board, as jam-totals.js sets it out: the first $1 players, and the device $2 names.
+// Call the Jam's all-time board, as jam-totals.js sets it out: the first $1 players, and the device $2 names.
 const ALL_TIME = `WITH totals AS (
     SELECT key_hash, sum(points)::int AS points, count(*)::int AS days,
       (array_agg(name ORDER BY created_at DESC, id DESC))[1] AS name,
@@ -144,7 +144,7 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
       return Object.fromEntries(rows.map((r) => [r.night, r.n]));
     },
 
-    // A device's game for one day of Name That Jam. The first one saved stands: a later save gives it back
+    // A device's game for one day of Call the Jam. The first one saved stands: a later save gives it back
     // unchanged, under the name it was saved with, and one an admin removed stays removed. Nothing saved and
     // nothing of this device's there means the name is another device's.
     // `revealed` is kept but never read back, so no board shows who asked for the year.

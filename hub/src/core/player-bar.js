@@ -1,6 +1,6 @@
 // The player bar: the player (core/player.js) drawn in the page's frame, outside #main, so no view can destroy it.
 // Hidden until there is a tape to play or one waiting to continue, so a reader who never listens never sees it.
-// It shows the night's fingerprint disc, the song, the night (a link to it in Inside one show), the night's tape as
+// It shows the night's fingerprint disc, the song, the night (a link to it in Dissect a show), the night's tape as
 // a line to seek along, each tape track as wide as it runs, and previous, play or pause, and next. A place kept from
 // an earlier visit is a Continue button: it starts nothing by itself. While the bar shows, the page keeps its height
 // clear at the foot (--player), so it never covers the data credit or the feedback button.
@@ -73,7 +73,7 @@
     if (!shown) return;
     if (drawn.show !== s.show) disc.replaceChildren(HUB.nightBadge.make(ctx, s.show, DISC));
     link.href = '#one-show-' + ctx.data.showKey[s.show.i];
-    link.setAttribute('aria-label', `${songOf(s)}, ${placeOf(s)}. Open this night in Inside one show`);
+    link.setAttribute('aria-label', `${songOf(s)}, ${placeOf(s)}. Open this night in Dissect a show`);
     song.textContent = songOf(s);
     where.textContent = placeOf(s);
     dressToggle(s);

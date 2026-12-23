@@ -178,7 +178,7 @@ test('one address may put only so many players on a day’s board; a refused sav
     assert.equal((await send(base, as(3), '10.0.0.1')).status, 201);
     const full = await send(base, as(4), '10.0.0.1');
     assert.equal(full.status, 400);
-    assert.match((await full.json()).error, /Too many players from this address for Name That Jam/);
+    assert.match((await full.json()).error, /Too many players from this address for Call the Jam/);
     assert.equal((await send(base, as(1), '10.0.0.1')).status, 201);
     assert.equal((await send(base, as(4), '10.0.0.2')).status, 201);
     assert.equal((await send(base, as(5, { day: DAY + 1, guesses: [[1, 'Shelby Rose']] }), '10.0.0.1')).status, 201);
