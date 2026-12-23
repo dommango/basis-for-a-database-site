@@ -4,6 +4,7 @@
 // Usage: node --test tests/name-that-jam.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,6 +110,53 @@ test('the clip starts past the opening: a third of the way in at first, a fifth 
   const A = archive([{ date: '2010-01-01', songs: [['Helicopters', 900]] }]);
   assert.equal(G.startAt(A.shows[0], 0, EASY - 1), 315);
   assert.equal(G.startAt(A.shows[0], 0, EASY), 180);
+});
+
+const takeOf = (secs) => archive([{ date: '2010-01-01', songs: [['Helicopters', secs]] }]).shows[0];
+
+test('a listed day starts at its own seconds, and every other day where its rules say', () => {
+  const show = takeOf(1000);
+  assert.equal(G.startAt(show, 0, 20, { 20: 437 }), 437);
+  assert.equal(G.startAt(show, 0, 20, { 20: 0 }), 0);
+  assert.equal(G.startAt(show, 0, 21, { 20: 437 }), 200);
+  assert.deepEqual({ ...G.STARTS }, { 14: 350 });
+  assert.equal(G.startAt(show, 0, 14), 350);
+  for (let d = 1; d <= 60; d++) if (d !== 14) assert.equal(G.startAt(show, 0, d), d < EASY ? 350 : 200, `day ${d}`);
+});
+
+test('a listed start that no longer leaves the whole clip gives way to the rules’ own', () => {
+  const starts = { 20: 400 }, last = 400 + G.CLIP_SECS;
+  assert.ok(G.CLIP_SECS > G.LADDER[G.LADDER.length - 1]);
+  assert.equal(G.startAt(takeOf(last), 0, 20, starts), 400);
+  assert.equal(G.startAt(takeOf(last - 1), 0, 20, starts), Math.round((last - 1) * 0.2));
+  assert.equal(G.startAt(takeOf(300), 0, 20, starts), 60);
+});
+
+test('#13, open when the table came in, starts a fifth of the way in whether the table lists it or not', () => {
+  const show = takeOf(1000);
+  assert.deepEqual({ ...G.openDays(Date.UTC(2026, 11, 23, 16)) }, { from: 12, to: 13 });
+  assert.equal(G.STARTS_FROM, 14);
+  for (const starts of [undefined, {}, { 13: 500 }, { 13: 0, 14: 350 }]) assert.equal(G.startAt(show, 0, 13, starts), 200);
+});
+
+// The table can't know what a day was when it opened, but origin/main does: it is what the site is serving. A copy
+// of the repository without it (CI's shallow checkout) skips this; the checks run before a push have it.
+test('no day open anywhere right now starts anywhere but where origin/main starts it', (t) => {
+  let source;
+  try {
+    source = execFileSync('git', ['show', 'origin/main:hub/src/modules/name-that-jam-game.js'],
+      { cwd: dirname(fileURLToPath(import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch { t.skip('no origin/main here'); return; }
+  const live = {};
+  // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
+  new Function('HUB', source)(live);
+  const { from, to } = G.openDays(Date.now());
+  for (let d = from; d <= to; d++) {
+    for (const secs of [300, 600, 1000, 2000, 4000]) {
+      const show = takeOf(secs);
+      assert.equal(G.startAt(show, 0, d), live.jamGame.startAt(show, 0, d), `#${d} is open: its start can't change now`);
+    }
+  }
 });
 
 test('from the easier rules on only songs played 120 times or more are drawn, and no day already played changes its song', () => {

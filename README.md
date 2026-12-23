@@ -1031,7 +1031,15 @@ songs played 40 times or more, and the Marlon era every third day. From `EASIER_
 clip starts a fifth of the way in, only songs played 120 times or more are drawn, the Marlon era gets one day in
 seven, and each wrong name earns a hint: the year of the night after one, the song's first letter after two. The
 venue is never a hint: with the year it names the night on about half of days, and the setlist names the song.
-Days before `EASIER_FROM` keep their rules, so no day already played changes its song. Typed names are matched
+Days before `EASIER_FROM` keep their rules, so no day already played changes its song.
+
+A day listed in `STARTS` starts its clip that many seconds into its take instead. The table holds day numbers and
+seconds only, and moves nothing but the start: not the take, not the score. A listed start that would leave the
+day's take too short for the longest clip is passed over for the rules' own. A day open anywhere never changes:
+days before `STARTS_FROM` (#14) are never read from the table, and `hub/tests/name-that-jam.test.mjs` fails if any
+open day's start differs from `origin/main`'s.
+
+Typed names are matched
 by `hub/src/modules/name-that-jam-names.js`, which ignores punctuation, takes run-together words, initials, a
 one-letter slip in a longer word, and a short list of fans' own names for a few songs (`ALIASES`).
 

@@ -244,7 +244,7 @@
     const G = HUB.jamGame, p = puzzle(ctx, G.dayNumber(new Date()));
     if (!p) return HUB.tileArt([]);
     const t = p.take.show.tracks[p.take.k], secs = t.tapeSecs || t.secs, top = 8, x0 = 30, x1 = 114;
-    const max = G.LADDER[G.LADDER.length - 1], from = 6 + 108 * G.rulesFor(p.day).start, to = from + Math.max(1, (108 * max) / secs);
+    const max = G.LADDER[G.LADDER.length - 1], from = 6 + (108 * G.startAt(p.take.show, p.take.k, p.day)) / secs, to = from + Math.max(1, (108 * max) / secs);
     const at = (s) => x0 + ((x1 - x0) * s) / max;
     return HUB.tileArt([
       ['line', { x1: 6, y1: top, x2: 114, y2: top, stroke: 'var(--ground)', 'stroke-width': 0.6 }],

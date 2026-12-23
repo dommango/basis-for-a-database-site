@@ -50,6 +50,17 @@
     Object.freeze({ from: EASIER_FROM, minPlays: 120, marlonEvery: 7, start: 0.2, hints: HINTS, reveal: false, nights: false, once: false }),
     Object.freeze({ from: NIGHTS_FROM, minPlays: 120, marlonEvery: 7, start: 0.2, hints: HINTS, reveal: true, nights: true, once: true }),
   ]);
+  // Where a day's clip starts, in seconds from the top of its take, for the days whose standard start was judged by
+  // ear and moved: the day's number and the seconds, nothing else, since this file is public and the day may be yet
+  // to come. A day not listed starts where its RULES say. Only the start moves: the take a day draws, and what a
+  // game scores, never look here. #14 is a stand-in, 35% of the way into its take, until a start is chosen by ear.
+  // Never add, change or drop a day that is open anywhere (openDays), or its players hear different clips: the tests
+  // compare every open day with origin/main. The clock can't be the guard here, since it would drop a listed start
+  // the moment its day opened. STARTS_FROM is the first day not yet open when the table came in; it never moves, and
+  // an entry for an earlier day is ignored.
+  const STARTS_FROM = 14;
+  const STARTS = Object.freeze({ 14: 350 });
+  const CLIP_SECS = 17;                     // seconds of tape a day needs from its start: the longest clip and its fall
   // The name a day's score out of ten earns, worst to best: `from` is the lowest score that earns it. The words are
   // the fans' own, kept exactly as they were given.
   const BADGES = Object.freeze([
@@ -176,8 +187,13 @@
   // nothing about it, and the song's own once it is named or lost.
   const listed = (D, g, song) => nights(D, g.r ? song : null);
 
-  // Where day `day`'s clip starts in the take, in seconds from its top.
-  const startAt = (show, k, day) => Math.round((show.tracks[k].tapeSecs || show.tracks[k].secs) * rulesFor(day).start);
+  // Where day `day`'s clip starts in the take, in seconds from its top: its place in `starts` where it has one, else
+  // its rules' share of the way in. A listed start was chosen for the take the day drew then; if the archive has since
+  // given the day a take too short to play the whole clip from there, the rules' share stands.
+  function startAt(show, k, day, starts = STARTS) {
+    const secs = show.tracks[k].tapeSecs || show.tracks[k].secs, at = day >= STARTS_FROM ? starts[day] : undefined;
+    return at !== undefined && at + CLIP_SECS <= secs ? at : Math.round(secs * rulesFor(day).start);
+  }
 
   // How many wrong names a game has had: the right one is the last of a game that was won.
   const misses = (g) => g.g.length - (g.r === 'won' ? 1 : 0);
@@ -351,7 +367,7 @@
       nights: done.filter(([, v]) => v.right).length, bestBadge: scored.length ? badge(top) : '', streak, best });
   }
 
-  HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, RULES, BADGES, SQUARE, EXCLUDED_SHOWS,
+  HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS,
     rulesFor, dayNumber, openDays, pools, archivePools, pick, nights, listed, startAt, hints,
     readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
     replay, withNight, namedAt, board, points, score, badge, squares, nightSquare, shareText, stats });
