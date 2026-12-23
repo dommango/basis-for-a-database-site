@@ -45,14 +45,15 @@
       if (ac.state === 'suspended') ac.resume().catch(() => {});
     }
 
-    // Find the take on its tape and fetch its slice: { src, from, full }, or null when there is nothing to play.
-    async function fetchClip(signal) {
+    // Find the take on its tape and fetch its slice: { src, from, full }, or null when there is nothing to play. Only a fetch
+    // made for a press (`pressed`) settles for streaming the track when no slice can be had.
+    async function fetchClip(signal, pressed) {
       const tape = await HUB.fetchTape(show);
       const cue = tape && HUB.tapeCue(show, tape, k, at);
       if (!cue || signal.aborted) return null;
       const track = tape.tracks[cue.j];
-      const cut = () => HUB.crackedSlice.slice(track, cue.at, { secs: () => HUB.jamGame.CLIP_SECS, signal });
-      const got = (await cut()) || (ac ? null : await cut());   // a second try while no press is waiting: streaming is far slower
+      const got = await HUB.crackedSlice.slice(track, cue.at, { secs: () => HUB.jamGame.CLIP_SECS, signal });
+      if (!got && !pressed) return null;
       const full = got ? await HUB.jamLevel.measure(got.blob) : HUB.jamLevel.PLAIN;
       if (signal.aborted) { if (got) URL.revokeObjectURL(got.url); return null; }
       return Object.freeze(got ? { src: got.url, from: 0, full } : { src: HUB.crackedMixer.cueUrl(track.url, cue.at), from: cue.at, full });
@@ -61,7 +62,7 @@
     // Ask for the clip, once: a later call joins the fetch under way or has its answer. A failure is not kept.
     function load() {
       if (!fetching) {
-        const ctl = new AbortController(), p = fetchClip(ctl.signal);
+        const ctl = new AbortController(), p = fetchClip(ctl.signal, !!ac);
         fetching = { p, ctl };
         p.then((got) => { if (fetching && fetching.p === p) { if (got) clip = got; else fetching = null; } });
       }
@@ -75,12 +76,12 @@
       fetching = clip = cued = null;
     }
 
-    // The clip for a press: null once PATIENCE runs out. A fetch begun before the press and lost is tried once more.
-    async function wanted() {
+    // The clip for the press `mine`: null once PATIENCE runs out. A fetch begun before the press and lost is tried once more.
+    async function wanted(mine) {
       const early = !!fetching;
       let late;
-      const over = new Promise((done) => { late = setTimeout(() => { drop(); done(null); }, PATIENCE); });
-      const got = await Promise.race([load().then((x) => x || (early && !closed ? load() : null)), over]);
+      const over = new Promise((done) => { late = setTimeout(() => { if (mine === token) drop(); done(null); }, PATIENCE); });
+      const got = await Promise.race([load().then((x) => x || (early && mine === token ? load() : null)), over]);
       clearTimeout(late);
       return got;
     }
@@ -110,7 +111,7 @@
       stop();
       const mine = token;
       HUB.player.take(NAME, stop);
-      const got = await wanted();
+      const got = await wanted(mine);
       if (closed || mine !== token) return 'stopped';
       if (!got) return 'failed';
       const cueable = await cue(got);
@@ -119,8 +120,9 @@
       audio.currentTime = got.from;
       const started = until(audio, 'playing');
       audio.play().catch(() => {});
-      if (!(await started)) { stop(); return mine === token ? 'failed' : 'stopped'; }
+      const sounding = await started;
       if (closed || mine !== token) return 'stopped';
+      if (!sounding) { stop(); drop(); return 'failed'; }
       const p = gain.gain, now = ac.currentTime;
       p.cancelScheduledValues(now);
       p.setValueAtTime(0, now);

@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ21. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ24. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
@@ -540,6 +540,59 @@ await r.check('NJ21', 'Yesterday’s jam is told only once its day is over every
   assert(!before.named && /out at 7:00 AM, your time/.test(before.text), JSON.stringify(before));
   assert(after.named, JSON.stringify({ named: after.named }));
   return early.text;
+});
+
+await r.check('NJ22', 'A tape that is found but never starts is said not to load, naming archive.org, and the next press can play it', async () => {
+  const ctx = await b.newContext(DESK);
+  await ctx.addInitScript(() => {
+    const { play } = HTMLMediaElement.prototype;
+    window.__stall = true;
+    HTMLMediaElement.prototype.play = function () { return window.__stall ? new Promise(() => {}) : play.call(this); };
+  });
+  const { page } = await open(ctx);
+  await listen(page, 1);
+  const s = await state(page);
+  assert(/would not load.*archive\.org/.test(s.status) && !s.heard.length, JSON.stringify(s));
+  await page.evaluate(() => { window.__stall = false; });
+  await page.click('.nj-len[data-secs="1"]');
+  await page.waitForFunction(() => /^Heard 1 s/.test(document.querySelector('.nj-status').textContent), null, { timeout: 10000 });
+  await ctx.close();
+});
+
+await r.check('NJ23', 'A press overtaken by another leaves the clip the newer one is waiting for alone when its own patience runs out', async () => {
+  const ctx = await b.newContext(DESK);
+  const { page, log } = await open(ctx, { delay: 2500 });
+  for (let i = 0; i < 100 && !log.ranges; i++) await sleep(50);
+  await page.click('.nj-len[data-secs="1"]');
+  await page.clock.fastForward(15000);
+  await page.click('.nj-len[data-secs="2"]');
+  await page.clock.fastForward(6000);
+  await page.waitForFunction(() => /^(Heard|The tape)/.test(document.querySelector('.nj-status').textContent), null, { timeout: 20000 });
+  const s = await state(page);
+  assert(/^Heard 2 s/.test(s.status) && log.ranges === 1, `${log.ranges} slices; ${s.status}`);
+  await ctx.close();
+});
+
+await r.check('NJ24', 'A slice lost as the page opens is asked for again only by the press; where no slice can be had, a press streams the tape', async () => {
+  const ctx = await b.newContext(DESK);
+  await ctx.addInitScript(() => {
+    const real = window.fetch;
+    window.__lost = 0;
+    window.fetch = (u, o) => { if (!window.__lost && o && o.headers && o.headers.Range) { window.__lost++; return Promise.reject(new TypeError('lost')); } return real(u, o); };
+  });
+  const { page, log } = await open(ctx);
+  await page.waitForFunction(() => window.__lost === 1);
+  await sleep(300);
+  assert(!log.ranges, 'a lost slice was asked for again before any press');
+  await listen(page, 1);
+  assert(/^Heard 1 s/.test((await state(page)).status) && log.ranges === 1, `${log.ranges} slices; ${(await state(page)).status}`);
+  await ctx.close();
+  for (const delay of [0, 700]) {   // pressed after the early fetch has ended, and while it is still under way
+    const whole = await open(await b.newContext(DESK), { ranges: false, delay });
+    await listen(whole.page, 1);
+    assert(/^Heard 1 s/.test((await state(whole.page)).status), `delay ${delay}: ${(await state(whole.page)).status}`);
+    await whole.page.context().close();
+  }
 });
 
 await desk.close();
