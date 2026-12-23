@@ -12,6 +12,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-23
 - New names: Song connections is now Segue Network, with a new picture on its tile. Inside one show is now Dissect a show, and Name That Jam is now Call the Jam. Old links still work.
+- On a date the band never played, the home screen now opens on a different highly rated night each day, instead of the same one every time.
 - Tonight’s Five’s tile now names its run and counts down to the next night’s lock. The Sixer Card moves to the back as Results for a few days after Ardmore.
 - New: Name That Jam has an all-time board. Press All time beside the day's board to see who has the most points from every day so far, and where you stand.
 
