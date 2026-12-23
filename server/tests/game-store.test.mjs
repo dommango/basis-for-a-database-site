@@ -153,6 +153,88 @@ async function allTimeContract(store) {
   for (const hidden of [...ids, hash('a')]) assert.ok(!text.includes(hidden), hidden);
 }
 
+// What an admin does to the boards, on a store with no games in it yet: a removed score leaves every board and number
+// and comes back as it was, a hidden name hides on every day with its points kept, a day keeps a flag and a note,
+// and each change that changed something is logged once.
+async function moderationContract(store) {
+  assert.deepEqual([await store.jamDays(), await store.jamLog(), await store.jamDay(5)], [[], [], { flagged: false, note: '', rows: [] }]);
+  const play = async (who, name, day, secs, points, night) => { const saved = await store.saveJam(jam({ keyHash: hash(who), name, day, secs, points, night })); await tick(); return saved.player; };
+  const sam = await play('a', 'Sam', 5, 1, 10, true), alex = await play('b', 'Alex', 5, 4, 3, false);
+  await play('c', 'Pat', 5, 0, 0, false);
+  await play('a', 'Sammy', 6, 2, 4, false);
+  const act = (action, player = sam, day = 5) => store.moderateJam({ day, player, action });
+  const names = async (day) => (await store.jams(day)).map((e) => e.name);
+  const totals = async () => (await store.allTime(hash('a'))).entries.map((e) => [e.name, e.points, e.days].join('|'));
+  const numbers = async (day) => (await store.jamDays()).find((d) => d.day === day);
+  const full = { day: 5, players: 3, removed: 0, named: 2, bestSecs: 1, meanSecs: 2.5, nights: 1, bestPoints: 10, meanPoints: 13 / 3, flagged: false, note: '' };
+  assert.deepEqual((await store.jamDays()).map((d) => d.day), [6, 5]);
+  const { meanPoints, ...counted } = await numbers(5), { meanPoints: expected, ...rest } = full;
+  assert.deepEqual(counted, rest);
+  assert.ok(Math.abs(meanPoints - expected) < 1e-9);
+
+  // Removed: off the day's board, the all-time one and the numbers, and not put back by sending the game again.
+  assert.equal(await act('remove-score'), true);
+  assert.equal(await act('remove-score'), false);
+  assert.deepEqual([await names(5), await totals()], [['Alex', 'Pat'], ['Sammy|4|1', 'Alex|3|1', 'Pat|0|1']]);
+  assert.deepEqual(await numbers(5), { ...full, players: 2, removed: 1, named: 1, bestSecs: 4, meanSecs: 4, nights: 0, bestPoints: 3, meanPoints: 1.5 });
+  await store.saveJam(jam({ name: 'Again', points: 10 }));
+  await assert.rejects(store.saveJam(jam({ keyHash: hash('d'), name: 'sam' })), (e) => e.code === 'name-taken');
+  assert.deepEqual(await names(5), ['Alex', 'Pat']);
+  assert.deepEqual((await store.jamDay(5)).rows.map((r) => [r.name, r.points, r.removed, r.hidden]), [['Sam', 10, true, false], ['Alex', 3, false, false], ['Pat', 0, false, false]]);
+  // Restored: as it was, in its old place.
+  assert.equal(await act('restore-score'), true);
+  assert.equal(await act('restore-score'), false);
+  assert.deepEqual([await names(5), await totals()], [['Sam', 'Alex', 'Pat'], ['Sammy|14|2', 'Alex|3|1', 'Pat|0|1']]);
+
+  // A day whose every score is removed is still listed.
+  await act('remove-score', (await store.jams(6))[0].player, 6);
+  assert.deepEqual(await numbers(6), { day: 6, players: 0, removed: 1, named: 0, bestSecs: null, meanSecs: null, nights: 0, bestPoints: null, meanPoints: null, flagged: false, note: '' });
+  await act('restore-score', (await store.jamDay(6)).rows[0].player, 6);
+
+  // Hidden: a stand-in on every day and all time, the games and points kept, and the player's own save still theirs.
+  assert.equal(await act('hide-name'), true);
+  assert.equal(await act('hide-name'), false);
+  assert.deepEqual([await names(5), await names(6), await totals()], [['Name hidden', 'Alex', 'Pat'], ['Name hidden'], ['Name hidden|14|2', 'Alex|3|1', 'Pat|0|1']]);
+  assert.equal((await store.allTime(hash('a'))).mine.name, 'Name hidden');
+  assert.deepEqual(Object.keys((await store.jams(5))[0]).sort(), ['name', 'night', 'player', 'points', 'secs']);
+  assert.equal((await store.saveJam(jam())).name, 'Sam');
+  assert.deepEqual((await store.jamDay(6)).rows.map((r) => [r.name, r.hidden]), [['Sammy', true]]);
+  assert.equal(await act('show-name'), true);
+  assert.equal(await act('show-name'), false);
+  assert.deepEqual(await names(6), ['Sammy']);
+
+  // A player is one day's: their id on another day is no row at all.
+  assert.equal(await act('remove-score', alex, 6), null);
+
+  // A flag and a note, kept in place, on a day with games or with none.
+  const noted = (day, flagged, note) => store.noteJamDay({ day, flagged, note });
+  assert.equal(await noted(9, false, ''), false);
+  assert.equal(await noted(9, true, 'the tape cut out'), true);
+  assert.equal(await noted(9, true, 'the tape cut out'), false);
+  assert.equal(await noted(5, false, "O'Brien'; --"), true);
+  assert.deepEqual((await store.jamDays()).map((d) => [d.day, d.players, d.flagged, d.note]), [[9, 0, true, 'the tape cut out'], [6, 1, false, ''], [5, 3, false, "O'Brien'; --"]]);
+  assert.equal(await noted(9, false, ''), true);
+  assert.deepEqual(await store.jamDay(9), { flagged: false, note: '', rows: [] });
+
+  const log = await store.jamLog();
+  assert.deepEqual(log.map((e) => [e.action, e.day, e.name]), [['note-day', 9, null], ['note-day', 5, null], ['note-day', 9, null], ['show-name', 5, 'Sam'], ['hide-name', 5, 'Sam'],
+    ['restore-score', 6, 'Sammy'], ['remove-score', 6, 'Sammy'], ['restore-score', 5, 'Sam'], ['remove-score', 5, 'Sam']]);
+  assert.deepEqual([log.at(-1).actor, log.at(-1).detail, Number.isNaN(Date.parse(log.at(-1).at))], ['admin', { secs: 1, points: 10, night: true }, false]);
+  assert.deepEqual(log[2].detail, { flagged: true, note: 'the tape cut out' });
+  assert.deepEqual((await store.jamLog(6)).map((e) => e.action), ['restore-score', 'remove-score']);
+  const shown = JSON.stringify([log, await store.jamDays(), await store.jamDay(5)]);
+  for (const who of ['a', 'b', 'c']) assert.ok(!shown.includes(hash(who)));
+  // Two removals at once are one change.
+  assert.deepEqual((await Promise.all([act('remove-score'), act('remove-score')])).sort(), [false, true]);
+}
+
+test('the file store lets an admin look after Name That Jam’s boards, and keeps it for a fresh instance', async () => {
+  await withDir(async (dir) => {
+    await moderationContract(createFileGameStore({ dir }));
+    assert.deepEqual((await createFileGameStore({ dir }).jams(5)).map((e) => e.name), ['Alex', 'Pat']);
+  });
+});
+
 test('the file store adds up Name That Jam’s all-time board', async () => {
   await withDir((dir) => allTimeContract(createFileGameStore({ dir })));
 });
@@ -278,28 +360,37 @@ test('a shared migration runs once for every store at once, and is tried again a
 
 // Against a real Postgres only when one is offered (TEST_DATABASE_URL): CI has none, so
 // this is skipped there. Each run works in its own schema and drops it afterwards.
-test('on a real Postgres the game migration is idempotent, its constraints hold, and the store keeps its contract', { skip: !process.env.TEST_DATABASE_URL }, async () => {
-  const schema = `game_test_${process.pid}`;
+async function withSchema(name, run) {
+  const schema = `${name}_${process.pid}`;
   const url = new URL(process.env.TEST_DATABASE_URL);
   url.searchParams.set('options', `-c search_path=${schema}`);
   const admin = createDb(process.env.TEST_DATABASE_URL);
   await admin.query(`CREATE SCHEMA ${schema}`);
   const db = createDb(url.toString());
   try {
-    await migrate(db);
-    await migrate(db);
-    await allTimeContract(createPgGameStore(db));
-    await contract(createPgGameStore(db));
-    await nightsContract(createPgGameStore(db));
-    await jamContract(createPgGameStore(db));
-    await assert.rejects(db.query("INSERT INTO game_jams (day, key_hash, name, secs, points) VALUES (1, 'nothex', 'n', 1, 5)"), /check constraint/);
-    await assert.rejects(db.query("INSERT INTO game_fives (run, night, key_hash, name, picks) VALUES ('r', 'monday', $1, 'n', '[]')", ['e'.repeat(64)]), /check constraint/);
-    await assert.rejects(db.query("INSERT INTO game_nights (run, night, text, sets, encore, segues) VALUES ('r', '2026-12-14', '', '{}', '[]', 0)"), /check constraint/);
-    await assert.rejects(db.query("INSERT INTO game_cards (run, key_hash, name, picks, opener, closer, segues) VALUES ('r', 'nothex', 'n', '[]', 'a', 'b', 1)"), /check constraint/);
-    await assert.rejects(db.query(`INSERT INTO game_cards (run, key_hash, name, picks, opener, closer, segues) VALUES ('r', '${'d'.repeat(64)}', 'n', '[]', 'a', 'b', -1)`), /check constraint/);
+    await run(db);
   } finally {
     await db.close();
     await admin.query(`DROP SCHEMA ${schema} CASCADE`);
     await admin.close();
   }
-});
+}
+
+test('on a real Postgres the game migration is idempotent, its constraints hold, and the store keeps its contract', { skip: !process.env.TEST_DATABASE_URL }, () => withSchema('game_test', async (db) => {
+  await migrate(db);
+  await migrate(db);
+  await allTimeContract(createPgGameStore(db));
+  await contract(createPgGameStore(db));
+  await nightsContract(createPgGameStore(db));
+  await jamContract(createPgGameStore(db));
+  await assert.rejects(db.query("INSERT INTO game_jams (day, key_hash, name, secs, points) VALUES (1, 'nothex', 'n', 1, 5)"), /check constraint/);
+  await assert.rejects(db.query("INSERT INTO game_fives (run, night, key_hash, name, picks) VALUES ('r', 'monday', $1, 'n', '[]')", ['e'.repeat(64)]), /check constraint/);
+  await assert.rejects(db.query("INSERT INTO game_nights (run, night, text, sets, encore, segues) VALUES ('r', '2026-12-14', '', '{}', '[]', 0)"), /check constraint/);
+  await assert.rejects(db.query("INSERT INTO game_cards (run, key_hash, name, picks, opener, closer, segues) VALUES ('r', 'nothex', 'n', '[]', 'a', 'b', 1)"), /check constraint/);
+  await assert.rejects(db.query(`INSERT INTO game_cards (run, key_hash, name, picks, opener, closer, segues) VALUES ('r', '${'d'.repeat(64)}', 'n', '[]', 'a', 'b', -1)`), /check constraint/);
+}));
+
+test('on a real Postgres an admin looks after Name That Jam’s boards', { skip: !process.env.TEST_DATABASE_URL }, () => withSchema('game_admin_test', async (db) => {
+  await migrate(db);
+  await moderationContract(createPgGameStore(db));
+}));

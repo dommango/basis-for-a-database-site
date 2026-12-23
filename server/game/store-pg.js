@@ -3,6 +3,8 @@
 import { NameTakenError } from './store-errors.js';
 import { jamPlayerOf, playerOf } from './player.js';
 import { TOP, boardOf } from './jam-totals.js';
+import { shownName } from './jam-moderation.js';
+import { HIDDEN, pgJamModeration } from './jam-moderation-pg.js';
 
 const CARD = `name, picks, opener, closer, segues, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NIGHT = `night, text, sets, encore, segues, counted, auto, confirmed_at AS "confirmedAt"`;
@@ -14,13 +16,14 @@ const ALL_TIME = `WITH totals AS (
     SELECT key_hash, sum(points)::int AS points, count(*)::int AS days,
       (array_agg(name ORDER BY created_at DESC, id DESC))[1] AS name,
       COALESCE(max(created_at) FILTER (WHERE points > 0), min(created_at)) AS reached
-    FROM game_jams GROUP BY key_hash
+    FROM game_jams WHERE removed_at IS NULL GROUP BY key_hash
   ), ranked AS (
     SELECT row_number() OVER (ORDER BY points DESC, days, reached, key_hash)::int AS rank,
       count(*) OVER ()::int AS players, name, points, days, key_hash
     FROM totals
   )
-  SELECT rank, players, name, points, days, key_hash AS "keyHash" FROM ranked
+  SELECT rank, players, name, points, days, key_hash AS "keyHash",
+    EXISTS (SELECT 1 FROM game_jam_hidden_names h WHERE h.key_hash = ranked.key_hash) AS hidden FROM ranked
   WHERE rank <= $1 OR key_hash = $2::text ORDER BY rank`;
 const UNIQUE_VIOLATION = '23505';
 
@@ -29,6 +32,7 @@ const iso = (row) => ({ ...row, createdAt: at(row.createdAt), updatedAt: at(row.
 const night = (row) => ({ ...row, confirmedAt: at(row.confirmedAt) });
 const publicFive = ({ keyHash, ...row }) => ({ ...iso(row), player: playerOf(keyHash) });
 const publicJam = (day, { keyHash, ...row }) => ({ ...row, player: jamPlayerOf(day, keyHash) });
+const boardName = ({ hidden, ...row }) => ({ ...row, name: shownName(row.name, hidden) });
 
 // A name already held by another device key anywhere in the run, cards included. The unique
 // indexes catch two saves racing for one name on one night or one card.
@@ -141,7 +145,8 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
     },
 
     // A device's game for one day of Name That Jam. The first one saved stands: a later save gives it back
-    // unchanged. Nothing saved and nothing of this device's there means the name is another device's.
+    // unchanged, under the name it was saved with, and one an admin removed stays removed. Nothing saved and
+    // nothing of this device's there means the name is another device's.
     // `revealed` is kept but never read back, so no board shows who asked for the year.
     async saveJam(fields) {
       const { day, keyHash, name, secs, points, night = false, revealed = false } = fields;
@@ -152,15 +157,18 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
       return publicJam(day, row);
     },
 
-    // A day's games in the order they came in.
+    // A day's games in the order they came in, less any removed, a hidden name shown as one.
     async jams(day) {
-      return (await query(`SELECT ${JAM} FROM game_jams WHERE day = $1 ORDER BY created_at, id`, [day])).map((row) => publicJam(day, row));
+      return (await query(`SELECT ${JAM}, ${HIDDEN} FROM game_jams WHERE day = $1 AND removed_at IS NULL ORDER BY created_at, id`, [day]))
+        .map((row) => publicJam(day, boardName(row)));
     },
 
     // Every day's games added up by device, with the row of the device `keyHash` names, if any.
     async allTime(keyHash = null) {
-      const rows = await query(ALL_TIME, [TOP, keyHash]);
+      const rows = (await query(ALL_TIME, [TOP, keyHash])).map(boardName);
       return boardOf(rows, rows.length ? rows[0].players : 0, keyHash);
     },
+
+    ...pgJamModeration(query),
   });
 }

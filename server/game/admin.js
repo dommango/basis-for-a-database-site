@@ -4,7 +4,8 @@
 // one, or when the source has nothing yet, the setlist is pasted. It opens with the site's admin token
 // (FEEDBACK_ADMIN_TOKEN) under a cookie of its own; with no token configured it does not
 // exist (404). Every response is noindex and uncached, every request is rate-limited per
-// address, and token attempts have a tighter limit of their own.
+// address, and token attempts have a tighter limit of their own. Name That Jam's boards are looked after one
+// page down, at /admin/game/jams (jam-admin.js), under the same sign-in.
 import express from 'express';
 import { z } from 'zod';
 import { SESSION_COOKIE_OPTS, hasSession, sessionValue, tokenMatches } from '../feedback/admin-auth.js';
@@ -12,6 +13,7 @@ import { ADMIN_RATE_LIMIT, LOGIN_RATE_LIMIT, guard } from '../feedback/admin.js'
 import { loginPage } from '../feedback/admin-page.js';
 import { slidingWindowLimiter } from '../feedback/rate-limit.js';
 import { GAME_ADMIN_PATH, GAME_ADMIN_TITLE, nightsPage } from './admin-page.js';
+import { addJamAdminRoutes } from './jam-admin.js';
 import { confirmNight, nightRows, runOpen, songsOf } from './nights.js';
 import { RUNS, nightStarted } from './run.js';
 import { SETLIST_MAX, parseSetlist } from './setlist.js';
@@ -100,6 +102,8 @@ export function createGameAdminRouter({ store, token, songs = null, runs = RUNS,
     logger.info('sixer night confirmed', { run: run.id, night, songs: count, segues: saved.segues, unknown: read.unknown.length });
     return page(res, { message: `${name} confirmed: ${count} songs, ${saved.segues} segue${saved.segues === 1 ? '' : 's'}.`, warn: read.unknown });
   });
+
+  addJamAdminRoutes(router, { store, signedIn, login, noStore, form, logger, now });
 
   // A form body too large or malformed is refused plainly.
   router.use(GAME_ADMIN_PATH, (error, _req, res, next) => {

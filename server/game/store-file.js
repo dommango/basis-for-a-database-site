@@ -3,8 +3,9 @@
 // it there).
 //
 // One append-only file of newline-delimited JSON: a `card` line per Sixer Card save, a `night`
-// line per confirmed setlist, a `five` line per Tonight's Five save and a `jam` line per Name That
-// Jam game put on its day's board. Reading folds them into the newest of each (a card per run and
+// line per confirmed setlist, a `five` line per Tonight's Five save, a `jam` line per Name That
+// Jam game put on its day's board and a `moderation` line per change an admin made to those boards
+// (jam-moderation-file.js). Reading folds them into the newest of each (a card per run and
 // device key, a night per run and date, a five per run, night and device key, a jam per day and
 // device key). Nothing is rewritten in place.
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
@@ -12,6 +13,8 @@ import { join } from 'node:path';
 import { NameTakenError } from './store-errors.js';
 import { jamPlayerOf, playerOf } from './player.js';
 import { addUp } from './jam-totals.js';
+import { scoreId, shownName, stateOf } from './jam-moderation.js';
+import { fileJamModeration } from './jam-moderation-file.js';
 
 const FILE = 'game.ndjson';
 
@@ -28,21 +31,22 @@ const IDS = Object.freeze({
   card: (c) => `${c.run}\n${c.keyHash}`,
   night: (n) => `${n.run}\n${n.night}`,
   five: (f) => `${f.run}\n${f.night}\n${f.keyHash}`,
-  jam: (j) => `${j.day}\n${j.keyHash}`,
+  jam: scoreId,
 });
 
 function fold(lines) {
-  const kept = { card: new Map(), night: new Map(), five: new Map(), jam: new Map() };
+  const kept = { card: new Map(), night: new Map(), five: new Map(), jam: new Map() }, moderations = [];
   for (const line of lines) {
     if (!line.trim()) continue;
     let entry;
     try { entry = JSON.parse(line); } catch { continue; } // a torn last line from a crash
+    if (entry.event === 'moderation') moderations.push(entry.moderation);
     const id = IDS[entry.event];
     if (!id) continue;
     const item = entry[entry.event], key = id(item), before = kept[entry.event].get(key);
     kept[entry.event].set(key, before?.createdAt ? { ...item, createdAt: before.createdAt } : item);
   }
-  return { cards: [...kept.card.values()], nights: [...kept.night.values()], fives: [...kept.five.values()], jams: [...kept.jam.values()] };
+  return { cards: [...kept.card.values()], nights: [...kept.night.values()], fives: [...kept.five.values()], jams: [...kept.jam.values()], moderations };
 }
 
 export function createFileGameStore({ dir, now = () => new Date() }) {
@@ -71,6 +75,12 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
   const append = async (event, item) => {
     await mkdir(dir, { recursive: true });
     await appendFile(path, `${JSON.stringify({ event, [event]: item })}\n`, 'utf8');
+  };
+  // Name That Jam's games as its boards show them: none that was removed, and no name that was hidden.
+  const boardJams = async () => {
+    await queue;
+    const { jams, moderations } = await all(), { removed, hidden } = stateOf(moderations);
+    return jams.filter((j) => !removed.has(scoreId(j))).map((j) => ({ ...j, name: shownName(j.name, hidden.has(j.keyHash)) }));
   };
   // Someone else (another device key) already plays under this name somewhere in the run.
   const taken = (state, run, fields) => [...state.cards, ...state.fives]
@@ -149,7 +159,8 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
       return counts;
     },
 
-    // A device's game for one day of Name That Jam. The first one saved stands: a later save gives it back unchanged.
+    // A device's game for one day of Name That Jam. The first one saved stands: a later save gives it back unchanged,
+    // under the name it was saved with, and one an admin removed stays removed.
     saveJam(fields) {
       return serial(async () => {
         const day = (await all()).jams.filter((j) => j.day === fields.day);
@@ -163,14 +174,14 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
 
     // A day's games in the order they came in: the file's own.
     async jams(day) {
-      await queue;
-      return (await all()).jams.filter((j) => j.day === day).map(publicJam);
+      return (await boardJams()).filter((j) => j.day === day).map(publicJam);
     },
 
     // Every day's games added up by device (jam-totals.js), with the row of the device `keyHash` names, if any.
     async allTime(keyHash = null) {
-      await queue;
-      return addUp((await all()).jams, keyHash);
+      return addUp(await boardJams(), keyHash);
     },
+
+    ...fileJamModeration({ serial, all, append, now, settled: () => queue.then(all) }),
   });
 }
