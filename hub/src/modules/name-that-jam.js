@@ -291,7 +291,7 @@
 
   function mount(v) {
     const off = [], { show, k } = v.p.take;
-    v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day), { waiting: v.wait.set, asking: v.wait.asking });
+    v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day), { day: v.p.day, waiting: v.wait.set, asking: v.wait.asking });
     if (show.source) v.sound.load();   // a night with no recording on relisten has nothing to fetch ahead
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
     v.deck.wire(on, { onPlay: () => listen(v, lengthNow(v)), onLength: (secs) => listen(v, secs), onStop: () => stopTape(v) });

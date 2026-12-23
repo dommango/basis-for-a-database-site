@@ -8,6 +8,9 @@
 //                             name, the points and the days played) and, for a device that sends its key, its own
 //                             row. A POST only so the key stays out of addresses and logs; it saves nothing
 //   POST /api/game/jam/step   add one to a day's count of a step of the game reached: the day and the step
+//   GET  /api/game/jam/tape?day=N  where archive.org keeps day N's tape, { server, dir }, as jam-tape.js last found it; never
+//                             any audio. An empty 204 for a day that is not open, or that nothing is known of: the two are
+//                             answered alike, so asking about a day to come tells nothing
 // A game is sent as the names given and the length each was given at, the night picked and whether the
 // reader asked for the year, never as a score or a claim to have won: the server plays them through the
 // page's own rules against the day's song and night (jam.js) and works out the points itself. A night that
@@ -33,10 +36,12 @@ import { BODY_LIMIT, HONEYPOT, MAX_PLAYERS_PER_IP, bodyErrors, bodyOf, firstIssu
 export const JAM_PATH = '/api/game/jam';
 export const JAM_ALL_PATH = `${JAM_PATH}/all`;
 export const JAM_STEP_PATH = `${JAM_PATH}/step`;
+export const JAM_TAPE_PATH = `${JAM_PATH}/tape`;
 export const JAM_RATE_LIMITS = Object.freeze({
   save: { limit: 60, windowMs: 15 * 60_000 },
   board: { limit: 300, windowMs: 60_000 },
   step: { limit: 360, windowMs: 15 * 60_000 }, // a save's, for each of the six steps
+  tape: { limit: 300, windowMs: 60_000 },
 });
 
 const { LADDER } = jamGame;
@@ -60,8 +65,8 @@ const stepSchema = z.strictObject({ day: z.number().int(), step: z.string().max(
 const dayParam = z.string().regex(/^\d{1,6}$/, 'not a day').transform(Number);
 
 // `takeOf`: a day -> its take, { title, key, nights } (jam.js), or null when the archive could not be read;
-// the routes then answer 503, as they do with no store.
-export function createJamRouter({ store, takeOf = null, logger, rateLimits = {}, now = () => Date.now(), maxPlayersPerIp = MAX_PLAYERS_PER_IP }) {
+// the routes then answer 503, as they do with no store. `tapeAt`: an open day -> { server, dir } or null (jam-tape.js).
+export function createJamRouter({ store, takeOf = null, tapeAt = () => null, logger, rateLimits = {}, now = () => Date.now(), maxPlayersPerIp = MAX_PLAYERS_PER_IP }) {
   const router = express.Router();
   const limits = { ...JAM_RATE_LIMITS, ...rateLimits };
   const limiter = (name) => slidingWindowLimiter({ ...limits[name], now });
@@ -138,6 +143,14 @@ export function createJamRouter({ store, takeOf = null, logger, rateLimits = {},
     if (!store) return refuse(res, 503, OFF);
     await store.countJamStep(day, step);
     return res.status(204).end();
+  });
+
+  router.get(JAM_TAPE_PATH, limiter('tape'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { data: day = null } = dayParam.safeParse(req.query.day), open = jamGame.openDays(now());
+    const found = day !== null && day >= open.from && day <= open.to ? tapeAt(day) : null;
+    if (!found) return res.status(204).end();
+    return res.json({ success: true, data: { server: found.server, dir: found.dir } });
   });
 
   router.use(JAM_PATH, bodyErrors);

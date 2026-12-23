@@ -40,8 +40,10 @@ instead. Every test is offline — no live network.
   `archive/db.sqlite`, `archive/relisten-cache.json` and
   `archive/lma-cache.json` (or the same three from `BISCO_ARCHIVE_DIR` when
   set), `archive/gazetteer.json` and `archive/upcoming.json`. Network access for
-  relisten.net metadata lives only in `hub/fetch_relisten.py` and
-  `hub/analyse_jam.py`, and for the Live Music Archive's tape facts only in
+  relisten.net metadata lives only in `hub/fetch_relisten.py`,
+  `hub/analyse_jam.py` and, at run time, `server/game/jam-tape.js` (where
+  archive.org keeps the tapes of Call the Jam's open days, never a day to
+  come), and for the Live Music Archive's tape facts only in
   `hub/fetch_lma.py`, and for discobiscuits.net only in
   `hub/fetch_setlists.py` and `hub/fetch_shows.py` (the user's own API key;
   their raw replies stay out of git) and, at run time, in
@@ -53,7 +55,7 @@ instead. Every test is offline — no live network.
   never from the build or from tests.
 - **Acceptance test A7 is an outside-load allowlist.** The live page may
   load, at most: one external script (d3 from cdnjs), Google Fonts, its own
-  `data.json`, the Sixer Card's and Tonight's Five's game state and Call the Jam's daily and all-time boards and step counts from its own server
+  `data.json`, the Sixer Card's and Tonight's Five's game state and Call the Jam's daily and all-time boards, step counts and tape location from its own server
   (`/api/game/sixer` and `/api/game/jam`, same origin, so no outside host), the GoatCounter beacon host when `GOATCOUNTER_CODE` is set
   (`server/config.js`), and — only after a reader presses "Hear the tape"
   or the home screen's "Play this night",

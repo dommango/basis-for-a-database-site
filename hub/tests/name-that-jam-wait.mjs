@@ -1,6 +1,7 @@
-// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW15: archive.org answering each request after 1, 9
+// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW18: archive.org answering each request after 1, 9
 // and 20 s, never answering, failing as the page opens, refusing slices on top of being slow, and never
-// being asked at all; then the item's own server, raced against the usual address. The tape hosts are
+// being asked at all; then the item's own server, raced against the usual address, and found by
+// the page's own server's word or, without it, by archive.org's metadata. The tape hosts are
 // answered in the page (cracked-story.mjs's mockTapes); the page's clock starts at a fixed day and runs. Needs an
 // archive with tapes, so this suite runs with the real one.
 // Usage: node tests/name-that-jam-wait.mjs   (after a build)
@@ -18,7 +19,8 @@ const SLOW = /The tape host, archive\.org, is slow to answer\./;
 
 // Call the Jam opened on a page of its own. o.hold keeps every archive.org request unanswered until release();
 // o.lose(request, n) says whether the nth one fails outright; the rest of o goes to mockTapes. The lookup of the item's
-// own server is kept out of all that and finds nothing, unless o.metadata(route, n) answers the nth one.
+// own server is kept out of all that and finds nothing, unless o.metadata(route, n) answers the nth one, and the page's own
+// server knows nothing of it unless o.tape(route) answers.
 async function open(o = {}) {
   const ctx = await b.newContext(DESK), page = await ctx.newPage();
   await page.clock.install({ time: NOON });
@@ -36,10 +38,12 @@ async function open(o = {}) {
   });
   let m = 0;
   await page.route(METADATA, (route) => (o.metadata ? o.metadata(route, ++m) : route.fulfill({ status: 404, headers: CORS, body: '' })));
+  const told = [];
+  await page.route('**/api/game/jam/tape?*', (route) => { told.push(route.request().url()); return o.tape ? o.tape(route) : route.fallback(); });
   await page.goto(`${base}/#name-that-jam`, { waitUntil: 'load' });
   await page.waitForSelector('.nj-len', { timeout: 20000 });
   const count = (kind) => asked.filter((a) => a.kind === kind).length;
-  return { ctx, page, asked, held, lookups, count, release() { holding = false; held.splice(0).forEach((x) => x.fallback()); } };
+  return { ctx, page, asked, held, lookups, told, count, release() { holding = false; held.splice(0).forEach((x) => x.fallback()); } };
 }
 const look = (page) => page.evaluate(() => {
   const line = document.querySelector('.nj-wait'), bar = line.querySelector('.nj-wait-bar');
@@ -62,7 +66,8 @@ async function seen(page) {
   assert(second.waiting && second.secs > first.secs, 'the count stands still: ' + JSON.stringify([first, second]));
 }
 
-// The checks spend their time waiting and share nothing, so they run side by side.
+// The checks spend their time waiting and share nothing, so they run side by side, in two waves: every page at once is
+// more than a small machine can open in time.
 const JW = [];
 JW.push(r.check('JW1', 'With archive.org answering each request after 1, 9 or 20 s, a press at once gets its sound from the page’s own one fetch, with nothing dropped or asked twice', async () => {
   const took = await Promise.all([1000, 9000, 20000].map(async (delay) => {
@@ -368,6 +373,67 @@ JW.push(r.check('JW15', 'With every try by the usual address lost, the wait goes
     await t.ctx.close();
   };
   await Promise.all([run(true), run(false)]);
+}));
+
+await Promise.all(JW.splice(0));
+
+// What the page's own server says of the day's tape: its item (the night, in mockTapes) on `server`.
+const tells = (server, item) => async (route) => {
+  const night = item || await route.request().frame().evaluate(() => window.__hub.view('name-that-jam').p.take.show.date);
+  return route.fulfill({ json: { success: true, data: { server, dir: `/9/items/${night}` } } });
+};
+
+JW.push(r.check('JW16', 'Told by the page’s own server where the day’s tape is, the page gets the clip there and never asks archive.org’s metadata, the usual address unanswered', async () => {
+  const t = await open({ tape: tells(OWN), hold: true });
+  await until(() => t.held.some((x) => new URL(x.request().url()).host === OWN), () => 'the told server was not asked: ' + tally(t));
+  t.held.filter((x) => new URL(x.request().url()).host === OWN).forEach((x) => x.fallback());
+  await until(() => from(t, OWN).length === 2, () => 'no range: ' + tally(t));
+  await sleep(100);
+  t.held.filter((x) => new URL(x.request().url()).host === OWN).pop().fallback();
+  await loaded(t.page, 10000);
+  await press(t.page);
+  await status(t.page, /^Heard 1 s/, 8000);
+  const day = await t.page.evaluate(() => window.__hub.view('name-that-jam').p.day);
+  assert(from(t, OWN).map((a) => a.kind).join() === 'HEAD,range' && !t.lookups.length, `${t.lookups.length} lookups; ${tally(t)}`);
+  assert(t.told.length === 1 && t.told[0].endsWith(`/api/game/jam/tape?day=${day}`), t.told.join(', '));
+  await t.ctx.close();
+}));
+
+JW.push(r.check('JW17', 'With the page’s own server down, silent, slow, wrong or out of date about the tape, archive.org’s metadata is asked once, as before, and brings the clip', async () => {
+  const cases = {
+    'has nothing': {},
+    'is down': { tape: (route) => route.abort('connectionrefused') },
+    'fails': { tape: (route) => route.fulfill({ status: 500, body: 'x' }) },
+    'is too busy': { tape: (route) => route.fulfill({ status: 429, json: { success: false, error: 'x' } }) },
+    'never answers': { tape: () => {} },
+    'not JSON': { tape: (route) => route.fulfill({ body: '<html>' }) },
+    'another item': { tape: tells(MOVED, 'another') },
+    'another site': { tape: tells('archive.org.example.com') },
+    'the item has moved': { tape: tells(MOVED), lose: (q) => new URL(q.url()).host === MOVED },
+    'that server hangs': { tape: tells(MOVED), hang: true },
+  };
+  await Promise.all(Object.entries(cases).map(async ([what, { lose, hang, ...o }]) => {
+    const t = await open({ metadata: names(OWN), hold: true, lose, ...o }), foreign = [];
+    t.page.on('request', (q) => { if (/example\.com/.test(q.url())) foreign.push(q.url()); });
+    const own = () => t.held.find((x) => new URL(x.request().url()).host === OWN);
+    await until(own, () => `${what}: the item’s own server was not asked: ${tally(t)}`);
+    await own().fallback();
+    await loaded(t.page, 10000);
+    await press(t.page);
+    await status(t.page, /^Heard 1 s/, 8000);
+    assert(t.lookups.length === 1 && t.told.length === 1 && from(t, OWN).map((a) => a.kind).join() === 'range' && !foreign.length, `${what}: ${t.lookups.length} lookups; ${tally(t)}; ${foreign}`);
+    assert(from(t, MOVED).length === (lose || hang ? 1 : 0), `${what}: ${tally(t)}`);
+    await t.ctx.close();
+  }));
+}));
+
+JW.push(r.check('JW18', 'Where the told server answers for the track but its clip is lost, the next try goes by archive.org’s metadata and not by what was told', async () => {
+  const t = await open({ tape: tells(OWN), metadata: names(MOVED), lose: (q) => { const { host } = new URL(q.url()); return host === 'archive.org' || (host === OWN && !!rangeOf(q)); } });
+  await loaded(t.page, 10000);
+  await press(t.page);
+  await status(t.page, /^Heard 1 s/, 8000);
+  assert(t.told.length === 1 && t.lookups.length === 1 && from(t, MOVED).length === 1, `${t.told.length} told, ${t.lookups.length} lookups; ${tally(t)}`);
+  await t.ctx.close();
 }));
 
 await Promise.all(JW);

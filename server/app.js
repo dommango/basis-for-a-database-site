@@ -12,7 +12,7 @@ import { createJamRouter } from './game/jam-route.js';
 // `store` may be null (no storage available): the routes then answer 503. Left out
 // altogether, there is no feedback route at all.
 // `game` mounts the Sixer Card's routes (server/game/route.js): { store, songs?, runs?, rateLimits?, now? },
-// with `store` null meaning they answer 503; left out, there is no game route. Its `jam`, { takeOf?, rateLimits? },
+// with `store` null meaning they answer 503; left out, there is no game route. Its `jam`, { takeOf?, tapeAt?, rateLimits? },
 // is Call the Jam's boards (server/game/jam-route.js) over the same store and clock; with no `takeOf` it answers 503.
 export function createApp({ config, logger, page, previewPage = page, landings, assets, feedback, game }) {
   const app = express();

@@ -12,6 +12,7 @@ import { createFileFeedbackStore } from './feedback/store-file.js';
 import { createPgGameStore } from './game/store-pg.js';
 import { createFileGameStore } from './game/store-file.js';
 import { createJamSongs } from './game/jam.js';
+import { TICK_MS as TAPE_TICK, createJamTape } from './game/jam-tape.js';
 import { createSetlistSource } from './game/source.js';
 import { TICK, createAutoConfirm } from './game/auto.js';
 
@@ -65,13 +66,15 @@ const { page, previewPage, landings, assets } = readDist(undefined, {
 });
 const stores = await openStores();
 const songs = fromArchive(assets, (raw) => new Set(raw.songs.map((row) => row[0])), 'game card titles are not checked');
+const takeOf = fromArchive(assets, createJamSongs, 'Call the Jam has no daily board');
+const tape = takeOf ? createJamTape({ takeOf, logger }) : null;
 const source = createSetlistSource({ key: config.DISCOBISCUITS_API_KEY });
 const app = createApp({
   config, logger, page, previewPage, landings, assets,
   feedback: { store: stores.feedback, adminToken: config.FEEDBACK_ADMIN_TOKEN },
   game: { store: stores.game, adminToken: config.FEEDBACK_ADMIN_TOKEN,
     songs,
-    jam: { takeOf: fromArchive(assets, createJamSongs, 'Call the Jam has no daily board') },
+    jam: { takeOf, tapeAt: tape?.at },
     source },
 });
 
@@ -90,6 +93,8 @@ const server = app.listen(config.PORT, () => {
 const auto = createAutoConfirm({ store: stores.game, source, songs, logger });
 const timers = auto ? [setInterval(auto.tick, TICK), setInterval(auto.check, 24 * 3600_000)] : [];
 if (auto) auto.check().then(auto.tick);
+// Where archive.org keeps the open days' tapes (game/jam-tape.js), looked up now and kept fresh.
+if (tape) { timers.push(setInterval(tape.tick, TAPE_TICK)); tape.tick(); }
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {

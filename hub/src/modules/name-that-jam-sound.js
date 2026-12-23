@@ -34,9 +34,9 @@
   });
 
   // The take (show, k) starting `at` seconds in. Call open() inside a press. o.waiting(on) is told when the page starts
-  // and stops waiting for the clip, o.asking(on) when its first request to archive.org goes out and its last one ends.
+  // and stops waiting for the clip, o.asking(on) when its first request to archive.org goes out and its last one ends. o.day: the day it is the take of.
   function jamSound(show, k, at, o = {}) {
-    let ac = null, audio = null, gain = null, take = null, finding = null, cued = null, streaming = false, asks = 0, timer = 0, wake = () => {}, token = 0, closed = false;
+    let ac = null, audio = null, gain = null, take = null, finding = null, cued = null, streaming = false, led = false, asks = 0, timer = 0, wake = () => {}, token = 0, closed = false;
     let rest = null, restGain = null, span = null;   // span: the clip sounding now, { from, secs } on the context's clock
     const waiting = o.waiting || (() => {}), asking = o.asking || (() => {});
 
@@ -84,6 +84,14 @@
       return finding;
     }
 
+    // The track on its item's own server. The page's server is asked where that is on the first try only, so an item that
+    // has moved since is found by archive.org's own word on the next.
+    function ownServer(url, { signal }) {
+      const day = led ? undefined : o.day;
+      led = true;
+      return HUB.jamServer.find(url, { signal, day });
+    }
+
     // Find the take on its tape and fetch its slice, from its item's own server where `own`: { src, from, full }, or null when
     // there is nothing to play. Only a fetch made for a press (`pressed`), by the usual address, settles for streaming the track when no slice can be had.
     async function fetchClip({ signal, pressed, fresh, own, heard }) {
@@ -96,7 +104,7 @@
       heard();
       sent();
       const got = await HUB.crackedSlice.slice(take.track, take.at,
-        { secs: () => { heard(); return HUB.jamGame.CLIP_SECS; }, signal, arrived: heard, patient: true, fresh, head: own ? HUB.jamServer.find : null }).finally(answered);
+        { secs: () => { heard(); return HUB.jamGame.CLIP_SECS; }, signal, arrived: heard, patient: true, fresh, head: own ? ownServer : null }).finally(answered);
       if (got) return Object.freeze({ src: got.url, from: 0, full: await HUB.jamLevel.measure(got.blob), slice: true });
       return pressed && !own ? Object.freeze({ src: HUB.crackedMixer.cueUrl(take.track.url, take.at), from: take.at, full: HUB.jamLevel.PLAIN, slice: false }) : null;
     }
