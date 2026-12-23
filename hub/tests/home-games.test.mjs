@@ -89,9 +89,9 @@ test('after the run: final only once every night is scored, with no countdown an
   assert.deepEqual([short.countdown, short.card, short.five, short.tonight], [null, RESULTS, 'The run is over. Final scores land with the last setlist.', null]);
 });
 
-test('the Sixer Card’s tile: the run’s until its last night is over, Results through two more days in New York, then gone', () => {
+test('the Sixer Card’s tile: the run’s until its last night is over, Results through five more days in New York, then gone', () => {
   const stages = [['2026-12-14T12:00', 'run'], ['2026-12-20T21:00', 'run'], ['2026-12-21T00:59', 'run'], ['2026-12-21T01:00', 'results'],
-    ['2026-12-22T23:59', 'results'], ['2026-12-23T00:00', 'gone'], ['2027-01-05T12:00', 'gone']];
+    ['2026-12-23T12:00', 'results'], ['2026-12-25T23:59', 'results'], ['2026-12-26T00:00', 'gone'], ['2027-01-05T12:00', 'gone']];
   for (const [when, stage] of stages) {
     const w = words(null, eastern(when));
     assert.equal(cardStage(eastern(when)), stage, when);

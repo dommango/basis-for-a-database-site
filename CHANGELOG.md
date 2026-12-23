@@ -11,7 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-23
-- Tonight’s Five’s tile now names its run and counts down to the next night’s lock. The Sixer Card moves to the back as Results for a couple of days after Ardmore.
+- Tonight’s Five’s tile now names its run and counts down to the next night’s lock. The Sixer Card moves to the back as Results for a few days after Ardmore.
 - New: Name That Jam has an all-time board. Press All time beside the day's board to see who has the most points from every day so far, and where you stand.
 
 ## 2026-12-22

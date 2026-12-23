@@ -305,7 +305,7 @@ let allTitles = [];
     for (const i of [1, 2, 3, 4, 5]) await confirm(i);
     seen.after = await read(starts[5] + 12 * HOUR);
     seen.next = await read(starts[5] + 50 * HOUR);
-    seen.gone = await read(starts[5] + 53 * HOUR);
+    seen.gone = await read(starts[5] + 125 * HOUR);
     const want = {
       before: ['Night 1 locks in 1 day, 2 hr, 5 min', '10 cards in so far. Call twelve songs by 7 pm ET.', 'Night 1 is open. Call five before Mon 7 pm ET.'],
       on: ['On now Night 1', '10 cards locked in. Scores land after each night.', 'Fives are locked. Scores land once the setlist’s in.'],
@@ -313,7 +313,7 @@ let allTitles = [];
       open: ['Night 2 locks in 13 hr, 0 min', 'Scores after Night 1. See where your card stands.', 'Night 2 is open. Call five before 8 pm ET.'],
       after: [null, 'Results: every card from all six nights.', 'Final: six nights of fives, scored.'],
       next: ['Night 1 locks in 9 days, 1 hr, 0 min', 'Results: every card from all six nights.', 'Night 1 is open. Call five before Thu 8 pm PT.'],
-      gone: ['Night 1 locks in 8 days, 22 hr, 0 min', null, 'Night 1 is open. Call five before Thu 8 pm PT.'],
+      gone: ['Night 1 locks in 5 days, 22 hr, 0 min', null, 'Night 1 is open. Call five before Thu 8 pm PT.'],
     };
     for (const [k, w] of Object.entries(want)) assert(JSON.stringify([seen[k].countdown, seen[k].card, seen[k].five]) === JSON.stringify(w), `${k}: ${JSON.stringify(seen[k])}`);
     assert(Object.values(seen).every((s) => s.line === null), 'the phone’s line shows on a desktop');
@@ -430,7 +430,7 @@ let allTitles = [];
     assert((await shelf())[0] === 'sixer-card:Ardmore run', JSON.stringify(await shelf()));
     const results = await at(starts[5] + 6 * HOUR);
     assert(results.length === 3 && results[2] === 'sixer-card:Results', JSON.stringify(results));
-    const gone = await at(starts[5] + 60 * HOUR);
+    const gone = await at(starts[5] + 130 * HOUR);
     assert(gone.length === 2 && !gone.join().includes('sixer-card'), JSON.stringify(gone));
     await page.evaluate(() => window.__hub.open('name-that-jam'));
     const next = await page.locator('#name-that-jam .mod-more a', { hasText: 'Next:' }).getAttribute('href');

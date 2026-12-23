@@ -9,7 +9,7 @@
   const UNDERWAY_MS = 5 * 3600_000; // how long after its start a night with no setlist yet is still being played
   const TICK_MS = 30000;
   const ENOUGH = 10;                // an entry count says something from here on
-  const RESULTS_DAYS = 2;           // the Sixer Card's tile stays up as "Results" through this many days after the run's last night
+  const RESULTS_DAYS = 5;           // the Sixer Card's tile stays up as "Results" through this many days after the run's last night
   const NOON = 12;                  // the run's own time: the morning after is over, and the line turns to tonight
 
   const dateIn = (timeZone, at) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
