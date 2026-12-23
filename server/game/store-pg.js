@@ -169,6 +169,15 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
       return boardOf(rows, rows.length ? rows[0].players : 0, keyHash);
     },
 
+    // One more browser at a step of a day's game: a number goes up, and nothing else is kept.
+    async countJamStep(day, step) {
+      await query(`INSERT INTO game_jam_steps (day, step, reached) VALUES ($1, $2, 1)
+        ON CONFLICT (day, step) DO UPDATE SET reached = game_jam_steps.reached + 1`, [day, step]);
+    },
+
+    // Every count kept, or one day's, as [{ day, step, reached }].
+    jamSteps: (day = null) => query('SELECT day, step, reached FROM game_jam_steps WHERE $1::int IS NULL OR day = $1::int ORDER BY day, step', [day]),
+
     ...pgJamModeration(query),
   });
 }

@@ -847,9 +847,9 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     const early = tapeAsked(log);
     assert(!early.length, 'the tape loaded before Play: ' + early.map((q) => q.url).join(', '));
     // The page's own server: the page, its data, the Sixer Card's game state (server/game/route.js) and Name
-    // That Jam's board (server/game/jam-route.js).
+    // That Jam's board and its step counts (server/game/jam-route.js).
     const local = log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
-    assert(local.every((u) => u === '/' || u === '/data.json' || /^\/api\/game\/sixer(\?run=sixer-2026)?$/.test(u) || /^\/api\/game\/jam\?day=\d+$/.test(u)), 'local: ' + local.join(', '));
+    assert(local.every((u) => u === '/' || u === '/data.json' || /^\/api\/game\/sixer(\?run=sixer-2026)?$/.test(u) || /^\/api\/game\/jam(\?day=\d+|\/step)$/.test(u)), 'local: ' + local.join(', '));
   });
   await r.check('A13', 'Frame time under 20 ms on a 4x CPU throttle (busiest loop: Song connections)', async () => {
     const cdp = await ctx.newCDPSession(page);
@@ -3067,8 +3067,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
         clear: h.top >= deck.bottom && h.bottom <= innerHeight, focus: document.activeElement === about.querySelector('h1'),
         alone: document.getElementById('top').hidden && document.getElementById('main').hidden, hash: location.hash };
     });
-    assert(at.groups.length === 5, 'groups: ' + at.groups.join(', '));
-    assert(at.notes === 22, at.notes + ' notes, expected 22');
+    assert(at.groups.length === 6, 'groups: ' + at.groups.join(', '));
+    assert(at.notes === 24, at.notes + ' notes, expected 24');
     assert(!at.groups.includes('Visits and errors'), 'the notes claim visits or error reporting with neither configured: ' + at.groups.join(', '));
     assert(at.clear, 'the heading is hidden under the top bar or below the fold');
     assert(at.focus, 'focus did not land on the heading');

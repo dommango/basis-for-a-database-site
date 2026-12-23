@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam's daily and all-time boards: NB1 to NB19, on phones, against the real game server.
+// Acceptance checks for Name That Jam's daily and all-time boards: NB1 to NB21, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -12,7 +12,7 @@ import { mockTapes, PHONE } from './cracked-story.mjs';
 import { readDist } from '../../server/static.js';
 import { createApp } from '../../server/app.js';
 import { createFileGameStore } from '../../server/game/store-file.js';
-import { createJamSongs } from '../../server/game/jam.js';
+import { createJamSongs, jamGame } from '../../server/game/jam.js';
 
 const shots = process.argv[2];
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -43,10 +43,10 @@ const phone = (over = {}) => b.newContext({ ...PHONE, ...over });
 // `seed`: this device's game for today, as [guesses, result], with 'RIGHT' standing for today's song.
 async function open(ctx, { seed, offline } = {}) {
   const page = await ctx.newPage();
-  const log = { errors: [], posts: [] };
+  const log = { errors: [], posts: [], steps: [] };
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
-  page.on('request', (q) => { if (q.method() === 'POST') log.posts.push({ url: q.url().slice(base.length), body: q.postDataJSON() }); });
+  page.on('request', (q) => { if (q.method() === 'POST') log[q.url().endsWith('/step') ? 'steps' : 'posts'].push({ url: q.url().slice(base.length), body: q.postDataJSON() }); });
   await page.clock.install({ time: Date.now() + clock.ahead });
   if (offline) await page.route('**/api/game/**', (route) => route.abort());
   const ready = () => page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'name-that-jam'
@@ -438,6 +438,69 @@ await r.check('NB19', 'By the all-time link before the day’s board answers, To
   const after = await board(page);
   assert((after.own || / player/.test(after.head)) && !after.form && !ours(log.errors).length, JSON.stringify(after));
   await page.context().close();
+});
+
+// What the store has counted for a day, as { [step]: reached }.
+const counted = async (day) => Object.fromEntries((await store.jamSteps(day)).map((s) => [s.step, s.reached]));
+const dayOf = (page) => page.evaluate(() => window.__hub.view('name-that-jam').p.day);
+const stepsSent = (log) => log.steps.map((s) => s.body.step).join();
+async function until(what, ok) {
+  for (let i = 0; i < 50; i++) { if (await ok()) return; await sleep(100); }
+  throw new Error(what);
+}
+
+await r.check('NB20', 'Each step of a game is told once, as a day and a step with no cookie: more listens, names and a reload add nothing', async () => {
+  clock.ahead = BASE_AHEAD + DAY_MS;
+  const ctx = await phone();
+  await ctx.addCookies([{ name: 'someone', value: 'me', url: base }]);
+  const day = jamGame.dayNumber(new Date(Date.now() + clock.ahead)), before = await counted(day);
+  const { page, log } = await open(ctx);
+  assert(await dayOf(page) === day, 'the page plays another day');
+  const sent = [];
+  page.on('request', (q) => { if (q.url().endsWith('/step')) sent.push(q.allHeaders()); });
+  const { right, wrong } = await songsOf(page);
+  await nameAt(page, 1, wrong);
+  await nameAt(page, 2, right);
+  await page.waitForFunction(() => document.querySelector('.nj-verdict'), null, { timeout: 5000 });
+  await until('the steps never went: ' + stepsSent(log), () => log.steps.length >= 4);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'name-that-jam', null, { timeout: 20000 });
+  await sleep(500);
+  assert(stepsSent(log) === 'opened,heard,named,finished', stepsSent(log));
+  assert(log.steps.every((s) => s.url === '/api/game/jam/step' && Object.keys(s.body).sort().join() === 'day,step' && s.body.day === day), JSON.stringify(log.steps));
+  const headers = await Promise.all(sent);
+  assert(headers.length === 3 && headers.every((h) => !h.cookie), 'a cookie went with a step: ' + JSON.stringify(headers));
+  const now = await counted(day);
+  for (const step of ['opened', 'heard', 'named', 'finished']) assert(now[step] === (before[step] || 0) + 1, `${step}: ${before[step]} became ${now[step]}`);
+  const kept = await page.evaluate(() => [HUB.storage.get('jam-steps'), HUB.storage.get('jam-key')]);
+  assert(kept[0] === JSON.stringify({ [day]: ['opened', 'heard', 'named', 'finished'] }) && kept[1] === null, 'kept: ' + kept);
+  assert(!ours(log.errors).length, log.errors.join('; '));
+  await ctx.close();
+  clock.ahead = BASE_AHEAD;
+});
+
+await r.check('NB21', 'Once the night is scored, its two steps are counted: got to with the song settled, picked only by a pick; a game with no server to tell plays on', async () => {
+  const from = await (async () => { const { page } = await open(await phone()); const n = await page.evaluate(() => HUB.jamGame.NIGHTS_FROM); await page.context().close(); return n; })();
+  clock.ahead = Date.UTC(2026, 11, 11 + from, 17) - Date.now();
+  const play = async (finish, o) => {
+    const { page, log } = await open(await phone(), o);
+    await nameAt(page, 1, (await songsOf(page)).right);
+    await page.waitForFunction(() => /which night it was/.test(document.querySelector('#name-that-jam').innerText), null, { timeout: 20000 });
+    const asked = stepsSent(log);
+    await finish(page);
+    await page.waitForFunction(() => document.querySelector('.nj-verdict'), null, { timeout: 5000 });
+    await sleep(200);
+    const out = [asked, stepsSent(log)];
+    assert(!ours(log.errors).length, log.errors.join('; '));
+    await page.context().close();
+    return out;
+  };
+  const picked = await play((page) => page.click('.nj-night'));
+  assert(picked.join(' > ') === 'opened,heard,named,night > opened,heard,named,night,night-picked,finished', picked.join(' > '));
+  const none = await play(async (page) => { await page.click('.nj-nskip'); await page.click('.nj-ngive'); });
+  assert(none[1] === 'opened,heard,named,night,finished', none[1]);
+  await play((page) => page.click('.nj-night'), { offline: true });
+  clock.ahead = BASE_AHEAD;
 });
 
 const failed = r.summary();

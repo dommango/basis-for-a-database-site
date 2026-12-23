@@ -261,6 +261,10 @@ HUB.tooThin = function tooThin(root, why) {
         'The page does not get data from relisten.net or archive.org until you click Hear the tape, Play this night on the home screen, or Play or Continue on the player at the foot of the page, or open Call the Jam, which gets the day’s clip ready but plays nothing until you press play or a length, and streams on once you have named the song or lost it. Then it gets the recording for that show from api.relisten.net and plays the mp3 file from archive.org. If it cannot connect to one of these sites, it tells you and gives you a link to the show on relisten.net.',
         'The player keeps playing while you look at other pages. It remembers where you stopped in this browser only, so your next visit can offer Continue. It never starts by itself, and what you play is not sent anywhere.',
       ]],
+      ['Call the Jam', [
+        'The page counts how far games of Call the Jam get each day: how many browsers opened it, heard a clip, named a song, got to the night, picked a night and finished. Each step adds one to that day’s number on this site’s own server, once a day from one browser. The server keeps no name, player key or address with it, and nothing that ties one step to another.',
+        'So that no step is counted twice, this browser remembers which steps it has already sent for each day still being played. That list never leaves it.',
+      ]],
       ['Visits and errors', [
         ...(reportsErrors ? ['Errors in the page are reported to Sentry, with IP storage turned off. No personal data is sent.'] : []),
         ...(countsVisits ? [

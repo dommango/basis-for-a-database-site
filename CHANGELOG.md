@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-23
+- Call the Jam now counts how many games reach each step, from opening it to finishing the day. Only daily totals are kept, never who played. About the data says exactly what is counted.
 - Call the Jam has one big play button now. Press it for a second of tape, then name the song or hear more for fewer points. The five lengths above it keep score, and you can still tap any of them.
 - New: once you name the Call the Jam song, or run out of names, the tape plays on. Press Stop when you’ve had enough.
 - New: Call the Jam shows your streak, your last seven days and how yesterday went before you play.

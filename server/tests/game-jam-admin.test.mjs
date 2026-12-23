@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { withGameApp } from './helpers.mjs';
 
 const TOKEN = 'test-admin-token-0123456789';
@@ -105,6 +107,43 @@ test('days that are not, players who are not there and actions it does not have 
     assert.equal((await post(base, `${PATH}/player`, {}, cookie)).status, 400);
     assert.equal((await post(base, `${PATH}/day`, { day: DAY, note: 'x'.repeat(20_000) }, cookie)).status, 400);
     assert.deepEqual(await board(base), ['Sam']);
+  });
+});
+
+test('each step reached adds one to its day’s bare count, shown on both pages, and nothing kept says whose it was', async () => {
+  await withGameApp(GAME, async ({ base, dir, logger }) => {
+    const step = (body) => fetch(`${base}/api/game/jam/step`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' }, body: JSON.stringify(body) });
+    const cookie = await signIn(base);
+    assert.match(await page(base, cookie), /No steps counted/);
+    for (const name of ['opened', 'opened', 'opened', 'heard', 'heard', 'finished']) {
+      const res = await step({ day: DAY, step: name });
+      assert.deepEqual([res.status, await res.text(), res.headers.get('set-cookie')], [204, '', null]);
+    }
+    assert.equal((await step({ day: DAY + 1, step: 'opened' })).status, 204);
+    const list = '<ol class="steps"><li>Opened the game: 3</li><li>Heard a clip: 2</li><li>Named a song, right or wrong: 0</li><li>Finished the day: 1</li></ol>';
+    assert.ok((await page(base, cookie)).includes(list));
+    const day = await page(base, cookie, `?day=${DAY}`);
+    assert.ok(day.includes(list) && /Nobody has put a score up/.test(day));
+    // A day being played, a step of its game, and those two alone: anything that could name a player is refused, not dropped.
+    const refused = [{ day: DAY - 3, step: 'opened' }, { day: DAY + 3, step: 'opened' }, { day: DAY, step: 'night' }, { day: DAY, step: 'nope' }, { day: DAY, step: 'opened', key: 'a'.repeat(43) }, { step: 'opened' }];
+    for (const body of refused) assert.ok([400, 422].includes((await step(body)).status), JSON.stringify(body));
+    const lines = (await readFile(join(dir, 'game.ndjson'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+    assert.equal(lines.length, 7);
+    for (const line of lines) assert.deepEqual([Object.keys(line).sort(), Object.keys(line.step).sort()], [['event', 'step'], ['day', 'step']]);
+    assert.ok(!JSON.stringify(logger.lines).includes('203.0.113.9'));
+  });
+  await withGameApp({ ...GAME, store: null }, async ({ base }) => {
+    const res = await fetch(`${base}/api/game/jam/step`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ day: DAY, step: 'opened' }) });
+    assert.equal(res.status, 503);
+  });
+});
+
+test('a day that was opened by players who never went on its board is still listed once it has closed', async () => {
+  let at = NOON;
+  await withGameApp({ ...GAME, now: () => at }, async ({ base, store }) => {
+    await store.countJamStep(DAY, 'opened');
+    at += 5 * 86_400_000;
+    assert.match(await page(base, await signIn(base)), /#5 · Wed,? 16 Dec 2026<[^]*<li>Opened the game: 1</);
   });
 });
 

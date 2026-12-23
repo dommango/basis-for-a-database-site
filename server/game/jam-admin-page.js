@@ -18,6 +18,7 @@ h2{font-size:1rem;margin:0 0 4px;overflow-wrap:anywhere}
 h2.part{margin:24px 0 8px}
 .tag{color:var(--now);font-weight:400;font-size:.8125rem}
 .off h2 .name{text-decoration:line-through}
+.steps{margin:8px 0 0;padding-left:20px;font-size:.875rem;font-variant-numeric:tabular-nums}
 .log{margin:0;padding-left:20px;font-size:.875rem;overflow-wrap:anywhere}
 .log li{margin:0 0 6px}
 </style>`;
@@ -45,6 +46,23 @@ function numbers(d) {
   ]);
 }
 
+const STEP_WORDS = Object.freeze({
+  opened: 'Opened the game',
+  heard: 'Heard a clip',
+  named: 'Named a song, right or wrong',
+  night: 'Got to the night',
+  'night-picked': 'Picked a night',
+  finished: 'Finished the day',
+});
+
+// How many browsers reached each of the day's steps; a day from before they were counted says so.
+function stepList({ day, steps }) {
+  if (!Object.keys(steps).length) return '<p class="meta"><span>No steps counted</span></p>';
+  return `<ol class="steps">${jamGame.stepsFor(day).map((s) => `<li>${esc(STEP_WORDS[s])}: ${steps[s] || 0}</li>`).join('')}</ol>`;
+}
+
+const STEPS_NOTE = 'The numbered steps are how far games got: each adds one the first time a browser reaches it that day, on the board or not. They are bare counts. No name, key or address is kept with them, and nothing ties one step to another or to a player.';
+
 const DONE = Object.freeze({
   [ACTIONS.REMOVE_SCORE]: 'Score removed',
   [ACTIONS.RESTORE_SCORE]: 'Score restored',
@@ -71,6 +89,7 @@ function dayCard(d) {
   return `<section class="note">
 <h2><a href="${JAM_ADMIN_PATH}?day=${d.day}">#${d.day} · ${esc(dateOf(d.day))}</a>${flagTag(d)}</h2>
 ${numbers(d)}
+${stepList(d)}
 ${d.note ? `<p class="text">${esc(d.note)}</p>` : ''}
 </section>`;
 }
@@ -81,7 +100,8 @@ export function daysPage({ days, log, error }) {
 <h1>${JAM_ADMIN_TITLE}</h1>
 <p><a href="${NIGHTS_PATH}">Game nights</a></p>
 ${alert(error)}
-<p class="count">Open a day to remove a score, hide a name, or leave a flag or a note. Removed scores count in none of these numbers.</p>
+<p class="count">Open a day to remove a score, hide a name, or leave a flag or a note. Removed scores count in none of the board’s numbers.</p>
+<p class="count">${STEPS_NOTE}</p>
 ${days.map(dayCard).join('\n')}
 ${logPart(log)}
 ${signOut}`);
@@ -102,13 +122,15 @@ ${spans([scoreWords(r), `sent ${when(r.createdAt)}`])}
 }
 
 // board: the store's jamDay. log: that day's changes. draft: a note that was refused, kept in its form.
-export function dayPage({ day, board, numbers: counted, log, error, draft }) {
+export function dayPage({ day, board, numbers: counted, steps, log, error, draft }) {
   const { flagged, note } = draft || board;
   return layout(`${JAM_ADMIN_TITLE}: #${day}`, `${EXTRA}
 <h1>Call the Jam #${day} · ${esc(dateOf(day))}</h1>
 <p><a href="${JAM_ADMIN_PATH}">Every day</a></p>
 ${alert(error)}
 ${numbers({ day, ...counted })}
+${stepList({ day, steps })}
+<p class="count">${STEPS_NOTE}</p>
 <form method="post" action="${JAM_ADMIN_PATH}/day" class="day">
   <input type="hidden" name="day" value="${day}">
   <label class="flag"><input type="checkbox" name="flagged" value="yes"${flagged ? ' checked' : ''}>Flag this day</label>
