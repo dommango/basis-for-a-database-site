@@ -298,10 +298,6 @@ HUB.tooThin = function tooThin(root, why) {
     }
   }
 
-  function defaultShow(derived) {
-    return derived.setlists().filter((s) => s.countable && s.votes >= 20).reduce((a, b) => (b.avg > a.avg ? b : a));
-  }
-
   async function start() {
     HUB.tip.mount();
     HUB.mark.favicon();
@@ -320,7 +316,7 @@ HUB.tooThin = function tooThin(root, why) {
     const derived = HUB.makeDerived(D);
     ctx = Object.freeze({ data: D, derived, store: HUB.store, tip: HUB.tip, clock: HUB.clock, motion: HUB.motion,
       env: HUB.env, palette: HUB.palette() });
-    HUB.store.set({ show: defaultShow(derived).i }, 'init');
+    HUB.store.set({ show: HUB.defaultNight.pick(derived).i }, 'init');
     HUB.feedback.setContext(ctx);
     HUB.deck.build(ctx);
     HUB.player.init(ctx);

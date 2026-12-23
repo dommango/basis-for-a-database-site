@@ -23,7 +23,7 @@ The Disco Biscuits live archive as something to click around in, built
 from a SQLite archive of ~1,925 shows and ~11,676 segues. The home screen
 draws every night as one strip of dots with a disc you move along it, and
 under it the night at the disc's centre (one played on today's date to begin
-with), every part of it a door, and lists its tiles under five headings, the
+with, or on a date the band never played, a highly rated one that changes each day), every part of it a door, and lists its tiles under five headings, the
 live games first, then Follow the Tour and Segue Network. Each tile opens its own interactive view: every show as its
 fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, segues year by
 year, the chains one song led into, the songs left open one night and
@@ -151,6 +151,7 @@ hub/            The page itself
                  on derived-harness.mjs; sixer-prices.test.mjs: the Sixer Card's song prices, and the words for when each night
                  opens and locks, from modules/sixer-card-prices.js, on that harness; sixer-run.test.mjs: the page's run and the server's (server/game/run.js) held equal;
                  home-games.test.mjs: what the home screen says of the run at each moment, from core/home-games.js;
+                 default-night.test.mjs: the highly rated night the site opens on each day, from core/default-night.js, on derived-harness.mjs;
                  sixer-score.test.mjs: the Sixer Card's and Tonight's Five's scores, boards and badges from modules/sixer-score.js,
                  and the newest night's result from modules/tonights-five-result.js;
                  cracked-soundtrack.test.mjs: Bisco Cracked's six-song soundtrack, the kind of

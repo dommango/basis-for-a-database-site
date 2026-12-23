@@ -1,7 +1,7 @@
 // The home screen's first picture: one real night, drawn the way Dissect a show draws it, with
 // every part a door. Play this night plays its tape in the player bar without leaving home, picking it up
 // where it stopped if the player already holds the night. A night played on today's date leads; failing
-// that, the top-rated night. Deal another night draws a different one, and the strip above
+// that, the day's well-rated night (core/default-night.js). Deal another night draws a different one, and the strip above
 // (core/home-strip.js) can hand it any night. Under the drawing the same night prints as a plain setlist
 // line whose songs are links, so the keyboard and a screen reader get every door too. Four more doors
 // answer for the night's year.
@@ -18,12 +18,11 @@
   const where = (s) => [s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(', ');
   const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
-  // Today's night if one has a setlist (picked as Every show's On this day picks it), else the top-rated night.
+  // Today's night if one has a setlist (picked as Every show's On this day picks it), else the day's well-rated one.
   function firstNight(ctx, mmdd) {
     const open = ctx.derived.onThisDay(mmdd).open;
     if (open) return { show: open, today: true };
-    const top = ctx.derived.setlists().filter((s) => s.countable && s.votes >= 20).reduce((a, b) => (b.avg > a.avg ? b : a));
-    return { show: top, today: false };
+    return { show: HUB.defaultNight.pick(ctx.derived), today: false };
   }
 
   function deal(ctx, current) {
@@ -221,7 +220,7 @@
   // The night the home opens on, and the line over it.
   function opening(ctx) {
     const day = today(), first = firstNight(ctx, day.mmdd);
-    return { show: first.show, kicker: first.today ? `On this day · ${day.day}` : 'Top-rated night' };
+    return { show: first.show, kicker: first.today ? `On this day · ${day.day}` : 'Highly rated night' };
   }
 
   HUB.homeNight = Object.freeze({ build, doors, opening, firstNight });

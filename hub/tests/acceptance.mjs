@@ -1292,15 +1292,16 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
 }
 {
   const { ctx, page } = await openOn(NEVER);
-  await r.check('HN5', 'On a date the band never played, home opens on the top-rated night', async () => {
+  await r.check('HN5', 'On a date the band never played, home opens on that day’s highly rated night, and so do the views', async () => {
     const at = await page.evaluate(() => {
-      const top = window.__hub.ctx().derived.setlists().filter((s) => s.countable && s.votes >= 20).reduce((a, b) => (b.avg > a.avg ? b : a));
+      const c = window.__hub.ctx(), N = window.HUB.defaultNight, pool = N.pool(c.derived), top = N.pick(c.derived);
       return { kicker: document.querySelector('.night-kicker').textContent, date: document.querySelector('.night-date').textContent, want: top.date,
+        view: c.data.shows[c.store.get().show].date, pool: pool.length, inPool: pool.includes(top),
         day: document.querySelector('#home-doors .door').textContent };
     });
-    assert(at.kicker === 'Top-rated night' && at.date === at.want, JSON.stringify(at));
+    assert(at.kicker === 'Highly rated night' && at.date === at.want && at.view === at.want && at.inPool && at.pool > 1, JSON.stringify(at));
     assert(at.day.includes('Never played on this date'), 'on-this-day door: ' + at.day);
-    return `${NEVER}: ${at.date}`;
+    return `${NEVER}: ${at.date}, one of ${at.pool}`;
   });
   await ctx.close();
 }
