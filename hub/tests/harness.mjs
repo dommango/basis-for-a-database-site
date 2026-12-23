@@ -74,6 +74,8 @@ export function serve(opts = {}) {
     }
     // Call the Jam tells the server each step of a game it reaches (src/modules/name-that-jam-steps.js).
     if (file === '/api/game/jam/step' && req.method === 'POST') { res.writeHead(204); return res.end(); }
+    // Where the day's tape is kept: not known here, so the page asks archive.org itself. tests/name-that-jam-wait.mjs answers it.
+    if (file === '/api/game/jam/tape' && req.method === 'GET') { res.writeHead(204); return res.end(); }
     res.writeHead(404); res.end();
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` })));

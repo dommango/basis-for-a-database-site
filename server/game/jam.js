@@ -30,11 +30,12 @@ export const jamGame = HUB.jamGame;
 
 // The archive as the page reads it (data.json, parsed) -> each day's take: its song `title`, the `key` of the night
 // it was taped on, and `nights`, the keys of every countable night in the archive, which are the only ones a pick may
-// name, the same set every day. Null when the archive has no take long enough to play. Only what a day needs is kept of it, and each day is
+// name, the same set every day, and `tape`, the { date, source } of the recording it is heard on, null where the night has none. Null when the archive has no take long enough to play. Only what a day needs is kept of it, and each day is
 // worked out once.
 export function createJamSongs(raw) {
   const data = HUB.data.read(raw), pools = jamGame.archivePools(data);
-  const slim = (takes) => takes.map(({ key, song }) => ({ key, song }));
+  const tapeOf = ({ date, source }) => (source ? Object.freeze({ date, source }) : null);
+  const slim = (takes) => takes.map(({ key, song, show }) => ({ key, song, tape: tapeOf(show) }));
   const kept = pools.map((p) => ({ loved: slim(p.loved), marlon: slim(p.marlon) }));
   const titles = data.songs.map((s) => s.title);
   const nights = new Set(jamGame.nights(data).map((s) => data.showKey[s.i]));
@@ -46,6 +47,7 @@ export function createJamSongs(raw) {
         title: titles[take.song],
         key: take.key.split('#')[0],
         nights,
+        tape: take.tape,
       }) : null);
     }
     return days.get(day);
