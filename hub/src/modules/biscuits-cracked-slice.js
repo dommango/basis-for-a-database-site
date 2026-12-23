@@ -11,20 +11,21 @@
 (function () {
   const SECS = 12;
   const GETS = 2;
-  const HEAD_MS = 8000;      // ms a HEAD may go unanswered before it is dropped, so a later slice asks afresh
+  const HEAD_MS = 8000;      // ms a HEAD may go unanswered before it is dropped, so a later slice asks afresh (not for o.patient)
   const sizes = new Map();   // track url -> Promise of { size, src } (src: the address the HEAD ended at), or null
   let off = false, misses = 0;
 
-  // The size of the file at url, asked once; a failure is not kept, so a later slice asks again.
-  function sizeOf(url) {
-    if (!sizes.has(url)) {
-      const ctl = new AbortController(), late = setTimeout(() => ctl.abort(), HEAD_MS);
-      const p = fetch(url, { method: 'HEAD', signal: ctl.signal }).then((r) => {
+  // The size of the file at url, asked once; a failure is not kept, so a later slice asks again. o.patient waits for as
+  // long as o.signal allows; o.fresh asks again beside a HEAD still out.
+  function sizeOf(url, o) {
+    if (!sizes.has(url) || o.fresh) {
+      const ctl = new AbortController(), late = o.patient ? 0 : setTimeout(() => ctl.abort(), HEAD_MS);
+      const p = fetch(url, { method: 'HEAD', signal: o.patient ? o.signal : ctl.signal }).then((r) => {
         const size = Number(r.headers.get('content-length'));
         return r.ok && size > 0 ? { size, src: r.url || url } : null;
       }).catch(() => null).finally(() => clearTimeout(late));
       sizes.set(url, p);
-      p.then((x) => { if (!x) sizes.delete(url); });
+      p.then((x) => { if (!x && sizes.get(url) === p) sizes.delete(url); });
     }
     return sizes.get(url);
   }
@@ -41,11 +42,12 @@
 
   // SECS seconds of track ({ url, secs }) from second `at`: { url: a blob: address to play, blob, at, secs, last } (last:
   // the slice reaches the end of the track), or null when it cannot be had. o.secs() may name a shorter length once
-  // the size is known; o.signal aborts it; o.arrived() is called as its bytes come in. The caller revokes the
-  // address once done with it.
+  // the size is known; o.signal aborts it; o.arrived() is called as its bytes come in. o.patient is for a caller that
+  // tries again by itself: its HEAD is never dropped for being slow, and its lost ranges don't count towards ending slices.
+  // The caller revokes the address once done with it.
   async function slice(track, at, o = {}) {
     if (off) return null;
-    const head = await sizeOf(track.url);
+    const head = await sizeOf(track.url, o);
     if (!head || off || (o.signal && o.signal.aborted)) return null;
     const per = head.size / track.secs, secs = (o.secs && o.secs()) || SECS;
     const from = Math.min(Math.floor(per * at), head.size - 1), to = Math.min(head.size, Math.floor(per * (at + secs))) - 1;
@@ -53,7 +55,7 @@
     try {
       res = await fetch(head.src, { headers: { Range: `bytes=${from}-${to}` }, signal: o.signal });
     } catch (e) {
-      if (!(o.signal && o.signal.aborted) && ++misses >= GETS) off = true;
+      if (!o.patient && !(o.signal && o.signal.aborted) && ++misses >= GETS) off = true;
       return null;
     }
     misses = 0;

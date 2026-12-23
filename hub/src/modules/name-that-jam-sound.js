@@ -12,21 +12,27 @@
 (function () {
   const IN = 40;           // ms the clip rises over: a click-free start that still leaves a one-second clip whole
   const OUT = 60;          // ms the clip falls over at its end
-  const WAIT = 10000;      // ms to wait for the tape to start playing before giving up
-  const PATIENCE = 20000;  // ms a press waits for the slice before that fetch is dropped, so the next press asks afresh
+  const WAIT = 10000;      // ms a clip already in memory may take to start playing before giving up
+  const PATIENCE = 60000;  // ms a press waits for the tape, over twice the slowest seen (two answers of 13.3 s): the press
+                           // ends then, but what it waited for stays on its way
   const NAME = 'name-that-jam';
 
-  // Resolve true once el has fired `ok`, false on `bad` or after WAIT.
-  const until = (el, ok, bad = 'error') => new Promise((done) => {
-    const end = (x) => () => { clearTimeout(timer); el.removeEventListener(ok, yes); el.removeEventListener(bad, no); done(x); };
-    const yes = end(true), no = end(false), timer = setTimeout(end(false), WAIT);
+  const EVER = 2 ** 31 - 1;  // the longest a timer can run
+  const YES = 'yes', NO = 'no', LATE = 'late';
+
+  // Resolve YES once el has fired `ok`, NO on an error, LATE after ms.
+  const until = (el, ok, ms) => new Promise((done) => {
+    const end = (x) => () => { clearTimeout(timer); el.removeEventListener(ok, yes); el.removeEventListener('error', no); done(x); };
+    const yes = end(YES), no = end(NO), timer = setTimeout(end(LATE), Math.max(0, ms));
     el.addEventListener(ok, yes, { once: true });
-    el.addEventListener(bad, no, { once: true });
+    el.addEventListener('error', no, { once: true });
   });
 
-  // The take (show, k) starting `at` seconds in. Call open() inside a press.
-  function jamSound(show, k, at) {
-    let ac = null, audio = null, gain = null, fetching = null, clip = null, cued = null, timer = 0, wake = () => {}, token = 0, closed = false;
+  // The take (show, k) starting `at` seconds in. Call open() inside a press. o.waiting(on) is told when the page starts
+  // and stops waiting for the clip.
+  function jamSound(show, k, at, o = {}) {
+    let ac = null, audio = null, gain = null, take = null, cued = null, beside = false, streaming = false, timer = 0, wake = () => {}, token = 0, closed = false;
+    const waiting = o.waiting || (() => {});
 
     function open() {
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -47,82 +53,108 @@
 
     // Find the take on its tape and fetch its slice: { src, from, full }, or null when there is nothing to play. Only a fetch
     // made for a press (`pressed`) settles for streaming the track when no slice can be had.
-    async function fetchClip(signal, pressed) {
-      const tape = await HUB.fetchTape(show);
-      const cue = tape && HUB.tapeCue(show, tape, k, at);
-      if (!cue || signal.aborted) return null;
-      const track = tape.tracks[cue.j];
-      const got = await HUB.crackedSlice.slice(track, cue.at, { secs: () => HUB.jamGame.CLIP_SECS, signal });
-      if (!got && !pressed) return null;
-      const full = got ? await HUB.jamLevel.measure(got.blob) : HUB.jamLevel.PLAIN;
-      if (signal.aborted) { if (got) URL.revokeObjectURL(got.url); return null; }
-      return Object.freeze(got ? { src: got.url, from: 0, full } : { src: HUB.crackedMixer.cueUrl(track.url, cue.at), from: cue.at, full });
-    }
-
-    // Ask for the clip, once: a later call joins the fetch under way or has its answer. A failure is not kept.
-    function load() {
-      if (!fetching) {
-        const ctl = new AbortController(), p = fetchClip(ctl.signal, !!ac);
-        fetching = { p, ctl };
-        p.then((got) => { if (fetching && fetching.p === p) { if (got) clip = got; else fetching = null; } });
+    async function fetchClip({ signal, pressed, fresh, heard }) {
+      if (!take) {
+        const tape = await HUB.fetchTape(show), cue = tape && HUB.tapeCue(show, tape, k, at);
+        if (!cue) return null;
+        take = Object.freeze({ track: tape.tracks[cue.j], at: cue.at });
       }
-      return fetching.p;
+      if (signal.aborted) return null;
+      heard();
+      const got = await HUB.crackedSlice.slice(take.track, take.at,
+        { secs: () => { heard(); return HUB.jamGame.CLIP_SECS; }, signal, arrived: heard, patient: true, fresh });
+      if (got) return Object.freeze({ src: got.url, from: 0, full: await HUB.jamLevel.measure(got.blob), slice: true });
+      return pressed ? Object.freeze({ src: HUB.crackedMixer.cueUrl(take.track.url, take.at), from: take.at, full: HUB.jamLevel.PLAIN, slice: false }) : null;
     }
 
-    // Let the clip go, fetched or on its way, so the next load() starts again.
+    const tape = HUB.jamFetch.make({ one: fetchClip, waiting,
+      free: (got) => { if (got.slice) URL.revokeObjectURL(got.src); } });
+
     function drop() {
-      if (fetching) fetching.ctl.abort();
-      if (clip && clip.src.startsWith('blob:')) URL.revokeObjectURL(clip.src);
-      fetching = clip = cued = null;
+      tape.drop();
+      cued = null;
     }
 
-    // The clip for the press `mine`: null once PATIENCE runs out. A fetch begun before the press and lost is tried once more.
-    async function wanted(mine) {
-      const early = !!fetching;
-      let late;
-      const over = new Promise((done) => { late = setTimeout(() => { if (mine === token) drop(); done(null); }, PATIENCE); });
-      const got = await Promise.race([load().then((x) => x || (early && mine === token ? load() : null)), over]);
-      clearTimeout(late);
-      return got;
+    // Put the clip in the element, once, and wait up to ms for it: YES when it can play. A stream still loading when an
+    // earlier press stopped waiting is left to load.
+    async function cue(got, ms) {
+      if (cued !== got) { cued = got; audio.src = got.src; }
+      if (audio.error) return NO;
+      return audio.readyState >= HTMLMediaElement.HAVE_METADATA ? YES : until(audio, 'loadedmetadata', ms);
     }
 
-    // Put the clip in the element, once: resolves true when it can play.
-    async function cue(got) {
-      if (cued === got) return true;
-      audio.src = got.src;
-      if (!(await until(audio, 'loadedmetadata'))) return false;
-      cued = got;
-      return true;
+    // A stream's own wait on archive.org, which starts only once the page has settled for one.
+    function stream(on) {
+      if (streaming !== on) waiting(on);
+      streaming = on;
+    }
+
+    // Resolve true once the clip can be played at once, false when it can't be had; however long it takes.
+    async function load() {
+      const got = await tape.load();
+      if (!got || got.slice || closed) return !!got;
+      stream(true);
+      const ready = await cue(got, EVER) === YES
+        && (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA || await until(audio, 'canplay', EVER) === YES);
+      stream(false);
+      if (!ready && cued === got) drop();
+      return ready;
     }
 
     function stop() {
       token++;
       clearTimeout(timer);
       wake();
+      stream(false);
       if (!gain) return;
       gain.gain.cancelScheduledValues(ac.currentTime);
       gain.gain.value = 0;
       audio.pause();
     }
 
+    // Wait for the clip for one press, until `ends`: the clip, null when it can't be had, or LATE.
+    async function wanted(ends) {
+      let timeout;
+      const over = new Promise((done) => { timeout = setTimeout(() => done(LATE), ends - performance.now()); });
+      const got = await Promise.race([tape.load({ press: true, beside }), over]);
+      clearTimeout(timeout);
+      return got;
+    }
+
     // Play `secs` seconds from the clip's start. Resolves 'played' once it is over, 'failed' when the tape would not
-    // come or start, or 'stopped' when another listen or the page cut it short. o.started() is called as it sounds.
+    // come or start, 'late' when it is still on its way after PATIENCE (load() has it once it comes), or 'stopped' when
+    // another listen or the page cut it short. o.started() is called as it sounds.
     async function play(secs, o = {}) {
       stop();
-      const mine = token;
+      const mine = token, ends = performance.now() + PATIENCE;
       HUB.player.take(NAME, stop);
-      const got = await wanted(mine);
+      const got = await wanted(ends);
       if (closed || mine !== token) return 'stopped';
+      beside = got === LATE;
+      if (got === LATE) return 'late';
       if (!got) return 'failed';
-      const cueable = await cue(got);
+      const left = () => (got.slice ? WAIT : ends - performance.now());   // a stream is still waiting on archive.org
+      if (!got.slice) stream(true);
+      const ready = await cue(got, left());
       if (closed || mine !== token) return 'stopped';
-      if (!cueable) { drop(); return 'failed'; }
+      if (ready !== YES) {
+        stop();
+        if (ready === LATE && !got.slice) return 'late';
+        drop();
+        return 'failed';
+      }
       audio.currentTime = got.from;
-      const started = until(audio, 'playing');
+      const started = until(audio, 'playing', left());
       audio.play().catch(() => {});
       const sounding = await started;
       if (closed || mine !== token) return 'stopped';
-      if (!sounding) { stop(); drop(); return 'failed'; }
+      if (sounding !== YES) {
+        stop();
+        if (sounding === LATE && !got.slice) return 'late';
+        drop();
+        return 'failed';
+      }
+      stream(false);
       const p = gain.gain, now = ac.currentTime;
       p.cancelScheduledValues(now);
       p.setValueAtTime(0, now);
