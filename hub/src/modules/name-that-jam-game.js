@@ -74,7 +74,7 @@
   ]);
   // The steps of a day's game whose reaching is counted (name-that-jam-steps.js), in the order most games take them:
   // the page opened, a clip first heard, a first song named, right or wrong, the night being all that is left to play
-  // (or picked before that), a night picked, and the day over. The two of the night are only a day's that scores one.
+  // (or picked or waved off before that), a night picked, and the day over. The two of the night are only a day's that scores one.
   const STEPS = Object.freeze(['opened', 'heard', 'named', 'night', 'night-picked', 'finished']);
   const NIGHT_STEPS = Object.freeze(['night', 'night-picked']);
   const DAY_MS = 86400000;

@@ -161,7 +161,7 @@ hub/            The page itself
                  cards and each one's soundtrack for the five invented fans in sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
                  name-that-jam.test.mjs: Call the Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, the nights to pick from, lengths and how each went, the last seven days, points out of ten, badges, share text,
-                 saved games, the replay of a sent game, the days a board is open, when a day is over everywhere and the board's order, from modules/name-that-jam-game.js, and each clip's loudness, from modules/name-that-jam-level.js, on derived-harness.mjs;
+                 saved games, the replay of a sent game, the days a board is open, when a day is over everywhere and the board's order, from modules/name-that-jam-game.js, each step told once a day whatever other tabs are open, from modules/name-that-jam-steps.js, and each clip's loudness, from modules/name-that-jam-level.js, on derived-harness.mjs;
                  tile-art-bounds.test.mjs: the Unfinished, Dissect a show and Segue Network home tiles' art stays inside
                  its 120x46 canvas, from modules/unfinished.js, modules/one-show.js and modules/connections.js, on that harness;
                  contrast.test.mjs: text colours in src/styles/tokens.css
@@ -1156,12 +1156,12 @@ sent. Nothing is deleted, and every change is logged with who, when and the scor
 (`game_jam_admin_log`); there is one admin token, so who is always `admin`.
 
 The steps are where players drop off: opened the game, heard a clip, named a song (right or wrong), got to the night
-(the song is settled and the night still open, or a night was picked before that), picked a night, and finished the day
+(the song is settled and the night still open, or a night was picked or waved off before that), picked a night, and finished the day
 (`STEPS` in `name-that-jam-game.js`; days before `NIGHTS_FROM` have no night steps). As a reader reaches one,
 `hub/src/modules/name-that-jam-steps.js` sends the day and the step, and nothing else, to `POST /api/game/jam/step`,
 and `game_jam_steps` adds one to that day's number for that step. Nothing kept says who reached a step or ties one step
 to another: there is no key, name, address or time, and the request carries no cookie. The browser keeps the list of
-steps it has told that day (`long-segue:jam-steps`), so it tells each once. The server can't check that, so a private
+steps it has told for each day still open somewhere (`long-segue:jam-steps`), so it tells each once. The server can't check that, so a private
 window, a cleared browser or a made-up request counts again: these are rough numbers, for the shape of the drop-off.
 
 ## CI

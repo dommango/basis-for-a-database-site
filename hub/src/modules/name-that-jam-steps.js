@@ -3,24 +3,27 @@
 // and the step, one to a request, and nothing else: no key, no name and no cookie, so no step can be tied to a player
 // or to another step.
 //
-// This browser keeps which of the day's steps it has already told (long-segue:jam-steps), so a reload, a second listen
-// or a redraw tells none of them again. That list never leaves it, and the next day's replaces it. A step is marked
-// before it is sent and never sent again, so a step lost on the way is one too few, never one too many.
+// This browser keeps which steps it has already told, day by day (long-segue:jam-steps), so a reload, a second listen,
+// a redraw or a tab still open on another day tells none of them again. That list never leaves it, and a day is dropped
+// from it once it is closed everywhere. A step is marked before it is sent and never sent again, so a step lost on the
+// way is one too few, never one too many.
 (function () {
   const URL_STEP = '/api/game/jam/step';
   const KEY = 'jam-steps';
 
-  function toldOn(day) {
+  // The steps told, as { [day]: [step] }, for `day` and every other day still open somewhere.
+  function toldBeside(day) {
     let kept = null;
     try { kept = JSON.parse(HUB.storage.get(KEY) || 'null'); } catch (e) { kept = null; }
-    return kept && kept.day === day && Array.isArray(kept.told) ? kept.told : [];
+    const { from } = HUB.jamGame.openDays(Date.now());
+    return Object.fromEntries(Object.entries(kept || {}).filter(([d, told]) => Array.isArray(told) && (Number(d) === day || Number(d) >= from)));
   }
 
   function count(day, step) {
     if (!HUB.jamGame.stepsFor(day).includes(step)) return;
-    const told = toldOn(day);
+    const days = toldBeside(day), told = days[day] || [];
     if (told.includes(step)) return;
-    HUB.storage.set(KEY, JSON.stringify({ day, told: [...told, step] }));
+    HUB.storage.set(KEY, JSON.stringify({ ...days, [day]: [...told, step] }));
     // Sent on even if the page is closed, and nobody is told when it can't be: the game does not wait on it.
     fetch(URL_STEP, { method: 'POST', keepalive: true, credentials: 'omit', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ day, step }) }).catch(() => {});

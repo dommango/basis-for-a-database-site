@@ -263,7 +263,7 @@ HUB.tooThin = function tooThin(root, why) {
       ]],
       ['Call the Jam', [
         'The page counts how far games of Call the Jam get each day: how many browsers opened it, heard a clip, named a song, got to the night, picked a night and finished. Each step adds one to that day’s number on this site’s own server, once a day from one browser. The server keeps no name, player key or address with it, and nothing that ties one step to another.',
-        'So that no step is counted twice, this browser remembers which of the day’s steps it has already sent. That list never leaves it.',
+        'So that no step is counted twice, this browser remembers which steps it has already sent for each day still being played. That list never leaves it.',
       ]],
       ['Visits and errors', [
         ...(reportsErrors ? ['Errors in the page are reported to Sentry, with IP storage turned off. No personal data is sent.'] : []),

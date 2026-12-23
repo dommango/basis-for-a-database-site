@@ -473,7 +473,7 @@ await r.check('NB20', 'Each step of a game is told once, as a day and a step wit
   const now = await counted(day);
   for (const step of ['opened', 'heard', 'named', 'finished']) assert(now[step] === (before[step] || 0) + 1, `${step}: ${before[step]} became ${now[step]}`);
   const kept = await page.evaluate(() => [HUB.storage.get('jam-steps'), HUB.storage.get('jam-key')]);
-  assert(kept[0] === JSON.stringify({ day, told: ['opened', 'heard', 'named', 'finished'] }) && kept[1] === null, 'kept: ' + kept);
+  assert(kept[0] === JSON.stringify({ [day]: ['opened', 'heard', 'named', 'finished'] }) && kept[1] === null, 'kept: ' + kept);
   assert(!ours(log.errors).length, log.errors.join('; '));
   await ctx.close();
   clock.ahead = BASE_AHEAD;

@@ -1,6 +1,6 @@
 // Name That Jam's rules (modules/name-that-jam-game.js): which take a day picks, where its clip starts, the hints a
-// wrong name earns, the lengths, the points, the share text and the saved games; and its song finder
-// (modules/name-that-jam-names.js). Pinned on synthetic setlists so they hold whatever the archive does.
+// wrong name earns, the lengths, the points, the share text and the saved games; its song finder
+// (modules/name-that-jam-names.js); and the steps it tells the server (modules/name-that-jam-steps.js). Pinned on synthetic setlists so they hold whatever the archive does.
 // Usage: node --test tests/name-that-jam.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -558,4 +558,54 @@ test('the best badge ever earned is kept beside the streak, over the days that a
   const old = { h: 1, g: [[1, 'x']], r: 'won' };
   assert.equal(G.stats(rec({ [NIGHTS - 1]: old }), NIGHTS).bestBadge, '');
   assert.equal(G.stats(rec({ [NIGHTS - 1]: old, [NIGHTS]: dayOf({ secs: 16, skip: true }) }), NIGHTS).bestBadge, 'Noob');
+});
+
+// A browser at a moment: its tabs share one storage, and `sent` is every step any of them told the server.
+function stepBrowser(t, at, kept = null) {
+  const store = new Map(kept === null ? [] : [['jam-steps', kept]]), sent = [];
+  t.mock.timers.enable({ apis: ['Date'], now: at });
+  t.mock.method(globalThis, 'fetch', async (url, o) => { sent.push(JSON.parse(o.body)); return new Response(null, { status: 204 }); });
+  const tab = () => {
+    const hub = loadHub(['name-that-jam-game.js', 'name-that-jam-steps.js']);
+    hub.storage = { get: (k) => store.get(k) ?? null, set: (k, v) => { store.set(k, v); } };
+    return hub.jamSteps;
+  };
+  return { tab, sent, kept: () => JSON.parse(store.get('jam-steps')) };
+}
+
+test('two tabs on different days tell each step of each day once, and send only the day and the step', (t) => {
+  const { tab, sent } = stepBrowser(t, G.closesAt(NIGHTS) - 3600000);
+  const old = tab(), today = tab();
+  old.count(NIGHTS, 'opened');
+  old.count(NIGHTS, 'heard');
+  today.count(NIGHTS + 1, 'opened');
+  old.count(NIGHTS, 'named');
+  old.count(NIGHTS, 'heard');
+  tab().count(NIGHTS + 1, 'opened');
+  tab().count(NIGHTS, 'opened');
+  assert.deepEqual(sent, [
+    { day: NIGHTS, step: 'opened' }, { day: NIGHTS, step: 'heard' },
+    { day: NIGHTS + 1, step: 'opened' }, { day: NIGHTS, step: 'named' },
+  ]);
+});
+
+test('the steps told are kept for a day until it is closed everywhere', (t) => {
+  const { tab, kept } = stepBrowser(t, G.closesAt(NIGHTS) - 1);
+  tab().count(NIGHTS, 'opened');
+  tab().count(NIGHTS + 1, 'opened');
+  assert.deepEqual(kept(), { [NIGHTS]: ['opened'], [NIGHTS + 1]: ['opened'] });
+  t.mock.timers.setTime(G.closesAt(NIGHTS));
+  tab().count(NIGHTS + 1, 'heard');
+  assert.deepEqual(kept(), { [NIGHTS + 1]: ['opened', 'heard'] });
+});
+
+test('a list of steps told that can’t be read counts as none, and is written over whole', async (t) => {
+  for (const bad of ['{', 'null', '7', '"x"', '[["opened"]]', `{"${NIGHTS}":"opened"}`, '{"day":15,"told":["opened"]}']) {
+    await t.test(bad, (each) => {
+      const { tab, sent, kept } = stepBrowser(each, G.closesAt(NIGHTS) - 1, bad);
+      tab().count(NIGHTS, 'opened');
+      assert.deepEqual(sent, [{ day: NIGHTS, step: 'opened' }]);
+      assert.deepEqual(kept(), { [NIGHTS]: ['opened'] });
+    });
+  }
 });
