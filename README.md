@@ -424,12 +424,13 @@ browser will not record sound, sharing and saving it), the Bisco Cracked shows-s
 copied Phantasy Tour list and a search each taking three taps into the story, Crack it, with sound turning
 the story's sound on inside the same press and asking only the two tape hosts, Crack it, without asking none, chips, a returning fan's
 Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
-Call the Jam suite (`tests/name-that-jam.mjs`: neither tape host asked before a length is pressed, a 1 s press
-fetching a byte-range slice and asking for a name, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
+Call the Jam suite (`tests/name-that-jam.mjs`: the clip fetched as the page opens and never from the home screen, nothing played before a press, a 1 s press
+playing what was fetched and asking for a name, a lost fetch asked for again, each clip's loudness evened out, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
 names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, the year and
 first-letter hints on a day of the easier rules, and, on a day that scores the night, the night list before and after
 the song is settled, the year on request, a night scored without the song, a night picked first giving nothing away,
-and two shows on one date told apart; with both tape hosts stubbed), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
+two shows on one date told apart, giving no night asked about first, long venue names inside their own rows, the board's
+scores clear of the feedback button, and yesterday's answer held until its day is over everywhere; with both tape hosts stubbed), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
 reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, and a board that is empty or can't be reached), the
@@ -452,8 +453,9 @@ cdnjs), Google Fonts, `data.json`, the game state (Sixer Card and Tonight's Five
 boards from the page's own server (`/api/game/sixer`, `/api/game/jam`), the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
 the tape" or the home screen's "Play this night", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
-presses a length on Call the Jam, or presses Continue, or Play on a tape that failed, on the player bar)
-`api.relisten.net` and `archive.org`.
+or presses Continue, or Play on a tape that failed, on the player bar)
+`api.relisten.net` and `archive.org`. Call the Jam alone asks those two as it opens, for its day's clip, and plays
+nothing until a length is pressed.
 When `SENTRY_LOADER_KEY` is set, the Sentry loader script
 (`js.sentry-cdn.com`) and its report host are also allowed; the test
 harness injects no key or code, so A7 itself is unaffected and separate
@@ -1044,6 +1046,13 @@ never change. Days before `STARTS_FROM` (#14) are never read from the table. Fro
 difference, in CI as well; a missing `origin/main` fails in CI and skips the check elsewhere. It runs when the checks
 run, not at deploy time, so a change to a day's start has to be live before that day opens.
 
+The page fetches the day's clip as it opens (`load` in `name-that-jam-sound.js`), so the first press usually sounds at
+once; it plays nothing before that press, and the home screen fetches nothing. Tapes differ in loudness by 10 dB and
+more, so each clip is measured and played at a gain of its own (`name-that-jam-level.js`); one that has to be streamed
+can't be measured and plays at the old fixed gain. Yesterday's jam names a day's answer only once that day is over
+everywhere on Earth, at noon UTC (7:00 am Eastern standard time) the next day: `closedEverywhere`, the test for telling
+any past day's answer.
+
 Typed names are matched
 by `hub/src/modules/name-that-jam-names.js`, which ignores punctuation, takes run-together words, initials, a
 one-letter slip in a longer word, and a short list of fans' own names for a few songs (`ALIASES`).
@@ -1062,7 +1071,7 @@ From `NIGHTS_FROM` (#15, 26 December 2026) the night is played as well, and a da
 - **They pull independently.** The song and the night are two separate actions: either can be given first, and
   neither waits on the other. Naming the song at one second leaves the night to play, and losing it at sixteen
   does too. The day is over, and only then scored and shown, once the song is named or lost **and** the night is
-  picked or waved off with No night guess (`over`).
+  picked or waved off with No night guess, which asks first (`over`).
 - **Scoring, out of `MAX_SCORE` (10).** The song's `POINTS` as before (5 down to 1), `NIGHT_POINTS` (3) for the
   night, and `COMBO_POINTS` (2) more for both. Each stands without the other: a wrong name never blocks the
   night's credit, and a wrong night never touches the song's points or the streak, which stays the song's alone.
@@ -1105,7 +1114,7 @@ followed from board to board by it, and one who changes it carries the whole tot
 
 What the server can't check is how many seconds someone really heard, or whether they looked the song up:
 `data.json` is public and the pick is worked out in the page. The night is in the same position — the page asks
-`api.relisten.net` for the night's recording by its date on the first press of a length, so the date is in the
+`api.relisten.net` for the night's recording by its date as it opens, so the date is in the
 browser's own network tab whether or not the reader asked for the year. The server does make sure that the name
 is right, that the night is one in the archive and whether it was the right one, that the lengths go
 up, and that a device scores once a day. So a made-up perfect score, sent from a private window by someone who

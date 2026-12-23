@@ -11,6 +11,9 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-23
+- Call the Jam starts sooner: the clip loads as you open the page, so a press plays it almost at once. Quiet tapes now play about as loud as the rest.
+- Call the Jam now asks before you give up the night, and Yesterday’s jam waits until that day is over all around the world.
+- Fixed: in Call the Jam on phones, long venue names no longer overlap the next night, and the feedback button no longer covers the scores.
 - New names: Song connections is now Segue Network, with a new picture on its tile. Inside one show is now Dissect a show, and Name That Jam is now Call the Jam. Old links still work.
 - On a date the band never played, the home screen now opens on a different highly rated night each day, instead of the same one every time.
 - Tonight’s Five’s tile now names its run and counts down to the next night’s lock. The Sixer Card moves to the back as Results for a few days after Ardmore.

@@ -58,8 +58,8 @@ instead. Every test is offline — no live network.
   (`server/config.js`), and — only after a reader presses "Hear the tape"
   or the home screen's "Play this night",
   plays Follow the Tour, presses Bisco Cracked's sound button or its
-  "Crack it, with sound", makes its video, presses a length on Call the
-  Jam, or presses Continue (or Play on
+  "Crack it, with sound", makes its video, opens Call the
+  Jam (which fetches its clip but plays nothing until a length is pressed), or presses Continue (or Play on
   a tape that failed) on the player bar — exactly
   `api.relisten.net` and `archive.org`.
   When `SENTRY_LOADER_KEY` is configured (`server/config.js`), the Sentry
@@ -69,7 +69,7 @@ instead. Every test is offline — no live network.
   none — loads nothing new and the default run of A7 is unaffected; separate
   checks (A7-visits, A7-errors) cover the GoatCounter and Sentry cases.
   A new module that reaches any other host, or reaches the tape hosts
-  before a user gesture, fails A7 (`hub/tests/acceptance.mjs`).
+  before one of those, fails A7 (`hub/tests/acceptance.mjs`).
   One same-origin exception, approved for PWA installability: when the
   server builds the page with `pwa: true` (`server/index.js`, always on in
   production), it links `/manifest.webmanifest` and registers `/sw.js`
