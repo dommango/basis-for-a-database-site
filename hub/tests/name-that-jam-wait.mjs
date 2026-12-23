@@ -1,4 +1,4 @@
-// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW8: archive.org answering each request after 1, 9
+// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW9: archive.org answering each request after 1, 9
 // and 20 s, never answering, failing as the page opens, refusing slices on top of being slow, and never
 // being asked at all. The tape hosts are
 // answered in the page (cracked-story.mjs's mockTapes); the page's clock starts at a fixed day and runs. Needs an
@@ -19,6 +19,7 @@ const SLOW = /The tape host, archive\.org, is slow to answer\./;
 async function open(o = {}) {
   const ctx = await b.newContext(DESK), page = await ctx.newPage();
   await page.clock.install({ time: NOON });
+  if (o.saved) await page.addInitScript((v) => localStorage.setItem('long-segue:jam', v), JSON.stringify(o.saved));
   const asked = [], held = [];
   let holding = !!o.hold;
   page.on('request', (q) => { if (ARCHIVE.test(q.url())) asked.push({ q, kind: q.method() === 'HEAD' ? 'HEAD' : rangeOf(q) ? 'range' : 'whole', failed: false }); });
@@ -77,7 +78,7 @@ JW.push(r.check('JW2', 'A 9 s host with nobody pressing: the page says it is wai
   const t = await open({ delay: 9000 });
   await seen(t.page);
   await loaded(t.page, 25000);
-  assert(alone(t) && /^Pick a length/.test((await look(t.page)).status), tally(t));
+  assert(alone(t) && /^One second of tape/.test((await look(t.page)).status), tally(t));
   await press(t.page);
   await status(t.page, /^Heard 1 s/, 8000);
   assert(alone(t), 'the press asked again: ' + tally(t));
@@ -119,7 +120,7 @@ JW.push(r.check('JW4', 'A fetch that fails as the page opens is quietly tried ag
     const t = await open({ lose });
     await sleep(500);
     const s = await look(t.page);
-    assert(s.waiting && /^Pick a length/.test(s.status), `${what}: ${JSON.stringify(s)}`);
+    assert(s.waiting && /^One second of tape/.test(s.status), `${what}: ${JSON.stringify(s)}`);
     await loaded(t.page, 10000);
     assert(t.asked.filter((a) => a.failed).length === 2 && !t.count('whole'), `${what}: ${tally(t)}`);
     const before = t.asked.length;
@@ -212,6 +213,51 @@ JW.push(r.check('JW8', 'A press after a lost fetch, with a second request out be
     await t.ctx.close();
   };
   await Promise.all([run(false), run(true)]);
+}));
+
+JW.push(r.check('JW9', 'Another player taking the speakers ends a press at once, whether it waits for the tape or for the clip to start, before or after the song is named; the fetch goes on, and the next press plays', async () => {
+  const taken = (page) => page.evaluate(() => window.HUB.player.take('another', () => {}));
+  const free = (page) => page.waitForFunction(() => document.querySelector('.nj-play').getAttribute('aria-disabled') === 'false' && document.querySelector('.nj-play-says').textContent === '1 second', null, { timeout: 1000 });
+  const fetching = async () => {
+    const t = await open({ hold: true });
+    await t.page.click('.nj-play');
+    await t.page.waitForFunction(() => document.querySelector('.nj-play-says').textContent === 'Cueing');
+    for (let i = 0; i < 50 && !t.count('HEAD'); i++) await sleep(100);
+    await taken(t.page);
+    await free(t.page);
+    const s = await look(t.page);
+    assert(s.waiting && /^One second of tape/.test(s.status) && t.count('HEAD') === 1 && !t.asked.some((a) => a.failed), `${JSON.stringify(s)}; ${tally(t)}`);
+    t.release();
+    await loaded(t.page, 10000);
+    await t.page.click('.nj-play');
+    await status(t.page, /^Heard 1 s/, 8000);
+    assert(alone(t), tally(t));
+    await t.ctx.close();
+  };
+  const starting = async () => {
+    const t = await open();
+    await loaded(t.page, 10000);
+    await t.page.evaluate(() => { const { play } = HTMLMediaElement.prototype; window.__stall = true; HTMLMediaElement.prototype.play = function () { return window.__stall ? new Promise(() => {}) : play.call(this); }; });
+    await t.page.click('.nj-play');
+    await sleep(500);
+    await taken(t.page);
+    await free(t.page);
+    await t.page.evaluate(() => { window.__stall = false; });
+    await t.page.click('.nj-play');
+    await status(t.page, /^Heard 1 s/, 8000);
+    await t.ctx.close();
+  };
+  const named = async () => {
+    const t = await open({ hold: true, saved: { days: { 11: { h: 1, g: [], r: '' } } } });
+    const song = await t.page.evaluate(() => { const { p } = window.__hub.view('name-that-jam'); return { i: p.take.song, title: p.title }; });
+    await t.page.fill('.nj-find', song.title);
+    await t.page.click(`.nj-opt[data-i="${song.i}"]`);
+    await t.page.waitForFunction(() => document.querySelector('.nj-on [role=status]').textContent === 'Cueing the tape…', null, { timeout: 3000 });
+    await taken(t.page);
+    await t.page.waitForFunction(() => document.querySelector('.nj-on').hidden, null, { timeout: 1000 });
+    await t.ctx.close();
+  };
+  await Promise.all([fetching(), starting(), named()]);
 }));
 
 await Promise.all(JW);

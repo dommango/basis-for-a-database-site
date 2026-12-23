@@ -91,6 +91,9 @@
   // The puzzles being played somewhere on Earth at a moment: the calendar days of UTC-12 and UTC+14, and between.
   const openDays = (at) => Object.freeze({ from: dayAt(at - 12 * HOUR_MS), to: dayAt(at + 14 * HOUR_MS) });
 
+  // A puzzle's calendar day, as that date's midnight UTC.
+  const dateOf = (day) => FIRST + (day - 1) * DAY_MS;
+
   // The moment a puzzle's day is over everywhere on Earth: noon UTC the next day, 7:00 am Eastern standard time.
   const closesAt = (day) => FIRST + day * DAY_MS + 12 * HOUR_MS;
   // Whether nobody anywhere can still be playing a puzzle: the one test for telling a past day's song or night.
@@ -329,14 +332,18 @@
   // The name a score earns, worst to best.
   const badge = (points) => BADGES.reduce((at, b) => (points >= b.from ? b : at), BADGES[0]).name;
 
-  // One square per length, shortest first: named, a wrong name, heard with no name given, or never heard.
-  function squares(g) {
-    return LADDER.map((secs) => {
-      const at = g.g.find(([s]) => s === secs);
-      if (at) return SQUARE[g.r === 'won' && at === g.g[g.g.length - 1] ? 'named' : 'wrong'];
-      return SQUARE[secs <= g.h ? 'heard' : 'unheard'];
-    }).join('');
-  }
+  // How each length went, shortest first: named, a wrong name, heard with no name given, or never heard.
+  const states = (g) => LADDER.map((secs) => {
+    const at = g.g.find(([s]) => s === secs);
+    if (at) return g.r === 'won' && at === g.g[g.g.length - 1] ? 'named' : 'wrong';
+    return secs <= g.h ? 'heard' : 'unheard';
+  });
+
+  // The same, one square per length.
+  const squares = (g) => states(g).map((s) => SQUARE[s]).join('');
+
+  // The shortest length longer than any heard, or null once sixteen seconds have been.
+  const next = (g) => LADDER.find((secs) => secs > g.h) || null;
 
   // One square for the night: picked right, picked wrong, or no night given.
   const nightSquare = (g) => SQUARE[g.right ? 'named' : g.night ? 'wrong' : 'unheard'];
@@ -372,8 +379,18 @@
       nights: done.filter(([, v]) => v.right).length, bestBadge: scored.length ? badge(top) : '', streak, best });
   }
 
+  // The last seven days, today last, as [{ day, r, started }]: r 'won' or 'lost', '' where the song was never settled;
+  // `started` where anything of the day was saved.
+  const week = (record, today) => Array.from({ length: 7 }, (_, i) => {
+    const day = today - 6 + i;
+    return Object.freeze({ day, r: game(record, day).r, started: !!record.days[day] });
+  });
+
+  // Whether the reader has finished a song on any day before `today`.
+  const playedBefore = (record, today) => Object.entries(record.days).some(([day, g]) => +day < today && !!g.r);
+
   HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS,
-    rulesFor, dayNumber, openDays, closesAt, closedEverywhere, pools, archivePools, pick, nights, listed, startAt, hints,
+    rulesFor, dateOf, dayNumber, openDays, closesAt, closedEverywhere, pools, archivePools, pick, nights, listed, startAt, hints,
     readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
-    replay, withNight, namedAt, board, points, score, badge, squares, nightSquare, shareText, stats });
+    replay, withNight, namedAt, board, points, score, badge, states, next, week, playedBefore, squares, nightSquare, shareText, stats });
 })();

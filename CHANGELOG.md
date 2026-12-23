@@ -11,6 +11,9 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-23
+- Call the Jam has one big play button now. Press it for a second of tape, then name the song or hear more for fewer points. The five lengths above it keep score, and you can still tap any of them.
+- New: once you name the Call the Jam song, or run out of names, the tape plays on. Press Stop when you’ve had enough.
+- New: Call the Jam shows your streak, your last seven days and how yesterday went before you play.
 - Fixed: Call the Jam no longer gives up on a slow tape and starts over. It keeps waiting for archive.org, and shows you that it is.
 - New: a strip under the home screen’s title points out what’s on, starting with the Portland picks and the all-time Call the Jam board. Close it and it stays away until there’s something new.
 - Call the Jam starts sooner: the clip loads as you open the page, so a press plays it almost at once. Quiet tapes now play about as loud as the rest.

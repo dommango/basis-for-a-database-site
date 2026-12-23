@@ -59,7 +59,7 @@ instead. Every test is offline — no live network.
   or the home screen's "Play this night",
   plays Follow the Tour, presses Bisco Cracked's sound button or its
   "Crack it, with sound", makes its video, opens Call the
-  Jam (which fetches its clip but plays nothing until a length is pressed), or presses Continue (or Play on
+  Jam (which fetches its clip but plays nothing until play or a length is pressed), or presses Continue (or Play on
   a tape that failed) on the player bar — exactly
   `api.relisten.net` and `archive.org`.
   When `SENTRY_LOADER_KEY` is configured (`server/config.js`), the Sentry

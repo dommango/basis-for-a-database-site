@@ -21,7 +21,8 @@
 //   group   for every other view, the heading its tile sits under: 'games', 'shows', 'songs' or 'segues' (HUB.GROUPS)
 //   art     (ctx) => Node, the tile's picture
 //   tries   optional [{ label, run(view, ctx) }]; run moves the chart and may return a one-line answer.
-//           The first three show and the rest wait behind "Show all", so lead with the three that best show off the view
+//           The first three show and the rest wait behind "Show all", so lead with the three that best show off the view.
+//           The row stands above what poster draws, or in the place of an element of class try-slot where poster draws one
 //   poster  (root, ctx, at) => view, builds the page and draws it at rest; at.step names the step of the view an
 //           address or HUB.hub.reopen asked for (null for its start)
 //   mount   (view, ctx) => instance, wires the events; the instance may carry frame, update, resize, destroy
