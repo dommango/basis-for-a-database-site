@@ -7,7 +7,7 @@
   const CLIP = 15000, MIN = 3000, IN = 500, OUT = 1500, WAIT = 10000, EDGE = 0.15, LEVEL = 0.9;
 
   // The two credit lines for moment m: the night, then the night's tapes on archive.org and who taped them, as
-  // Inside one show credits them (HUB.lmaLine): which of them relisten streams is not known. The tapers come last, so a long list is what gets cut.
+  // Dissect a show credits them (HUB.lmaLine): which of them relisten streams is not known. The tapers come last, so a long list is what gets cut.
   function lines(m) {
     const s = m.show, v = s.venue || {}, lma = s.lma || { kinds: 0, tapers: [] };
     const where = [v.name, v.city, v.state].filter(Boolean).join(', ');

@@ -1,4 +1,4 @@
-// Name That Jam's song finder: the songs a typed name could mean, kept apart from the page so it can be tested in
+// Call the Jam's song finder: the songs a typed name could mean, kept apart from the page so it can be tested in
 // node. A name matches when every word typed is in the title, read loosely: case, accents, apostrophes and full
 // stops don't count (memphis finds M.E.M.P.H.I.S.), a hyphen or & reads as a space or "and", words may run together
 // (housedog, shemrahboo), a title of three words or more answers to its initials (hdpf, rlh), a word of five letters

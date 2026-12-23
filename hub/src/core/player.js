@@ -1,5 +1,5 @@
 // The player: one tape at a time, held in the page's frame, so it plays on whatever page is on screen. A press of
-// Play (Hear the tape in Inside one show, Play this night on the home screen, or Play or Continue on the bar) hands it a night; it asks api.relisten.net
+// Play (Hear the tape in Dissect a show, Play this night on the home screen, or Play or Continue on the bar) hands it a night; it asks api.relisten.net
 // for that night's recording once and streams the archive.org mp3s a track at a time through two plain <audio>
 // elements: the one sounding, and the next track loaded ahead of it, so a segue does not wait on the network. Plain
 // elements and not Web Audio, so a phone keeps playing with its screen locked; Bisco Cracked's mixer is the Web Audio

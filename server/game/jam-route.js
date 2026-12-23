@@ -1,4 +1,4 @@
-// Name That Jam's boards, the day's and the all-time one, on the page's own server (no outside host, so acceptance check A7 sees it
+// Call the Jam's boards, the day's and the all-time one, on the page's own server (no outside host, so acceptance check A7 sees it
 // as part of the page):
 //   GET  /api/game/jam?day=N  everyone on day N's board: a public name, a short player id for that
 //                             day, the length the jam was named at (0 when it was not), whether the

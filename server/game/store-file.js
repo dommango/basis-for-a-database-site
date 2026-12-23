@@ -3,7 +3,7 @@
 // it there).
 //
 // One append-only file of newline-delimited JSON: a `card` line per Sixer Card save, a `night`
-// line per confirmed setlist, a `five` line per Tonight's Five save, a `jam` line per Name That
+// line per confirmed setlist, a `five` line per Tonight's Five save, a `jam` line per Call the
 // Jam game put on its day's board and a `moderation` line per change an admin made to those boards
 // (jam-moderation-file.js). Reading folds them into the newest of each (a card per run and
 // device key, a night per run and date, a five per run, night and device key, a jam per day and
@@ -76,7 +76,7 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
     await mkdir(dir, { recursive: true });
     await appendFile(path, `${JSON.stringify({ event, [event]: item })}\n`, 'utf8');
   };
-  // Name That Jam's games as its boards show them: none that was removed, and no name that was hidden.
+  // Call the Jam's games as its boards show them: none that was removed, and no name that was hidden.
   const boardJams = async () => {
     await queue;
     const { jams, moderations } = await all(), { removed, hidden } = stateOf(moderations);
@@ -159,7 +159,7 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
       return counts;
     },
 
-    // A device's game for one day of Name That Jam. The first one saved stands: a later save gives it back unchanged,
+    // A device's game for one day of Call the Jam. The first one saved stands: a later save gives it back unchanged,
     // under the name it was saved with, and one an admin removed stays removed.
     saveJam(fields) {
       return serial(async () => {

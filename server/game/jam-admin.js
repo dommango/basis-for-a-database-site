@@ -1,4 +1,4 @@
-// /admin/game/jams: Name That Jam's boards for the admin, inside /admin/game's own sign-in, limits and headers
+// /admin/game/jams: Call the Jam's boards for the admin, inside /admin/game's own sign-in, limits and headers
 // (admin.js). Every day's numbers; and for one day, ?day=N, each player's score to take off the boards or put back,
 // their name to hide or show, and a flag and a note only the admin sees. Nothing is deleted and every change is
 // logged (jam-moderation.js). A change answers with a redirect back to the day, so a reload repeats nothing.

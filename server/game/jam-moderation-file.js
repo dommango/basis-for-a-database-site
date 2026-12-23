@@ -1,4 +1,4 @@
-// Name That Jam's admin side in the file store: every change is a `moderation` line, and where things stand is
+// Call the Jam's admin side in the file store: every change is a `moderation` line, and where things stand is
 // those lines read back in order (jam-moderation.js, stateOf). The Postgres store's twin is jam-moderation-pg.js.
 import { jamPlayerOf } from './player.js';
 import { ACTIONS, ACTOR, LOG_LIMIT, NO_NOTE, changes, numbersOf, scoreId, stateOf } from './jam-moderation.js';

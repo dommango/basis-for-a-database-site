@@ -35,7 +35,7 @@ export const RATE_LIMITS = Object.freeze({
 export const HONEYPOT = 'website';
 export const SEGUES_MAX = 400;
 // Distinct players (device keys) one client address may have on Sixer Card for the run, on
-// Tonight's Five for one night, or on Name That Jam's board for one day - no accounts, so
+// Tonight's Five for one night, or on Call the Jam's board for one day - no accounts, so
 // this is the only thing stopping one visitor from submitting many differently-named entries.
 export const MAX_PLAYERS_PER_IP = 25;
 export const tooManyPlayers = (game) =>
@@ -47,7 +47,7 @@ const NAME = /^[\p{L}\p{N}][\p{L}\p{N} ._'’-]*$/u;
 const title = z.string().trim().min(1).max(120);
 const distinct = (list) => new Set(list.map((t) => t.toLowerCase())).size === list.length;
 
-// Shared with Name That Jam's board (jam-route.js), as are the helpers below.
+// Shared with Call the Jam's board (jam-route.js), as are the helpers below.
 export const keyField = z.string().regex(KEY, 'not a device key');
 export const nameField = z.string().trim().min(2, 'at least 2 characters').max(24, 'at most 24 characters').regex(NAME, 'letters, digits, spaces and . _ \' - only');
 const tag = z.string().trim().max(120).default('');

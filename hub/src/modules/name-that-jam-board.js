@@ -1,4 +1,4 @@
-// Name That Jam's board for the day: everyone who put today's game on it, most points first, kept by the page's own
+// Call the Jam's board for the day: everyone who put today's game on it, most points first, kept by the page's own
 // server (server/game/jam-route.js). A finished game goes up only when the reader gives a name and presses the
 // button. It is sent as the names they gave and the length each was given at, the night they picked and whether
 // they asked for the year; the server checks them against the day's song and night and works out the points, and

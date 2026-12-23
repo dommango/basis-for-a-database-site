@@ -1,5 +1,5 @@
 // Record book: the all-time records, one ranked board at a time. Every row is a night, so
-// clicking it opens that night in Inside one show with the playhead on the song that holds the
+// clicking it opens that night in Dissect a show with the playhead on the song that holds the
 // record. The boards and their copy live in record-book-boards.js; the rankings in records.js.
 (function () {
   const { el, fmt } = HUB;

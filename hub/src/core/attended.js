@@ -1,6 +1,6 @@
 // The nights the reader was at, kept in this browser under long-segue:yours (the first name of Your shows, whose
 // marking now lives in Bisco Cracked) beside that view's two old answers, kept as they were. Bisco Cracked's shows
-// step, Inside one show and Every show's panel all read and write this one list; it never goes in the address bar
+// step, Dissect a show and Every show's panel all read and write this one list; it never goes in the address bar
 // or off the page.
 (function () {
   const { el } = HUB;

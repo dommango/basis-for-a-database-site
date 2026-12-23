@@ -42,8 +42,8 @@ async function openStores() {
 }
 
 // What the games need of the archive, read from the page's own data.json: its song titles, so a card can
-// only name songs the page offers, and each day's song in Name That Jam, so a game is checked here. A build
-// with no readable data.json leaves titles unchecked and Name That Jam's boards off; the page still serves.
+// only name songs the page offers, and each day's song in Call the Jam, so a game is checked here. A build
+// with no readable data.json leaves titles unchecked and Call the Jam's boards off; the page still serves.
 function fromArchive(assets, read, without) {
   try {
     return read(JSON.parse(assets.get('/data.json').body.toString('utf8')));

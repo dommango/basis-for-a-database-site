@@ -160,8 +160,8 @@ hub/            The page itself
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
                  name-that-jam.test.mjs: Call the Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, the nights to pick from, lengths, points out of ten, badges, share text,
                  saved games, the replay of a sent game, the days a board is open and its order, from modules/name-that-jam-game.js, on derived-harness.mjs;
-                 tile-art-bounds.test.mjs: the Unfinished and Dissect a show home tiles' art stays inside
-                 its 120x46 canvas, from modules/unfinished.js and modules/one-show.js, on that harness;
+                 tile-art-bounds.test.mjs: the Unfinished, Dissect a show and Segue Network home tiles' art stays inside
+                 its 120x46 canvas, from modules/unfinished.js, modules/one-show.js and modules/connections.js, on that harness;
                  contrast.test.mjs: text colours in src/styles/tokens.css
                  clear WCAG AA)
   test_export.py                    Python unit tests for export.py

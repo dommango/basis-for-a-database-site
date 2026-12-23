@@ -1,6 +1,6 @@
 // The public id beside a name on a board, which shows nothing that reads or changes an entry: a hash of the
 // key's hash, cut short. A device's Tonight's Five entries all carry one id, so the run's board can add up a
-// player's nights. Name That Jam's all-time board is added up here on the server and sends no id, so there the day is
+// player's nights. Call the Jam's all-time board is added up here on the server and sends no id, so there the day is
 // hashed in too: an id marks a device's row on one day's board and says nothing about any other day's.
 import { createHash } from 'node:crypto';
 

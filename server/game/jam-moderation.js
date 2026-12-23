@@ -1,4 +1,4 @@
-// What an admin can do to Name That Jam's boards (jam-admin.js), as both stores understand it. Nothing is ever
+// What an admin can do to Call the Jam's boards (jam-admin.js), as both stores understand it. Nothing is ever
 // deleted: a removed score is left off every board and total until it is restored, a hidden name is shown as
 // HIDDEN_NAME with its games and points untouched, and each change is a line in a log that is only added to.
 export const HIDDEN_NAME = 'Name hidden';

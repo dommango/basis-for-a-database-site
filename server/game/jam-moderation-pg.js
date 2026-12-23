@@ -1,4 +1,4 @@
-// Name That Jam's admin side in Postgres (tables in migrations/008-jam-admin.sql). Each change and its log line are
+// Call the Jam's admin side in Postgres (tables in migrations/008-jam-admin.sql). Each change and its log line are
 // one statement, so neither is ever there without the other, and a change that would change nothing logs nothing.
 import { jamPlayerOf } from './player.js';
 import { ACTIONS, ACTOR, LOG_LIMIT, NO_NOTE } from './jam-moderation.js';

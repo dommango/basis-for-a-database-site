@@ -1,4 +1,4 @@
-// Name That Jam's rules, kept apart from the page so they can be tested in node, and so the site's server can run
+// Call the Jam's rules, kept apart from the page so they can be tested in node, and so the site's server can run
 // the very same ones: it works out each day's song and plays a sent game through them (server/game/jam.js).
 //
 // One take a day, the same for everyone: the reader's own calendar date picks it. The reader says how many seconds
@@ -39,7 +39,7 @@
   const NIGHT_POINTS = 3;                   // the night picked right
   const COMBO_POINTS = 2;                   // on top, for the song and the night both
   const MIN_SECS = 300;
-  const FIRST = Date.UTC(2026, 11, 12);     // Name That Jam #1
+  const FIRST = Date.UTC(2026, 11, 12);     // Call the Jam #1
   const EASIER_FROM = 8;                    // 19 December 2026
   const NIGHTS_FROM = 15;                   // 26 December 2026
   // A wrong name earns a hint: after `after` of them, `kind` is shown. Never the venue: with the year it names the

@@ -1,4 +1,4 @@
-// Name That Jam's night list: real nights, one of which is the night the day's take was taped on. The reader picks
+// Call the Jam's night list: real nights, one of which is the night the day's take was taped on. The reader picks
 // one of them, and never types one, so the question stays "which of these nights?" however many there are. Until the
 // song is named or lost they are every night in the archive, and nothing here, the count and the wording included,
 // may say anything about the song; after it they are the nights that song was played.

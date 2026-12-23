@@ -1,4 +1,4 @@
-// Name That Jam on the server: each day's song and night, and the rules a sent game is played through. Both
+// Call the Jam on the server: each day's song and night, and the rules a sent game is played through. Both
 // are the page's own (hub/src/modules/name-that-jam-game.js over core/data.js's reading of data.json), run
 // here rather than written out twice, so the page and the server cannot disagree on a day's song, on which
 // night it came from, or on what either is worth. The page's scripts hang what they own off one HUB, so each
