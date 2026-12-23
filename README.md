@@ -1042,7 +1042,8 @@ From `NIGHTS_FROM` (#15, 26 December 2026) the night is played as well, and a da
   played (`listed` in `name-that-jam-game.js`; a median 237 of them, 380 at worst). A night picked before the song
   is settled is only repeated back, with no word on whether it was right. `hub/src/modules/name-that-jam-nights.js` is the song search again, pointed at nights: the same
   box and rows, the same loose reading of what was typed (`name-that-jam-names.js`'s `fold`), and a night answers
-  to its date, venue, city and state. Rows are grouped by year inside a scrolling list, 44 px to a row, so the
+  to its date, venue, city and state, a typed month or whole date (`2001-11`) finding only the nights in it. The
+  second show on one date is marked `show 2`, as everywhere else on the site. Rows are grouped by year inside a scrolling list, 44 px to a row, so the
   longest list is still tappable on a phone.
 - **They pull independently.** The song and the night are two separate actions: either can be given first, and
   neither waits on the other. Naming the song at one second leaves the night to play, and losing it at sixteen

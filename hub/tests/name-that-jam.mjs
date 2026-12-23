@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ14. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ15. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
@@ -376,6 +376,44 @@ await r.check('NJ14', 'A clip that ends while a night is being typed leaves the 
   assert(await at() === 'nj-find', `after a clip the focus is on ${await at()}`);
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();
+});
+
+await r.check('NJ15', 'Two shows on one date at one venue read apart in the list and in every line about the pick, and only the taped one scores the night', async () => {
+  // The archive with the show after the day's own moved to its date and venue, and left without a tape so that it
+  // is never the one drawn.
+  const first = await open(desk, { at: nightNoon });
+  const i = await first.page.evaluate(() => window.__hub.view('name-that-jam').p.take.show.i);
+  await first.page.close();
+  const raw = await (await fetch(base + '/data.json')).json();
+  const [date, venue] = raw.shows[i], timed = (raw.audio.find((x) => x[0] === i + 1) || [0, '', []])[2].filter(Boolean).length;
+  const body = JSON.stringify({ ...raw, audio: raw.audio.filter((x) => x[0] !== i + 1), check: { ...raw.check, timed: raw.check.timed - timed },
+    shows: raw.shows.map((s, k) => (k === i + 1 ? [date, venue, s[2], s[3], s[4], 0, s[6]] : s)) });
+  const said = [];
+  for (const [key, badge] of [[date, '10 of 10Bisco Elite'], [`${date}-2`, '5 of 10Wannabe Wook']]) {
+    const ctx = await b.newContext(DESK);
+    await ctx.route('**/data.json*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body }));
+    const { page, log } = await open(ctx, { at: nightNoon });
+    const t = await today(page), n = await nightsOf(page);
+    assert(n.mine === date, `the day's night is ${n.mine}, not ${date}`);
+    await page.fill('.nj-nfind', date);
+    const rows = await page.$$eval('.nj-night', (x) => x.map((y) => y.innerText));
+    assert(rows.length === 2 && rows[0] !== rows[1] && !/show/.test(rows[0].split('\n')[0]) && rows[1].startsWith(`${date} · show 2`), JSON.stringify(rows));
+    await page.click(`.nj-night[data-key="${key}"]`);
+    const picked = (await nightState(page)).mine;
+    await listen(page, 1);
+    await name(page, { i: t.song, title: t.title });
+    const end = await nightState(page);
+    assert(end.badge === badge, `${key}: ${end.badge}`);
+    said.push([picked, end.mine]);
+    if (key !== date) {
+      const take = await page.textContent('.nj-take');
+      assert(end.mine.includes(`${date} (show 2)`) && !take.includes('show 2'), JSON.stringify({ mine: end.mine, take }));
+    }
+    assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
+    await ctx.close();
+  }
+  assert(said[0][0] !== said[1][0] && said[1][0].includes('(show 2)'), JSON.stringify(said));
+  return said[1][1];
 });
 
 await desk.close();

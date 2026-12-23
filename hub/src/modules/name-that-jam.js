@@ -14,7 +14,7 @@
   const OPTIONS = 6;
   const SAID_MS = 4000;
 
-  const night = (s) => HUB.jamNights.label(s);
+  const night = (ctx, s) => HUB.jamNights.label(s, ctx.derived.showSuffix(s));
 
   function puzzle(ctx, day) {
     const G = HUB.jamGame, take = G.pick(G.archivePools(ctx.data), day);
@@ -55,6 +55,7 @@
       nights: G.nights(ctx.data),
       listed: () => G.listed(ctx.data, game(v), p.take.song),
       keyOf: (s) => ctx.data.showKey[s.i],
+      suffixOf: (s) => ctx.derived.showSuffix(s),
       state: () => { const g = game(v); return { open: G.canPickNight(v.record, p.day), settled: !!g.r, over: done(v), picked: g.night, right: g.right, skip: g.skip }; },
       onPick: (key) => pickNight(v, key),
     });
@@ -121,7 +122,7 @@
         el('b', { class: 'nj-badge-name', text: G.badge(score) })]) : null,
       // The night the take came from. On a day that scores the night it is the answer, so it goes only where the
       // reader has not just been told it: a right pick already names it above.
-      scored && g.right ? null : el('p', { class: 'nj-take mono', text: night(show) }),
+      scored && g.right ? null : el('p', { class: 'nj-take mono', text: night(v.ctx, show) }),
       el('div', { class: 'nj-grid', role: 'img', 'aria-label': `Your squares: ${G.squares(g)}` }, [...G.squares(g)].map((c) => el('i', { class: 'nj-' + Object.keys(G.SQUARE).find((k) => G.SQUARE[k] === c) }))),
       el('p', { class: 'nj-stats mono muted', text: counts }),
       st.bestBadge ? el('p', { class: 'nj-shelf mono muted', text: `Best badge so far: ${st.bestBadge}` }) : null,
@@ -233,7 +234,7 @@
     } },
     { label: 'Yesterday’s jam', run(v) {
       const y = puzzle(v.ctx, v.p.day - 1);
-      return `Name That Jam #${y.day} was ${y.title}, from ${night(y.take.show)}.`;
+      return `Name That Jam #${y.day} was ${y.title}, from ${night(v.ctx, y.take.show)}.`;
     } },
   ];
 

@@ -7,7 +7,7 @@
 // song's, so neither finder's buttons answer to the other's selectors) and the same loose reading of what was typed
 // (name-that-jam-names.js's `fold`, so case, accents, apostrophes and full stops don't count and the words may come
 // in any order). A night answers to its date, venue, city and state, so "portland", "crystal ball" or
-// "2001-11" all find it, and asking for the year fills the box with it. Rows are grouped by year, so even an
+// "2001-11" all find it; a month or a whole date typed the archive's way finds only the nights in it. Asking for the year fills the box with it. Rows are grouped by year, so even an
 // unfiltered list reads as a shelf rather than a wall. One pick per day; once it is made, or the reader asks for no
 // night, the list goes and what it was is shown with the rest of the day's result.
 //
@@ -16,17 +16,24 @@
 (function () {
   const { el, fmt } = HUB;
 
-  // A night as the reader reads it on a row and on the end screen.
-  const label = (s) => `${s.date} · ${[s.venue.name, s.venue.city].filter(Boolean).join(', ')}`;
+  // A month or a whole date at the start of a typed word, as the archive writes them.
+  const TYPED_DATE = /^\d{4}-\d{2}(?!\d)(?:-\d{2}(?!\d))?/;
+
+  // A night as the reader reads it once it is picked and on the end screen. `tag` tells apart a second show on one
+  // date (core/derived.js's showSuffix), and is empty for any other.
+  const label = (s, tag) => `${s.date}${tag ? ` (${tag})` : ''} · ${[s.venue.name, s.venue.city].filter(Boolean).join(', ')}`;
   const where = (s) => [s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(', ');
 
   // What a row answers to, read as loosely as a song title is.
   const haystack = (s) => HUB.jamNames.fold([s.date, s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(' '));
 
-  // The nights `text` could mean: those every typed word is somewhere in. An empty box lists them all.
+  // The nights `text` could mean: those whose date starts with every date typed, and that every other typed word is
+  // somewhere in. An empty box lists them all.
   function narrow(rows, text) {
-    const typed = HUB.jamNames.fold(text).split(' ').filter(Boolean);
-    return typed.length ? rows.filter((x) => typed.every((t) => x.hay.includes(t))) : rows;
+    const words = text.trim().split(/\s+/);
+    const dates = words.map((w) => (w.match(TYPED_DATE) || [''])[0]);
+    const typed = HUB.jamNames.fold(words.map((w) => w.replace(TYPED_DATE, '')).join(' ')).split(' ').filter(Boolean);
+    return rows.filter((x) => dates.every((d) => x.show.date.startsWith(d)) && typed.every((t) => x.hay.includes(t)));
   }
 
   // The rows broken into [{ head, rows }] by year, in the order they came.
@@ -41,12 +48,12 @@
   }
 
   // The list for one day. `nights` are all the shows a pick may name, `listed()` those of them to pick from now, and
-  // `keyOf` gives each its archive key; `state()` answers { open, settled, over, picked, right, skip } — whether a
+  // `keyOf` gives each its archive key and `suffixOf` what tells it from another show on its date; `state()` answers { open, settled, over, picked, right, skip } — whether a
   // pick can still be made, whether the song is named or lost, whether the day is over, the key picked, whether it
   // was the night, and whether the reader asked for none. `onPick(key)` is called with the key tapped, or '' for no night.
-  function finder({ nights, listed, keyOf, state, onPick }) {
+  function finder({ nights, listed, keyOf, suffixOf, state, onPick }) {
     let drawnSettled = null; // whether the song was settled when the list was last drawn
-    const rows = nights.map((show) => Object.freeze({ show, key: keyOf(show), hay: haystack(show) }));
+    const rows = nights.map((show) => Object.freeze({ show, key: keyOf(show), tag: suffixOf(show), hay: haystack(show) }));
     const heading = el('h2', { class: 'label nj-nh', text: 'Which night is it?' });
     const says = el('p', { class: 'nj-nsay muted' });
     const find = el('input', { type: 'text', class: 'nj-nfind', autocomplete: 'off', spellcheck: 'false',
@@ -58,7 +65,7 @@
     const box = el('section', { class: 'nj-nights', 'aria-label': 'Which night' }, [heading, says, find, list, none]);
 
     const rowOf = (x) => el('button', { type: 'button', class: 'nj-night', 'data-key': x.key },
-      [el('span', { text: x.show.date }), el('span', { class: 'nj-nwhere mono muted', text: where(x.show) })]);
+      [el('span', { text: x.tag ? `${x.show.date} · ${x.tag}` : x.show.date }), el('span', { class: 'nj-nwhere mono muted', text: where(x.show) })]);
 
     function draw() {
       const { settled } = state(), now = new Set(listed());
@@ -75,11 +82,11 @@
     // What the pick was, written into `said`. While the song is open it only repeats the pick back, right or wrong,
     // since a verdict on the night would say something about the song.
     function fill(s) {
-      const mine = rows.find((x) => x.key === s.picked);
+      const mine = rows.find((x) => x.key === s.picked), read = mine ? label(mine.show, mine.tag) : s.picked;
       said.replaceChildren(...(s.skip ? ['You gave no night.']
-        : !s.settled ? ['You picked ', el('b', { text: mine ? label(mine.show) : s.picked }), '.']
-        : s.right ? ['You had the night: ', el('b', { text: label(mine.show) }), '.']
-          : ['You said ', el('s', { text: mine ? label(mine.show) : s.picked }), '.']));
+        : !s.settled ? ['You picked ', el('b', { text: read }), '.']
+        : s.right ? ['You had the night: ', el('b', { text: read }), '.']
+          : ['You said ', el('s', { text: read }), '.']));
     }
 
     // The list while a pick can be made; after it, what the pick was, standing where the list did until the day is

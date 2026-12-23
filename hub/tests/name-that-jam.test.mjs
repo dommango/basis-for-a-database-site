@@ -167,6 +167,7 @@ test('the song finder reads names loosely: punctuation, run-together words, init
 test('the night finder reads what was typed as loosely as the song finder: punctuation, case, any order, and a part of a date', () => {
   const N = HUB.jamNights;
   const shows = [
+    { date: '2001-03-11', year: 2001, venue: { name: 'Higher Ground', city: 'Winooski', state: 'VT' } },
     { date: '2001-11-02', year: 2001, venue: { name: 'Crystal Ballroom', city: 'Portland', state: 'OR' } },
     { date: '2001-11-30', year: 2001, venue: { name: 'The Fillmore', city: 'San Francisco', state: 'CA' } },
     { date: '2003-04-11', year: 2003, venue: { name: 'State Theater', city: 'Portland', state: 'ME' } },
@@ -179,13 +180,17 @@ test('the night finder reads what was typed as loosely as the song finder: punct
   assert.deepEqual(found('crystal'), ['2001-11-02'], 'part of a venue');
   assert.deepEqual(found('CRYSTAL BALLROOM'), ['2001-11-02'], 'case does not count');
   assert.deepEqual(found('mr smalls'), ['2005-06-07-2'], 'a full stop does not count');
-  assert.deepEqual(found('2001-11'), ['2001-11-02', '2001-11-30'], 'part of a date');
+  assert.deepEqual(found('2001-11'), ['2001-11-02', '2001-11-30'], 'a month, and no other night with an 11 in it');
+  assert.deepEqual(found('2001-11-02'), ['2001-11-02'], 'a whole date');
+  assert.deepEqual(found('2001-11-3'), ['2001-11-30'], 'a date still being typed');
+  assert.deepEqual(found('portland 2001-11'), ['2001-11-02'], 'a month and a city');
+  assert.deepEqual(found('2001'), ['2001-03-11', '2001-11-02', '2001-11-30'], 'a year');
   assert.deepEqual(found('portland 2003'), ['2003-04-11'], 'two words, both of which must be in it');
   assert.deepEqual(found('2003 portland'), ['2003-04-11'], 'in either order');
   assert.deepEqual(found('portland ca'), [], 'a word that is in no night leaves none');
   // Rows are grouped by year, in the order they came.
-  assert.deepEqual(N.grouped(shows).map((g) => [g.head, g.rows.length]), [['2001', 2], ['2003', 1], ['2005', 1]]);
-  assert.equal(N.label(shows[0].show), '2001-11-02 · Crystal Ballroom, Portland');
+  assert.deepEqual(N.grouped(shows).map((g) => [g.head, g.rows.length]), [['2001', 3], ['2003', 1], ['2005', 1]]);
+  assert.equal(N.label(shows[1].show, ''), '2001-11-02 · Crystal Ballroom, Portland');
 });
 
 test('a name needs a listen first, one name per length, and a wrong name needs a longer listen', () => {
