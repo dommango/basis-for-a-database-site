@@ -26,7 +26,7 @@ export const boardOf = (rows, players, keyHash) => {
   return { players, entries: rows.filter((r) => r.rank <= TOP).map(publicTotal), mine: own ? publicTotal(own) : null };
 };
 
-// Every stored game -> the board.
+// The games to count (store-file.js leaves out any an admin removed) -> the board.
 export function addUp(jams, keyHash = null) {
   const byKey = new Map();
   for (const g of jams) byKey.set(g.keyHash, [...(byKey.get(g.keyHash) || []), g]);

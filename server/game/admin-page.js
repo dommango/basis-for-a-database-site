@@ -3,6 +3,7 @@
 // many entries are in. Server-rendered, no
 // script, made to read on a phone, in the triage page's dress; every value is escaped on the way out.
 import { esc, layout } from '../feedback/admin-page.js';
+import { JAM_ADMIN_PATH, JAM_ADMIN_TITLE } from './jam-admin-page.js';
 import { FIVE_FROM, SIXER } from './run.js';
 
 export const GAME_ADMIN_PATH = '/admin/game';
@@ -80,6 +81,7 @@ ${n.started ? nightForm(n, i, draft, fill, sourceOn) : ''}
 export function nightsPage({ runs, message, warn = [], error, draft, prefill = {}, sourceOn = false }) {
   return layout(GAME_ADMIN_TITLE, `${EXTRA}
 <h1>${GAME_ADMIN_TITLE}</h1>
+<p><a href="${JAM_ADMIN_PATH}">${JAM_ADMIN_TITLE}</a></p>
 ${message ? `<p class="msg" role="status">${esc(message)}</p>` : ''}
 ${warn.length ? `<p class="warn" role="alert">Not in the archive, so check the spelling (a debut is fine): ${esc(warn.join(', '))}</p>` : ''}
 ${error ? `<p class="msg" role="alert">${esc(error)}</p>` : ''}
