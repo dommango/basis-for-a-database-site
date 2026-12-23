@@ -123,6 +123,35 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
   return `${VIEWS.length} views, ${REGISTRY.reduce((n, m) => n + m.tries.length, 0)} Try buttons`;
 });
 
+// Text nearer than 16 px to a side of the screen. Text kept for a screen reader is passed over only while
+// it is really clipped away, wherever the layout happens to leave it.
+const inGutter = (page) => page.evaluate(() => {
+  const out = [];
+  const unseen = (el) => { const sr = el.closest('.sr-only'); return !!sr && getComputedStyle(sr).clipPath === 'inset(50%)'; };
+  const skip = (el) => el.closest('.scroll-x, .sil-track, dialog, .deck, #tip, .preview-card, svg, canvas, [hidden]') || unseen(el);
+  for (const el of document.querySelectorAll('#top *, #main *, #about *, #dictionary *, #whats-new *')) {
+    if (skip(el) || !el.getClientRects().length) continue;
+    const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!hasText && !/^(BUTTON|A|SELECT|INPUT)$/.test(el.tagName)) continue;
+    const rc = el.getBoundingClientRect();
+    if (rc.width === 0) continue;
+    if (rc.left < 15.5 || rc.right > innerWidth - 15.5) out.push(`${el.tagName}.${el.className} ${Math.round(rc.left)}..${Math.round(rc.right)}`);
+  }
+  return out;
+});
+// A tile in the left column can run past its own edge and still clear the screen's gutter.
+const pastTile = (page) => page.evaluate(() => [...document.querySelectorAll('.tile, .tile-soon')].flatMap((t) => {
+  const edge = t.getBoundingClientRect().right;
+  return [...t.querySelectorAll('.tile-name, .tile-badge, .tile-does')].flatMap((n) => {
+    const right = n.getBoundingClientRect().right, at = `${t.dataset.id} .${n.className}`;
+    return [...(right > edge + 0.5 ? [`${at} ${Math.round(right)} past ${Math.round(edge)}`] : []),
+      ...(n.clientWidth && n.scrollWidth > n.clientWidth + 1 ? [`${at} text ${n.scrollWidth} wide in ${n.clientWidth}`] : [])];
+  });
+}));
+// The home screen is laid out differently while a run is being played and between runs, so A2 looks at both,
+// each at a fixed moment: Night 2 of the December 2026 run under way, and the day after that run ended.
+const RUN_STATES = [{ name: 'a night on', at: '2026-12-16T02:00:00Z', tonight: true }, { name: 'between runs', at: '2026-12-21T19:00:00Z', tonight: false }];
+
 // ---------- A1, A2: phone width ----------
 {
   const { ctx, page } = await open('/', { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
@@ -159,36 +188,37 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
       assert(!covered.length, `${id}: covered: ${covered.join(', ')}`);
     }
   });
-  await r.check('A2', 'Side gutter of at least 16 px at 375 px, and every home tile holds its own text', async () => {
-    for (const id of everyPage) {
-      await go(page, id);
-      await sleep(150);
-      const bad = await page.evaluate(() => {
-        const out = [];
-        const skip = (el) => el.closest('.scroll-x, .sil-track, dialog, .deck, #tip, .preview-card, svg, canvas, [hidden]');
-        for (const el of document.querySelectorAll('#top *, #main *, #about *, #dictionary *, #whats-new *')) {
-          if (skip(el) || !el.getClientRects().length) continue;
-          const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-          if (!hasText && !/^(BUTTON|A|SELECT|INPUT)$/.test(el.tagName)) continue;
-          const rc = el.getBoundingClientRect();
-          if (rc.width === 0) continue;
-          if (rc.left < 15.5 || rc.right > innerWidth - 15.5) out.push(`${el.tagName}.${el.className} ${Math.round(rc.left)}..${Math.round(rc.right)}`);
+  await r.check('A2', 'Side gutter of at least 16 px at 375 px, and every home tile holds its own text, with a night on and between runs', async () => {
+    for (const state of RUN_STATES) {
+      // With no word from the game's server the page goes by its own clock, which is fixed here.
+      const { ctx: phoneCtx, page: phone } = await open('/', { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true, beforeGoto: async (pg) => {
+        await pg.clock.setFixedTime(new Date(state.at));
+        await pg.route('**/api/game/sixer*', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"success":false}' }));
+      } });
+      try {
+        for (const id of everyPage) {
+          await go(phone, id);
+          await sleep(150);
+          const bad = await inGutter(phone);
+          assert(!bad.length, `${state.name}, ${id}: ${bad.slice(0, 5).join('; ')}`);
         }
-        return out;
-      });
-      assert(!bad.length, id + ': ' + bad.slice(0, 5).join('; '));
+        await go(phone, 'home');
+        assert(await phone.locator('.home-tonight').isVisible() === state.tonight, `${state.name}: the line about tonight is ${state.tonight ? 'missing' : 'showing'}`);
+        const past = await pastTile(phone);
+        assert(!past.length, `${state.name}: text past its own tile: ${past.join('; ')}`);
+
+        // Broken on purpose, each fault has to be seen.
+        await phone.evaluate(() => { document.querySelector('#home-lede').style.cssText = 'position:fixed;left:0;top:200px;width:auto;height:auto;clip-path:none'; });
+        assert((await inGutter(phone)).some((x) => x.includes('home-lede')), `${state.name}: a screen-reader line showing at the screen's edge went unseen`);
+        await phone.evaluate(() => { document.querySelector('#home-lede').style.cssText = '';
+          const name = document.querySelector('.tile .tile-name'); name.style.transform = `translateX(${5 - name.getBoundingClientRect().left}px)`; });
+        assert((await inGutter(phone)).some((x) => x.includes('tile-name')), `${state.name}: a tile's name 5 px from the edge went unseen`);
+        await phone.evaluate(() => { const name = document.querySelector('.tile .tile-name');
+          name.style.cssText = 'white-space:nowrap'; name.textContent = 'A name far too long for its tile '.repeat(4); });
+        assert((await pastTile(phone)).some((x) => x.includes('tile-name')), `${state.name}: a name wider than its tile went unseen`);
+      } finally { await phoneCtx.close(); }
     }
-    // A tile in the left column can run past its own edge and still clear the screen's gutter.
-    await go(page, 'home');
-    const past = await page.evaluate(() => [...document.querySelectorAll('.tile, .tile-soon')].flatMap((t) => {
-      const edge = t.getBoundingClientRect().right;
-      return [...t.querySelectorAll('.tile-name, .tile-badge, .tile-does')].flatMap((n) => {
-        const right = n.getBoundingClientRect().right, at = `${t.dataset.id} .${n.className}`;
-        return [...(right > edge + 0.5 ? [`${at} ${Math.round(right)} past ${Math.round(edge)}`] : []),
-          ...(n.clientWidth && n.scrollWidth > n.clientWidth + 1 ? [`${at} text ${n.scrollWidth} wide in ${n.clientWidth}`] : [])];
-      });
-    }));
-    assert(!past.length, 'text past its own tile: ' + past.join('; '));
+    return RUN_STATES.map((s) => s.name).join(', ');
   });
   await r.check('A1-tries', 'At 375 px each view’s Tries are one dropdown in place of the row, and picking one answers as its button does', async () => {
     let picked = 0;
@@ -580,18 +610,32 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
       const takes = D.shows.flatMap((s) => s.tracks.filter((t) => t.allTimer && t.secs).map((t) => t.secs)).sort((a, b) => b - a);
       return { frontier: list[at].date, newest: list[list.length - 1].date, room: deep[0].name, share: `${Math.round((100 * deep[1][1]) / deep[1][0])}%`,
         day: names[hot.k], idx: hot.idx.toFixed(2), mean: mean.toFixed(2), takes: takes.length, longest: takes[0],
-        nights: D.shows.filter((s) => marked(s)).length, total: D.shows.reduce((a, s) => a + marked(s), 0) };
+        nights: D.shows.filter((s) => marked(s)).length, total: D.shows.reduce((a, s) => a + marked(s), 0),
+        rows: D.shows.flatMap((s) => s.tracks.filter((t) => t.allTimer && t.secs).map((t) => `${s.date} ${window.HUB.mmss(t.secs)}${t.relisten ? ' relisten' : ''}`)) };
     });
-    assert(want.total === TOTAL.allTimers && want.frontier <= want.newest, JSON.stringify(want));
+    const { rows: markedRows, ...totals } = want, known = new Set(markedRows);
+    assert(want.total === TOTAL.allTimers && want.frontier <= want.newest, JSON.stringify(totals));
     await page.selectOption('#record-book .pick', 'takes');
     await sleep(200);
     await page.locator('#record-book .rec-opts button', { hasText: 'All-timers' }).click();
     await sleep(250);
     const tk = await page.evaluate(() => { const v = window.__hub.view('record-book');
       return { n: v.ctx.derived.records.longestTakes(2).length, top: v.ctx.derived.records.longestTakes(2)[0].secs,
-        subs: [...document.querySelectorAll('#record-book .rec-row .rs')].map((x) => x.textContent),
+        rows: [...document.querySelectorAll('#record-book .rec-row')].map((x) => ({ sub: x.querySelector('.rs').textContent, value: x.children[3].textContent })),
         pressed: document.querySelector('#record-book .rec-opts [aria-pressed="true"]').textContent, note: document.querySelector('#record-book .rec-note').textContent }; });
-    assert(tk.n === want.takes && tk.top === want.longest && tk.pressed === 'All-timers' && tk.subs.every((x) => x.endsWith(' · all-timer')), JSON.stringify(tk));
+    assert(tk.n === want.takes && tk.top === want.longest && tk.pressed === 'All-timers' && tk.rows.length > 0, JSON.stringify(tk));
+    // A row says all-timer, then relisten.net where that is whose length it is, and both have to be so of a take that night.
+    const wrong = (rows) => rows.filter(({ sub, value }) => {
+      const m = /^(\d{4}-\d\d-\d\d) · .+ · all-timer( · length from relisten\.net)?$/.exec(sub);
+      return !m || !known.has(`${m[1]} ${value}${m[2] ? ' relisten' : ''}`);
+    });
+    assert(!wrong(tk.rows).length, 'mislabelled: ' + JSON.stringify(wrong(tk.rows)));
+    // Broken on purpose, every row has to be caught: its all-timer mark gone, or its length credited to the wrong source.
+    const FROM = ' · length from relisten.net', recredit = (sub) => (sub.endsWith(FROM) ? sub.slice(0, -FROM.length) : sub + FROM);
+    for (const [fault, sub] of [['no all-timer mark', (x) => x.replace(' · all-timer', '')], ['the wrong source', recredit]]) {
+      const broken = tk.rows.map((x) => ({ ...x, sub: sub(x.sub) }));
+      assert(wrong(broken).length === broken.length, `rows with ${fault} went unseen`);
+    }
     assert(tk.note.includes(`${commas(TOTAL.allTimers)} all-timers`), tk.note);
     await page.locator('#record-book .try', { hasText: 'The deepest room' }).click();
     await sleep(300);
@@ -1480,9 +1524,18 @@ const STEPS = 30; // the night the checks aim for: this many nights after the on
     await go(page, 'every-show');
     await page.locator('#every-show .switch button', { hasText: 'place' }).click();
     assert((await page.evaluate(() => window.__hub.view('every-show').layout)) === 'place', 'layout switch failed');
-    await page.locator('#every-show .try').first().click();
-    assert((await page.locator('#every-show .es-panel .es-date').count()) === 1, 'a Try button did not fill the panel');
+    // A Try that reads the archive, not today's date: "On this day" rightly picks nothing on a day with no shows (T2-day).
+    const picked = () => page.locator('#every-show .es-panel .es-date').allTextContents();
+    const newest = await page.evaluate(() => window.__hub.view('every-show').ctx.derived.rarity().frontier.show.date);
+    assert(!(await picked()).length, 'the panel held a night before a Try was pressed, so a Try that fills nothing would go unseen');
+    await page.locator('#every-show .try', { hasText: 'How rare was the newest night' }).click();
+    assert((await picked()).join() === newest, `a Try button did not fill the panel with ${newest}: ${(await picked()).join() || 'empty'}`);
     assert(!log.errors.length, log.errors.join(' | '));
+    // The loop count has to be able to say otherwise: the same view, with motion allowed, runs one.
+    const moving = await open('/#every-show');
+    try {
+      await moving.page.waitForFunction(() => window.__hub.loops() > 0, null, { timeout: 5000 });
+    } finally { await moving.ctx.close(); r.setPage(page); }
   });
   await ctx.close();
 }
