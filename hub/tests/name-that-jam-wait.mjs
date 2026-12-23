@@ -1,4 +1,4 @@
-// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW12: archive.org answering each request after 1, 9
+// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW15: archive.org answering each request after 1, 9
 // and 20 s, never answering, failing as the page opens, refusing slices on top of being slow, and never
 // being asked at all; then the item's own server, raced against the usual address. The tape hosts are
 // answered in the page (cracked-story.mjs's mockTapes); the page's clock starts at a fixed day and runs. Needs an
@@ -317,6 +317,57 @@ JW.push(r.check('JW12', 'After both ways fail the server is looked up afresh, so
   await status(t.page, /^Heard 1 s/, 8000);
   assert(t.lookups.length === 2 && from(t, OWN).length === 1 && from(t, MOVED).length === 1, `${t.lookups.length} lookups; ${t.asked.map(hostOf).join(', ')}`);
   await t.ctx.close();
+}));
+
+const until = async (ok, why) => { for (let i = 0; i < 80 && !ok(); i++) await sleep(100); assert(ok(), why()); };
+const usualLost = (n) => (t) => from(t, 'archive.org').filter((a) => a.failed).length === n;
+
+JW.push(r.check('JW13', 'With the lookup of the item’s own server hung, a usual address that fails as the page opens is still quietly tried again, and a press between tries asks at once; the server is not looked up twice at a time', async () => {
+  const quietly = async () => {
+    const t = await open({ metadata: () => {}, lose: (q, n) => n === 1 });
+    await loaded(t.page, 10000);
+    assert(tally(t) === 'HEAD failed, HEAD, range' && t.lookups.length === 1, `${t.lookups.length} lookups; ${tally(t)}`);
+    await press(t.page);
+    await status(t.page, /^Heard 1 s/, 8000);
+    await t.ctx.close();
+  };
+  const pressed = async () => {
+    const t = await open({ metadata: () => {}, lose: (q, n) => n <= 3 });
+    await until(() => usualLost(3)(t), () => 'three tries were not lost: ' + tally(t));
+    await press(t.page);
+    await status(t.page, /^Heard 1 s/, 6000);
+    assert(tally(t) === 'HEAD failed, HEAD failed, HEAD failed, HEAD, range' && t.lookups.length === 1, `${t.lookups.length} lookups; ${tally(t)}`);
+    await t.ctx.close();
+  };
+  await Promise.all([quietly(), pressed()]);
+}));
+
+JW.push(r.check('JW14', 'With the lookup of the item’s own server hung and the usual address refusing slices, a press streams the track without waiting for that server', async () => {
+  const t = await open({ metadata: () => {}, ranges: false });
+  await press(t.page);
+  await status(t.page, /^Heard 1 s/, 10000);
+  assert(t.count('whole') >= 1 && t.lookups.length === 1, `${t.lookups.length} lookups; ${tally(t)}`);
+  await t.ctx.close();
+}));
+
+JW.push(r.check('JW15', 'With every try by the usual address lost, the wait goes on while the item’s own server is still being asked: it ends with that server’s clip, or once that fails too', async () => {
+  const run = async (comes) => {
+    const waits = [], t = await open({ metadata: (route) => { waits.push(route); }, lose: (q) => new URL(q.url()).host === 'archive.org' });
+    for (const [n, ms] of [[1, 1000], [2, 3000], [3, 9000], [4, 27000]]) {
+      await until(() => usualLost(n)(t), () => `${n} tries were not lost: ${tally(t)}`);
+      await sleep(200);
+      await t.page.clock.runFor(ms);
+    }
+    await until(() => usualLost(5)(t), () => 'five tries were not lost: ' + tally(t));
+    await sleep(300);
+    assert((await look(t.page)).waiting && t.lookups.length === 1, `gave up on the item’s own server; ${t.lookups.length} lookups`);
+    if (comes) await names(OWN)(waits[0]); else await waits[0].abort('connectionreset');
+    await loaded(t.page, 8000);
+    assert(from(t, OWN).length === (comes ? 1 : 0) && usualLost(5)(t), tally(t));
+    if (comes) { await press(t.page); await status(t.page, /^Heard 1 s/, 8000); }
+    await t.ctx.close();
+  };
+  await Promise.all([run(true), run(false)]);
 }));
 
 await Promise.all(JW);
