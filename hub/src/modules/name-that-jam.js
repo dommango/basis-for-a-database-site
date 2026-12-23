@@ -1,6 +1,6 @@
 // Name That Jam: say how many seconds you need, hear that much of today's take, name the song and say which night it
 // was taped on. The rules live in name-that-jam-game.js, the song finder in name-that-jam-names.js, the night finder
-// in name-that-jam-nights.js, the sound in name-that-jam-sound.js and the day's shared board in
+// in name-that-jam-nights.js, the sound in name-that-jam-sound.js and the shared boards in
 // name-that-jam-board.js; this file is the page. Games are kept in this browser (long-segue:jam), so the streak is
 // the reader's own; a score reaches the board only when they put it there. Nothing is fetched from the tape hosts
 // until a length is pressed.

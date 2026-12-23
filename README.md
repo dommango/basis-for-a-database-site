@@ -446,7 +446,7 @@ or `views` to skip them. Every test runs with
 no network access; acceptance test **A7** specifically asserts the page
 makes zero network requests outside an allowlist — one script (d3 from
 cdnjs), Google Fonts, `data.json`, the game state (Sixer Card and Tonight's Five) and Name That Jam's
-board from the page's own server (`/api/game/sixer`, `/api/game/jam`), the GoatCounter beacon host when
+boards from the page's own server (`/api/game/sixer`, `/api/game/jam`), the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
 the tape" or the home screen's "Play this night", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
 presses a length on Name That Jam, or presses Continue, or Play on a tape that failed, on the player bar)

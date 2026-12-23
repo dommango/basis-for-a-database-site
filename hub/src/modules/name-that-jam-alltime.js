@@ -1,7 +1,7 @@
 // Name That Jam's all-time board: every day's points added up by the page's own server (server/game/jam-route.js),
 // the first 20 players and, below them, the reader's own row when it stands further down. The server knows the
-// reader by the key this device keeps, sent only when the reader turns to this board and only if a game of theirs
-// has gone up with it; what comes back carries no id, so the reader's row is the one it names as theirs.
+// reader by the key this device keeps, sent only when the reader turns to this board and only if it has
+// one already; what comes back carries no id, so the reader's row is the one it names as theirs.
 (function () {
   const { el, fmt } = HUB;
   const URL_ALL = '/api/game/jam/all';
