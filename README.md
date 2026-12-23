@@ -423,12 +423,13 @@ the story's sound on inside the same press and asking only the two tape hosts, C
 Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
 Name That Jam suite (`tests/name-that-jam.mjs`: neither tape host asked before a length is pressed, a 1 s press
 fetching a byte-range slice and asking for a name, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
-names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, and the year and
-first-letter hints on a day of the easier rules; with both
-tape hosts stubbed), the Name That Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
+names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, the year and
+first-letter hints on a day of the easier rules, and, on a day that scores the night, the night list before and after
+the song is settled, the year on request, a night scored without the song, a night picked first giving nothing away,
+and two shows on one date told apart; with both tape hosts stubbed), the Name That Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
-reader's row after a save, and the next day's board knowing the reader's name but not yesterday's player id), the
+reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, and a night sent with its game and scored out of ten), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
@@ -1070,7 +1071,8 @@ takes the names they gave, the length each was given at, the show key they picke
 asked for the year, never a score: the server (`server/game/jam-route.js`) works out the day's song and the night
 it came from and plays the game through the page's own rules (`server/game/jam.js` runs those files, so the two
 can't differ), refuses one that breaks them — including a night that is not in the archive — and stores only
-the result. `GET /api/game/jam?day=N` gives a day's board. Neither the names tried nor the song is stored or sent back. Privacy, rate limits, the honeypot and the 25 players per address are
+the result. `GET /api/game/jam?day=N` gives a day's board. Neither the names tried, the night picked, the song nor its night is stored or sent back; whether the year
+was asked for is stored but not sent back. Privacy, rate limits, the honeypot and the 25 players per address are
 the Sixer Card's, counted per day, and the device key is this game's own, so a player here is not tied to their cards.
 The short player id beside each name is a hash of the day and the key hash (`server/game/player.js`): the reader's browser
 finds their own row by it, and since it is a new one each day it ties no day's game to another's.
