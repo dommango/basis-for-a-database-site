@@ -6,7 +6,7 @@
 // own for this game (long-segue:jam-key; the server keeps only a hash of it), and the name and public player id its
 // last game went up under (long-segue:jam-board): the id, good for that day's board only, is how it finds its own
 // row, and the name is filled in again on later days. A switch turns the day's board to the all-time one
-// (name-that-jam-alltime.js), which is asked for only then; the day's is always the one shown first.
+// (name-that-jam-alltime.js), which is asked for only then; the day's is the one shown first, except from a link to the all-time one.
 (function () {
   const { el, fmt } = HUB;
   const URL_BASE = '/api/game/jam';
@@ -80,7 +80,7 @@
 
     // Everything but the rows, so typing a name is never interrupted by a redraw.
     function render() {
-      box.hidden = entries === undefined;
+      box.hidden = entries === undefined && all.el.hidden;
       if (entries === undefined) return;
       const me = mine(), n = entries ? entries.length : 0;
       heading.textContent = n ? `Today’s board · ${fmt(n)} player${n === 1 ? '' : 's'}` : 'Today’s board';
@@ -139,6 +139,18 @@
       if (which === 'all') all.load();
     }
 
+    // A link to the all-time board (core/router.js) lands on it, whatever the day's board is still waiting for. It waits
+    // for the page to have been opened, which starts it at the top.
+    function landOnAll() {
+      turnTo('all');
+      render();
+      requestAnimationFrame(() => {
+        if (gone) return;
+        box.scrollIntoView({ behavior: 'instant', block: 'start' });
+        all.focus();
+      });
+    }
+
     function wire(on) {
       for (const b of tabs) on(b, 'click', () => turnTo(b.dataset.board));
       on(add, 'click', save);
@@ -150,7 +162,7 @@
       });
     }
 
-    return Object.freeze({ el: box, render, load, wire, close() { gone = true; all.close(); } });
+    return Object.freeze({ el: box, render, load, wire, landOnAll, close() { gone = true; all.close(); } });
   }
 
   HUB.jamBoard = jamBoard;

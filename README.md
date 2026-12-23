@@ -440,7 +440,9 @@ the lock refused and every card public once locked, the home screen's tiles, cou
 Five suite (`tests/tonights-five.mjs`: a night waiting for the night before, a five picked, tagged, saved and shared,
 a name held by another device, a save after the night starts refused, fives scored once the setlist is in, last night's
 result above the entry, a player's own row marked and linked to on every board, a row opening its picks by tap or key, the
-Sixer Card's late-fan link and its scored board, and a copy with no game server). `node
+Sixer Card's late-fan link and its scored board, and a copy with no game server), and the home banner suite
+(`tests/home-banner.mjs`: the home screen's announcements turning by themselves, held still under the pointer, the focus
+and reduced motion, closed for good, each opening what it announces, and at phone and desk width). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes, data dictionary and What's new pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
