@@ -139,14 +139,18 @@ test('#13, open when the table came in, starts a fifth of the way in whether the
   for (const starts of [undefined, {}, { 13: 500 }, { 13: 0, 14: 350 }]) assert.equal(G.startAt(show, 0, 13, starts), 200);
 });
 
-// The table can't know what a day was when it opened, but origin/main does: it is what the site is serving. A copy
-// of the repository without it (CI's shallow checkout) skips this; the checks run before a push have it.
+// The table can't know what a day was when it opened, but origin/main does: it is what the site is serving. CI
+// fetches it and fails without it; elsewhere, a copy of the repository that has no origin/main skips this.
 test('no day open anywhere right now starts anywhere but where origin/main starts it', (t) => {
   let source;
   try {
     source = execFileSync('git', ['show', 'origin/main:hub/src/modules/name-that-jam-game.js'],
       { cwd: dirname(fileURLToPath(import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch { t.skip('no origin/main here'); return; }
+  } catch {
+    assert.ok(!process.env.CI, "can't read hub/src/modules/name-that-jam-game.js on origin/main: fetch refs/remotes/origin/main before the tests");
+    t.skip('no origin/main here');
+    return;
+  }
   const live = {};
   // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
   new Function('HUB', source)(live);
