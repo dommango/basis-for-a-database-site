@@ -10,6 +10,9 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - At most one example. No mechanics, thresholds or counts, beyond a single headline number.
 - The detail lives in the view itself, not here.
 
+## 2026-12-23
+- New: Name That Jam has an all-time board. Press All time beside the day's board to see who has the most points from every day so far, and where you stand.
+
 ## 2026-12-22
 - From 26 December, Name That Jam also asks which night the tape was made on. Search every show and pick one; the song and the night each score on their own, out of ten together.
 - From 26 December, each Name That Jam ends with a badge, from Likely a Narc to Bisco Elite, and your best one so far sits beside your streak.

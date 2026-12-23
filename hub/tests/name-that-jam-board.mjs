@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam's daily board: NB1 to NB14, on phones, against the real game server.
+// Acceptance checks for Name That Jam's daily and all-time boards: NB1 to NB18, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -25,8 +25,9 @@ const { page: html, previewPage, landings, assets } = readDist(dist);
 const raw = JSON.parse(assets.get('/data.json').body.toString('utf8'));
 const quiet = { info() {}, warn() {}, error() {} };
 const roomy = { limit: 1000, windowMs: 60_000 };
+const store = createFileGameStore({ dir });
 const app = createApp({ config: { NODE_ENV: 'test', PORT: 0 }, logger: quiet, page: html, previewPage, landings, assets,
-  game: { store: createFileGameStore({ dir }), songs: null, now: () => Date.now() + clock.ahead,
+  game: { store, songs: null, now: () => Date.now() + clock.ahead,
     jam: { takeOf: createJamSongs(raw), rateLimits: { save: roomy, board: roomy } } } });
 const server = app.listen(0, '127.0.0.1');
 await new Promise((resolve) => server.once('listening', resolve));
@@ -342,6 +343,83 @@ await r.check('NB14', 'On a day that scores the night, the night goes up with th
   await ctx.close();
   clock.ahead = BASE_AHEAD;
   return s.rows[0];
+});
+
+const ALL = '**/api/game/jam/all';
+const allBoard = (page) => page.evaluate(() => {
+  const all = document.querySelector('.nj-all'), own = all.querySelector('.nj-own');
+  return { shown: !all.hidden, today: !document.querySelector('.nj-today').hidden, head: all.querySelector('.sx-h').textContent, own: own.hidden ? '' : own.textContent, text: all.innerText,
+    pressed: [...document.querySelectorAll('.nj-board .switch button')].map((x) => `${x.textContent}:${x.getAttribute('aria-pressed')}`).join(),
+    rows: [...all.querySelectorAll('.sx-entry')].map((x) => [...x.querySelectorAll('.sx-rank,b,.sx-you-tag,.sx-score')].map((y) => y.textContent).join('|')) };
+});
+async function turnTo(page, which) {
+  await page.click(`.nj-board .switch button[data-board="${which}"]`);
+  if (which === 'all') await page.waitForFunction(() => !/Adding up/.test(document.querySelector('.nj-all .nj-own').textContent), null, { timeout: 5000 });
+}
+
+await r.check('NB15', 'Today’s board is the one shown first; All time adds the reader’s days up under their name, and asks nothing until it is pressed', async () => {
+  const { page, log } = await open(sam);
+  const first = await allBoard(page);
+  assert(first.today && !first.shown && first.pressed === 'Today:true,All time:false' && !log.posts.length, JSON.stringify({ first, posts: log.posts }));
+  await turnTo(page, 'all');
+  const s = await allBoard(page);
+  // Four points on #11 and three on #12 (NB2, NB11); Night owl's nine came on one day (NB14).
+  assert(s.shown && !s.today && s.pressed === 'Today:false,All time:true' && s.head === 'All-time board · 9 players', JSON.stringify(s));
+  assert(s.rows[0] === '1|Night owl|9 points · 1 day' && s.rows[1] === '2|Tractorbeam|you|7 points · 2 days' && s.own === 'You’re 2nd of 9.', JSON.stringify(s));
+  assert(/Days before 26 December were worth up to 5 points, later days up to 10\./.test(s.text), s.text);
+  assert(log.posts.length === 1 && log.posts[0].url === '/api/game/jam/all' && Object.keys(log.posts[0].body).join() === 'key', 'what was sent');
+  await turnTo(page, 'today');
+  assert((await allBoard(page)).today && (await board(page)).head === 'Today’s board · 8 players' && !ours(log.errors).length, JSON.stringify(log.errors));
+  await page.close();
+});
+
+await r.check('NB16', 'With more than 20 players the reader’s own row stands under the first 20, on a phone and a desk, with nothing spilling over', async () => {
+  for (let i = 0; i < 20; i++) await store.saveJam({ day: 20 + (i % 3), keyHash: String(i).padStart(64, '0'), name: i ? `Fan ${i}` : 'WWWWWWWWWWWWWWWWWWWWWWWW', secs: 1, points: 10 });
+  const { page, log } = await open(sam);
+  await turnTo(page, 'all');
+  const s = await allBoard(page);
+  assert(s.rows.length === 21 && s.rows[20] === '22|Tractorbeam|you|7 points · 2 days' && s.own === 'You’re 22nd of 29.', JSON.stringify(s));
+  for (const width of [390, 320, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    const at = await page.evaluate(() => ({ page: document.documentElement.scrollWidth - innerWidth,
+      rows: [...document.querySelectorAll('.nj-all .sx-entry')].filter((x) => x.scrollWidth > x.clientWidth + 1).length,
+      tabs: [...document.querySelectorAll('.nj-board .switch button')].map((x) => Math.round(x.getBoundingClientRect().height)) }));
+    assert(at.page <= 0 && !at.rows && at.tabs.every((h) => h >= 44), `${width} px: ${JSON.stringify(at)}`);
+    await shot(page, `16-all-time-${width}`);
+  }
+  assert(!ours(log.errors).length, log.errors.join('; '));
+  await page.close();
+});
+
+await r.check('NB17', 'A reader never on a board sends no key and sees no row of their own; a game put up today is in the total at the next turn', async () => {
+  const { page, log } = await open(await phone(), { seed: [[[1, 'RIGHT']], 'won'] });
+  await turnTo(page, 'all');
+  const before = await allBoard(page);
+  assert(before.rows.length === 20 && !before.own && !before.rows.some((x) => /\|you\|/.test(x)), JSON.stringify(before));
+  assert(JSON.stringify(log.posts[0].body) === '{}' && !(await page.evaluate(() => HUB.storage.get('jam-key'))), 'a key was made just to look');
+  await turnTo(page, 'today');
+  await put(page, 'Fresh ears');
+  await turnTo(page, 'all');
+  await page.waitForFunction(() => document.querySelector('.nj-all .sx-you'), null, { timeout: 5000 });
+  const after = await allBoard(page);
+  assert(/\|Fresh ears\|you\|5 points · 1 day$/.test(after.rows.at(-1)) && !ours(log.errors).length, JSON.stringify(after));
+  await page.context().close();
+});
+
+await r.check('NB18', 'The all-time board says when it can’t be reached and is asked for again on the next return; an empty one says so', async () => {
+  const { page, log } = await open(await phone());
+  await page.route(ALL, (route) => route.abort());
+  await turnTo(page, 'all');
+  const off = await allBoard(page);
+  assert(/can’t be reached/.test(off.own) && !off.rows.length, JSON.stringify(off));
+  await page.unroute(ALL);
+  await page.route(ALL, (route) => route.fulfill({ json: { success: true, data: { players: 0, entries: [], mine: null } } }));
+  await setHidden(page, true);
+  await setHidden(page, false);
+  await page.waitForFunction(() => /Nobody/.test(document.querySelector('.nj-all .nj-own').textContent), null, { timeout: 5000 });
+  const s = await allBoard(page);
+  assert(s.own === 'Nobody’s on it yet.' && s.head === 'All-time board' && !s.rows.length && !ours(log.errors).length, JSON.stringify(s));
+  await page.context().close();
 });
 
 const failed = r.summary();

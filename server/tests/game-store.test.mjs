@@ -113,6 +113,59 @@ async function jamContract(store) {
   assert.equal((await store.jams(8)).length, 1, JSON.stringify(twice));
 }
 
+// Name That Jam's all-time board, on a store with no games in it yet: totals over every day by device, the newest
+// name, the order and its ties, the first 20, and the row of whoever asks. Its days are its own, clear of jamContract's.
+async function allTimeContract(store) {
+  assert.deepEqual(await store.allTime(hash('a')), { players: 0, entries: [], mine: null });
+  const play = async (who, name, day, points) => { await store.saveJam(jam({ keyHash: hash(who), name, day, points })); await tick(); };
+  const table = async (who) => { const { players, entries, mine } = await store.allTime(who && hash(who));
+    return { players, rows: entries.map((e) => [e.rank, e.name, e.points, e.days].join('|')), mine }; };
+  // Two devices go by Sam, on different days, and one of them changes its name.
+  await play('a', 'Sam', 105, 4);
+  await play('a', 'Sammy', 120, 9);
+  await play('b', 'Sam', 106, 5);
+  await play('b', 'Sam', 120, 8);
+  assert.deepEqual(await table('b'), { players: 2, rows: ['1|Sammy|13|2', '2|Sam|13|2'], mine: { rank: 2, name: 'Sam', points: 13, days: 2 } });
+  // Fewer days first on equal points, however late they were reached.
+  await play('c', 'Quick', 121, 10);
+  await play('c', 'Quick', 122, 3);
+  await play('c', 'Quick', 123, 0);
+  await play('d', 'Slow', 121, 6);
+  await play('d', 'Slow', 122, 7);
+  assert.deepEqual((await table()).rows, ['1|Sammy|13|2', '2|Sam|13|2', '3|Slow|13|2', '4|Quick|13|3']);
+  // A game worth nothing adds a day and leaves when the total was reached alone.
+  for (const who of ['d', 'b', 'a']) await play(who, `Fan ${who}`, 124, 0);
+  assert.deepEqual((await table()).rows, ['1|Fan a|13|3', '2|Fan b|13|3', '3|Quick|13|3', '4|Fan d|13|3']);
+  // Two devices whose newest names are the same stay two players.
+  await play('b', 'Twin', 125, 0);
+  await play('a', 'Twin', 126, 0);
+  assert.deepEqual((await table()).rows, ['1|Quick|13|3', '2|Fan d|13|3', '3|Twin|13|4', '4|Twin|13|4']);
+  // The first 20 only, and the asker's own row wherever it stands; a stranger has none.
+  for (let i = 0; i < 20; i++) await store.saveJam(jam({ keyHash: i.toString(16).padStart(64, '0'), name: `Fan ${i}`, day: 130, points: 20 + i }));
+  const last = await store.allTime(hash('a')), text = JSON.stringify(last);
+  assert.deepEqual([last.players, last.entries.length, last.entries[0].name, last.entries[19].name], [24, 20, 'Fan 19', 'Fan 0']);
+  assert.deepEqual(last.mine, { rank: 23, name: 'Twin', points: 13, days: 4 });
+  assert.equal((await store.allTime(hash('e'))).mine, null);
+  assert.equal((await store.allTime()).mine, null);
+  // Nothing on it ties a row to a day, a device or a daily board's player id.
+  for (const row of [...last.entries, last.mine]) assert.deepEqual(Object.keys(row), ['rank', 'name', 'points', 'days']);
+  const ids = (await Promise.all([120, 124, 126, 130].map((day) => store.jams(day)))).flat().map((e) => e.player);
+  for (const hidden of [...ids, hash('a')]) assert.ok(!text.includes(hidden), hidden);
+}
+
+test('the file store adds up Name That Jam’s all-time board', async () => {
+  await withDir((dir) => allTimeContract(createFileGameStore({ dir })));
+});
+
+test('the Postgres store asks for the all-time board with the key hash as a parameter, and sends back no hash', async () => {
+  const calls = [], row = (rank, c) => ({ rank, players: 40, name: `Fan ${c}`, points: 9, days: 2, keyHash: hash(c) });
+  const store = createPgGameStore({ async query(text, params) { calls.push({ text, params }); return { rows: [row(1, 'a'), row(33, 'b')] }; } });
+  const got = await store.allTime(hash('b'));
+  assert.deepEqual(got, { players: 40, entries: [{ rank: 1, name: 'Fan a', points: 9, days: 2 }], mine: { rank: 33, name: 'Fan b', points: 9, days: 2 } });
+  assert.deepEqual(calls[0].params, [20, hash('b')]);
+  assert.ok(!calls[0].text.includes(hash('b')));
+});
+
 test('the file store keeps Name That Jam’s board', async () => {
   await withDir(async (dir) => {
     await jamContract(createFileGameStore({ dir }));
@@ -235,6 +288,7 @@ test('on a real Postgres the game migration is idempotent, its constraints hold,
   try {
     await migrate(db);
     await migrate(db);
+    await allTimeContract(createPgGameStore(db));
     await contract(createPgGameStore(db));
     await nightsContract(createPgGameStore(db));
     await jamContract(createPgGameStore(db));

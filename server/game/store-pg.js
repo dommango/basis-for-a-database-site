@@ -2,12 +2,26 @@
 // fixed column lists are part of the SQL text.
 import { NameTakenError } from './store-errors.js';
 import { jamPlayerOf, playerOf } from './player.js';
+import { TOP, boardOf } from './jam-totals.js';
 
 const CARD = `name, picks, opener, closer, segues, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NIGHT = `night, text, sets, encore, segues, counted, auto, confirmed_at AS "confirmedAt"`;
 const FIVE = `night, name, picks, opener, encore, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NAME_INDEXES = new Set(['idx_game_cards_run_name', 'idx_game_fives_run_night_name']);
 const JAM = 'name, secs, points, night, key_hash AS "keyHash"';
+// Name That Jam's all-time board, as jam-totals.js sets it out: the first $1 players, and the device $2 names.
+const ALL_TIME = `WITH totals AS (
+    SELECT key_hash, sum(points)::int AS points, count(*)::int AS days,
+      (array_agg(name ORDER BY created_at DESC, id DESC))[1] AS name,
+      COALESCE(max(created_at) FILTER (WHERE points > 0), min(created_at)) AS reached
+    FROM game_jams GROUP BY key_hash
+  ), ranked AS (
+    SELECT row_number() OVER (ORDER BY points DESC, days, reached, key_hash)::int AS rank,
+      count(*) OVER ()::int AS players, name, points, days, key_hash
+    FROM totals
+  )
+  SELECT rank, players, name, points, days, key_hash AS "keyHash" FROM ranked
+  WHERE rank <= $1 OR key_hash = $2::text ORDER BY rank`;
 const UNIQUE_VIOLATION = '23505';
 
 const at = (v) => new Date(v).toISOString();
@@ -141,6 +155,12 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
     // A day's games in the order they came in.
     async jams(day) {
       return (await query(`SELECT ${JAM} FROM game_jams WHERE day = $1 ORDER BY created_at, id`, [day])).map((row) => publicJam(day, row));
+    },
+
+    // Every day's games added up by device, with the row of the device `keyHash` names, if any.
+    async allTime(keyHash = null) {
+      const rows = await query(ALL_TIME, [TOP, keyHash]);
+      return boardOf(rows, rows.length ? rows[0].players : 0, keyHash);
     },
   });
 }

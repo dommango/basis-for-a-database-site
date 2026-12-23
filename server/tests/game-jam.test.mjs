@@ -84,6 +84,29 @@ test('one device has a different player id on each day’s board, and the same o
   });
 });
 
+const allTime = (base, body = {}) => fetch(`${base}/api/game/jam/all`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
+
+test('the all-time board adds up a device’s days, old rules and new, and gives the asker’s row and nothing to link a day by', async () => {
+  let at = NOON;
+  await withGameApp(open({ now: () => at, jam: { takeOf: () => ({ title: SONG, key: NIGHTS[0], nights: ALL_NIGHTS }) } }), async ({ base }) => {
+    const empty = await allTime(base, { key: KEY_A });
+    assert.deepEqual([empty.status, empty.headers.get('cache-control')], [200, 'no-store']);
+    assert.deepEqual((await empty.json()).data, { players: 0, entries: [], mine: null });
+    await send(base, GAME); // four points of five
+    await send(base, { ...GAME, key: KEY_B, name: 'Alex', guesses: [[1, SONG]] });
+    at = NIGHT_NOON;
+    await send(base, nightGame({ name: 'Sammy', night: NIGHTS[0] })); // nine of ten
+    const { data } = await (await allTime(base, { key: KEY_A })).json();
+    assert.deepEqual(data, { players: 2, entries: [{ rank: 1, name: 'Sammy', points: 13, days: 2 }, { rank: 2, name: 'Alex', points: 5, days: 1 }],
+      mine: { rank: 1, name: 'Sammy', points: 13, days: 2 } });
+    const text = JSON.stringify(data), ids = [...await board(base), ...await board(base, NIGHT_DAY)].map((e) => e.player);
+    assert.equal(ids.length, 3);
+    for (const hidden of [...ids, KEY_A, hashKey(KEY_A), SONG]) assert.ok(!text.includes(hidden), hidden);
+    assert.equal((await (await allTime(base)).json()).data.mine, null);
+    assert.equal((await allTime(base, { key: 'short' })).status, 400);
+  });
+});
+
 test('a board takes games while its day is today somewhere on Earth, and no others', async () => {
   let at = NOON;
   await withGameApp(open({ now: () => at }), async ({ base }) => {
@@ -132,12 +155,14 @@ test('both routes are rate-limited and uncached, and answer 503 with no store or
     const first = await fetch(`${base}/api/game/jam?day=5`);
     assert.deepEqual([first.status, first.headers.get('cache-control')], [200, 'no-store']);
     assert.equal((await fetch(`${base}/api/game/jam?day=5`)).status, 429);
+    assert.equal((await allTime(base)).status, 429, 'the all-time board is read under the day’s board’s limit');
     assert.equal((await send(base, GAME)).status, 201);
     assert.equal((await send(base, GAME)).status, 429);
   });
   for (const off of [open({ store: null }), open({ jam: { takeOf: null } }), { now: () => NOON }]) {
     await withGameApp(off, async ({ base }) => {
       assert.equal((await fetch(`${base}/api/game/jam?day=5`)).status, 503);
+      assert.equal((await allTime(base)).status, 503);
       assert.equal((await send(base, GAME)).status, 503);
     });
   }
