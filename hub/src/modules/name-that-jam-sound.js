@@ -36,7 +36,7 @@
   // The take (show, k) starting `at` seconds in. Call open() inside a press. o.waiting(on) is told when the page starts
   // and stops waiting for the clip, o.asking(on) when its first request to archive.org goes out and its last one ends.
   function jamSound(show, k, at, o = {}) {
-    let ac = null, audio = null, gain = null, take = null, cued = null, streaming = false, asks = 0, timer = 0, wake = () => {}, token = 0, closed = false;
+    let ac = null, audio = null, gain = null, take = null, finding = null, cued = null, streaming = false, asks = 0, timer = 0, wake = () => {}, token = 0, closed = false;
     let rest = null, restGain = null, span = null;   // span: the clip sounding now, { from, secs } on the context's clock
     const waiting = o.waiting || (() => {}), asking = o.asking || (() => {});
 
@@ -70,21 +70,35 @@
       if (ac.state === 'suspended') ac.resume().catch(() => {});
     }
 
-    // Find the take on its tape and fetch its slice: { src, from, full }, or null when there is nothing to play. Only a fetch
-    // made for a press (`pressed`) settles for streaming the track when no slice can be had.
-    async function fetchClip({ signal, pressed, fresh, heard }) {
+    // The take on its tape, { track, at } or null: looked up once for the tries that go out together, and again for a
+    // `fresh` one.
+    function find(fresh) {
+      if (!finding || fresh) {
+        const p = HUB.fetchTape(show).then((tape) => {
+          const cue = tape && HUB.tapeCue(show, tape, k, at);
+          return cue ? Object.freeze({ track: tape.tracks[cue.j], at: cue.at }) : null;
+        }).catch(() => null);
+        finding = p;
+        p.then((got) => { if (!got && finding === p) finding = null; });
+      }
+      return finding;
+    }
+
+    // Find the take on its tape and fetch its slice, from its item's own server where `own`: { src, from, full }, or null when
+    // there is nothing to play. Only a fetch made for a press (`pressed`), by the usual address, settles for streaming the track when no slice can be had.
+    async function fetchClip({ signal, pressed, fresh, own, heard }) {
       if (!take) {
-        const tape = await HUB.fetchTape(show), cue = tape && HUB.tapeCue(show, tape, k, at);
-        if (!cue) return null;
-        take = Object.freeze({ track: tape.tracks[cue.j], at: cue.at });
+        const found = await find(fresh);
+        if (!found) return null;
+        take = found;
       }
       if (signal.aborted) return null;
       heard();
       sent();
       const got = await HUB.crackedSlice.slice(take.track, take.at,
-        { secs: () => { heard(); return HUB.jamGame.CLIP_SECS; }, signal, arrived: heard, patient: true, fresh }).finally(answered);
+        { secs: () => { heard(); return HUB.jamGame.CLIP_SECS; }, signal, arrived: heard, patient: true, fresh, head: own ? HUB.jamServer.find : null }).finally(answered);
       if (got) return Object.freeze({ src: got.url, from: 0, full: await HUB.jamLevel.measure(got.blob), slice: true });
-      return pressed ? Object.freeze({ src: HUB.crackedMixer.cueUrl(take.track.url, take.at), from: take.at, full: HUB.jamLevel.PLAIN, slice: false }) : null;
+      return pressed && !own ? Object.freeze({ src: HUB.crackedMixer.cueUrl(take.track.url, take.at), from: take.at, full: HUB.jamLevel.PLAIN, slice: false }) : null;
     }
 
     const tape = HUB.jamFetch.make({ one: fetchClip, waiting,
