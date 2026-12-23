@@ -5,13 +5,14 @@
 //
 // The metadata itself can take ten seconds to come, so the page's own server, which looks the open days' tapes up ahead
 // of time (server/game/jam-tape.js), is asked first. What it says is only a lead: it must be of the same item, and the
-// track must answer there. When it has nothing, is wrong or takes over LEAD_MS, archive.org's metadata is asked, and
-// what it answers stands unless the lead comes first.
+// track must answer there. When it has nothing, is wrong or takes over LEAD_MS, archive.org's metadata is asked too,
+// and the first of the two to say where the track is stands. A lead still out when the metadata has failed gets LAST_MS.
 (function () {
   const TRACK = /^https:\/\/archive\.org\/download\/([^/]+)\/([^?#]+)/;
   const SERVER = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.archive\.org$/;
   const URL_TAPE = '/api/game/jam/tape';
   const LEAD_MS = 1500;
+  const LAST_MS = 5000;
 
   const address = (server, dir, file) => (SERVER.test(server) && /^\/[^?#]+$/.test(dir) ? `https://${server}${dir}/${file}` : null);
   const at = (src, size) => (src && size > 0 ? Object.freeze({ size, src }) : null);
@@ -53,10 +54,17 @@
     const metadata = () => { sent(); return look(item, file, signal); };
     if (!day) return metadata();
     return new Promise((done) => {
+      const told = lead(item, file, day, signal, sent);
       let looked = null;
-      const direct = () => { looked = looked || metadata().then(done); };
+      const direct = () => {
+        looked = looked || metadata().then((got) => {
+          if (got) return done(got);
+          setTimeout(done, LAST_MS, null);
+          return told.then(done);
+        });
+      };
       const late = setTimeout(direct, LEAD_MS);
-      lead(item, file, day, signal, sent).then((got) => {
+      told.then((got) => {
         clearTimeout(late);
         if (got) done(got); else direct();
       });

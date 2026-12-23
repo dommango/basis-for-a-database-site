@@ -1,4 +1,4 @@
-// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW18: archive.org answering each request after 1, 9
+// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW19: archive.org answering each request after 1, 9
 // and 20 s, never answering, failing as the page opens, refusing slices on top of being slow, and never
 // being asked at all; then the item's own server, raced against the usual address, and found by
 // the page's own server's word or, without it, by archive.org's metadata. The tape hosts are
@@ -437,6 +437,35 @@ JW.push(r.check('JW18', 'Where the told server answers for the track but its cli
   await status(t.page, /^Heard 1 s/, 8000);
   assert(t.told.length === 1 && t.lookups.length === 1 && from(t, MOVED).length === 1, `${t.told.length} told, ${t.lookups.length} lookups; ${tally(t)}`);
   await t.ctx.close();
+}));
+
+JW.push(r.check('JW19', 'With archive.org’s metadata failing, a told server slow to confirm the track still brings the clip; one that never answers is let go, and the next try goes by the metadata', async () => {
+  const slow = async () => {
+    const t = await open({ tape: tells(OWN), metadata: (route) => route.fulfill({ status: 503, headers: CORS, body: '' }), hold: true });
+    const own = () => t.held.filter((x) => new URL(x.request().url()).host === OWN);
+    await until(() => own().length === 1 && t.lookups.length === 1, () => `${t.lookups.length} lookups; ${tally(t)}`);
+    await sleep(700);
+    own()[0].fallback();
+    await until(() => own().length === 2, () => 'the confirmed server was not asked for the clip: ' + tally(t));
+    own()[1].fallback();
+    await loaded(t.page, 10000);
+    await press(t.page);
+    await status(t.page, /^Heard 1 s/, 8000);
+    assert(from(t, OWN).map((a) => a.kind).join() === 'HEAD,range' && t.lookups.length === 1, `${t.lookups.length} lookups; ${tally(t)}`);
+    await t.ctx.close();
+  };
+  const silent = async () => {
+    const t = await open({ tape: tells(OWN), hold: true, lose: (q) => new URL(q.url()).host === 'archive.org',
+      metadata: (route, n) => (n === 1 ? route.fulfill({ status: 503, headers: CORS, body: '' }) : names(MOVED)(route)) });
+    await until(() => t.held.some((x) => new URL(x.request().url()).host === OWN), () => 'the told server was not asked: ' + tally(t));
+    const moved = () => t.held.find((x) => new URL(x.request().url()).host === MOVED);
+    for (let i = 0; i < 250 && !moved(); i++) await sleep(100);
+    assert(moved() && t.told.length === 1 && t.lookups.length === 2, `${t.told.length} told, ${t.lookups.length} lookups; ${tally(t)}`);
+    moved().fallback();
+    await loaded(t.page, 10000);
+    await t.ctx.close();
+  };
+  await Promise.all([slow(), silent()]);
 }));
 
 await Promise.all(JW);

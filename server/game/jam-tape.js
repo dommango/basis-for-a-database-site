@@ -26,15 +26,22 @@ const location = z.object({
 
 class Miss extends Error {}
 
-// { tick(), at(day) } over `takeOf`, a day -> its take, whose `tape` is the { date, source } of its recording (jam.js).
+// { tick(), at(day), stop() } over `takeOf`, a day -> its take, whose `tape` is the { date, source } of its recording (jam.js).
 export function createJamTape({ takeOf, logger, fetch = globalThis.fetch, now = () => Date.now() }) {
   const days = new Map();   // day -> { item, found: { server, dir } or null, foundAt, dueAt, busy, failed }
 
+  const stopping = new AbortController();
+
   async function ask(host, url, schema) {
+    const ctl = new AbortController(), end = () => ctl.abort(), timer = setTimeout(end, TIMEOUT_MS);
+    stopping.signal.addEventListener('abort', end);
     try {
-      const res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      const res = await fetch(url, { headers: { accept: 'application/json' }, signal: ctl.signal });
       if (res.ok) return schema.parse(await res.json());
-    } catch { /* said below, without the address or what came back */ }
+    } catch { /* said below, without the address or what came back */ } finally {
+      clearTimeout(timer);
+      stopping.signal.removeEventListener('abort', end);
+    }
     throw new Miss(`no usable answer from ${host}`);
   }
 
@@ -55,7 +62,7 @@ export function createJamTape({ takeOf, logger, fetch = globalThis.fetch, now = 
       const { server, dir } = await ask('archive.org', METADATA + item, location);
       save({ found: Object.freeze({ server, dir }), foundAt: now(), dueAt: now() + REFRESH_MS, busy: false, failed: false });
     } catch (error) {
-      if (!was.failed) logger.warn('the day’s tape could not be located', { day, why: error instanceof Miss ? error.message : 'unexpected error' });
+      if (!was.failed && !stopping.signal.aborted) logger.warn('the day’s tape could not be located', { day, why: error instanceof Miss ? error.message : 'unexpected error' });
       save({ dueAt: now() + RETRY_MS, busy: false, failed: true });
     }
   }
@@ -83,5 +90,10 @@ export function createJamTape({ takeOf, logger, fetch = globalThis.fetch, now = 
     return kept?.found && now() - kept.foundAt < KEEP_MS ? kept.found : null;
   }
 
-  return Object.freeze({ tick, at });
+  // Give up every lookup still out, for a server shutting down.
+  function stop() {
+    stopping.abort();
+  }
+
+  return Object.freeze({ tick, at, stop });
 }

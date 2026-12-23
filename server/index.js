@@ -100,6 +100,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     logger.info('shutting down', { signal });
     timers.forEach(clearInterval);
+    tape?.stop();
     server.close();
   });
 }

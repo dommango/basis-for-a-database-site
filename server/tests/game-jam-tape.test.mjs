@@ -95,6 +95,17 @@ test('a lookup still out is not doubled', async () => {
   await first;
 });
 
+test('stop() gives up every lookup still out, asks for nothing after it and logs no failure', async () => {
+  const asked = [], logger = fakeLogger();
+  const fetch = (url, { signal }) => { asked.push(url); return new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason))); };
+  const tape = createJamTape({ takeOf, logger, now: () => NOON, fetch }), ticked = tape.tick();
+  const out = asked.length;
+  assert.ok(out > 0);
+  tape.stop();
+  await ticked;
+  assert.deepEqual([asked.length, logger.lines], [out, []]);
+});
+
 test('an answer that names another site, a strange folder or no such recording is never told', async () => {
   const relisten = { sources: [{ id: 7, sets: [{ tracks: [{ mp3_url: 'https://archive.org/download/x/t1.mp3' }] }] }] };
   const saying = (metadata, recordings = relisten) => ({ reply: (url) => (url.includes('relisten') ? recordings : metadata) });
