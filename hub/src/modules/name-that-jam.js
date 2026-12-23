@@ -88,9 +88,16 @@
   // The length the play button plays: the longest heard again while it can still be named, else the next one up.
   const lengthNow = (v) => (HUB.jamGame.canGuess(v.record, v.p.day) ? game(v).h : HUB.jamGame.next(game(v)));
 
+  // The strip, the play button and the status line: all that changes with the sound while the game stands still.
+  function renderDeck(v) {
+    const g = game(v), can = HUB.jamGame.canGuess(v.record, v.p.day);
+    v.deck.render({ g, now: v.now, secs: lengthNow(v), again: can, says: v.status || saying(v, g, can) });
+  }
+
+  // The whole page, for a change to the game itself.
   function render(v) {
     const G = HUB.jamGame, g = game(v), can = G.canGuess(v.record, v.p.day);
-    v.deck.render({ g, now: v.now, secs: lengthNow(v), again: can, says: v.status || saying(v, g, can) });
+    renderDeck(v);
     v.week.render(v.record, v.p.day);
     const clues = G.hints(g, v.p.day, v.p.take, v.p.title);
     v.clues.hidden = !clues.length;
@@ -176,12 +183,14 @@
     const mine = ++v.listens;
     v.status = `Finding the tape for ${secs} s…`;
     setNow(v, { phase: 'cue', secs });
-    render(v);
+    renderDeck(v);
     const out = await v.sound.play(secs, { started() {
       if (mine !== v.listens) return;
       v.status = `Playing ${secs} s…`;
       setNow(v, { phase: 'play', secs });
-      save(v, HUB.jamGame.heard(v.record, v.p.day, secs));
+      const record = HUB.jamGame.heard(v.record, v.p.day, secs);
+      if (record === v.record) { renderDeck(v); return; }
+      save(v, record);
       render(v);
     } });
     if (mine !== v.listens) return;
@@ -194,7 +203,7 @@
   function ended(v, mine, out) {
     setNow(v, null);
     v.status = SAYS[out] ? SAYS[out](game(v)) : '';
-    render(v);
+    renderDeck(v);
     if (out === 'late') arrives(v, mine);
   }
 
@@ -204,7 +213,7 @@
     const mine = ++v.listens;
     v.status = '';
     setNow(v, { phase: 'cue', on: true });
-    const out = await v.sound.playOn({ started() { setNow(v, { phase: 'on', on: true }); render(v); } });
+    const out = await v.sound.playOn({ started() { setNow(v, { phase: 'on', on: true }); renderDeck(v); } });
     if (mine === v.listens) ended(v, mine, out);
   }
 
@@ -212,7 +221,7 @@
     v.listens++;
     v.sound.stop();
     setNow(v, null);
-    render(v);
+    renderDeck(v);
     v.deck.focusStrip();
   }
 
@@ -222,7 +231,7 @@
     const got = await v.sound.load();
     if (mine !== v.listens || !v.wait.el.isConnected) return;
     v.status = SAYS[got ? 'came' : 'failed'](game(v));
-    render(v);
+    renderDeck(v);
   }
 
   function name(v, i) {

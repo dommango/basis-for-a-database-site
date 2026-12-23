@@ -1055,7 +1055,8 @@ second; after a clip the reader names the song or hears the next length for a po
 length again. A wrong name moves it to the next one. The strip keeps score, a part grey once heard, red on a miss and
 green when named, and any part can be pressed to jump to its length. The button's ring and the strip's part fill over
 the clip's own length, by the sound's clock (`progress` in `name-that-jam-sound.js`). Someone who has finished a day
-before sees their streak, the last seven days and how yesterday went until they play (`name-that-jam-week.js`).
+before, or started yesterday's, sees their streak, the last seven days and how yesterday went until they play
+(`name-that-jam-week.js`).
 
 Once the song is named or lost the tape plays on from where the clip began, until Stop or the end of the track
 (`playOn` in `name-that-jam-sound.js`): the clip already fetched first, then the rest of the track streamed from

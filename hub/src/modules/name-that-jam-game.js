@@ -379,10 +379,11 @@
       nights: done.filter(([, v]) => v.right).length, bestBadge: scored.length ? badge(top) : '', streak, best });
   }
 
-  // The last seven days, today last, as [{ day, r }]: r 'won' or 'lost', '' where the song was never settled.
+  // The last seven days, today last, as [{ day, r, started }]: r 'won' or 'lost', '' where the song was never settled;
+  // `started` where anything of the day was saved.
   const week = (record, today) => Array.from({ length: 7 }, (_, i) => {
     const day = today - 6 + i;
-    return Object.freeze({ day, r: game(record, day).r });
+    return Object.freeze({ day, r: game(record, day).r, started: !!record.days[day] });
   });
 
   // Whether the reader has finished a song on any day before `today`.

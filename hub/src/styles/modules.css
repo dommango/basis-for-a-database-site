@@ -80,9 +80,9 @@
 .nj-face[data-shows="play"] [data-glyph="again"],.nj-face[data-shows="again"] [data-glyph="play"]{display:none}
 .nj-play-says{font-size:.8125rem;font-weight:600}
 .nj-ring{position:absolute;inset:-8px;width:148px;height:148px;transform:rotate(-90deg);fill:none;stroke:var(--rule);stroke-width:5}
-.nj-arc{stroke:var(--return);stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--nj-f,0))}
+.nj-arc{stroke:var(--return);stroke-dasharray:var(--nj-f,0) 2}
 .nj-play.cueing{background:var(--surface-raised);color:var(--text)}
-.nj-play.cueing .nj-arc{stroke-dashoffset:.7}
+.nj-play.cueing .nj-arc{stroke-dasharray:.3 2}
 .nj-play.cueing .nj-ring{animation:nj-spin 1.1s linear infinite}
 @keyframes nj-spin{to{transform:rotate(270deg)}}
 .nj-shake{animation:nj-shake .35s}

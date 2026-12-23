@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ30. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ33. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
@@ -747,6 +747,79 @@ await r.check('NJ30', 'The play button is on a small phone’s first screen, eve
     assert(fits.wide <= 1 && fits.tall.every((h) => h >= 44), `${size.viewport.width} px: ${JSON.stringify(fits)}`);
     await ctx.close();
   }
+});
+
+await r.check('NJ31', 'Once the day is over its result stands untouched while the tape plays on, stops, or a length is heard again: the focus and Squares copied stay', async () => {
+  for (const at of [SONG_ONLY_NOON, nightNoon]) {
+    const ctx = await b.newContext({ ...DESK, permissions: ['clipboard-read', 'clipboard-write'] });
+    const { page, log } = await open(ctx, { at });
+    const t = await today(page), scored = at === nightNoon;
+    if (scored) { await page.click('.nj-nskip'); await page.click('.nj-ngive'); }
+    await listen(page, 1);
+    await page.evaluate(() => {
+      window.__redrawn = 0;
+      new MutationObserver((all) => { if (all.some((m) => !m.target.closest('.nj-said'))) window.__redrawn++; }).observe(document.querySelector('.nj-end'), { childList: true, subtree: true });
+    });
+    await name(page, { i: t.song, title: t.title });
+    await page.waitForFunction(() => document.querySelector('.nj-on [role=status]').textContent === 'The tape plays on.', null, { timeout: 5000 });
+    await page.click('.nj-share');
+    await page.waitForFunction(() => document.querySelector('.nj-said').textContent === 'Squares copied.', null, { timeout: 3000 });
+    await page.evaluate(() => document.querySelector('.nj-len[data-secs="1"]').click());
+    await page.waitForFunction(() => /^Playing 1 s/.test(document.querySelector('.nj-status').textContent), null, { timeout: 3000 });
+    await page.waitForFunction(() => !document.querySelector('.nj-status').textContent, null, { timeout: 3000 });
+    const after = await page.evaluate(() => ({ focus: document.activeElement.className, said: document.querySelector('.nj-said').textContent }));
+    assert(after.focus.includes('nj-share') && after.said === 'Squares copied.', JSON.stringify(after));
+    await page.click('.nj-len[data-secs="16"]');
+    await page.waitForFunction(() => /^Playing 16 s/.test(document.querySelector('.nj-status').textContent), null, { timeout: 5000 });
+    assert(await page.evaluate(() => window.__redrawn) === 1, `the result was drawn ${await page.evaluate(() => window.__redrawn)} times`);
+    assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
+    await ctx.close();
+  }
+});
+
+await r.check('NJ32', 'A day started but not finished is called not finished, in the dots and in yesterday’s line; a day never opened is not played and gets no line', async () => {
+  const seen = async (days) => {
+    const ctx = await b.newContext(DESK);
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify({ days })]);
+    const { page } = await open(ctx);
+    const got = { week: (await deck(page)).week, dots: await page.evaluate(() => document.querySelector('.nj-dots')?.getAttribute('aria-label') || '') };
+    await ctx.close();
+    return got;
+  };
+  const won = { h: 1, g: [[1, 'Eight']], r: 'won' }, open4 = { h: 4, g: [[1, 'Other']], r: '' };
+  const started = await seen({ 8: won, 10: open4 }), never = await seen({ 8: won, 9: open4 }), only = await seen({ 10: open4 });
+  assert(/Sunday not played, Monday not finished, Tuesday still to play$/.test(started.dots) && /You didn’t finish yesterday’s\.$/.test(started.week), JSON.stringify(started));
+  assert(/Sunday not finished, Monday not played, Tuesday still to play$/.test(never.dots) && !/yesterday/i.test(never.week), JSON.stringify(never));
+  assert(/You didn’t finish yesterday’s\.$/.test(only.week), 'with yesterday the only day started: ' + JSON.stringify(only));
+});
+
+await r.check('NJ33', 'The play button’s ring shows nothing at all when empty, and fills by half and in full', async () => {
+  const ctx = await b.newContext({ ...DESK, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+  const { page } = await open(ctx);
+  const box = await page.locator('.nj-ring').boundingBox();
+  const shot = async () => (await page.screenshot({ clip: box })).toString('base64');
+  await page.evaluate(() => { document.querySelector('.nj-arc').style.display = 'none'; });
+  const bare = await shot();
+  await page.evaluate(() => { document.querySelector('.nj-arc').style.display = ''; });
+  // How many pixels the fill changes from the ring with no arc on it at all.
+  const lit = async (f) => {
+    await page.evaluate((x) => document.querySelector('.nj-play').style.setProperty('--nj-f', x), f);
+    return page.evaluate(async (pair) => {
+      const [x, y] = await Promise.all(pair.map(async (data) => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,' + data;
+        await img.decode();
+        const g = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+        g.drawImage(img, 0, 0);
+        return new Uint32Array(g.getImageData(0, 0, img.width, img.height).data.buffer);
+      }));
+      return x.reduce((n, v, k) => n + (v !== y[k]), 0);
+    }, [bare, await shot()]);
+  };
+  const [none, half, full] = [await lit('0.0000'), await lit('0.5000'), await lit('1.0000')];
+  assert(none === 0 && full > 1500 && Math.abs(half / full - 0.5) < 0.03, `${none}, ${half} and ${full} pixels`);
+  await ctx.close();
+  return `${none}, ${half} and ${full} pixels`;
 });
 
 await desk.close();

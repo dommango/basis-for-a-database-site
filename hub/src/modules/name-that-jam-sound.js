@@ -152,25 +152,26 @@
       return now;
     }
 
-    // Wait for the clip for one press, until `ends`: the clip, null when it can't be had, or LATE.
-    async function wanted(ends) {
+    // Wait for the clip for one press, until `ends` or `halted`: the clip, null when it can't be had, or LATE.
+    async function wanted(ends, halted) {
       let timeout;
       const over = new Promise((done) => { timeout = setTimeout(() => done(LATE), ends - performance.now()); });
-      const got = await Promise.race([tape.load({ press: true }), over]);
+      const got = await Promise.race([tape.load({ press: true }), over, halted]);
       clearTimeout(timeout);
       return got;
     }
 
-    // Get the clip going from its start, still silent, for the listen `mine`: { got }, or { out }, how it ended instead.
+    // Get the clip going from its start, still silent, for the listen `mine`: { got, halted }, `halted` settling at
+    // the next stop(), or { out }, how it ended instead.
     async function begin(mine) {
-      const ends = performance.now() + PATIENCE;
-      const got = await wanted(ends);
+      const ends = performance.now() + PATIENCE, halted = new Promise((done) => { wake = done; });
+      const got = await wanted(ends, halted);
       if (closed || mine !== token) return { out: 'stopped' };
       if (got === LATE) return { out: 'late' };
       if (!got) return { out: 'failed' };
       const left = () => (got.slice ? WAIT : ends - performance.now());   // a stream is still waiting on archive.org
       if (!got.slice) stream(true);
-      const ready = await cue(got, left());
+      const ready = await Promise.race([cue(got, left()), halted]);
       if (closed || mine !== token) return { out: 'stopped' };
       if (ready !== YES) {
         stop();
@@ -181,7 +182,7 @@
       audio.currentTime = got.from;
       const started = until(audio, 'playing', left());
       audio.play().catch(() => {});
-      const sounding = await started;
+      const sounding = await Promise.race([started, halted]);
       if (closed || mine !== token) return { out: 'stopped' };
       if (sounding !== YES) {
         stop();
@@ -190,7 +191,7 @@
         return { out: 'failed' };
       }
       stream(false);
-      return { got };
+      return { got, halted };
     }
 
     // Play `secs` seconds from the clip's start. Resolves 'played' once it is over, 'failed' when the tape would not
@@ -200,14 +201,14 @@
       stop();
       const mine = token;
       HUB.player.take(NAME, stop);
-      const { got, out } = await begin(mine);
+      const { got, halted, out } = await begin(mine);
       if (!got) return out;
       const now = ramp(gain, 0, got.full, IN);
       gain.gain.setValueAtTime(got.full, now + secs - OUT / 1000);
       gain.gain.linearRampToValueAtTime(0, now + secs);
       span = Object.freeze({ from: now, secs });
       if (o.started) o.started();
-      await new Promise((done) => { wake = done; timer = setTimeout(done, secs * 1000 + 30); });
+      await Promise.race([new Promise((done) => { timer = setTimeout(done, secs * 1000 + 30); }), halted]);
       if (mine !== token) return 'stopped';
       span = null;
       audio.pause();
@@ -232,11 +233,10 @@
         limit.connect(ac.destination);
         [rest, restGain] = unlocked(limit);
       }
-      const { got, out } = await begin(mine);
+      const { got, halted, out } = await begin(mine);
       if (!got) return out;
       ramp(gain, 0, got.full, IN);
       if (o.started) o.started();
-      const halted = new Promise((done) => { wake = done; });
       if (got.slice) await carryOn(got, halted, () => mine === token);
       else await Promise.race([until(audio, 'ended', EVER), halted]);
       if (mine !== token) return 'stopped';

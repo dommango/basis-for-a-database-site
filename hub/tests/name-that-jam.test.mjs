@@ -353,6 +353,7 @@ test('the last seven days end today, and a reader has played before only once a 
   const rec = G.readRecord(JSON.stringify({ days: { 3: { h: 1, g: [[1, 'x']], r: 'won' }, 9: { h: 16, g: [[16, 'x']], r: 'lost' }, 10: { h: 2, g: [], r: '' } } }));
   assert.deepEqual(G.week(rec, 10).map((d) => `${d.day}${d.r}`), ['4', '5', '6', '7', '8', '9lost', '10']);
   assert.equal(G.week(rec, 9)[0].r, 'won');
+  assert.deepEqual(G.week(rec, 10).filter((d) => d.started).map((d) => d.day), [9, 10]);
   assert.deepEqual([3, 4, 10].map((day) => G.playedBefore(rec, day)), [false, true, true]);
   assert.equal(G.playedBefore(G.readRecord(JSON.stringify({ days: { 5: { h: 2, g: [], r: '' } } })), 6), false);
   assert.equal(G.dateOf(1), Date.UTC(2026, 11, 12));
