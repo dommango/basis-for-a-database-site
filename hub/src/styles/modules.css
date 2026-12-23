@@ -64,6 +64,8 @@
 .nj-wait .num{min-width:4ch}
 .nj-wait-bar{flex:none;width:48px;height:4px;overflow:hidden;background:var(--rule)}
 .nj-wait-bar::before{content:"";display:block;width:16px;height:100%;background:var(--now);animation:nj-wait 1.2s ease-in-out infinite alternate}
+@media (prefers-reduced-motion:reduce){.nj-wait-bar::before{animation:none}}
+html.rm .nj-wait-bar::before{animation:none}
 @keyframes nj-wait{to{transform:translateX(32px)}}
 .nj-clues{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:4px;max-width:560px}
 .nj-clues[hidden]{display:none}

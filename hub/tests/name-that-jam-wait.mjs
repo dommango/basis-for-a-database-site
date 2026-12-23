@@ -1,5 +1,6 @@
-// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW5: archive.org answering each request after 1, 9
-// and 20 s, never answering, failing as the page opens, and refusing slices on top of being slow. The tape hosts are
+// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW7: archive.org answering each request after 1, 9
+// and 20 s, never answering, failing as the page opens, refusing slices on top of being slow, and never
+// being asked at all. The tape hosts are
 // answered in the page (cracked-story.mjs's mockTapes); the page's clock starts at a fixed day and runs. Needs an
 // archive with tapes, so this suite runs with the real one.
 // Usage: node tests/name-that-jam-wait.mjs   (after a build)
@@ -83,7 +84,7 @@ JW.push(r.check('JW2', 'A 9 s host with nobody pressing: the page says it is wai
   await t.ctx.close();
 }));
 
-JW.push(r.check('JW3', 'A host that never answers: one more request goes out beside the first, a minute on the press ends and says why, the wait stays on screen, and nothing is dropped; the tape is still used when it comes', async () => {
+JW.push(r.check('JW3', 'A host that never answers: one more request goes out beside the first, a minute on the press ends and says so, the wait stays on screen, and nothing is dropped; another press asks for nothing more, and the tape is still used when it comes', async () => {
   const run = async (again) => {
     const t = await open({ hold: true });
     await press(t.page);
@@ -93,7 +94,7 @@ JW.push(r.check('JW3', 'A host that never answers: one more request goes out bes
     assert(t.count('HEAD') === 2 && !t.asked.some((a) => a.failed), 'after 26 s: ' + tally(t));
     assert(/^Finding the tape/.test((await look(t.page)).status), JSON.stringify(await look(t.page)));
     await t.page.clock.runFor(35000);
-    await status(t.page, /^archive\.org still hasn’t sent the tape/, 3000);
+    await status(t.page, /^The tape still hasn’t come/, 3000);
     const s = await look(t.page);
     assert(s.waiting && SLOW.test(s.says) && s.secs >= 60, JSON.stringify(s));
     await t.page.clock.runFor(120000);
@@ -101,7 +102,7 @@ JW.push(r.check('JW3', 'A host that never answers: one more request goes out bes
     if (again) {
       await press(t.page);
       await sleep(300);
-      assert(t.count('HEAD') === 3 && !t.asked.some((a) => a.failed) && /^Finding the tape/.test((await look(t.page)).status), 'pressed again: ' + tally(t));
+      assert(t.count('HEAD') === 2 && !t.asked.some((a) => a.failed) && /^Finding the tape/.test((await look(t.page)).status), 'pressed again: ' + tally(t));
     }
     t.release();
     await status(t.page, again ? /^Heard 1 s/ : /^The tape is in/, 10000);
@@ -139,6 +140,52 @@ JW.push(r.check('JW5', 'Where no slice can be had and each answer takes 11 s, a 
   await status(t.page, /^(Heard|The tape|archive)/, 60000);
   const s = await look(t.page);
   assert(/^Heard 1 s/.test(s.status) && !s.waiting && t.count('whole') >= 1, `${JSON.stringify(s)}; ${tally(t)}`);
+  await t.ctx.close();
+}));
+
+JW.push(r.check('JW6', 'The waiting line blames archive.org only while it is being asked: never when relisten has no tape or every request fails at once, and no longer once it has refused slices', async () => {
+  const words = (page) => page.evaluate(() => {
+    const says = document.querySelector('.nj-wait [role=status]'), heard = window.__says = [says.textContent];
+    new MutationObserver(() => heard.push(says.textContent)).observe(says, { childList: true, characterData: true, subtree: true });
+  });
+  const blameless = async (what, o, asks) => {
+    const t = await open(o);
+    await words(t.page);
+    await sleep(1300);
+    const first = await look(t.page);
+    await sleep(4000);
+    const second = await look(t.page), said = await t.page.evaluate(() => window.__says);
+    assert(first.waiting && first.moves && first.says && second.waiting && second.secs > first.secs, `${what}: ${JSON.stringify([first, second])}`);
+    assert(!said.some((x) => /archive/.test(x)), `${what}: ${JSON.stringify(said)}`);
+    assert(asks ? t.asked.length > 0 : t.asked.length === 0, `${what}: ${tally(t)}`);
+    await t.ctx.close();
+  };
+  const refused = async () => {
+    const t = await open({ ranges: false, delay: 2500 });
+    await t.page.waitForFunction((s) => new RegExp(s).test(document.querySelector('.nj-wait [role=status]').textContent), SLOW.source, { timeout: 5000 });
+    await sleep(6000);
+    const s = await look(t.page), n = t.asked.length;
+    assert(s.waiting && s.says && !/archive/.test(s.says), 'slices refused: ' + JSON.stringify(s));
+    assert(n === 2, 'slices refused: ' + tally(t));
+    await t.ctx.close();
+  };
+  await Promise.all([blameless('no tape on relisten', { relisten: false }, false), blameless('every request lost', { lose: () => true }, true), refused()]);
+}));
+
+JW.push(r.check('JW7', 'With reduced motion, by the system setting or the page’s own, the waiting bar holds still and the seconds still count up', async () => {
+  const t = await open({ hold: true });
+  await seen(t.page);
+  const still = async (what) => {
+    const first = await look(t.page);
+    await sleep(2200);
+    const second = await look(t.page);
+    assert(!first.moves && !second.moves && second.waiting && second.secs > first.secs, `${what}: ${JSON.stringify([first, second])}`);
+  };
+  await t.page.emulateMedia({ reducedMotion: 'reduce' });
+  await still('system setting');
+  await t.page.emulateMedia({ reducedMotion: 'no-preference' });
+  await t.page.evaluate(() => document.documentElement.classList.add('rm'));
+  await still('page setting');
   await t.ctx.close();
 }));
 

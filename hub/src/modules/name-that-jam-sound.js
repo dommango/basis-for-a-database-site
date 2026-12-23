@@ -29,10 +29,18 @@
   });
 
   // The take (show, k) starting `at` seconds in. Call open() inside a press. o.waiting(on) is told when the page starts
-  // and stops waiting for the clip.
+  // and stops waiting for the clip, o.asking(on) when its first request to archive.org goes out and its last one ends.
   function jamSound(show, k, at, o = {}) {
-    let ac = null, audio = null, gain = null, take = null, cued = null, beside = false, streaming = false, timer = 0, wake = () => {}, token = 0, closed = false;
-    const waiting = o.waiting || (() => {});
+    let ac = null, audio = null, gain = null, take = null, cued = null, streaming = false, asks = 0, timer = 0, wake = () => {}, token = 0, closed = false;
+    const waiting = o.waiting || (() => {}), asking = o.asking || (() => {});
+
+    function sent() {
+      if (++asks === 1) asking(true);
+    }
+
+    function answered() {
+      if (--asks === 0) asking(false);
+    }
 
     function open() {
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -61,8 +69,9 @@
       }
       if (signal.aborted) return null;
       heard();
+      sent();
       const got = await HUB.crackedSlice.slice(take.track, take.at,
-        { secs: () => { heard(); return HUB.jamGame.CLIP_SECS; }, signal, arrived: heard, patient: true, fresh });
+        { secs: () => { heard(); return HUB.jamGame.CLIP_SECS; }, signal, arrived: heard, patient: true, fresh }).finally(answered);
       if (got) return Object.freeze({ src: got.url, from: 0, full: await HUB.jamLevel.measure(got.blob), slice: true });
       return pressed ? Object.freeze({ src: HUB.crackedMixer.cueUrl(take.track.url, take.at), from: take.at, full: HUB.jamLevel.PLAIN, slice: false }) : null;
     }
@@ -85,8 +94,10 @@
 
     // A stream's own wait on archive.org, which starts only once the page has settled for one.
     function stream(on) {
-      if (streaming !== on) waiting(on);
+      if (streaming === on) return;
       streaming = on;
+      waiting(on);
+      if (on) sent(); else answered();
     }
 
     // Resolve true once the clip can be played at once, false when it can't be had; however long it takes.
@@ -116,7 +127,7 @@
     async function wanted(ends) {
       let timeout;
       const over = new Promise((done) => { timeout = setTimeout(() => done(LATE), ends - performance.now()); });
-      const got = await Promise.race([tape.load({ press: true, beside }), over]);
+      const got = await Promise.race([tape.load({ press: true }), over]);
       clearTimeout(timeout);
       return got;
     }
@@ -130,7 +141,6 @@
       HUB.player.take(NAME, stop);
       const got = await wanted(ends);
       if (closed || mine !== token) return 'stopped';
-      beside = got === LATE;
       if (got === LATE) return 'late';
       if (!got) return 'failed';
       const left = () => (got.slice ? WAIT : ends - performance.now());   // a stream is still waiting on archive.org

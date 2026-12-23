@@ -17,7 +17,7 @@
   // What the status line says of a press that never sounded.
   const SAYS = Object.freeze({
     failed: 'The tape would not load. It comes from archive.org, which can be slow to answer. Press a length to try again.',
-    late: 'archive.org still hasn’t sent the tape. This page is still waiting for it: press a length to keep listening for it, or come back in a few minutes.',
+    late: 'The tape still hasn’t come. This page is still waiting for it: press a length to keep listening for it, or come back in a few minutes.',
   });
 
   const night = (ctx, s) => HUB.jamNights.label(s, ctx.derived.showSuffix(s));
@@ -220,7 +220,7 @@
 
   function mount(v) {
     const off = [], { show, k } = v.p.take;
-    v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day), { waiting: v.wait.set });
+    v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day), { waiting: v.wait.set, asking: v.wait.asking });
     if (show.source) v.sound.load();   // a night with no recording on relisten has nothing to fetch ahead
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
     on(v.ladder, 'click', (e) => { const b = e.target.closest('.nj-len'); if (b) listen(v, +b.dataset.secs); });

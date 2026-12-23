@@ -53,7 +53,6 @@
     }
 
     // The clip, asked for once: a later call joins the wait under way or has its answer. o.press: a reader is waiting.
-    // o.beside: they have waited a long time already, so one more request goes out beside those still unanswered.
     function load(o = {}) {
       if (!answer) {
         answer = new Promise((done) => { settle = done; });
@@ -63,7 +62,7 @@
         ask({ pressed });
       } else if (!clip && o.press) {
         pressed = true;
-        if (!runs.size) { clearTimeout(retry); ask({ pressed: true }); } else if (o.beside) ask({ fresh: true });
+        if (!runs.size) { clearTimeout(retry); ask({ pressed: true }); }
       }
       return answer;
     }

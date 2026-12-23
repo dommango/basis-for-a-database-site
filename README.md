@@ -432,7 +432,7 @@ first-letter hints on a day of the easier rules, and, on a day that scores the n
 the song is settled, the year on request, a night scored without the song, a night picked first giving nothing away,
 two shows on one date told apart, giving no night asked about first, long venue names inside their own rows, the board's
 scores clear of the feedback button, yesterday's answer held until its day is over everywhere, a tape that never starts said plainly, and a lost slice streamed only on a press; with both tape hosts stubbed), the Call the Jam slow-tape suite (`tests/name-that-jam-wait.mjs`: archive.org answering after 1, 9 and 20 s, never answering, failing as the page opens and refusing
-slices, with no slow request dropped, the wait shown on screen throughout and a press using the page's own fetch), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
+slices, with no slow request dropped, the wait shown on screen throughout, archive.org named only while it is being asked, the bar still for reduced motion, and a press using the page's own fetch), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
 reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, a link straight to it, and a board that is empty or can't be reached), the
@@ -1055,9 +1055,10 @@ once; it plays nothing before that press, and the home screen fetches nothing. A
 starting its own while it is out. archive.org can take over ten seconds to answer, so no request is dropped for being
 slow (`name-that-jam-fetch.js`): after 25 seconds with nothing heard a second goes out beside the first and the first
 to finish wins, and a fetch that fails before a press is quietly tried again, up to four times. While it waits the
-page shows a moving line that names the slow host (`name-that-jam-wait.js`). A press waits a minute, then says the tape
-still hasn't come; the requests stay out, the page says when the tape is in, and another press waits again and sends
-one more request beside them. Tapes differ in loudness by 10 dB and
+page shows a moving line with the seconds so far (`name-that-jam-wait.js`), which names archive.org as slow only while a
+request to it is out. A press waits a minute, then says the tape
+still hasn't come; the requests stay out, the page says when the tape is in, and another press joins the
+same wait and sends nothing more. Tapes differ in loudness by 10 dB and
 more, so each clip is measured and played at a gain of its own (`name-that-jam-level.js`); one that has to be streamed
 can't be measured and plays at the old fixed gain. Yesterday's jam names a day's answer only once that day is over
 everywhere on Earth, at noon UTC (7:00 am Eastern standard time) the next day: `closedEverywhere`, the test for telling
