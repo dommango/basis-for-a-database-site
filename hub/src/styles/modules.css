@@ -71,7 +71,7 @@
 .nj-opt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;min-height:44px;text-align:left;padding:6px 10px;color:var(--text);box-shadow:inset 0 -1px 0 var(--rule);overflow-wrap:anywhere}
 .nj-opt:hover,.nj-opt:focus-visible{background:var(--surface-raised)}
 .nj-tap{font-size:.75rem}
-.nj-year{align-self:start;margin:0 0 10px}
+.nj-year{align-self:start;justify-self:start;margin:0 0 10px}
 .nj-year[hidden]{display:none}
 .nj-nights{display:grid;gap:8px;max-width:560px;margin:0 0 12px}
 .nj-nights[hidden]{display:none}
@@ -85,7 +85,7 @@
 .nj-night{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;min-height:44px;text-align:left;padding:6px 10px;color:var(--text);box-shadow:inset 0 -1px 0 var(--rule);overflow-wrap:anywhere}
 .nj-night:hover,.nj-night:focus-visible{background:var(--surface-raised)}
 .nj-nwhere{font-size:.75rem}
-.nj-nskip{align-self:start}
+.nj-nskip{align-self:start;justify-self:start}
 .nj-badge{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0;padding:8px 12px;background:var(--surface-raised);box-shadow:inset 2px 0 0 var(--return)}
 .nj-badge-score{font-size:1.25rem}
 .nj-badge-name{font-size:1.125rem}
