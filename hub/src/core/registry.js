@@ -14,8 +14,8 @@
 //           goes in a .view-hint beside the control or picture it is about
 //   order   position among the tiles
 //   last    optional () => boolean: while true, the view comes after every other on its shelf, whatever their orders
-//   retired optional () => boolean: while true, the home screen has no tile for it; its address, its place in the Menu
-//           and the "Next:" links stay
+//   retired optional () => boolean: while true, the home screen has no tile for it; no "Next:" link leads to
+//           it, but its address and its place in the Menu stay
 //   top     optional () => Node laid over the top of the tile's picture (Tonight's Five's countdown)
 //   key     true for the views the home screen features: larger tiles under Explore, right after the live games
 //   group   for every other view, the heading its tile sits under: 'games', 'shows', 'songs' or 'segues' (HUB.GROUPS)
@@ -81,16 +81,16 @@
       return Object.freeze(names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
     },
     // The offered view after this one in tile order (shelf by shelf), wrapping round, so every page offers a next
-    // place to go; a teaser is a tile, not a place, and is passed over. A held-back view opened by its address on a
+    // place to go; a teaser is a tile, not a place, and is passed over, as is a view whose tile has retired. A held-back view opened by its address on a
     // page without the Workshop gets the next offered view by `order`.
     after(id) {
       const tiles = this.shelves().flatMap((s) => s.views).filter((m) => !teased(m)), t = tiles.findIndex((m) => m.id === id);
-      if (t >= 0) return tiles.length > 1 ? tiles[(t + 1) % tiles.length] : null;
+      if (t >= 0) return [...tiles.slice(t + 1), ...tiles.slice(0, t)].find((m) => !m.retired()) || null;
       const all = ordered(), i = all.findIndex((m) => m.id === id);
       if (i < 0) return null;
       for (let k = 1; k < all.length; k++) {
         const m = all[(i + k) % all.length];
-        if (shown(m)) return m;
+        if (shown(m) && !m.retired()) return m;
       }
       return null;
     },

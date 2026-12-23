@@ -66,7 +66,7 @@ const HELD = REGISTRY.filter((m) => m.preview).map((m) => m.id);
 const TEASERS = REGISTRY.filter((m) => m.preview && m.teaser);
 const OFFERED = VIEWS.filter((id) => !HELD.includes(id));
 const TITLES = REGISTRY.map((m) => m.title);
-// A view whose tile has had its time (the Sixer Card, days after its run) keeps its place in the Menu and the Next links.
+// A view whose tile has had its time (the Sixer Card, days after its run) keeps its place in the Menu.
 const TILED = REGISTRY.filter((m) => !m.retired).map((m) => m.id);
 const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
@@ -4672,7 +4672,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     for (const [i, id] of VIEWS.entries()) {
       await go(preview.page, id);
       const href = await preview.page.locator(`#${id} .mod-more a`, { hasText: 'Next:' }).getAttribute('href');
-      const want = VIEWS[(i + 1) % VIEWS.length];
+      const want = [...VIEWS.slice(i + 1), ...VIEWS].find((v) => TILED.includes(v));
       if (href !== '#' + want) wrong.push(`${id} \u2192 ${href} (tiles say #${want})`);
     }
     assert(!wrong.length, 'Next is out of tile order: ' + wrong.join('; '));
