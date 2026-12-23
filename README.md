@@ -124,7 +124,7 @@ hub/            The page itself
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
                  biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, name-that-jam-board.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
-                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs and winter-runs.mjs, which hold on any archive; jam-fixture.mjs
+                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs and home-banner.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
                  beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
@@ -513,7 +513,7 @@ under `archive/`. `test:fixture` runs the Python tests for the fixture, the
 gazetteer and the tape facts, the `node:test` suites that run on synthetic
 data (the build checks, the changelog, the derived views, the tape, the white
 whale, the eras, the Record book and the colour contrast) and the Playwright
-smoke, Bisco Cracked shows-step, Sixer Card and Tonight's Five suites on the fixture-built page. `npm run test:server:fixture` runs the
+smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs and home banner suites on the fixture-built page. `npm run test:server:fixture` runs the
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
@@ -1103,7 +1103,7 @@ finds their own row by it, and since it is a new one each day it ties no day's g
 One game per device per day, the first standing, and a name is one device's for that day. A day is the
 player's own calendar date, so its board takes games while that date is today anywhere on Earth.
 
-A switch beside the day's board, which is always shown first, turns to the all-time one
+A switch beside the day's board, which is shown first unless a link opened the all-time one (`#call-the-jam-all-time`), turns to that one
 (`hub/src/modules/name-that-jam-alltime.js`): every day stored since #1 added up by player, as a place, a name, the
 points and the days played. Equal points go to fewer days played, then to whoever reached the total first. It shows
 the first 20, and the reader's own row under them when they stand further down. Days before `NIGHTS_FROM` were
