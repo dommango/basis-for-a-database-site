@@ -394,14 +394,15 @@
     { label: 'Likely songs still waiting', run: stillWaiting },
   ];
 
-  // The tile: five places, two filled in.
+  // The tile: five places, two filled in, low enough to leave the countdown (core/home-games.js) room above them.
   function art() {
-    const cells = Array.from({ length: 5 }, (_, i) => ['rect', { x: 22 + i * 16, y: 14, width: 12, height: 12,
+    const cells = Array.from({ length: 5 }, (_, i) => ['rect', { x: 22 + i * 16, y: 30, width: 12, height: 12,
       fill: i < 2 ? 'var(--return)' : 'none', stroke: i < 2 ? 'none' : 'var(--rule)', 'stroke-width': 0.9 }]);
     return HUB.tileArt(cells);
   }
 
-  HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', badge: 'Every night of the run', badgeTone: 'accent',
+  HUB.register({ id: 'tonights-five', by: 'dommango', order: 2.6, group: 'games', title: 'Tonight’s Five', badge: () => HUB.homeGames.words().fiveBadge, badgeTone: 'accent',
+    top: () => HUB.homeGames.countdownNode(),
     does: () => HUB.homeGames.words().five,
     how: 'Pick five songs for one night of the run. Each night locks at show time.',
     art, tries, poster, mount });

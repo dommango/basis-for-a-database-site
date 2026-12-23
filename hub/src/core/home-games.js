@@ -1,6 +1,6 @@
-// The run on now (modules/five-runs.js) on the home screen, told from one reading of where the run stands: the line next to the Live
-// games heading, the Sixer Card's and Tonight's Five's tiles, and on a phone one line under the title that leads to
-// that shelf. The clock says which night has started; the page's own server (server/game/nights.js) says which
+// The run on now (modules/five-runs.js) on the home screen, told from one reading of where the run stands: Tonight's
+// Five's tile with its countdown, the Sixer Card's tile, and on a phone one line under the title that leads to the
+// Live games shelf. The clock says which night has started; the page's own server (server/game/nights.js) says which
 // setlists are in, which night is open and how many have entered. It is asked on the way in and again on each
 // return, to this screen or to its tab, never on a timer, so before it answers, or on a copy with no game
 // server, the words claim only what the clock can tell.
@@ -9,6 +9,7 @@
   const UNDERWAY_MS = 5 * 3600_000; // how long after its start a night with no setlist yet is still being played
   const TICK_MS = 30000;
   const ENOUGH = 10;                // an entry count says something from here on
+  const RESULTS_DAYS = 5;           // the Sixer Card's tile stays up as "Results" through this many days after the run's last night
   const NOON = 12;                  // the run's own time: the morning after is over, and the line turns to tonight
 
   const dateIn = (timeZone, at) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
@@ -20,6 +21,17 @@
   const runOf = (game, now) => (game && game.run && HUB.fiveRuns.byId(game.run.id)) || HUB.fiveRuns.current(now);
   const cards = (run) => run.id === HUB.sixer.RUN.id;
   const nightName = (i) => `Night ${i + 1}`;
+  const cardRun = () => HUB.fiveRuns.byId(HUB.sixer.RUN.id);
+
+  // The Sixer Card's tile, by the clock alone: 'run' until the run's last night is over, then 'results' through
+  // RESULTS_DAYS more days in the run's own time zone (Eastern, for Ardmore), then 'gone' from the home screen.
+  function cardStage(now = Date.now()) {
+    const run = cardRun(), end = run.nights.length - 1;
+    if (now < Date.parse(run.starts[end]) + UNDERWAY_MS) return 'run';
+    const lastDay = new Date(Date.parse(`${run.nights[end]}T12:00:00Z`) + RESULTS_DAYS * 24 * 3600_000).toISOString().slice(0, 10);
+    return dateIn(run.zone, now) <= lastDay ? 'results' : 'gone';
+  }
+  const cardBadge = (now = Date.now()) => (cardStage(now) === 'run' ? `${cardRun().short} run` : 'Results');
 
   // Where the run stands at a moment. game: the server's last answer, or null. i is the night `kind` is about:
   //   on       i is being played
@@ -47,18 +59,16 @@
   const cardCount = (game, locked) => (game && game.locked === locked ? enough(game.cards.length || game.entries) : 0);
   const fivesLocked = (game, i) => (game && game.nights[i].started ? enough(game.nights[i].fives) : 0);
 
+  // On top of Tonight's Five's tile: the next night's lock counted down (a night locks at its start, open yet or not),
+  // or the night being played: a small label over a value. Null once the run is over.
   function countdown(s, now) {
-    const W = s.run, left = () => HUB.sixer.countdownWords(W.starts[s.i], now);
-    if (s.kind === 'on') return `${nightName(s.i)} is on. Scores land once the setlist’s in.`;
-    if (s.kind === 'open') return s.i === 0 && cards(W) ? `Cards and Night 1’s five lock in ${left()}.` : `${nightName(s.i)}’s five locks in ${left()}.`;
-    if (s.kind === 'waiting' && W.openAll) return `${nightName(s.i)} at ${W.shortStart(s.i)}. Picks open soon.`;
-    if (s.kind === 'waiting') return `${nightName(s.i)} at ${W.shortStart(s.i)}. Picks open once ${nightName(s.i - 1)}’s setlist is in.`;
-    if (s.kind === 'unknown') return `${nightName(s.i)} at ${W.shortStart(s.i)}.`;
-    return null;
+    if (s.kind === 'on') return { label: 'On now', value: nightName(s.i) };
+    if (s.kind === 'pending' || s.kind === 'final') return null;
+    return { label: `${nightName(s.i)} locks in`, value: HUB.sixer.countdownWords(s.run.starts[s.i], now) };
   }
 
-  function cardTile(s, game) {
-    if (!cards(s.run)) return 'Ardmore’s over: see every card from all six nights.';
+  function cardTile(s, game, now) {
+    if (cardStage(now) !== 'run' || !cards(s.run)) return `Results: every card from all ${nightsWords(cardRun())}.`;
     if (s.last < 0) {
       const n = cardCount(game, false);
       return n ? `${HUB.fmt(n)} cards in so far. Call twelve songs by ${lockTime(s.run, 0)}.` : `Call twelve songs for the six nights. Locks ${lockTime(s.run, 0)}.`;
@@ -72,7 +82,7 @@
   function fiveTile(s, game, now) {
     if (s.kind === 'on') {
       const n = fivesLocked(game, s.i);
-      return `${nightName(s.i)} is on. ${n ? `${HUB.fmt(n)} fives locked in` : 'Fives are locked'}.`;
+      return `${n ? `${HUB.fmt(n)} fives locked in` : 'Fives are locked'}. Scores land once the setlist’s in.`;
     }
     if (s.kind === 'open') {
       const day = s.run.nights[s.i] === dateIn(s.run.zone, now) ? '' : `${s.run.dayWords(s.i)} `;
@@ -107,10 +117,11 @@
   // Every line for one moment; null where there is nothing to say.
   function words(game = null, now = Date.now()) {
     const s = standing(game, now);
-    return Object.freeze({ kind: s.kind, countdown: countdown(s, now), card: cardTile(s, game), five: fiveTile(s, game, now), tonight: tonight(s, game, now) });
+    return Object.freeze({ kind: s.kind, countdown: countdown(s, now), card: cardTile(s, game, now), cardBadge: cardBadge(now),
+      five: fiveTile(s, game, now), fiveBadge: s.run.title, tonight: tonight(s, game, now) });
   }
 
-  let game = null, home = null, countdownEl = null, timer = null, pressed = false;
+  let game = null, home = null, timer = null, pressed = false;
 
   function put(node, text) {
     if (!node) return;
@@ -119,11 +130,21 @@
   }
   function update() {
     if (!home) return;
-    const w = words(game);
-    put(countdownEl, w.countdown);
-    put(home.querySelector('a.tile[data-id="sixer-card"] .tile-does'), w.card);
-    put(home.querySelector('a.tile[data-id="tonights-five"] .tile-does'), w.five);
+    const w = words(game), part = (id, cls) => home.querySelector(`a.tile[data-id="${id}"] ${cls}`);
+    putCountdown(part('tonights-five', '.tile-count'), w.countdown);
+    put(part('tonights-five', '.tile-badge'), w.fiveBadge);
+    put(part('tonights-five', '.tile-does'), w.five);
+    put(part('sixer-card', '.tile-badge'), w.cardBadge);
+    put(part('sixer-card', '.tile-does'), w.card);
+    placeCard(home.querySelector('a.tile[data-id="sixer-card"]'));
     put(home.querySelector('.home-tonight'), w.tonight);
+  }
+  // On a page left open as the run ends the Sixer Card's tile goes to the back of its shelf, and later off it.
+  function placeCard(tile) {
+    const stage = cardStage(), li = tile && tile.closest('li');
+    if (!li || stage === 'run') return;
+    if (stage === 'gone') li.remove();
+    else if (li.nextElementSibling) li.parentNode.append(li);
   }
 
   // The shelf takes the focus too, so the keyboard and a screen reader land where the eye does.
@@ -141,10 +162,17 @@
     const text = words().tonight;
     return el('button', { type: 'button', class: 'home-tonight mono', hidden: !text, text: text || '', onclick: toShelf });
   }
-  function countdownLine() {
-    const text = words(game).countdown;
-    countdownEl = el('p', { class: 'games-countdown mono', hidden: !text, text: text || '' });
-    return countdownEl;
+  function putCountdown(node, c) {
+    if (!node) return;
+    node.hidden = !c;
+    put(node.querySelector('.tile-count-label'), c && c.label);
+    put(node.querySelector('.tile-count-value'), c && c.value);
+  }
+  // Laid over the top of Tonight's Five's tile.
+  function countdownNode() {
+    const node = el('span', { class: 'tile-count' }, [el('span', { class: 'tile-count-label mono' }), ' ', el('span', { class: 'tile-count-value' })]);
+    putCountdown(node, words(game).countdown);
+    return node;
   }
 
   // The home screen is built: a press made while it loaded goes to its shelf once the first page is open.
@@ -178,5 +206,5 @@
     refresh();
   }
 
-  HUB.homeGames = Object.freeze({ standing, words, line, countdownLine, fill, shown });
+  HUB.homeGames = Object.freeze({ standing, words, cardStage, line, countdownNode, fill, shown });
 })();

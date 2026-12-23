@@ -293,7 +293,7 @@ let allTitles = [];
     await sleep(100);
     const seen = await page.evaluate(() => {
       const text = (sel) => { const n = document.querySelector(sel); return n && n.getClientRects().length ? n.textContent : null; };
-      return { countdown: text('.games-countdown'), card: text('a.tile[data-id="sixer-card"] .tile-does'), five: text('a.tile[data-id="tonights-five"] .tile-does'), line: text('.home-tonight') };
+      return { countdown: text('.tile-count'), badge: text('a.tile[data-id="sixer-card"] .tile-badge'), order: [...document.querySelectorAll('[aria-labelledby="group-games"] a.tile')].map((t) => t.dataset.id), card: text('a.tile[data-id="sixer-card"] .tile-does'), five: text('a.tile[data-id="tonights-five"] .tile-does'), line: text('.home-tonight') };
     });
     return { context, page, seen, errors };
   };
@@ -304,15 +304,23 @@ let allTitles = [];
     seen.open = await read(starts[0] + 12 * HOUR);
     for (const i of [1, 2, 3, 4, 5]) await confirm(i);
     seen.after = await read(starts[5] + 12 * HOUR);
+    seen.next = await read(starts[5] + 50 * HOUR);
+    seen.gone = await read(starts[5] + 125 * HOUR);
     const want = {
-      before: ['Cards and Night 1’s five lock in 1 day, 2 hr, 5 min.', '10 cards in so far. Call twelve songs by 7 pm ET.', 'Night 1 is open. Call five before Mon 7 pm ET.'],
-      on: ['Night 1 is on. Scores land once the setlist’s in.', '10 cards locked in. Scores land after each night.', 'Night 1 is on. Fives are locked.'],
-      waiting: ['Night 2 at 8:00 pm ET on Tuesday. Picks open once Night 1’s setlist is in.', '10 cards locked in. Scores land after each night.', 'Night 2 opens once Night 1’s setlist is in.'],
-      open: ['Night 2’s five locks in 13 hr, 0 min.', 'Scores after Night 1. See where your card stands.', 'Night 2 is open. Call five before 8 pm ET.'],
-      after: [null, 'Final board: all six nights scored.', 'Final: six nights of fives, scored.'],
+      before: ['Night 1 locks in 1 day, 2 hr, 5 min', '10 cards in so far. Call twelve songs by 7 pm ET.', 'Night 1 is open. Call five before Mon 7 pm ET.'],
+      on: ['On now Night 1', '10 cards locked in. Scores land after each night.', 'Fives are locked. Scores land once the setlist’s in.'],
+      waiting: ['Night 2 locks in 13 hr, 0 min', '10 cards locked in. Scores land after each night.', 'Night 2 opens once Night 1’s setlist is in.'],
+      open: ['Night 2 locks in 13 hr, 0 min', 'Scores after Night 1. See where your card stands.', 'Night 2 is open. Call five before 8 pm ET.'],
+      after: [null, 'Results: every card from all six nights.', 'Final: six nights of fives, scored.'],
+      next: ['Night 1 locks in 9 days, 1 hr, 0 min', 'Results: every card from all six nights.', 'Night 1 is open. Call five before Thu 8 pm PT.'],
+      gone: ['Night 1 locks in 5 days, 22 hr, 0 min', null, 'Night 1 is open. Call five before Thu 8 pm PT.'],
     };
     for (const [k, w] of Object.entries(want)) assert(JSON.stringify([seen[k].countdown, seen[k].card, seen[k].five]) === JSON.stringify(w), `${k}: ${JSON.stringify(seen[k])}`);
     assert(Object.values(seen).every((s) => s.line === null), 'the phone’s line shows on a desktop');
+    for (const [k, badge, order] of [['before', 'Ardmore run', 'sixer-card,tonights-five,name-that-jam'], ['on', 'Ardmore run', 'sixer-card,tonights-five,name-that-jam'],
+      ['after', 'Results', 'tonights-five,name-that-jam,sixer-card'], ['next', 'Results', 'tonights-five,name-that-jam,sixer-card'], ['gone', null, 'tonights-five,name-that-jam']]) {
+      assert(seen[k].badge === badge && seen[k].order.join() === order, `${k}: ${seen[k].badge}, ${seen[k].order}`);
+    }
   });
   await r.check('SX16', 'On a phone one line under the title says where the run stands, and pressing it lands on the Live games shelf', async () => {
     const { context, page, seen, errors } = await homeAt(starts[1] - 5 * HOUR, { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
@@ -362,7 +370,7 @@ let allTitles = [];
     return { context, page, log };
   };
   const ready = (page) => page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('#group-games'), null, { timeout: 15000 });
-  const lines = (page) => page.evaluate(() => ['.games-countdown', 'a.tile[data-id="sixer-card"] .tile-does', 'a.tile[data-id="tonights-five"] .tile-does', '.home-tonight'].map((sel) => document.querySelector(sel).textContent));
+  const lines = (page) => page.evaluate(() => ['.tile-count', 'a.tile[data-id="sixer-card"] .tile-does', 'a.tile[data-id="tonights-five"] .tile-does', '.home-tonight'].map((sel) => document.querySelector(sel).textContent));
   const says = (page, sel, want) => page.waitForFunction(([q, w]) => document.querySelector(q).textContent === w, [sel, want], { timeout: 5000 });
   const FIVE_TILE = 'a.tile[data-id="tonights-five"] .tile-does';
   const setHidden = (page, hidden) => page.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
@@ -384,7 +392,7 @@ let allTitles = [];
     await setHidden(page, false);
     await says(page, FIVE_TILE, 'Night 3 is open. Call five before 8 pm ET.');
     const back = await lines(page);
-    assert(/^Night 3’s five locks in 4 hr, \d+ min\.$/.test(back[0]) && back[1] === 'Scores after Night 2. See where your card stands.'
+    assert(/^Night 3 locks in 4 hr, \d+ min$/.test(back[0]) && back[1] === 'Scores after Night 2. See where your card stands.'
       && back[3] === 'Tonight at Ardmore: call your five before 8 pm ET →', 'back on the tab: ' + JSON.stringify(back));
     assert(log.asks === 2, `${log.asks} asks after one return to the tab`);
 
@@ -410,6 +418,32 @@ let allTitles = [];
     await says(page, FIVE_TILE, 'Night 4 is open. Call five before Fri 8 pm ET.');
     assert(log.asks === away + 1, `${log.asks - away} asks on coming back to the home screen`);
     assert((await lines(page))[3] === 'Night 3 is scored: see how you did →' && !log.errors.length, JSON.stringify({ lines: await lines(page), errors: log.errors }));
+    await context.close();
+  });
+
+  await r.check('SX19', 'A home screen left open past the end of the run turns the Sixer Card’s tile to Results at the back of the shelf, then drops it; its page and its rules stay at their addresses', async () => {
+    const { context, page, log } = await openPhone(starts[5] + 4 * HOUR);
+    await page.goto(site + '/', { waitUntil: 'load' });
+    await ready(page);
+    const shelf = () => page.evaluate(() => [...document.querySelectorAll('[aria-labelledby="group-games"] a.tile')].map((t) => `${t.dataset.id}:${t.querySelector('.tile-badge').textContent}`));
+    const at = async (when) => { clock.at = when; await page.clock.setSystemTime(when); await page.clock.runFor(31_000); return shelf(); };
+    assert((await shelf())[0] === 'sixer-card:Ardmore run', JSON.stringify(await shelf()));
+    const results = await at(starts[5] + 6 * HOUR);
+    assert(results.length === 3 && results[2] === 'sixer-card:Results', JSON.stringify(results));
+    const gone = await at(starts[5] + 130 * HOUR);
+    assert(gone.length === 2 && !gone.join().includes('sixer-card'), JSON.stringify(gone));
+    await page.evaluate(() => window.__hub.open('name-that-jam'));
+    const next = await page.locator('#name-that-jam .mod-more a', { hasText: 'Next:' }).getAttribute('href');
+    assert(next !== '#sixer-card', 'Name That Jam’s Next link still leads to the finished run’s card');
+    await page.goto(site + '/#sixer-card', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub.active() === 'sixer-card', null, { timeout: 5000 });
+    await page.locator('#sixer-card a[href="#sixer-card-rules"]').first().tap();
+    await page.waitForFunction(() => window.__hub.page() === 'sixer-card-rules', null, { timeout: 5000 });
+    await page.locator('#sixer-card-rules a[href="#sixer-card"]').tap();
+    await page.waitForFunction(() => window.__hub.active() === 'sixer-card', null, { timeout: 5000 });
+    await page.locator('#sixer-card .sx-late a[href="#tonights-five"]').tap();
+    await page.waitForFunction(() => window.__hub.active() === 'tonights-five', null, { timeout: 5000 });
+    assert(!log.errors.length, log.errors.join(' | '));
     await context.close();
   });
 

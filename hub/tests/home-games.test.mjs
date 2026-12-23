@@ -1,5 +1,5 @@
-// The home screen's lines about the Ardmore run (src/core/home-games.js): which state the run is in at a
-// moment, and what the countdown, the two tiles and the phone's line say in it.
+// The home screen's lines about the run on now (src/core/home-games.js): which state the run is in at a
+// moment, what the countdown, the two tiles and the phone's line say in it, and where the Sixer Card's tile sits.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,7 +12,8 @@ for (const file of ['modules/sixer-card-prices.js', 'modules/five-runs.js', 'cor
   // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
   new Function('HUB', readFileSync(join(src, file), 'utf8'))(HUB);
 }
-const { RUN } = HUB.sixer, { words } = HUB.homeGames;
+const { RUN } = HUB.sixer, { words, cardStage } = HUB.homeGames;
+const RESULTS = 'Results: every card from all six nights.';
 const HOUR = 3600_000;
 const eastern = (text) => Date.parse(`${text}:00-05:00`);
 
@@ -29,7 +30,8 @@ const at = (text, scored, counts) => words(game(eastern(text), scored, counts), 
 
 test('before the lock: the countdown is to the lock, and the tiles say when it is', () => {
   const w = at('2026-12-14T15:25', 0, { cards: 11 });
-  assert.equal(w.countdown, 'Cards and Night 1’s five lock in 3 hr, 35 min.');
+  assert.deepEqual(w.countdown, { label: 'Night 1 locks in', value: '3 hr, 35 min' });
+  assert.deepEqual([w.cardBadge, w.fiveBadge], ['Ardmore run', RUN.title]);
   assert.equal(w.card, '11 cards in so far. Call twelve songs by 7 pm ET.');
   assert.equal(at('2026-12-14T15:25', 0, { cards: 9 }).card, 'Call twelve songs for the six nights. Locks 7 pm ET.');
   assert.equal(w.five, 'Night 1 is open. Call five before 7 pm ET.');
@@ -39,23 +41,23 @@ test('before the lock: the countdown is to the lock, and the tiles say when it i
 
 test('a night being played: the entries locked in, told only from ten on', () => {
   const w = at('2026-12-15T21:00', 1, { cards: 37, fives: 41 });
-  assert.equal(w.countdown, 'Night 2 is on. Scores land once the setlist’s in.');
+  assert.deepEqual(w.countdown, { label: 'On now', value: 'Night 2' });
   assert.equal(w.card, '37 cards locked in. Scores land after each night.');
-  assert.equal(w.five, 'Night 2 is on. 41 fives locked in.');
+  assert.equal(w.five, '41 fives locked in. Scores land once the setlist’s in.');
   assert.equal(w.tonight, 'Night 2 is on: 41 fives locked in →');
   const few = at('2026-12-15T21:00', 1, { cards: 4, fives: 4 });
-  assert.deepEqual([few.card, few.five, few.tonight], ['Cards are locked. Scores land after each night.', 'Night 2 is on. Fives are locked.', 'Night 2 is on: fives are locked →']);
+  assert.deepEqual([few.card, few.five, few.tonight], ['Cards are locked. Scores land after each night.', 'Fives are locked. Scores land once the setlist’s in.', 'Night 2 is on: fives are locked →']);
 });
 
 test('a page left open across a lock says the night is on, without the count read before it', () => {
   const start = Date.parse(RUN.starts[1]), w = words(game(start - HOUR, 1, { cards: 37, fives: 30 }), start + 1000);
-  assert.equal(w.five, 'Night 2 is on. Fives are locked.');
+  assert.equal(w.five, 'Fives are locked. Scores land once the setlist’s in.');
   assert.equal(w.tonight, 'Night 2 is on: fives are locked →');
 });
 
-test('the next night not open yet: what it waits for, never a countdown', () => {
+test('the next night not open yet: what it waits for, and its lock counted down', () => {
   const w = at('2026-12-16T09:00', 1);
-  assert.equal(w.countdown, 'Night 3 at 8:00 pm ET on Wednesday. Picks open once Night 2’s setlist is in.');
+  assert.deepEqual(w.countdown, { label: 'Night 3 locks in', value: '11 hr, 0 min' });
   assert.equal(w.card, 'Scores after Night 1. See where your card stands.');
   assert.equal(w.five, 'Night 3 opens once Night 2’s setlist is in.');
   assert.equal(w.tonight, 'Night 2 is played: scores land once the setlist’s in →');
@@ -64,7 +66,7 @@ test('the next night not open yet: what it waits for, never a countdown', () => 
 
 test('the next night open: the scores lead in the morning and on a day off, tonight’s five from noon', () => {
   const w = at('2026-12-16T11:00', 2);
-  assert.equal(w.countdown, 'Night 3’s five locks in 9 hr, 0 min.');
+  assert.deepEqual(w.countdown, { label: 'Night 3 locks in', value: '9 hr, 0 min' });
   assert.equal(w.card, 'Scores after Night 2. See where your card stands.');
   assert.equal(w.five, 'Night 3 is open. Call five before 8 pm ET.');
   assert.equal(w.tonight, 'Night 2 is scored: see how you did →');
@@ -82,14 +84,34 @@ test('a setlist confirmed the same night ends the night at once', () => {
 
 test('after the run: final only once every night is scored, with no countdown and no line', () => {
   const done = at('2026-12-21T12:00', 6);
-  assert.deepEqual([done.countdown, done.card, done.five, done.tonight], [null, 'Final board: all six nights scored.', 'Final: six nights of fives, scored.', null]);
+  assert.deepEqual([done.countdown, done.card, done.five, done.tonight], [null, RESULTS, 'Final: six nights of fives, scored.', null]);
   const short = at('2026-12-21T12:00', 5);
-  assert.deepEqual([short.countdown, short.card, short.five, short.tonight], [null, 'Scores after Night 5. See where your card stands.', 'The run is over. Final scores land with the last setlist.', null]);
+  assert.deepEqual([short.countdown, short.card, short.five, short.tonight], [null, RESULTS, 'The run is over. Final scores land with the last setlist.', null]);
+});
+
+test('the Sixer Card’s tile: the run’s until its last night is over, Results through five more days in New York, then gone', () => {
+  const stages = [['2026-12-14T12:00', 'run'], ['2026-12-20T21:00', 'run'], ['2026-12-21T00:59', 'run'], ['2026-12-21T01:00', 'results'],
+    ['2026-12-23T12:00', 'results'], ['2026-12-25T23:59', 'results'], ['2026-12-26T00:00', 'gone'], ['2027-01-05T12:00', 'gone']];
+  for (const [when, stage] of stages) {
+    const w = words(null, eastern(when));
+    assert.equal(cardStage(eastern(when)), stage, when);
+    assert.equal(w.cardBadge, stage === 'run' ? 'Ardmore run' : 'Results', when);
+    assert.equal(w.card === RESULTS, stage !== 'run', `${when}: ${w.card}`);
+  }
+});
+
+test('Tonight’s Five names its run from the run’s own data, by the clock with no server and by the server once it answers', () => {
+  const [, P, C] = HUB.fiveRuns.list();
+  assert.equal(words(null, Date.parse(P.opensAt)).fiveBadge, 'Portland New Year’s run');
+  assert.equal(words(null, Date.parse(C.opensAt)).fiveBadge, 'Colorado run');
+  const early = Date.parse(C.opensAt) - 12 * HOUR;
+  const w = words({ run: { id: C.id }, cards: [], nights: C.nights.map((date) => ({ date, started: false, setlist: null, five: 'open', fives: 0 })) }, early);
+  assert.deepEqual([w.fiveBadge, w.countdown.label, w.five], [C.title, 'Night 1 locks in', 'Night 1 is open. Call five before Tue 8 pm MT.']);
 });
 
 test('with no word from the server, nothing is said to be open, shut or scored', () => {
   const w = words(null, eastern('2026-12-16T15:00'));
-  assert.deepEqual([w.countdown, w.card, w.five, w.tonight], ['Night 3 at 8:00 pm ET on Wednesday.', 'Cards are locked. Scores land after each night.',
+  assert.deepEqual([w.countdown, w.card, w.five, w.tonight], [{ label: 'Night 3 locks in', value: '5 hr, 0 min' }, 'Cards are locked. Scores land after each night.',
     'Call five songs for each Ardmore night, before it starts.', 'Six nights at Ardmore: play along →']);
 });
 
@@ -103,8 +125,10 @@ test('Portland: every night open at once, told in Pacific time, the next one ope
     }) }, t);
   };
   const week = on('2026-12-25T18:00:00Z', 0);
-  assert.deepEqual([week.five, week.card, week.tonight], ['Night 1 is open. Call five before Thu 8 pm PT.', 'Ardmore’s over: see every card from all six nights.', null]);
-  assert.match(week.countdown, /^Night 1’s five locks in 6 days, /);
+  assert.deepEqual([week.five, week.card, week.tonight], ['Night 1 is open. Call five before Thu 8 pm PT.', RESULTS, null]);
+  assert.equal(week.countdown.label, 'Night 1 locks in');
+  assert.match(week.countdown.value, /^6 days, /);
+  assert.equal(on('2027-01-01T17:00:00Z', 0).five, 'Night 2 is open. Call five before 8 pm PT.');
   assert.equal(on('2026-12-31T20:00:00Z', 0).tonight, 'Tonight in Portland: call your five before 8 pm PT →');
   assert.equal(on('2027-01-01T06:00:00Z', 0).tonight, 'Night 1 is on: fives are locked →');
   assert.equal(on('2027-01-01T17:00:00Z', 0).tonight, 'Night 1 is played: scores land once the setlist’s in →');
@@ -122,7 +146,7 @@ test('every tile line of the run, hour by hour, fits a tile: 12 words', () => {
     for (const g of [null, ...[played - 1, played].filter((n) => n >= 0).map((n) => game(t, n, { cards: 1250, fives: 1250 }))]) {
       const w = words(g, t);
       for (const line of [w.card, w.five]) assert.ok(line.length >= 12 && line.split(' ').length <= 12 && !/undefined|null|NaN/.test(line), `${new Date(t).toISOString()}: ${line}`);
-      for (const line of [w.countdown, w.tonight]) assert.ok(line === null || !/undefined|null|NaN|Night 0/.test(line), `${new Date(t).toISOString()}: ${line}`);
+      for (const line of [w.countdown && `${w.countdown.label} ${w.countdown.value}`, w.tonight]) assert.ok(line === null || !/undefined|null|NaN|Night 0/.test(line), `${new Date(t).toISOString()}: ${line}`);
     }
   }
 });

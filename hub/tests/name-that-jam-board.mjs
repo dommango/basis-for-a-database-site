@@ -116,7 +116,8 @@ await r.check('NB1', 'Before a game is over the day’s board is there to read, 
   const s = await board(page);
   assert(s.head === 'Today’s board' && s.own === 'Nobody’s on it yet.' && !s.form && !s.rows.length, JSON.stringify(s));
   assert(/New game each day/.test(s.text), s.text);
-  const view = await page.evaluate(() => document.querySelector('#name-that-jam').innerText);
+  // Its foot may lead on to another game; the page's own words never speak of a run.
+  const view = await page.evaluate(() => [...document.querySelector('#name-that-jam').children].filter((n) => !n.matches('.mod-more')).map((n) => n.innerText).join('\n'));
   assert(!/Ardmore|Sixer|\brun\b/i.test(view), 'run wording: ' + view);
   assert(!log.posts.length && !log.errors.length, JSON.stringify(log));
   await shot(page, '1-before');

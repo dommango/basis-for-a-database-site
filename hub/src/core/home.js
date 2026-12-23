@@ -1,4 +1,4 @@
-// The home screen: the title, on a phone one line about the Ardmore run (core/home-games.js), the band's
+// The home screen: the title, on a phone one line about the run on now (core/home-games.js), the band's
 // next announced show (core/upcoming.js), two doors, every night as a strip with the disc that reads it (core/home-strip.js), the night under the disc drawn (core/home-night.js), then one
 // tile per view sorted under plain headings. The title carries the weight wave; behind it,
 // echo outlines step down the rating ramp like 60s poster lettering (aria-hidden ornaments; the
@@ -110,28 +110,23 @@
     if (HUB.registry.teased(def)) return soonTile(def, ctx);
     const name = def.badge ? el('span', { class: 'tile-name-row' }, [
       el('h3', { class: 'tile-name', text: def.title }),
-      el('span', { class: 'tile-badge' + (def.badgeTone === 'accent' ? ' tile-badge-accent' : '') }, def.badge),
+      el('span', { class: 'tile-badge' + (def.badgeTone === 'accent' ? ' tile-badge-accent' : '') }, typeof def.badge === 'function' ? def.badge() : def.badge),
     ]) : el('h3', { class: 'tile-name', text: def.title });
     return el('li', { class: def.key ? 'key' : null }, el('a', { class: 'tile', href: '#' + def.id, 'data-id': def.id,
       onclick: HUB.hub.go(def.id) }, [
-      el('span', { class: 'tile-pic' }, def.art(ctx)),
+      el('span', { class: 'tile-pic' }, [def.art(ctx), def.top ? def.top() : null]),
       name,
       el('p', { class: 'tile-does', text: typeof def.does === 'function' ? def.does(ctx) : def.does }),
     ]));
   }
 
   // One row per shelf: the live games, the key views under Explore, then each other view's own group, in tile order, then the
-  // Workshop's held-back views where the page shows them. The Live games shelf also says where the
-  // Ardmore run stands, next to its heading (core/home-games.js).
+  // Workshop's held-back views where the page shows them.
   function groups(ctx) {
-    return HUB.registry.shelves().map(({ id, name, views }) => {
-      const h2 = el('h2', { class: 'label tile-group-h', id: 'group-' + id, text: name });
-      const countdown = id === 'games' ? HUB.homeGames.countdownLine() : null;
-      return el('section', { class: 'tile-group', 'aria-labelledby': 'group-' + id }, [
-        countdown ? el('div', { class: 'tile-group-head' }, [h2, countdown]) : h2,
-        el('ul', { class: 'tiles' + (id === 'key' ? ' tiles-key' : '') }, views.map((def) => tile(def, ctx))),
-      ]);
-    });
+    return HUB.registry.shelves().map(({ id, name, views }) => el('section', { class: 'tile-group', 'aria-labelledby': 'group-' + id }, [
+      el('h2', { class: 'label tile-group-h', id: 'group-' + id, text: name }),
+      el('ul', { class: 'tiles' + (id === 'key' ? ' tiles-key' : '') }, views.filter((def) => !def.retired()).map((def) => tile(def, ctx))),
+    ]));
   }
 
   let night = null, strip = null, home = null;
@@ -157,8 +152,8 @@
   HUB.home = Object.freeze({
     shell, fill, failure,
     resize() { if (home) placeFoot(home); if (night) night.resize(); if (strip) strip.resize(); },
-    // The home screen came on or went off: the disc takes the clock while it is on, and the Ardmore
-    // run's lines tick only while they are on screen to read.
+    // The home screen came on or went off: the disc takes the clock while it is on, and the
+    // live games' tiles tick only while they are on screen to read.
     shown(on) {
       if (on && home) placeFoot(home);
       if (strip) strip.show(on);
