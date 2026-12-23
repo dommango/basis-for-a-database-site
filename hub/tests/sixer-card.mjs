@@ -8,7 +8,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { browser, reporter, assert, sleep } from './harness.mjs';
+import { browser, reporter, assert, sleep, stubTapeLookup } from './harness.mjs';
 import { readDist } from '../../server/static.js';
 import { createApp } from '../../server/app.js';
 import { createFileGameStore } from '../../server/game/store-file.js';
@@ -362,6 +362,7 @@ let allTitles = [];
   const openPhone = async (at) => {
     clock.at = at;
     const context = await b.newContext(phone), page = await context.newPage();
+    await stubTapeLookup(page);
     const log = { errors: [], asks: 0 };
     page.on('pageerror', (e) => log.errors.push(e.message));
     page.on('request', (q) => { if (q.url() === site + STATE) log.asks += 1; });

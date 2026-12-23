@@ -51,6 +51,7 @@ async function open(ctx, { seed, offline } = {}) {
   if (offline) await page.route('**/api/game/**', (route) => route.abort());
   const ready = () => page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'name-that-jam'
     && !document.querySelector('.nj-board').hidden, null, { timeout: 20000 });
+  await mockTapes(page);
   await page.goto(`${base}/#name-that-jam`, { waitUntil: 'load' });
   await ready();
   if (seed) {
@@ -61,7 +62,6 @@ async function open(ctx, { seed, offline } = {}) {
     await page.reload({ waitUntil: 'load' });
     await ready();
   }
-  await mockTapes(page);
   r.setPage(page);
   return { page, log };
 }
@@ -319,7 +319,7 @@ await r.check('NB13', 'Back on the page before a save’s reply is in, the reade
 });
 
 await r.check('NB14', 'On a day that scores the night, the night goes up with the game, the server scores it out of ten and the board says the night was found', async () => {
-  const from = await (async () => { const p = await sam.newPage(); await p.goto(`${base}/#name-that-jam`);
+  const from = await (async () => { const p = await sam.newPage(); await mockTapes(p); await p.goto(`${base}/#name-that-jam`);
     await p.waitForFunction(() => window.HUB && window.HUB.jamGame); const n = await p.evaluate(() => window.HUB.jamGame.NIGHTS_FROM); await p.close(); return n; })();
   const ctx = await phone();
   clock.ahead = Date.UTC(2026, 11, 11 + from, 17) - Date.now();

@@ -95,10 +95,22 @@ export async function browser(opts = {}) {
   return chromium.launch({ executablePath: findChrome(), args: opts.args || [] });
 }
 
+// Call the Jam asks api.relisten.net for the day's tape as it opens. A suite that opens every view answers that
+// here, before the page loads, with a night of no recordings: nothing reaches the network and nothing more is asked.
+export const stubTapeLookup = (page) => page.route(/^https:\/\/api\.relisten\.net\//, (route) => route.fulfill({ status: 200,
+  contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"sources":[]}' }));
+
+// The one address Call the Jam asks as it opens today, for a check of what else the page asked; null with no data.
+export const jamLookup = (page) => page.evaluate(() => {
+  const ctx = window.__hub.ctx(), G = HUB.jamGame, take = ctx && ctx.data && G.pick(G.archivePools(ctx.data), G.dayNumber(new Date()));
+  return take ? HUB.relisten.API + take.show.date : null;
+});
+
 // A silent 8-bit PCM wave, enough for a browser to accept as the body of a mocked mp3 request.
 // The default runs long on purpose: a clip that ends mid-check lets the player's auto-advance
 // walk on to the next track while the check is still reading the one it asked for.
-export function silentAudio(seconds = 30) {
+// `amp` (0 to 1) makes it a square wave that loud instead, for a check on loudness.
+export function silentAudio(seconds = 30, amp = 0) {
   const samples = Math.max(1, Math.round(8000 * seconds));
   const body = Buffer.alloc(44 + samples, 128);
   body.write('RIFF', 0);
@@ -113,6 +125,7 @@ export function silentAudio(seconds = 30) {
   body.writeUInt16LE(8, 34);
   body.write('data', 36);
   body.writeUInt32LE(samples, 40);
+  if (amp) for (let i = 0; i < samples; i++) body[44 + i] = 128 + Math.round(amp * 128) * (i % 40 < 20 ? 1 : -1);
   return body;
 }
 

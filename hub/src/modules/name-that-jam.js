@@ -2,8 +2,9 @@
 // was taped on. The rules live in name-that-jam-game.js, the song finder in name-that-jam-names.js, the night finder
 // in name-that-jam-nights.js, the sound in name-that-jam-sound.js and the shared boards in
 // name-that-jam-board.js; this file is the page. Games are kept in this browser (long-segue:jam), so the streak is
-// the reader's own; a score reaches the board only when they put it there. Nothing is fetched from the tape hosts
-// until a length is pressed.
+// the reader's own; a score reaches the board only when they put it there. The day's clip is fetched from the tape hosts
+// as this page opens, so it is ready by the first press of a length; nothing plays until that press, and the home
+// screen's tile fetches nothing.
 //
 // The song and the night pull on their own: either can be given first, neither waits on the other, and the day is
 // only over once the song is named or lost and the night is picked or waved off. The year of the night is there for
@@ -143,7 +144,6 @@
   // raises it, once the tape has really started.
   // Once it has played, the song box is ready to type in, unless the reader is already typing or picking a night.
   async function listen(v, secs) {
-    if (!v.sound) v.sound = HUB.jamSound(v.p.take.show, v.p.take.k, HUB.jamGame.startAt(v.p.take.show, v.p.take.k, v.p.day));
     v.sound.open();
     const mine = v.listens = (v.listens || 0) + 1;
     v.status = `Finding the tape for ${secs} s…`;
@@ -154,7 +154,7 @@
       render(v);
     } });
     if (mine !== v.listens) return;
-    v.status = out === 'failed' ? 'The tape would not come from relisten.net. Press a length to try again.' : '';
+    v.status = out === 'failed' ? 'The tape would not load. It comes from archive.org, which can be slow to answer. Press a length to try again.' : '';
     render(v);
     const at = document.activeElement, busy = at && (at.matches('input, textarea') || v.nights.el.contains(at));
     if (out === 'played' && !v.ask.hidden && !busy) v.box.focus();
@@ -203,7 +203,9 @@
   }
 
   function mount(v) {
-    const off = [];
+    const off = [], { show, k } = v.p.take;
+    v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day));
+    if (show.source) v.sound.load();   // a night with no recording on relisten has nothing to fetch ahead
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
     on(v.ladder, 'click', (e) => { const b = e.target.closest('.nj-len'); if (b) listen(v, +b.dataset.secs); });
     on(v.box, 'input', () => options(v));
@@ -221,7 +223,13 @@
     v.nights.wire(on);
     v.board.wire(on);
     v.board.load();
-    return { destroy() { v.board.close(); clearTimeout(v.saidTimer); if (v.sound) v.sound.close(); off.forEach((f) => f()); } };
+    return { destroy() { v.board.close(); clearTimeout(v.saidTimer); v.sound.close(); off.forEach((f) => f()); } };
+  }
+
+  // When a day's answer is out, on the reader's own clock: "1:00 AM", or "1:00 AM tomorrow".
+  function outAt(day, now) {
+    const at = new Date(HUB.jamGame.closesAt(day)), time = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return at.toDateString() === now.toDateString() ? time : `${time} tomorrow`;
   }
 
   const tries = [
@@ -233,7 +241,9 @@
         : `Today’s jam is one of ${fmt(p.loved.length)} all-timers on the band’s own jam chart, each ${G.MIN_SECS / 60} minutes or more of a song played ${rules.minPlays} times or more.`;
     } },
     { label: 'Yesterday’s jam', run(v) {
-      const y = puzzle(v.ctx, v.p.day - 1);
+      const day = v.p.day - 1, now = new Date();
+      if (!HUB.jamGame.closedEverywhere(day, now.getTime())) return `Call the Jam #${day} is still being played somewhere in the world. Its answer is out at ${outAt(day, now)}, your time.`;
+      const y = puzzle(v.ctx, day);
       return `Call the Jam #${y.day} was ${y.title}, from ${night(v.ctx, y.take.show)}.`;
     } },
   ];

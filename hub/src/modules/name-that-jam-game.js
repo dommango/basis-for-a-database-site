@@ -91,6 +91,11 @@
   // The puzzles being played somewhere on Earth at a moment: the calendar days of UTC-12 and UTC+14, and between.
   const openDays = (at) => Object.freeze({ from: dayAt(at - 12 * HOUR_MS), to: dayAt(at + 14 * HOUR_MS) });
 
+  // The moment a puzzle's day is over everywhere on Earth: noon UTC the next day, 7:00 am Eastern standard time.
+  const closesAt = (day) => FIRST + day * DAY_MS + 12 * HOUR_MS;
+  // Whether nobody anywhere can still be playing a puzzle: the one test for telling a past day's song or night.
+  const closedEverywhere = (day, at) => day < openDays(at).from;
+
   // FNV-1a over a take's key, as a 32-bit integer for HUB.hash01.
   function keyHash(key) {
     let h = 2166136261;
@@ -368,7 +373,7 @@
   }
 
   HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS,
-    rulesFor, dayNumber, openDays, pools, archivePools, pick, nights, listed, startAt, hints,
+    rulesFor, dayNumber, openDays, closesAt, closedEverywhere, pools, archivePools, pick, nights, listed, startAt, hints,
     readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
     replay, withNight, namedAt, board, points, score, badge, squares, nightSquare, shareText, stats });
 })();

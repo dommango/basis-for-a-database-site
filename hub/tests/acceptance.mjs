@@ -5,7 +5,7 @@
 // (TOTAL) or recounted off its shows and tracks, a few of those also over a floor, at or just
 // under the figure of 2026-12-15, that a longer archive only passes.
 // Usage: node tests/acceptance.mjs   (after python3 -I export.py && node build.mjs)
-import { serve, browser, reporter, assert, sleep, showAllTries, silentAudio } from './harness.mjs';
+import { serve, browser, reporter, assert, sleep, showAllTries, silentAudio, stubTapeLookup, jamLookup } from './harness.mjs';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,14 +70,16 @@ const TITLES = REGISTRY.map((m) => m.title);
 const TILED = REGISTRY.filter((m) => !m.retired).map((m) => m.id);
 const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
-// A7 allows exactly these two hosts, and only once the reader presses Hear the tape. The
+// A7 allows exactly these two hosts, and only once the reader presses Hear the tape, but for Call the Jam, which
+// asks for its day's clip as it opens (stubTapeLookup answers it; tests/name-that-jam.mjs checks what it asks). The
 // GoatCounter beacon host A7-visits checks below needs its own config, so this baseline
 // (this suite's harness sets no GOATCOUNTER_CODE) stays just these two.
 const RELISTEN = /^https:\/\/api\.relisten\.net\//;
 const ARCHIVE = /^https:\/\/(?:[a-z0-9-]+\.)*archive\.org\//;
 const TAPE = [RELISTEN, ARCHIVE];
 // Everything the page asked the network for that is not the page, its data, d3 or the fonts.
-const outside = (log, base, allow = []) => log.requests.filter((q) => !q.url.startsWith(base)
+const tapeAsked = (log) => log.requests.filter((q) => TAPE.some((re) => re.test(q.url)) && q.url !== log.jam);
+const outside = (log, base, allow = []) => log.requests.filter((q) => !q.url.startsWith(base) && q.url !== log.jam
   && !FONTS.test(q.url) && q.url !== D3 && !q.url.startsWith('data:') && !allow.some((re) => re.test(q.url)));
 
 async function open(path = '/', opts = {}) {
@@ -88,11 +90,13 @@ async function open(path = '/', opts = {}) {
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); if (m.type() === 'warning') log.warnings.push(m.text()); });
   page.on('request', (q) => log.requests.push({ url: q.url(), type: q.resourceType() }));
+  await stubTapeLookup(page);
   // Before the first navigation, so a route or init script (openPwa's GoatCounter stub) covers
   // that load too, not just a later reload.
   if (opts.beforeGoto) await opts.beforeGoto(page);
   await page.goto((opts.base || base) + path, { waitUntil: 'load', referer: opts.referer });
   await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+  log.jam = await jamLookup(page);
   r.setPage(page);
   return { ctx, page, log };
 }
@@ -840,7 +844,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     assert(scripts.length === 1 && scripts[0].url === D3, 'scripts: ' + scripts.map((s) => s.url).join(', '));
     const other = outside(log, base);
     assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
-    const early = log.requests.filter((q) => TAPE.some((re) => re.test(q.url)));
+    const early = tapeAsked(log);
     assert(!early.length, 'the tape loaded before Play: ' + early.map((q) => q.url).join(', '));
     // The page's own server: the page, its data, the Sixer Card's game state (server/game/route.js) and Name
     // That Jam's board (server/game/jam-route.js).
@@ -2328,7 +2332,7 @@ const PAGES = () => [...VIEWS, 'about', 'dictionary', 'whats-new', 'home'];
       return { date: s.date, source: s.source, tape: s.tracks.map((t) => t.tapeSecs) }; }, i);
     await page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(show)) }));
     await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio() }));
-    assert(!log.requests.some((q) => TAPE.some((re) => re.test(q.url))) && !(await bar(page)).shown, 'the tape or the bar came before the press');
+    assert(!tapeAsked(log).length && !(await bar(page)).shown, 'the tape or the bar came before the press');
     const press = page.locator('.night-play');
     assert((await press.textContent()) === 'Play this night', 'the button reads ' + (await press.textContent()));
     await press.tap();
@@ -2461,7 +2465,7 @@ const PAGES = () => [...VIEWS, 'about', 'dictionary', 'whats-new', 'home'];
     await page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify(tapeFixture(show)) }));
     await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio() }));
-    assert(!log.requests.some((q) => TAPE.some((re) => re.test(q.url))), 'the tape loaded before the click');
+    assert(!tapeAsked(log).length, 'the tape loaded before the click');
     assert(!(await bar(page)).shown, 'the player bar shows before anything was played');
     await page.locator('#one-show .aud-start').click();
     await barReady(page);
@@ -2819,7 +2823,7 @@ async function keepPlace(page) {
     assert(got.song === kept.song && got.clock === '0:40 in', `the bar reads ${JSON.stringify(got.song)} ${JSON.stringify(got.clock)}`);
     assert((await page.locator('.pb-toggle').innerText()).trim() === 'Continue' && got.toggle.startsWith('Continue'), 'the button is not Continue: ' + got.toggle);
     for (const id of PAGES()) { await go(page, id); await sleep(150); }
-    const early = log.requests.filter((q) => TAPE.some((re) => re.test(q.url)));
+    const early = tapeAsked(log);
     assert(!early.length, 'the tape was asked for before Continue: ' + early.map((q) => q.url).join(', '));
     const still = await bar(page);
     assert(still.state === 'saved' && !still.playing, 'the player moved by itself: ' + JSON.stringify(still));
@@ -2828,12 +2832,12 @@ async function keepPlace(page) {
   await r.check('A7-bar', 'The bar’s Continue reaches exactly api.relisten.net and archive.org, after the press and not before, from where it stopped', async () => {
     await page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(tapeFixture(kept)) }));
     await page.route(ARCHIVE, (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio(90) }));
-    assert(!log.requests.some((q) => TAPE.some((re) => re.test(q.url))), 'the tape loaded before the press');
+    assert(!tapeAsked(log).length, 'the tape loaded before the press');
     await page.locator('.pb-toggle').click();
     await barReady(page);
     const got = await bar(page);
     assert(got.j === 5 && got.k === 4 && got.src === 'https://archive.org/download/test/t4.mp3#t=40.00', 'continued at ' + JSON.stringify(got));
-    const asked = log.requests.filter((q) => RELISTEN.test(q.url)).map((q) => q.url);
+    const asked = tapeAsked(log).filter((q) => RELISTEN.test(q.url)).map((q) => q.url);
     assert(asked.length === 1 && asked[0] === 'https://api.relisten.net/api/v2/artists/disco-biscuits/shows/' + kept.date, 'asked relisten for ' + asked.join(', '));
     assert(log.requests.some((q) => q.url === 'https://archive.org/download/test/t4.mp3'), 'the kept song was never requested');
     const other = outside(log, base, TAPE);

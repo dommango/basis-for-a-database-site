@@ -3,14 +3,17 @@
 // (name-that-jam-game.js) of it from the clip's start fetched by byte range from archive.org (HUB.crackedSlice), so
 // one listen costs a few hundred KB; where a slice cannot be had the track streams from the start (a #t= fragment). One <audio> through a
 // GainNode, so the clip rises over IN ms and is cut with a short fall at exactly its length even on an iPhone, where
-// audio.volume cannot be set by script. The element and the audio context are made, unlocked with a moment of silence
-// and the audio session set to playback inside the first press of a length, the one gesture iOS needs; nothing is
-// fetched until then. It takes the speakers from the player bar (HUB.player.take) while it plays.
+// audio.volume cannot be set by script; how loud it rises to is worked out for each clip (name-that-jam-level.js).
+//
+// The page calls load() as it opens, so the slice is usually there by the first press. That only fetches: the element
+// and the audio context are made, unlocked with a moment of silence and the audio session set to playback inside the
+// first press of a length, the one gesture iOS needs, and nothing sounds before it. It takes the speakers from the
+// player bar (HUB.player.take) while it plays.
 (function () {
   const IN = 40;           // ms the clip rises over: a click-free start that still leaves a one-second clip whole
   const OUT = 60;          // ms the clip falls over at its end
   const WAIT = 10000;      // ms to wait for the tape to start playing before giving up
-  const FULL = 0.9;
+  const PATIENCE = 20000;  // ms a press waits for the slice before that fetch is dropped, so the next press asks afresh
   const NAME = 'name-that-jam';
 
   // Resolve true once el has fired `ok`, false on `bad` or after WAIT.
@@ -23,7 +26,7 @@
 
   // The take (show, k) starting `at` seconds in. Call open() inside a press.
   function jamSound(show, k, at) {
-    let ac = null, audio = null, gain = null, ready = null, src = null, from = 0, timer = 0, wake = () => {}, token = 0, closed = false;
+    let ac = null, audio = null, gain = null, fetching = null, clip = null, cued = null, timer = 0, wake = () => {}, token = 0, closed = false;
 
     function open() {
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -42,24 +45,54 @@
       if (ac.state === 'suspended') ac.resume().catch(() => {});
     }
 
-    // Find the take on its tape and fetch its slice, once: resolves true when there is something to play.
+    // Find the take on its tape and fetch its slice: { src, from, full }, or null when there is nothing to play. Only a fetch
+    // made for a press (`pressed`) settles for streaming the track when no slice can be had.
+    async function fetchClip(signal, pressed) {
+      const tape = await HUB.fetchTape(show);
+      const cue = tape && HUB.tapeCue(show, tape, k, at);
+      if (!cue || signal.aborted) return null;
+      const track = tape.tracks[cue.j];
+      const got = await HUB.crackedSlice.slice(track, cue.at, { secs: () => HUB.jamGame.CLIP_SECS, signal });
+      if (!got && !pressed) return null;
+      const full = got ? await HUB.jamLevel.measure(got.blob) : HUB.jamLevel.PLAIN;
+      if (signal.aborted) { if (got) URL.revokeObjectURL(got.url); return null; }
+      return Object.freeze(got ? { src: got.url, from: 0, full } : { src: HUB.crackedMixer.cueUrl(track.url, cue.at), from: cue.at, full });
+    }
+
+    // Ask for the clip, once: a later call joins the fetch under way or has its answer. A failure is not kept.
     function load() {
-      if (!ready) {
-        ready = (async () => {
-          const tape = await HUB.fetchTape(show);
-          const cue = tape && HUB.tapeCue(show, tape, k, at);
-          if (!cue || closed) return false;
-          const track = tape.tracks[cue.j];
-          const got = await HUB.crackedSlice.slice(track, cue.at, { secs: () => HUB.jamGame.CLIP_SECS });
-          if (closed) { if (got) URL.revokeObjectURL(got.url); return false; }
-          src = got ? got.url : HUB.crackedMixer.cueUrl(track.url, cue.at);
-          from = got ? 0 : cue.at;
-          audio.src = src;
-          return until(audio, 'loadedmetadata');
-        })();
-        ready.then((ok) => { if (!ok) ready = null; });
+      if (!fetching) {
+        const ctl = new AbortController(), p = fetchClip(ctl.signal, !!ac);
+        fetching = { p, ctl };
+        p.then((got) => { if (fetching && fetching.p === p) { if (got) clip = got; else fetching = null; } });
       }
-      return ready;
+      return fetching.p;
+    }
+
+    // Let the clip go, fetched or on its way, so the next load() starts again.
+    function drop() {
+      if (fetching) fetching.ctl.abort();
+      if (clip && clip.src.startsWith('blob:')) URL.revokeObjectURL(clip.src);
+      fetching = clip = cued = null;
+    }
+
+    // The clip for the press `mine`: null once PATIENCE runs out. A fetch begun before the press and lost is tried once more.
+    async function wanted(mine) {
+      const early = !!fetching;
+      let late;
+      const over = new Promise((done) => { late = setTimeout(() => { if (mine === token) drop(); done(null); }, PATIENCE); });
+      const got = await Promise.race([load().then((x) => x || (early && mine === token ? load() : null)), over]);
+      clearTimeout(late);
+      return got;
+    }
+
+    // Put the clip in the element, once: resolves true when it can play.
+    async function cue(got) {
+      if (cued === got) return true;
+      audio.src = got.src;
+      if (!(await until(audio, 'loadedmetadata'))) return false;
+      cued = got;
+      return true;
     }
 
     function stop() {
@@ -78,18 +111,23 @@
       stop();
       const mine = token;
       HUB.player.take(NAME, stop);
-      if (!(await load())) return closed || mine !== token ? 'stopped' : 'failed';
+      const got = await wanted(mine);
       if (closed || mine !== token) return 'stopped';
-      audio.currentTime = from;
+      if (!got) return 'failed';
+      const cueable = await cue(got);
+      if (closed || mine !== token) return 'stopped';
+      if (!cueable) { drop(); return 'failed'; }
+      audio.currentTime = got.from;
       const started = until(audio, 'playing');
       audio.play().catch(() => {});
-      if (!(await started)) { stop(); return mine === token ? 'failed' : 'stopped'; }
+      const sounding = await started;
       if (closed || mine !== token) return 'stopped';
+      if (!sounding) { stop(); drop(); return 'failed'; }
       const p = gain.gain, now = ac.currentTime;
       p.cancelScheduledValues(now);
       p.setValueAtTime(0, now);
-      p.linearRampToValueAtTime(FULL, now + IN / 1000);
-      p.setValueAtTime(FULL, now + secs - OUT / 1000);
+      p.linearRampToValueAtTime(got.full, now + IN / 1000);
+      p.setValueAtTime(got.full, now + secs - OUT / 1000);
       p.linearRampToValueAtTime(0, now + secs);
       if (o.started) o.started();
       await new Promise((done) => { wake = done; timer = setTimeout(done, secs * 1000 + 30); });
@@ -104,11 +142,11 @@
       stop();
       HUB.player.release(NAME);
       if (audio) audio.removeAttribute('src');
-      if (src && src.startsWith('blob:')) URL.revokeObjectURL(src);
+      drop();
       if (ac) ac.close().catch(() => {});
     }
 
-    return Object.freeze({ open, play, stop, close });
+    return Object.freeze({ load, open, play, stop, close });
   }
 
   HUB.jamSound = jamSound;

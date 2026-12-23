@@ -9,7 +9,7 @@
 // in any order). A night answers to its date, venue, city and state, so "portland", "crystal ball" or
 // "2001-11" all find it; a month or a whole date typed the archive's way finds only the nights in it. Asking for the year fills the box with it. Rows are grouped by year, so even an
 // unfiltered list reads as a shelf rather than a wall. One pick per day; once it is made, or the reader asks for no
-// night, the list goes and what it was is shown with the rest of the day's result.
+// night and says so twice, the list goes and what it was is shown with the rest of the day's result.
 //
 // The page is name-that-jam.js; which nights are listed at all is a rule, so it lives in name-that-jam-game.js
 // (`listed`).
@@ -53,6 +53,7 @@
   // was the night, and whether the reader asked for none. `onPick(key)` is called with the key tapped, or '' for no night.
   function finder({ nights, listed, keyOf, suffixOf, state, onPick }) {
     let drawnSettled = null; // whether the song was settled when the list was last drawn
+    let asking = false;      // whether the reader has asked for no night and not yet said they are sure
     const rows = nights.map((show) => Object.freeze({ show, key: keyOf(show), tag: suffixOf(show), hay: haystack(show) }));
     const heading = el('h2', { class: 'label nj-nh', text: 'Which night is it?' });
     const says = el('p', { class: 'nj-nsay muted' });
@@ -60,9 +61,14 @@
       'aria-label': 'Find the night', placeholder: 'Venue, city or date' });
     const list = el('div', { class: 'nj-nlist', role: 'group', 'aria-label': 'The nights to pick from' });
     const none = el('button', { type: 'button', class: 'link nj-nskip', text: 'No night guess' });
+    // Giving no night can't be taken back, so the first press only asks.
+    const giveUp = el('button', { type: 'button', class: 'btn nj-ngive', text: 'Give no night' });
+    const keep = el('button', { type: 'button', class: 'link nj-nkeep', text: 'Keep looking' });
+    const sure = el('div', { class: 'nj-nsure', role: 'group', 'aria-label': 'Give no night?', hidden: true }, [
+      el('p', { text: 'Finish without a night? You can’t pick one for this jam afterwards.' }), giveUp, keep]);
     // What the pick turned out to be. It belongs with the rest of the day's result, so the page places it there.
     const said = el('p', { class: 'nj-nmine' });
-    const box = el('section', { class: 'nj-nights', 'aria-label': 'Which night' }, [heading, says, find, list, none]);
+    const box = el('section', { class: 'nj-nights', 'aria-label': 'Which night' }, [heading, says, find, list, none, sure]);
 
     const rowOf = (x) => el('button', { type: 'button', class: 'nj-night', 'data-key': x.key },
       [el('span', { text: x.tag ? `${x.show.date} · ${x.tag}` : x.show.date }), el('span', { class: 'nj-nwhere mono muted', text: where(x.show) })]);
@@ -93,7 +99,9 @@
     // over and the page takes the line for the end (`result`), leaving nothing here to show.
     function render() {
       const s = state();
-      for (const n of [says, find, list, none]) n.hidden = !s.open;
+      for (const n of [says, find, list]) n.hidden = !s.open;
+      none.hidden = !s.open || asking;
+      sure.hidden = !s.open || !asking;
       if (s.open) { box.hidden = false; if (drawnSettled !== s.settled) draw(); return; }
       fill(s);
       if (!s.over) box.append(said);
@@ -108,10 +116,18 @@
       return said;
     }
 
+    function ask(now) {
+      asking = now;
+      render();
+      (now ? keep : none).focus();
+    }
+
     function wire(on) {
       on(find, 'input', draw);
       on(list, 'click', (e) => { const b = e.target.closest('.nj-night'); if (b) onPick(b.dataset.key); });
-      on(none, 'click', () => onPick(''));
+      on(none, 'click', () => ask(true));
+      on(keep, 'click', () => ask(false));
+      on(giveUp, 'click', () => onPick(''));
     }
 
     // What the year, once the reader asks for it, puts in the box for them. A box they have already typed in is
