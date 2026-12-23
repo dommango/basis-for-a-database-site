@@ -8,10 +8,11 @@
   const RETRY = [1000, 3000, 9000, 27000];    // ms before each quiet retry of a fetch that failed with no press waiting
 
   // one({ signal, pressed, fresh, heard }) makes one try and resolves with a clip or null; it calls heard() whenever a
-  // host answers. free(clip) lets go of a clip nobody will play. waiting(on) is told when a wait starts and ends.
+  // host answers. A clip with no `slice` is only an address to stream, used once no other try is out.
+  // free(clip) lets go of a clip nobody will play. waiting(on) is told when a wait starts and ends.
   function jamFetch({ one, free, waiting }) {
     const runs = new Set();   // the tries still out, as their AbortControllers
-    let answer = null, clip = null, settle = () => {}, pressed = false, lost = 0, quiet = 0, retry = 0;
+    let answer = null, clip = null, spare = null, settle = () => {}, pressed = false, lost = 0, quiet = 0, retry = 0;
 
     function heard() {
       clearTimeout(quiet);
@@ -28,8 +29,9 @@
 
     function ended(ctl, got, forPress) {
       if (!runs.delete(ctl)) { if (got) free(got); return; }
-      if (got) finish(got);
-      else if (runs.size) heard();
+      if (got && (got.slice || !runs.size)) finish(got);
+      else if (runs.size) { spare = got || spare; heard(); }
+      else if (spare) finish(spare);
       else if (pressed && !forPress) ask({ pressed: true });
       else if (!pressed && lost < RETRY.length) { clearTimeout(quiet); retry = setTimeout(ask, RETRY[lost++]); }
       else finish(null);
@@ -38,6 +40,7 @@
     function halt() {
       clearTimeout(quiet);
       clearTimeout(retry);
+      spare = null;
       const out = [...runs];
       runs.clear();
       out.forEach((ctl) => ctl.abort());

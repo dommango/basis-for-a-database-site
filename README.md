@@ -1054,7 +1054,8 @@ The page fetches the day's clip as it opens (`load` in `name-that-jam-sound.js`)
 once; it plays nothing before that press, and the home screen fetches nothing. A press joins that fetch, never
 starting its own while it is out. archive.org can take over ten seconds to answer, so no request is dropped for being
 slow (`name-that-jam-fetch.js`): after 25 seconds with nothing heard a second goes out beside the first and the first
-to finish wins, and a fetch that fails before a press is quietly tried again, up to four times. While it waits the
+to bring the clip wins (the whole track is streamed only once neither can), and a fetch
+that fails before a press is quietly tried again, up to four times. While it waits the
 page shows a moving line with the seconds so far (`name-that-jam-wait.js`), which names archive.org as slow only while a
 request to it is out. A press waits a minute, then says the tape
 still hasn't come; the requests stay out, the page says when the tape is in, and another press joins the

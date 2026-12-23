@@ -1,4 +1,4 @@
-// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW7: archive.org answering each request after 1, 9
+// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW8: archive.org answering each request after 1, 9
 // and 20 s, never answering, failing as the page opens, refusing slices on top of being slow, and never
 // being asked at all. The tape hosts are
 // answered in the page (cracked-story.mjs's mockTapes); the page's clock starts at a fixed day and runs. Needs an
@@ -33,7 +33,7 @@ async function open(o = {}) {
   await page.goto(`${base}/#name-that-jam`, { waitUntil: 'load' });
   await page.waitForSelector('.nj-len', { timeout: 20000 });
   const count = (kind) => asked.filter((a) => a.kind === kind).length;
-  return { ctx, page, asked, count, release() { holding = false; held.splice(0).forEach((x) => x.fallback()); } };
+  return { ctx, page, asked, held, count, release() { holding = false; held.splice(0).forEach((x) => x.fallback()); } };
 }
 const look = (page) => page.evaluate(() => {
   const line = document.querySelector('.nj-wait'), bar = line.querySelector('.nj-wait-bar');
@@ -187,6 +187,31 @@ JW.push(r.check('JW7', 'With reduced motion, by the system setting or the pageâ€
   await t.page.evaluate(() => document.documentElement.classList.add('rm'));
   await still('page setting');
   await t.ctx.close();
+}));
+
+JW.push(r.check('JW8', 'A press after a lost fetch, with a second request out beside its own: its own failing leaves the second be, whose slice plays; the track is streamed only when both fail', async () => {
+  const run = async (both) => {
+    const what = both ? 'both fail' : 'the first fails', t = await open({ hold: true, lose: (q, n) => n <= 2 });
+    const failed = () => t.asked.filter((a) => a.failed).length;
+    const until = async (ok, why) => { for (let i = 0; i < 50 && !ok(); i++) await sleep(100); assert(ok(), `${what}, ${why}: ${tally(t)}`); };
+    await until(() => failed() === 2, 'the pageâ€™s own fetch was not lost');
+    await press(t.page);
+    await until(() => t.held.length === 1, 'the press asked for nothing');
+    await t.page.clock.runFor(26000);
+    await until(() => t.held.length === 2, 'no second request');
+    await t.held.shift().abort('connectionreset');
+    await until(() => failed() === 3, 'the first did not fail');
+    await sleep(500);
+    const s = await look(t.page);
+    assert(s.waiting && s.secs >= 26 && /^Finding the tape/.test(s.status), `${what}: ${JSON.stringify(s)}`);
+    assert(failed() === 3 && t.count('HEAD') === 4 && !t.count('whole'), `${what}: ${tally(t)}`);
+    if (both) await t.held.shift().abort('connectionreset');
+    t.release();
+    await status(t.page, /^Heard 1 s/, 10000);
+    assert(both ? t.count('whole') >= 1 && !t.count('range') : failed() === 3 && t.count('range') === 1 && !t.count('whole'), `${what}: ${tally(t)}`);
+    await t.ctx.close();
+  };
+  await Promise.all([run(false), run(true)]);
 }));
 
 await Promise.all(JW);
