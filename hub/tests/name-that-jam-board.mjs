@@ -12,7 +12,7 @@ import { mockTapes, PHONE } from './cracked-story.mjs';
 import { readDist } from '../../server/static.js';
 import { createApp } from '../../server/app.js';
 import { createFileGameStore } from '../../server/game/store-file.js';
-import { createJamSongs } from '../../server/game/jam.js';
+import { createJamSongs, jamGame } from '../../server/game/jam.js';
 
 const shots = process.argv[2];
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -453,7 +453,9 @@ await r.check('NB20', 'Each step of a game is told once, as a day and a step wit
   clock.ahead = BASE_AHEAD + DAY_MS;
   const ctx = await phone();
   await ctx.addCookies([{ name: 'someone', value: 'me', url: base }]);
-  const { page, log } = await open(ctx), day = await dayOf(page), before = await counted(day);
+  const day = jamGame.dayNumber(new Date(Date.now() + clock.ahead)), before = await counted(day);
+  const { page, log } = await open(ctx);
+  assert(await dayOf(page) === day, 'the page plays another day');
   const sent = [];
   page.on('request', (q) => { if (q.url().endsWith('/step')) sent.push(q.allHeaders()); });
   const { right, wrong } = await songsOf(page);
