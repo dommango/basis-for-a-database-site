@@ -15,27 +15,56 @@
 // song was yesterday's gives way to the next. The clip starts `start` of the way into the take, past the opening
 // notes that give a song away and into the jam, where the song's theme still carries.
 //
-// Those three numbers, and the hints a wrong name earns, are a day's RULES. The game opened on the first set, which
-// most players found too hard: the clip came deep in the jam and the rarer songs came round often. From EASIER_FROM
-// on, the clip starts nearer the theme, only songs played often enough for a regular to know them are drawn, the
-// Marlon era gets one day in seven, and each wrong name earns a hint: the year of the night, then the song's first
-// letter. Days before EASIER_FROM keep the rules they were played on, so no day already played changes its song.
+// Those three numbers, the hints a wrong name earns, whether the night is scored and whether a take may come round
+// again are a day's RULES. The game opened on the first set, which most players found too hard: the clip came deep
+// in the jam and the rarer songs came round often. From EASIER_FROM on, the clip starts nearer the theme, only songs
+// played often enough for a regular to know them are drawn, the Marlon era gets one day in seven, and each wrong
+// name earns a hint: the year of the night, then the song's first letter.
+//
+// From NIGHTS_FROM on the night is played too. The reader names the song and picks the night it was played, from a
+// list of the song's real performances, and may give either, both or neither: the two never wait on each other. The
+// night is worth NIGHT_POINTS, and both together COMBO_POINTS more, so a day is scored out of ten and earns a BADGES
+// name. The year of the night is the reader's to ask for, whenever they like, at no cost to the score: the first of
+// the nudges a wrong name earns, asked for rather than waited for, while the song's first letter is still only
+// earned. That they asked is kept with the day (`shown`) and sent with the game, so the board knows it, though
+// nothing is made of it yet. From NIGHTS_FROM on a take is also
+// drawn only once before any comes round again, since a repeat would hand a reader who remembers it the night for
+// nothing.
+//
+// Days keep the rules they were played on, so no day already played changes its song, its hints or its night.
 (function () {
   const LADDER = Object.freeze([1, 2, 4, 8, 16]);
   const POINTS = Object.freeze({ 1: 5, 2: 4, 4: 3, 8: 2, 16: 1 });
+  const NIGHT_POINTS = 3;                   // the night picked right
+  const COMBO_POINTS = 2;                   // on top, for the song and the night both
   const MIN_SECS = 300;
   const FIRST = Date.UTC(2026, 11, 12);     // Name That Jam #1
   const EASIER_FROM = 8;                    // 19 December 2026
+  const NIGHTS_FROM = 15;                   // 26 December 2026
   // A wrong name earns a hint: after `after` of them, `kind` is shown. Never the venue: with the year it names the
   // night on about half of days, and the night's setlist names the song.
   const HINTS = Object.freeze([Object.freeze({ after: 1, kind: 'year' }), Object.freeze({ after: 2, kind: 'letter' })]);
   const RULES = Object.freeze([
-    Object.freeze({ from: 1, minPlays: 40, marlonEvery: 3, start: 0.35, hints: Object.freeze([]) }),
-    Object.freeze({ from: EASIER_FROM, minPlays: 120, marlonEvery: 7, start: 0.2, hints: HINTS }),
+    Object.freeze({ from: 1, minPlays: 40, marlonEvery: 3, start: 0.35, hints: Object.freeze([]), reveal: false, nights: false, once: false }),
+    Object.freeze({ from: EASIER_FROM, minPlays: 120, marlonEvery: 7, start: 0.2, hints: HINTS, reveal: false, nights: false, once: false }),
+    Object.freeze({ from: NIGHTS_FROM, minPlays: 120, marlonEvery: 7, start: 0.2, hints: HINTS, reveal: true, nights: true, once: true }),
+  ]);
+  // The name a day's score out of ten earns, worst to best: `from` is the lowest score that earns it. The words are
+  // the fans' own, kept exactly as they were given.
+  const BADGES = Object.freeze([
+    Object.freeze({ from: 0, name: 'Likely a Narc' }),
+    Object.freeze({ from: 1, name: 'Noob' }),
+    Object.freeze({ from: 3, name: 'Custy' }),
+    Object.freeze({ from: 5, name: 'Wannabe Wook' }),
+    Object.freeze({ from: 7, name: 'Flat Brim Scenester' }),
+    Object.freeze({ from: 8, name: 'Jaded Vet' }),
+    Object.freeze({ from: 9, name: 'Bisco Elite' }),
   ]);
   const DAY_MS = 86400000;
   const HOUR_MS = 3600000;
   const VEHICLE = /\bJam\b|Drum|^unknown$|Medley|Soundcheck|Countdown|Improv/;
+  // A night is picked as the archive's own key for that show: its date, and -2 on the second show of a double date.
+  const NIGHT_KEY = /^\d{4}-\d{2}-\d{2}(?:-\d+)?$/;
   const SQUARE = Object.freeze({ named: '🟩', wrong: '🟥', heard: '⬜', unheard: '⬛' });
   // Nights kept out of every pool because their recording can't be heard: archive.org withdrew
   // db2026-07-04 (4 July 2026, Borgata), confirmed 14 December 2026.
@@ -99,37 +128,69 @@
     return day % r.marlonEvery === 0 && p.marlon.length ? p.marlon : p.loved.length ? p.loved : p.marlon;
   }
 
-  // A day's take given the take played the day before: its pool's lowest by hash whose song is not `before`'s.
-  function choose(all, day, before) {
+  // The lowest takes of a pool by hash for a day, passing over any already `spent`: `ok` the lowest whose song is
+  // not `before`'s, `top` the lowest of all. Either is null where nothing is left to draw.
+  function lowest(pool, day, before, spent) {
     let top = null, topAt = Infinity, ok = null, okAt = Infinity;
-    for (const t of poolFor(all, day)) {
+    for (const t of pool) {
+      if (spent && spent.has(t.key)) continue;
       const h = HUB.hash01(keyHash(t.key), day);
       if (h < topAt) { top = t; topAt = h; }
       if (h < okAt && (!before || t.song !== before.song)) { ok = t; okAt = h; }
     }
-    return ok || top;
+    return { ok, top };
   }
 
-  // The day's take, walked forward from #1 so each day passes over the song really played the day before.
-  function pick(p, day) {
-    let take = null;
-    for (let d = Math.min(1, day); d <= day; d++) take = choose(p, d, take);
+  // A day's take given the take played the day before: its pool's lowest by hash whose song is not `before`'s.
+  // Under rules that draw each take `once`, the takes already drawn from that pool this round are passed over, so
+  // no take comes round again until nearly all have been played; `drawn` carries those sets from day to day, a pool
+  // each. A round that has only yesterday's song left ends there rather than giving that song two days running.
+  function choose(all, day, before, drawn) {
+    const pool = poolFor(all, day);
+    if (!rulesFor(day).once) { const { ok, top } = lowest(pool, day, before, null); return ok || top; }
+    let spent = drawn.get(pool) || new Set();
+    if (spent.size >= pool.length) spent = new Set();
+    let { ok, top } = lowest(pool, day, before, spent);
+    if (!ok) { spent = new Set(); ({ ok, top } = lowest(pool, day, before, spent)); }
+    const take = ok || top;
+    if (take) spent.add(take.key);
+    drawn.set(pool, spent);
     return take;
   }
+
+  // The day's take, walked forward from #1 so each day passes over the song really played the day before, and so
+  // the takes a `once` round has already spent are known.
+  function pick(p, day) {
+    let take = null;
+    const drawn = new Map();
+    for (let d = Math.min(1, day); d <= day; d++) take = choose(p, d, take, drawn);
+    return take;
+  }
+
+  // The nights a reader picks from, and the only ones a pick may name: every countable night `song` was played,
+  // oldest first, as the archive's own shows. The whole catalogue of it, since the year is the reader's to ask for
+  // rather than something the list gives away.
+  const nights = (D, song) => Object.freeze(D.shows.filter((s) => s.countable && s.tracks.some((t) => t.song === song)));
 
   // Where day `day`'s clip starts in the take, in seconds from its top.
   const startAt = (show, k, day) => Math.round((show.tracks[k].tapeSecs || show.tracks[k].secs) * rulesFor(day).start);
 
-  // The hints a game has earned so far, as [{ kind, text }]: the year of the take's night, the song's first letter
-  // or digit. Only while the game is open; a finished one shows the song and the night.
+  // The hints on screen now, as [{ kind, text }]: the year of the take's night, the song's first letter or digit.
+  // Only while the game is open; a finished one shows the song and the night. A wrong name earns them in the rules'
+  // own order, and under rules that let the year be revealed, asking for it brings that one forward.
   function hints(g, day, take, title) {
+    const r = rulesFor(day);
     if (g.r) return [];
     const said = { year: take.show.date.slice(0, 4), letter: ((title.match(/[A-Za-z0-9]/) || [title[0] || ''])[0]).toUpperCase() };
-    return rulesFor(day).hints.filter((h) => g.g.length >= h.after).map((h) => Object.freeze({ kind: h.kind, text: said[h.kind] }));
+    const earned = r.hints.filter((h) => g.g.length >= h.after || (r.reveal && g.shown && h.kind === 'year'));
+    return earned.map((h) => Object.freeze({ kind: h.kind, text: said[h.kind] }));
   }
 
-  // The reader's saved games, read from storage: { days: { [day]: { h: longest heard, g: [[secs, title]], r } } },
-  // r 'won', 'lost' or ''. Anything that is not that shape is dropped, a day at a time.
+  // The reader's saved games, read from storage: { days: { [day]: { h: longest heard, g: [[secs, title]], r, night,
+  // right, skip, shown } } }, r 'won', 'lost' or ''; `night` the show key picked for the night and `right` whether it
+  // was the one, `skip` set where the reader asked for no night, `shown` whether they asked for the year.
+  // Anything that is not that shape is dropped, a day at a time; a day saved before the night was played reads as one
+  // with no night picked and no year asked for, which is what it was.
   function readRecord(text) {
     let raw;
     try { raw = JSON.parse(text || '{}'); } catch (e) { raw = {}; }
@@ -137,12 +198,13 @@
     const isGuess = (x) => Array.isArray(x) && LADDER.includes(x[0]) && typeof x[1] === 'string';
     for (const [k, v] of Object.entries((raw && typeof raw.days === 'object' && raw.days) || {})) {
       if (!/^-?\d+$/.test(k) || !v || !LADDER.includes(v.h) || !Array.isArray(v.g) || !v.g.every(isGuess)) continue;
-      days[k] = Object.freeze({ h: v.h, g: Object.freeze(v.g.map((x) => Object.freeze([x[0], x[1]]))), r: v.r === 'won' || v.r === 'lost' ? v.r : '' });
+      days[k] = Object.freeze({ h: v.h, g: Object.freeze(v.g.map((x) => Object.freeze([x[0], x[1]]))), r: v.r === 'won' || v.r === 'lost' ? v.r : '',
+        night: NIGHT_KEY.test(v.night) ? v.night : '', right: v.right === true, skip: v.skip === true, shown: v.shown === true });
     }
     return Object.freeze({ days: Object.freeze(days) });
   }
 
-  const game = (record, day) => record.days[day] || { h: 0, g: [], r: '' };
+  const game = (record, day) => record.days[day] || { h: 0, g: [], r: '', night: '', right: false, skip: false, shown: false };
   const put = (record, day, g) => Object.freeze({ days: Object.freeze({ ...record.days, [day]: Object.freeze(g) }) });
 
   // Whether the reader may name a song now: they have heard something, and not yet guessed at this length.
@@ -155,15 +217,47 @@
   function heard(record, day, secs) {
     const g = game(record, day);
     if (g.r || secs <= g.h) return record;
-    return put(record, day, { h: secs, g: g.g, r: '' });
+    return put(record, day, { ...g, h: secs, g: g.g, r: '' });
+  }
+
+  // Whether the reader may still ask for the year: the day's rules let them, the day is open, and they have neither
+  // asked already nor earned it with a wrong name.
+  function canReveal(record, day) {
+    const g = game(record, day), r = rulesFor(day);
+    return r.reveal && !g.r && !g.shown && !r.hints.some((h) => h.kind === 'year' && g.g.length >= h.after);
+  }
+
+  // A new record with the year asked for on `day`. It costs nothing; that it was asked is kept and sent on.
+  function reveal(record, day) {
+    if (!canReveal(record, day)) return record;
+    return put(record, day, { ...game(record, day), shown: true });
   }
 
   // A new record with a name given at the longest length heard; `right` says whether it was the song.
   function guess(record, day, title, right) {
     if (!canGuess(record, day)) return record;
     const g = game(record, day), r = right ? 'won' : g.h === LADDER[LADDER.length - 1] ? 'lost' : '';
-    return put(record, day, { h: g.h, g: Object.freeze([...g.g, Object.freeze([g.h, title])]), r });
+    return put(record, day, { ...g, h: g.h, g: Object.freeze([...g.g, Object.freeze([g.h, title])]), r });
   }
+
+  // Whether the reader may pick the night now: the day's rules score one and they have neither picked nor asked for
+  // no night. The song pulls on its own, so the night is open from the first screen to the last: naming the song at
+  // one second leaves the night to play, and losing it at sixteen does too.
+  function canPickNight(record, day) {
+    const g = game(record, day);
+    return rulesFor(day).nights && !g.night && !g.skip;
+  }
+
+  // A new record with the night picked on `day`, as the archive's key for that show; `right` says whether it was the
+  // night. An empty key is the reader asking for no night at all, which scores nothing and settles the day.
+  function pickNight(record, day, key, right) {
+    if (!canPickNight(record, day)) return record;
+    const g = game(record, day);
+    return put(record, day, key ? { ...g, night: key, right: !!right } : { ...g, night: '', right: false, skip: true });
+  }
+
+  // Whether a day is over and can be scored: the song named or lost, and the night settled where the rules score one.
+  const over = (g, day) => !!g.r && (!rulesFor(day).nights || !!g.night || g.skip);
 
   // A sent game, its names as [[secs, title], ...], played through these rules against the day's song: the finished
   // game, or null where the names break them (out of order, or after the song was named) or leave the day open.
@@ -178,6 +272,12 @@
     return g.r ? g : null;
   }
 
+  // A sent game with the night pick laid over it, for the server to score: `key` is the show key the reader picked
+  // ('' where they asked for none) and `answer` the day's real one. The song stage is left exactly as `replay` left
+  // it, so nothing about naming the song is decided twice.
+  const withNight = (g, key, answer) => Object.freeze(key ? { ...g, night: key, right: key === answer, skip: false }
+    : { ...g, night: '', right: false, skip: true });
+
   // The length a finished game was named at, or 0 where it was not.
   const namedAt = (g) => (g.r === 'won' ? g.g[g.g.length - 1][0] : 0);
 
@@ -187,8 +287,16 @@
       .map((e) => Object.freeze({ ...e, rank: 1 + entries.filter((x) => x.points > e.points).length }));
   }
 
-  // The points a day scored: the named length's, or 0.
+  // The points the song itself scored: the named length's, or 0.
   const points = (g) => POINTS[namedAt(g)] || 0;
+
+  // A day's whole score, out of MAX_SCORE: the song's points, the night's where the day's rules score one, and
+  // COMBO_POINTS on top for getting both. Either stands without the other.
+  const score = (g, day) => points(g) + (rulesFor(day).nights && g.right ? NIGHT_POINTS + (g.r === 'won' ? COMBO_POINTS : 0) : 0);
+  const MAX_SCORE = POINTS[LADDER[0]] + NIGHT_POINTS + COMBO_POINTS;
+
+  // The name a score earns, worst to best.
+  const badge = (points) => BADGES.reduce((at, b) => (points >= b.from ? b : at), BADGES[0]).name;
 
   // One square per length, shortest first: named, a wrong name, heard with no name given, or never heard.
   function squares(g) {
@@ -199,14 +307,22 @@
     }).join('');
   }
 
-  // What a reader pastes: the puzzle, the score and the squares, then the link. No song or night is named.
+  // One square for the night: picked right, picked wrong, or no night given.
+  const nightSquare = (g) => SQUARE[g.right ? 'named' : g.night ? 'wrong' : 'unheard'];
+
+  // What a reader pastes: the puzzle, the length and the score, a square per length, the night's own square on days
+  // that score one, then the link. No song, night, year or venue is named.
   function shareText(day, g, url) {
-    const score = g.r === 'won' ? `${g.g[g.g.length - 1][0]} s · ${points(g)} pts` : 'not named';
-    return [`Name That Jam #${day} · ${score}`, squares(g), url].join('\n');
+    const named = g.r === 'won' ? `${g.g[g.g.length - 1][0]} s` : 'not named';
+    if (!rulesFor(day).nights) {
+      return [`Name That Jam #${day} · ${g.r === 'won' ? `${named} · ${points(g)} pts` : named}`, squares(g), url].join('\n');
+    }
+    return [`Name That Jam #${day} · ${named} · ${score(g, day)}/${MAX_SCORE}`, squares(g), nightSquare(g), url].join('\n');
   }
 
-  // Games played and won, points, the streak of wins running to today (or to yesterday while today is open), and
-  // the longest streak ever.
+  // Games played and won, points, the nights found, the best badge ever earned, the streak of wins running to today
+  // (or to yesterday while today is open), and the longest streak ever. The streak is the song's alone, so a night
+  // missed never breaks it.
   function stats(record, today) {
     const done = Object.entries(record.days).filter(([, v]) => v.r).map(([k, v]) => [+k, v]).sort((a, b) => a[0] - b[0]);
     const won = new Set(done.filter(([, v]) => v.r === 'won').map(([k]) => k));
@@ -218,9 +334,14 @@
     }
     let streak = 0;
     for (let k = record.days[today] && record.days[today].r ? today : today - 1; won.has(k); k--) streak++;
-    return Object.freeze({ played: done.length, won: won.size, points: done.reduce((a, [, v]) => a + points(v), 0), streak, best });
+    const scored = done.filter(([k, v]) => over(v, k));
+    const top = scored.reduce((a, [k, v]) => Math.max(a, score(v, k)), 0);
+    return Object.freeze({ played: done.length, won: won.size, points: done.reduce((a, [k, v]) => a + score(v, k), 0),
+      nights: done.filter(([, v]) => v.right).length, bestBadge: scored.length ? badge(top) : '', streak, best });
   }
 
-  HUB.jamGame = Object.freeze({ LADDER, POINTS, MIN_SECS, EASIER_FROM, RULES, SQUARE, EXCLUDED_SHOWS, rulesFor, dayNumber, openDays, pools, archivePools, pick, startAt, hints,
-    readRecord, game, canGuess, heard, guess, replay, namedAt, board, points, squares, shareText, stats });
+  HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, RULES, BADGES, SQUARE, EXCLUDED_SHOWS,
+    rulesFor, dayNumber, openDays, pools, archivePools, pick, nights, startAt, hints,
+    readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
+    replay, withNight, namedAt, board, points, score, badge, squares, nightSquare, shareText, stats });
 })();

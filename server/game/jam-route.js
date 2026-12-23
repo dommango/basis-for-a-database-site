@@ -3,10 +3,12 @@
 //   GET  /api/game/jam?day=N  everyone on day N's board: a public name, a short player id for that
 //                             day, the length the jam was named at (0 when it was not) and the points
 //   POST /api/game/jam        put this device's finished game on its day's board
-// A game is sent as the names given and the length each was given at, never as a score or a claim to have
-// won: the server plays them through the page's own rules against the day's song (jam.js) and works out
-// the points itself. One game per device per day, and the first one sent stands. The names a player tried
-// are not kept, and neither they nor the song are ever sent back.
+// A game is sent as the names given and the length each was given at, the night picked and whether the
+// reader asked for the year, never as a score or a claim to have won: the server plays them through the
+// page's own rules against the day's song and night (jam.js) and works out the points itself. A night that
+// is not one the song was really played on is refused. One game per device per day, and the first one sent
+// stands. The names a player tried are not kept, and neither they nor the song or its night are ever sent
+// back; the board says only whether the night was found.
 // Privacy is the Sixer Card's: no accounts, a public name plus a random key the device keeps, stored only as
 // its SHA-256 hash. The device's key for this game is its own, so nothing here ties a player to their cards,
 // and their public id is a new one each day (player.js), so it ties no day's game to another's.
@@ -35,12 +37,16 @@ export const jamSchema = z.object({
     z.number().refine((secs) => LADDER.includes(secs), `one of ${LADDER.join(', ')} seconds`),
     z.string().min(1).max(120),
   ])).min(1, 'name a song first').max(LADDER.length, 'one name per length'),
+  // The night picked, as the archive's key for that show; left out or empty where no night was given.
+  night: z.string().regex(/^(?:\d{4}-\d{2}-\d{2}(?:-\d+)?)?$/, 'a night of the archive').optional(),
+  // Whether the reader asked for the year. It costs nothing and shows nowhere yet; it is kept so it can.
+  revealed: z.boolean().optional(),
 });
 const dayParam = z.string().regex(/^\d{1,6}$/, 'not a day').transform(Number);
 
-// `songOf`: a day -> its song title (jam.js), or null when the archive could not be read; the routes then
-// answer 503, as they do with no store.
-export function createJamRouter({ store, songOf = null, logger, rateLimits = {}, now = () => Date.now(), maxPlayersPerIp = MAX_PLAYERS_PER_IP }) {
+// `takeOf`: a day -> its take, { title, key, nights } (jam.js), or null when the archive could not be read;
+// the routes then answer 503, as they do with no store.
+export function createJamRouter({ store, takeOf = null, logger, rateLimits = {}, now = () => Date.now(), maxPlayersPerIp = MAX_PLAYERS_PER_IP }) {
   const router = express.Router();
   const limits = { ...JAM_RATE_LIMITS, ...rateLimits };
   const limiter = (name) => slidingWindowLimiter({ ...limits[name], now });
@@ -58,7 +64,7 @@ export function createJamRouter({ store, songOf = null, logger, rateLimits = {},
     res.setHeader('Cache-Control', 'no-store');
     const parsed = dayParam.safeParse(req.query.day);
     if (!parsed.success) return refuse(res, 400, 'day: which day’s board');
-    if (!store || !songOf) return refuse(res, 503, OFF);
+    if (!store || !takeOf) return refuse(res, 503, OFF);
     return res.json({ success: true, data: { day: parsed.data, entries: await store.jams(parsed.data) } });
   });
 
@@ -69,19 +75,24 @@ export function createJamRouter({ store, songOf = null, logger, rateLimits = {},
     if (typeof body[HONEYPOT] === 'string' && body[HONEYPOT].trim()) return res.status(201).json({ success: true });
     const parsed = jamSchema.safeParse(body);
     if (!parsed.success) return refuse(res, 400, firstIssue(parsed.error));
-    const { key, name, day, guesses } = parsed.data, open = jamGame.openDays(now());
+    const { key, name, day, guesses, night = '', revealed = false } = parsed.data, open = jamGame.openDays(now());
     if (day > open.to) return refuse(res, 425, 'day: that jam is not up yet');
     if (day < open.from) return refuse(res, 423, 'day: that day’s board has closed');
-    const song = store && songOf ? songOf(day) : null;
-    if (!song) return refuse(res, 503, OFF);
-    const played = jamGame.replay(guesses, song);
+    const take = store && takeOf ? takeOf(day) : null;
+    if (!take) return refuse(res, 503, OFF);
+    const played = jamGame.replay(guesses, take.title);
     if (!played) return refuse(res, 422, 'guesses: not a finished game of that day’s jam');
+    // A night only counts on a day whose rules score one, and only where the song was really played that night.
+    const scores = jamGame.rulesFor(day).nights;
+    if (night && scores && !take.nights.includes(night)) return refuse(res, 422, 'night: not a night that song was played');
+    const whole = scores ? jamGame.withNight(played, night, take.key) : played;
 
     const keyHash = hashKey(key), ip = req.ip || 'unknown', cap = capFor(day, open);
     if (!cap.reserve(ip, day, keyHash)) return refuse(res, 400, tooManyPlayers('Name That Jam'));
     let saved;
     try {
-      saved = await store.saveJam({ day, keyHash, name, secs: jamGame.namedAt(played), points: jamGame.points(played) });
+      saved = await store.saveJam({ day, keyHash, name, secs: jamGame.namedAt(whole), points: jamGame.score(whole, day),
+        night: !!whole.right, revealed: scores && revealed });
     } catch (error) {
       cap.release(ip, day, keyHash);
       if (error?.code === 'name-taken') return refuse(res, 409, 'name: someone else is on that day’s board as that name');

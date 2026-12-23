@@ -71,7 +71,7 @@ const app = createApp({
   feedback: { store: stores.feedback, adminToken: config.FEEDBACK_ADMIN_TOKEN },
   game: { store: stores.game, adminToken: config.FEEDBACK_ADMIN_TOKEN,
     songs,
-    jam: { songOf: fromArchive(assets, createJamSongs, 'Name That Jam has no daily board') },
+    jam: { takeOf: fromArchive(assets, createJamSongs, 'Name That Jam has no daily board') },
     source },
 });
 

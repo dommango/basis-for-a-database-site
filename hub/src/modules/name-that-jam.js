@@ -1,15 +1,20 @@
-// Name That Jam: say how many seconds you need, hear that much of today's take, and name the song. The rules live in
-// name-that-jam-game.js, the song finder in name-that-jam-names.js, the sound in name-that-jam-sound.js and the day's
-// shared board in name-that-jam-board.js;
-// this file is the page. Games are kept in this browser (long-segue:jam), so the streak is the reader's own; a score
-// reaches the board only when they put it there. Nothing is fetched from the tape hosts until a length is pressed.
+// Name That Jam: say how many seconds you need, hear that much of today's take, name the song and say which night it
+// was taped on. The rules live in name-that-jam-game.js, the song finder in name-that-jam-names.js, the night finder
+// in name-that-jam-nights.js, the sound in name-that-jam-sound.js and the day's shared board in
+// name-that-jam-board.js; this file is the page. Games are kept in this browser (long-segue:jam), so the streak is
+// the reader's own; a score reaches the board only when they put it there. Nothing is fetched from the tape hosts
+// until a length is pressed.
+//
+// The song and the night pull on their own: either can be given first, neither waits on the other, and the day is
+// only over once the song is named or lost and the night is picked or waved off. The year of the night is there for
+// the asking, free, from the first screen on.
 (function () {
   const { el, fmt } = HUB;
   const STORE = 'jam';
   const OPTIONS = 6;
   const SAID_MS = 4000;
 
-  const night = (s) => `${s.date} · ${[s.venue.name, s.venue.city].filter(Boolean).join(', ')}`;
+  const night = (s) => HUB.jamNights.label(s);
 
   function puzzle(ctx, day) {
     const G = HUB.jamGame, take = G.pick(G.archivePools(ctx.data), day);
@@ -28,35 +33,63 @@
     v.rule = el('p', { class: 'view-hint', text: 'Fewer seconds score more. A wrong name costs a longer listen.' });
     v.said = el('p', { class: 'nj-status mono muted', role: 'status' });
     v.clues = el('ul', { class: 'nj-clues', 'aria-label': 'Hints' });
+    v.year = el('button', { type: 'button', class: 'link nj-year', text: 'Show me the year' });
     v.box = el('input', { type: 'text', class: 'nj-find', autocomplete: 'off', 'aria-label': 'Name the song', 'aria-describedby': 'nj-hint', placeholder: 'Name the song' });
     v.hint = el('p', { class: 'nj-hint muted', id: 'nj-hint', text: 'One name per length. Tap a song to lock it in.' });
     v.opts = el('div', { class: 'nj-opts', role: 'group', 'aria-label': 'Songs that match' });
     v.ask = el('div', { class: 'nj-ask' }, [v.box, v.hint, v.opts]);
+    v.nights = nightList(v);
     v.tried = el('ol', { class: 'nj-tried', 'aria-label': 'Your names' });
     v.end = el('div', { class: 'nj-end', 'aria-live': 'polite' });
     v.board = HUB.jamBoard({ day: p.day, game: () => game(v) });
-    root.append(v.title, v.ladder, v.rule, v.said, v.clues, v.ask, v.tried, v.end, v.board.el);
+    root.append(v.title, v.ladder, v.rule, v.said, v.clues, v.year, v.ask, v.nights.el, v.tried, v.end, v.board.el);
     render(v);
     return v;
   }
 
+  // The night list for the day, over every night the take's song was played. Left out altogether on a day whose
+  // rules don't score a night.
+  function nightList(v) {
+    const G = HUB.jamGame, { ctx, p } = v;
+    if (!G.rulesFor(p.day).nights) return Object.freeze({ el: el('div', { hidden: true }), render() {}, result: () => null, wire() {}, narrowTo() {} });
+    return HUB.jamNights.finder({
+      nights: G.nights(ctx.data, p.take.song),
+      keyOf: (s) => ctx.data.showKey[s.i],
+      state: () => { const g = game(v); return { open: G.canPickNight(v.record, p.day), picked: g.night, right: g.right, skip: g.skip, over: done(v) }; },
+      onPick: (key) => pickNight(v, key),
+    });
+  }
+
   const game = (v) => HUB.jamGame.game(v.record, v.p.day);
+  const done = (v) => HUB.jamGame.over(game(v), v.p.day);
+
+  // What the status line says while the day runs: the song's own state, or, once it is named or lost with the night
+  // still open, that the night is all that is left.
+  function saying(v, g, can) {
+    const G = HUB.jamGame;
+    if (done(v)) return '';
+    if (g.r) return 'That’s the song. Say which night it was, or give none, to see how you did.';
+    if (!g.h) return 'Pick a length to hear the jam.';
+    return can ? `Heard ${g.h} s. Name it for ${G.POINTS[g.h]} point${G.POINTS[g.h] === 1 ? '' : 's'}, or hear more.`
+      : 'Not that one. Hear a longer stretch to name it again.';
+  }
 
   function render(v) {
-    const G = HUB.jamGame, g = game(v), done = !!g.r, can = G.canGuess(v.record, v.p.day);
+    const G = HUB.jamGame, g = game(v), can = G.canGuess(v.record, v.p.day);
     v.title.textContent = `Name That Jam #${v.p.day}`;
     for (const b of v.ladder.children) b.classList.toggle('heard', +b.dataset.secs <= g.h);
-    v.said.textContent = v.status || (done ? '' : !g.h ? 'Pick a length to hear the jam.' : can ? `Heard ${g.h} s. Name it for ${G.POINTS[g.h]} point${G.POINTS[g.h] === 1 ? '' : 's'}, or hear more.`
-      : 'Not that one. Hear a longer stretch to name it again.');
+    v.said.textContent = v.status || saying(v, g, can);
     const clues = G.hints(g, v.p.day, v.p.take, v.p.title);
     v.clues.hidden = !clues.length;
     v.clues.replaceChildren(...clues.map((h) => el('li', { class: 'nj-clue', 'data-kind': h.kind },
       h.kind === 'year' ? ['From a night in ', el('b', { text: h.text }), '.'] : ['The song starts with ', el('b', { text: h.text }), '.'])));
+    v.year.hidden = !G.canReveal(v.record, v.p.day);
     v.ask.hidden = !can;
-    v.rule.hidden = done;
+    v.rule.hidden = done(v);
     if (can) options(v);
     v.tried.replaceChildren(...g.g.filter(([, t], i) => !(g.r === 'won' && i === g.g.length - 1))
       .map(([secs, t]) => el('li', { class: 'nj-miss' }, [el('span', { class: 'mono muted', text: `${secs} s` }), el('s', { text: t })])));
+    v.nights.render();
     renderEnd(v, g);
     v.board.render();
   }
@@ -72,16 +105,25 @@
   }
 
   function renderEnd(v, g) {
-    if (!g.r) { v.end.replaceChildren(); return; }
+    if (!done(v)) { v.end.replaceChildren(); return; }
     const G = HUB.jamGame, st = G.stats(v.record, v.p.day), show = v.p.take.show;
+    const scored = G.rulesFor(v.p.day).nights, score = G.score(g, v.p.day);
+    const counts = [`Played ${st.played}`, `named ${st.won}`, scored || st.nights ? `nights ${st.nights}` : null,
+      `${fmt(st.points)} pts`, `streak ${st.streak}`, `best ${st.best}`].filter(Boolean).join(' · ');
     v.shareSaid = el('span', { class: 'nj-said', role: 'status' });
     v.end.replaceChildren(
       el('p', { class: 'nj-verdict' }, g.r === 'won'
         ? [`Named in ${g.g[g.g.length - 1][0]} s for ${G.points(g)} point${G.points(g) === 1 ? '' : 's'}: `, el('b', { text: v.p.title }), '.']
         : ['Not this time. It was ', el('b', { text: v.p.title }), '.']),
-      el('p', { class: 'nj-take mono', text: night(show) }),
+      v.nights.result(),
+      scored ? el('p', { class: 'nj-badge' }, [el('span', { class: 'num nj-badge-score', text: `${score} of ${G.MAX_SCORE}` }),
+        el('b', { class: 'nj-badge-name', text: G.badge(score) })]) : null,
+      // The night the take came from. On a day that scores the night it is the answer, so it goes only where the
+      // reader has not just been told it: a right pick already names it above.
+      scored && g.right ? null : el('p', { class: 'nj-take mono', text: night(show) }),
       el('div', { class: 'nj-grid', role: 'img', 'aria-label': `Your squares: ${G.squares(g)}` }, [...G.squares(g)].map((c) => el('i', { class: 'nj-' + Object.keys(G.SQUARE).find((k) => G.SQUARE[k] === c) }))),
-      el('p', { class: 'nj-stats mono muted', text: `Played ${st.played} · named ${st.won} · ${fmt(st.points)} pts · streak ${st.streak} · best ${st.best}` }),
+      el('p', { class: 'nj-stats mono muted', text: counts }),
+      st.bestBadge ? el('p', { class: 'nj-shelf mono muted', text: `Best badge so far: ${st.bestBadge}` }) : null,
       el('div', { class: 'nj-go' }, [
         el('button', { type: 'button', class: 'btn nj-share', text: 'Share your squares' }),
         el('button', { type: 'button', class: 'link nj-open', text: 'Open the night' }), v.shareSaid]),
@@ -118,7 +160,22 @@
     save(v, HUB.jamGame.guess(v.record, v.p.day, s.title, i === v.p.take.song));
     v.box.value = '';
     render(v);
-    if (game(v).r) v.board.load();
+    if (done(v)) v.board.load();
+  }
+
+  // The night picked, as the archive's key for that show; '' is the reader asking for no night at all.
+  function pickNight(v, key) {
+    save(v, HUB.jamGame.pickNight(v.record, v.p.day, key, key === v.ctx.data.showKey[v.p.take.show.i]));
+    render(v);
+    if (done(v)) v.board.load();
+  }
+
+  // The year, asked for. It costs nothing, and it puts itself in the night finder's box, so the nights of that year
+  // are what the reader is looking at; a box they have already typed in is left alone.
+  function reveal(v) {
+    save(v, HUB.jamGame.reveal(v.record, v.p.day));
+    v.nights.narrowTo(v.p.take.show.date.slice(0, 4));
+    render(v);
   }
 
   // A phone opens its share sheet; a desk gets the squares on the clipboard. If the browser refuses both, the text
@@ -151,10 +208,12 @@
       if (v.only !== null) name(v, v.only);
     });
     on(v.opts, 'click', (e) => { const b = e.target.closest('.nj-opt'); if (b) name(v, +b.dataset.i); });
+    on(v.year, 'click', () => reveal(v));
     on(v.end, 'click', (e) => {
       if (e.target.closest('.nj-share')) share(v);
       else if (e.target.closest('.nj-open')) HUB.hub.openShow(v.p.take.show.i);
     });
+    v.nights.wire(on);
     v.board.wire(on);
     v.board.load();
     return { destroy() { v.board.close(); clearTimeout(v.saidTimer); if (v.sound) v.sound.close(); off.forEach((f) => f()); } };

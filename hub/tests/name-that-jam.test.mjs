@@ -13,7 +13,7 @@ import { loadHub, fixture } from './derived-harness.mjs';
 const win = {};
 // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
 new Function('window', readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'util.js'), 'utf8'))(win);
-const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js']);
+const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js']);
 HUB.hash01 = win.HUB.hash01;
 const G = HUB.jamGame;
 const MARLON = '2025-10-31';
@@ -164,6 +164,30 @@ test('the song finder reads names loosely: punctuation, run-together words, init
   for (const title of Object.keys(N.ALIASES)) assert.ok(N.ALIASES[title].every((a) => typeof a === 'string' && a === a.toLowerCase()), title);
 });
 
+test('the night finder reads what was typed as loosely as the song finder: punctuation, case, any order, and a part of a date', () => {
+  const N = HUB.jamNights;
+  const shows = [
+    { date: '2001-11-02', year: 2001, venue: { name: 'Crystal Ballroom', city: 'Portland', state: 'OR' } },
+    { date: '2001-11-30', year: 2001, venue: { name: 'The Fillmore', city: 'San Francisco', state: 'CA' } },
+    { date: '2003-04-11', year: 2003, venue: { name: 'State Theater', city: 'Portland', state: 'ME' } },
+    { date: '2005-06-07-2', year: 2005, venue: { name: 'Mr. Smalls', city: 'Millvale', state: 'PA' } },
+  ].map((show) => ({ show, key: show.date, hay: N.haystack(show) }));
+  const found = (text) => N.narrow(shows, text).map((x) => x.key);
+  assert.deepEqual(found(''), shows.map((x) => x.key), 'an empty box lists them all');
+  assert.deepEqual(found('   '), shows.map((x) => x.key));
+  assert.deepEqual(found('portland'), ['2001-11-02', '2003-04-11'], 'a city');
+  assert.deepEqual(found('crystal'), ['2001-11-02'], 'part of a venue');
+  assert.deepEqual(found('CRYSTAL BALLROOM'), ['2001-11-02'], 'case does not count');
+  assert.deepEqual(found('mr smalls'), ['2005-06-07-2'], 'a full stop does not count');
+  assert.deepEqual(found('2001-11'), ['2001-11-02', '2001-11-30'], 'part of a date');
+  assert.deepEqual(found('portland 2003'), ['2003-04-11'], 'two words, both of which must be in it');
+  assert.deepEqual(found('2003 portland'), ['2003-04-11'], 'in either order');
+  assert.deepEqual(found('portland ca'), [], 'a word that is in no night leaves none');
+  // Rows are grouped by year, in the order they came.
+  assert.deepEqual(N.grouped(shows).map((g) => [g.head, g.rows.length]), [['2001', 2], ['2003', 1], ['2005', 1]]);
+  assert.equal(N.label(shows[0].show), '2001-11-02 · Crystal Ballroom, Portland');
+});
+
 test('a name needs a listen first, one name per length, and a wrong name needs a longer listen', () => {
   let r = G.readRecord('');
   assert.equal(G.canGuess(r, 1), false);
@@ -228,8 +252,145 @@ test('saved games survive junk in storage, a day at a time', () => {
 test('the streak runs to today, or to yesterday while today is open; points add up over the days named', () => {
   const rec = (days) => G.readRecord(JSON.stringify({ days }));
   const won = (s) => ({ h: s, g: [[s, 'x']], r: 'won' }), lost = { h: 16, g: [[16, 'x']], r: 'lost' };
-  assert.deepEqual({ ...G.stats(rec({ 1: won(1), 2: won(4), 3: won(16) }), 3) }, { played: 3, won: 3, points: 9, streak: 3, best: 3 });
+  assert.deepEqual({ ...G.stats(rec({ 1: won(1), 2: won(4), 3: won(16) }), 3) },
+    { played: 3, won: 3, points: 9, nights: 0, bestBadge: 'Wannabe Wook', streak: 3, best: 3 });
   assert.equal(G.stats(rec({ 1: won(1), 2: won(1), 3: { h: 2, g: [], r: '' } }), 3).streak, 2);
   assert.equal(G.stats(rec({ 1: won(1) }), 3).streak, 0);
-  assert.deepEqual({ ...G.stats(rec({ 1: won(2), 2: won(2), 3: lost, 4: won(8) }), 4) }, { played: 4, won: 3, points: 10, streak: 1, best: 2 });
+  assert.deepEqual({ ...G.stats(rec({ 1: won(2), 2: won(2), 3: lost, 4: won(8) }), 4) },
+    { played: 4, won: 3, points: 10, nights: 0, bestBadge: 'Custy', streak: 1, best: 2 });
+});
+
+const NIGHTS = G.NIGHTS_FROM;
+// A day of the rules that score the night: the song named at `secs`, and the night picked right, wrong or not at all.
+const dayOf = ({ secs = 2, r = 'won', night = '', right = false, skip = false, shown = false } = {}) =>
+  ({ h: secs, g: [[secs, 'x']], r, night, right, skip, shown });
+
+test('a night is worth three, both together two more, and either stands without the other', () => {
+  const at = (over) => G.score(dayOf(over), NIGHTS);
+  assert.equal(at({ secs: 1, night: '2001-11-02', right: true }), 10, 'the top of the game');
+  assert.equal(at({ secs: 2, night: '2001-11-02', right: true }), 9);
+  assert.equal(at({ secs: 16, night: '2001-11-02', right: true }), 6);
+  assert.equal(at({ secs: 2, night: '2003-04-11' }), 4, 'a wrong night leaves the song’s points alone');
+  assert.equal(at({ secs: 2, skip: true }), 4, 'no night given leaves the song’s points alone');
+  assert.equal(at({ secs: 16, r: 'lost', night: '2001-11-02', right: true }), 3, 'the night stands without the song');
+  assert.equal(at({ secs: 16, r: 'lost', skip: true }), 0);
+  assert.equal(G.MAX_SCORE, 10);
+  // The same game on a day before those rules scores the song alone, so no day already played changes its score.
+  assert.equal(G.score(dayOf({ secs: 2, night: '2001-11-02', right: true }), NIGHTS - 1), 4);
+});
+
+test('every score out of ten earns a badge, worst to best, with nothing right at all earning the narc', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(G.badge),
+    ['Likely a Narc', 'Noob', 'Noob', 'Custy', 'Custy', 'Wannabe Wook', 'Wannabe Wook', 'Flat Brim Scenester', 'Jaded Vet', 'Bisco Elite', 'Bisco Elite']);
+  assert.deepEqual(G.BADGES.map((b) => b.name), ['Likely a Narc', 'Noob', 'Custy', 'Wannabe Wook', 'Flat Brim Scenester', 'Jaded Vet', 'Bisco Elite']);
+  // Every score the game can really reach has a badge, and the top of the game is the best of them.
+  assert.equal(G.badge(G.MAX_SCORE), 'Bisco Elite');
+  assert.equal(G.badge(0), 'Likely a Narc');
+});
+
+test('the night is picked once, from the first screen to the last, and neither waits on the song', () => {
+  let r = G.readRecord('');
+  assert.equal(G.canPickNight(r, NIGHTS), true, 'the night is open before a note is heard');
+  assert.equal(G.canPickNight(r, NIGHTS - 1), false, 'a day of the older rules has no night to pick');
+  // Naming the song leaves the night to play, and the day is not over until it is settled.
+  r = G.guess(G.heard(r, NIGHTS, 1), NIGHTS, 'Right', true);
+  assert.equal(r.days[NIGHTS].r, 'won');
+  assert.equal(G.over(r.days[NIGHTS], NIGHTS), false, 'the day ended with the night still open');
+  r = G.pickNight(r, NIGHTS, '2001-11-02', true);
+  assert.deepEqual([r.days[NIGHTS].night, r.days[NIGHTS].right, r.days[NIGHTS].skip], ['2001-11-02', true, false]);
+  assert.equal(G.over(r.days[NIGHTS], NIGHTS), true);
+  assert.equal(G.canPickNight(r, NIGHTS), false, 'a second pick');
+  assert.equal(G.pickNight(r, NIGHTS, '2003-04-11', false), r, 'a second pick changed the record');
+  // No night given settles the day just the same, and scores nothing for it.
+  const waved = G.pickNight(G.heard(G.readRecord(''), NIGHTS, 16), NIGHTS, '', false);
+  assert.deepEqual([waved.days[NIGHTS].skip, waved.days[NIGHTS].night], [true, '']);
+  assert.equal(G.over(waved.days[NIGHTS], NIGHTS), false, 'the night was settled but the song was not');
+  // A night picked before the song is named counts all the same.
+  const first = G.pickNight(G.readRecord(''), NIGHTS, '2001-11-02', true);
+  assert.equal(G.score(G.guess(G.heard(first, NIGHTS, 1), NIGHTS, 'Right', true).days[NIGHTS], NIGHTS), 10);
+});
+
+test('the year is there for the asking, free, until a wrong name has already given it', () => {
+  const A = archive([{ date: '2004-07-04', songs: [['M.E.M.P.H.I.S.']] }]);
+  const take = first(A).loved[0], title = 'M.E.M.P.H.I.S.';
+  const said = (r, day = NIGHTS) => G.hints(G.game(r, day), day, take, title).map((h) => `${h.kind} ${h.text}`);
+  let r = G.heard(G.readRecord(''), NIGHTS, 1);
+  assert.deepEqual(said(r), [], 'the year was given before it was asked for');
+  assert.equal(G.canReveal(r, NIGHTS), true);
+  assert.equal(G.canReveal(r, NIGHTS - 1), false, 'a day of the older rules has no year to ask for');
+  r = G.reveal(r, NIGHTS);
+  assert.deepEqual(said(r), ['year 2004']);
+  assert.equal(r.days[NIGHTS].shown, true, 'that the year was asked for is not kept');
+  assert.equal(G.canReveal(r, NIGHTS), false);
+  assert.equal(G.score(G.guess(r, NIGHTS, title, true).days[NIGHTS], NIGHTS), 5, 'asking for the year cost points');
+  // A wrong name gives the year itself, so there is nothing left to ask for; the letter still comes after a second.
+  const missed = G.guess(G.heard(G.readRecord(''), NIGHTS, 1), NIGHTS, 'Wrong', false);
+  assert.deepEqual(said(missed), ['year 2004']);
+  assert.equal(G.canReveal(missed, NIGHTS), false);
+  assert.deepEqual(said(G.guess(G.heard(missed, NIGHTS, 2), NIGHTS, 'Wrong again', false)), ['year 2004', 'letter M']);
+});
+
+test('the nights to pick from are every countable night the song was played, and never another song’s', () => {
+  const A = archive([
+    { date: '2001-11-02', songs: [['Helicopters'], ['Spaga']] },
+    { date: '2003-04-11', songs: [['Spaga']] },
+    { date: '2005-06-07', songs: [['Helicopters']] },
+  ]);
+  const D = { shows: A.shows, showKey: A.shows.map((s) => A.key(s)) };
+  const heli = A.songs.find((s) => s.title === 'Helicopters').i;
+  assert.deepEqual(G.nights(D, heli).map((s) => s.date), ['2001-11-02', '2005-06-07']);
+  assert.deepEqual(G.nights(D, A.songs.find((s) => s.title === 'Spaga').i).map((s) => s.date), ['2001-11-02', '2003-04-11']);
+  // The night a day's take comes from is always one of them, so a reader can always reach the right answer.
+  const p = pools(A), take = G.pick(p, NIGHTS);
+  assert.ok(G.nights(D, take.song).some((s) => A.key(s) === take.key.split('#')[0]), 'the take’s own night is not listed');
+});
+
+test('from the night rules on, no take comes round again until the pool has been walked, and still no song two days running', () => {
+  // Every day of this archive draws on the all-timers, there being no Marlon-era take in it, so one walk of that
+  // pool is one round of days.
+  const A = archive(many(80)), p = pools(A), round = p[G.RULES.length - 1].loved.length;
+  assert.ok(round > 20, `the fixture pool is too small to tell: ${round}`);
+  const picks = Array.from({ length: NIGHTS - 1 + round * 2 }, (_, d) => G.pick(p, d + 1));
+  const after = picks.slice(NIGHTS - 1).map((t) => t.key);
+  for (const walk of [after.slice(0, round), after.slice(round, round * 2)]) {
+    assert.equal(new Set(walk).size, round, 'a take came round twice inside one walk of the pool');
+  }
+  for (let d = 1; d < picks.length; d++) assert.notEqual(picks[d].song, picks[d - 1].song, `day ${d + 1} repeats day ${d}`);
+  // Before those rules a take may still come round again, which is what they changed.
+  const before = Array.from({ length: NIGHTS - 1 }, (_, d) => G.pick(p, d + 1).key);
+  assert.deepEqual(before, picks.slice(0, NIGHTS - 1).map((t) => t.key), 'a day already played changed its take');
+  // A day still picks the same take every time it is asked.
+  assert.deepEqual(picks.map((t) => t.key), Array.from({ length: picks.length }, (_, d) => G.pick(p, d + 1).key));
+});
+
+test('the share text of a day that scores the night gives the score out of ten and a square for the night, and still names nothing', () => {
+  const at = (over) => G.shareText(NIGHTS, dayOf(over), 'u');
+  assert.equal(at({ secs: 2, night: '2001-11-02', right: true }), `Name That Jam #${NIGHTS} · 2 s · 9/10
+⬜🟩⬛⬛⬛
+🟩
+u`);
+  assert.equal(at({ secs: 2, night: '2003-04-11' }), `Name That Jam #${NIGHTS} · 2 s · 4/10
+⬜🟩⬛⬛⬛
+🟥
+u`);
+  assert.equal(at({ secs: 2, skip: true }), `Name That Jam #${NIGHTS} · 2 s · 4/10
+⬜🟩⬛⬛⬛
+⬛
+u`);
+  assert.equal(at({ secs: 16, r: 'lost', skip: true }), `Name That Jam #${NIGHTS} · not named · 0/10
+⬜⬜⬜⬜🟥
+⬛
+u`);
+  for (const text of ['2001-11-02', '2003-04-11', '2001', 'Crystal']) {
+    assert.ok(!at({ secs: 2, night: '2001-11-02', right: true }).includes(text), text);
+  }
+});
+
+test('the best badge ever earned is kept beside the streak, over the days that are really over', () => {
+  const rec = (days) => G.readRecord(JSON.stringify({ days }));
+  const st = G.stats(rec({ [NIGHTS]: dayOf({ secs: 2, night: '2001-11-02', right: true }), [NIGHTS + 1]: dayOf({ secs: 8, skip: true }) }), NIGHTS + 1);
+  assert.deepEqual([st.played, st.nights, st.points, st.bestBadge], [2, 1, 11, 'Bisco Elite']);
+  // A day whose night is still open is not scored for the badge yet.
+  assert.equal(G.stats(rec({ [NIGHTS]: dayOf({ secs: 1 }) }), NIGHTS).bestBadge, '', 'a day with its night still open earned a badge');
+  assert.equal(G.stats(G.readRecord(''), NIGHTS).bestBadge, '');
 });

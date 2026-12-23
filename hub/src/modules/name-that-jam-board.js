@@ -1,7 +1,8 @@
 // Name That Jam's board for the day: everyone who put today's game on it, most points first, kept by the page's own
 // server (server/game/jam-route.js). A finished game goes up only when the reader gives a name and presses the
-// button. It is sent as the names they gave and the length each was given at; the server checks them against the
-// day's song and works out the points, and what comes back is what the board shows. This device keeps a key of its
+// button. It is sent as the names they gave and the length each was given at, the night they picked and whether
+// they asked for the year; the server checks them against the day's song and night and works out the points, and
+// what comes back is what the board shows. This device keeps a key of its
 // own for this game (long-segue:jam-key; the server keeps only a hash of it), and the name and public player id its
 // last game went up under (long-segue:jam-board): the id, good for that day's board only, is how it finds its own
 // row, and the name is filled in again on later days.
@@ -26,7 +27,8 @@
     return Object.freeze({ name: text(k && k.name), player: text(k && k.player) });
   }
 
-  const scoreWords = (e) => `${e.secs ? `${e.secs} s` : 'not named'} · ${HUB.fiveBoard.pointsWords(e.points)}`;
+  const scoreWords = (e) => [e.secs ? `${e.secs} s` : 'not named', e.night ? 'and the night' : null, HUB.fiveBoard.pointsWords(e.points)]
+    .filter(Boolean).join(' · ');
 
   function refusal(r) {
     if (r.status === 409) return 'Someone else is on today’s board under that name. Pick another.';
@@ -45,9 +47,11 @@
       el('span', { class: 'num sx-score', text: scoreWords(e) })])]);
   }
 
-  // day: the puzzle's number; game(): the reader's game for it (name-that-jam-game.js), r set once it is over.
+  // day: the puzzle's number; game(): the reader's game for it (name-that-jam-game.js). A game goes up only once
+  // the whole day is over, which on a day that scores the night means the night is settled too.
   function jamBoard({ day, game }) {
     let kept = readKept(), entries, asks = 0, gone = false; // entries: undefined until the server answers, null where it can't be reached
+    const ready = () => HUB.jamGame.over(game(), day);
     const heading = el('h2', { class: 'label sx-h' });
     const cadence = el('p', { class: 'nj-cadence muted', text: 'New game each day, and a fresh board with it.' });
     const own = el('p', { class: 'nj-own' });
@@ -76,7 +80,7 @@
       own.hidden = !!n && !me;
       own.textContent = me ? `You’re ${HUB.fiveBoard.place(me.rank)} of ${fmt(n)}.`
         : entries ? 'Nobody’s on it yet.' : 'The board can’t be reached right now. Your own games and streak are still kept in this browser.';
-      form.hidden = !entries || !game().r || !!me;
+      form.hidden = !entries || !ready() || !!me;
     }
 
     const focusMine = () => list.querySelector('.sx-you').focus({ preventScroll: true });
@@ -101,11 +105,11 @@
 
     async function save() {
       const wanted = name.value.trim(), g = game();
-      if (!g.r || add.disabled) return;
+      if (!ready() || add.disabled) return;
       if (wanted.length < 2) { say('Give a name of 2 to 24 characters for the board.', 'error'); name.focus(); return; }
       add.disabled = true;
       say('Adding…', 'busy');
-      const r = await HUB.sixerApi.request(URL_BASE, { key: deviceKey(), name: wanted, day, guesses: g.g, website: trap.value });
+      const r = await HUB.sixerApi.request(URL_BASE, { key: deviceKey(), name: wanted, day, guesses: g.g, night: g.night, revealed: g.shown, website: trap.value });
       add.disabled = false;
       const saved = r.ok && r.data;
       if (saved) {

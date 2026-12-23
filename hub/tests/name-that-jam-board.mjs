@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam's daily board: NB1 to NB13, on phones, against the real game server.
+// Acceptance checks for Name That Jam's daily board: NB1 to NB14, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -24,7 +24,7 @@ const quiet = { info() {}, warn() {}, error() {} };
 const roomy = { limit: 1000, windowMs: 60_000 };
 const app = createApp({ config: { NODE_ENV: 'test', PORT: 0 }, logger: quiet, page: html, previewPage, landings, assets,
   game: { store: createFileGameStore({ dir }), songs: null, now: () => Date.now() + clock.ahead,
-    jam: { songOf: createJamSongs(raw), rateLimits: { save: roomy, board: roomy } } } });
+    jam: { takeOf: createJamSongs(raw), rateLimits: { save: roomy, board: roomy } } } });
 const server = app.listen(0, '127.0.0.1');
 await new Promise((resolve) => server.once('listening', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -133,7 +133,9 @@ await r.check('NB2', 'A game played on the page goes up only when asked, as the 
   await put(page, 'Tractorbeam');
   const s = await board(page), sent = log.posts[0].body;
   assert(s.rows.join() === '1|Tractorbeam|you|2 s · 4 points' && s.own === 'You’re 1st of 1.' && !s.form, JSON.stringify(s));
-  assert(Object.keys(sent).sort().join() === 'day,guesses,key,name,website' && JSON.stringify(sent.guesses) === JSON.stringify([[1, wrong.title], [2, right.title]]), JSON.stringify(sent));
+  assert(Object.keys(sent).sort().join() === 'day,guesses,key,name,night,revealed,website' && JSON.stringify(sent.guesses) === JSON.stringify([[1, wrong.title], [2, right.title]]), JSON.stringify(sent));
+  // On a day before the night is scored, there is no night to send and no year was asked for.
+  assert(sent.night === '' && sent.revealed === false, JSON.stringify(sent));
   const kept = await page.evaluate(() => ['jam-key', 'sixer-key'].map((k) => !!HUB.storage.get(k)));
   assert(kept.join() === 'true,false', 'keys kept: ' + kept);
   assert(!ours(log.errors).length, log.errors.join('; '));
@@ -311,6 +313,36 @@ await r.check('NB13', 'Back on the page before a save’s reply is in, the reade
   const s = await board(page);
   assert(s.rows.includes('7|Back already|you|16 s · 1 point') && s.own === 'You’re 7th of 8.' && !s.form && !ours(log.errors).length, JSON.stringify({ s, errors: log.errors }));
   await page.context().close();
+});
+
+await r.check('NB14', 'On a day that scores the night, the night goes up with the game, the server scores it out of ten and the board says the night was found', async () => {
+  const from = await (async () => { const p = await sam.newPage(); await p.goto(`${base}/#name-that-jam`);
+    await p.waitForFunction(() => window.HUB && window.HUB.jamGame); const n = await p.evaluate(() => window.HUB.jamGame.NIGHTS_FROM); await p.close(); return n; })();
+  const ctx = await phone();
+  // The page's clock and the server's both: a board only takes a day's games while that day is today somewhere.
+  const at = Date.UTC(2026, 11, 11 + from, 17);
+  clock.ahead = at - Date.now();
+  const { page, log } = await open(ctx, { at });
+  const { right } = await songsOf(page);
+  const mine = await page.evaluate(() => { const v = window.__hub.view('name-that-jam'); return window.__hub.ctx().data.showKey[v.p.take.show.i]; });
+  await nameAt(page, 2, right);
+  // The song alone does not finish the day, so there is nothing to put on the board yet.
+  assert(!(await board(page)).form, 'the board asked for a name while the night was still open');
+  await page.click(`.nj-night[data-key="${mine}"]`);
+  await formShown(page);
+  await put(page, 'Night owl');
+  const s = await board(page), sent = log.posts[0].body;
+  // Four for the song at two seconds, three for the night, two more for both.
+  assert(s.rows.join() === '1|Night owl|you|2 s · and the night · 9 points' && s.own === 'You’re 1st of 1.', JSON.stringify(s));
+  assert(sent.night === mine && sent.revealed === false, JSON.stringify(sent));
+  // The night the reader picked is never sent back, and neither is the song.
+  const text = JSON.stringify(await page.evaluate(() => fetch(location.origin + '/api/game/jam?day=' + window.__hub.view('name-that-jam').p.day).then((x) => x.json())));
+  for (const hidden of [mine, right.title, 'revealed']) assert(!text.includes(hidden), hidden);
+  assert(!ours(log.errors).length, log.errors.slice(0, 3).join('; '));
+  await shot(page, '14-night');
+  await ctx.close();
+  clock.ahead = 0;
+  return s.rows[0];
 });
 
 const failed = r.summary();

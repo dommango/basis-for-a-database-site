@@ -6,14 +6,22 @@ import { withGameApp } from './helpers.mjs';
 import { createJamSongs, jamGame } from '../game/jam.js';
 import { hashKey } from '../game/route.js';
 
-const DAY = 5; // Wednesday 16 December 2026
+const DAY = 5; // Wednesday 16 December 2026, before the night is scored
 const NOON = Date.UTC(2026, 11, 16, 17);
 const SONG = 'Helicopters';
 const KEY_A = 'a'.repeat(43), KEY_B = 'b'.repeat(43);
 const GAME = { key: KEY_A, name: 'Sam', day: DAY, guesses: [[1, 'Crickets'], [2, SONG]] };
 const ROOMY = { save: { limit: 100, windowMs: 60_000 }, board: { limit: 100, windowMs: 60_000 } };
-const songOf = (day) => (day === DAY ? SONG : 'Shelby Rose');
-const open = ({ jam, ...rest } = {}) => ({ now: () => NOON, jam: { songOf, rateLimits: ROOMY, ...jam }, ...rest });
+// The nights the day's song was played, the first of them the one its take was taped on.
+const NIGHTS = Object.freeze(['2001-11-02', '2003-04-11', '2005-06-07-2']);
+const takeOf = (day) => ({ title: day === DAY ? SONG : 'Shelby Rose', key: NIGHTS[0], nights: NIGHTS });
+const open = ({ jam, ...rest } = {}) => ({ now: () => NOON, jam: { takeOf, rateLimits: ROOMY, ...jam }, ...rest });
+// The first day the night is scored, and noon on it: NIGHTS_FROM days after 11 December 2026.
+const NIGHT_DAY = jamGame.NIGHTS_FROM;
+const NIGHT_NOON = Date.UTC(2026, 11, 11 + NIGHT_DAY, 17);
+const nightGame = (over = {}) => ({ key: KEY_A, name: 'Sam', day: NIGHT_DAY, guesses: [[2, SONG]], ...over });
+const openNight = ({ jam, ...rest } = {}) => ({ now: () => NIGHT_NOON,
+  jam: { takeOf: () => ({ title: SONG, key: NIGHTS[0], nights: NIGHTS }), rateLimits: ROOMY, ...jam }, ...rest });
 const send = (base, body, ip) => fetch(`${base}/api/game/jam`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body),
   headers: { 'content-type': 'application/json', ...(ip ? { 'x-forwarded-for': ip } : {}) } });
 const board = async (base, day = DAY) => (await (await fetch(`${base}/api/game/jam?day=${day}`)).json()).data.entries;
@@ -23,7 +31,7 @@ test('a finished game is scored by the server and goes on its day’s board with
     const res = await send(base, GAME);
     assert.equal(res.status, 201);
     const { data } = await res.json();
-    assert.deepEqual([data.name, data.secs, data.points, Object.keys(data).sort()], ['Sam', 2, 4, ['name', 'player', 'points', 'secs']]);
+    assert.deepEqual([data.name, data.secs, data.points, Object.keys(data).sort()], ['Sam', 2, 4, ['name', 'night', 'player', 'points', 'secs']]);
     const entries = await board(base), text = JSON.stringify(entries);
     assert.deepEqual(entries, [data]);
     for (const hidden of [KEY_A, hashKey(KEY_A), SONG, 'Crickets']) assert.ok(!text.includes(hidden), hidden);
@@ -61,7 +69,7 @@ test('one device has a different player id on each day’s board, and the same o
   await withGameApp(open(), async ({ base }) => {
     const ids = {};
     for (const day of [DAY, DAY + 1]) {
-      const game = { ...GAME, day, guesses: [[1, songOf(day)]] };
+      const game = { ...GAME, day, guesses: [[1, takeOf(day).title]] };
       const saves = [await send(base, game), await send(base, game)];
       const given = await Promise.all(saves.map(async (res) => (await res.json()).data.player));
       ids[day] = (await board(base, day)).map((e) => e.player);
@@ -75,7 +83,7 @@ test('one device has a different player id on each day’s board, and the same o
 test('a board takes games while its day is today somewhere on Earth, and no others', async () => {
   let at = NOON;
   await withGameApp(open({ now: () => at }), async ({ base }) => {
-    const won = (day) => ({ ...GAME, day, guesses: [[1, songOf(day)]] });
+    const won = (day) => ({ ...GAME, day, guesses: [[1, takeOf(day).title]] });
     assert.equal((await send(base, won(DAY + 1))).status, 201); // already tomorrow in Auckland
     assert.equal((await send(base, won(DAY + 2))).status, 425);
     assert.equal((await send(base, won(DAY - 1))).status, 423);
@@ -123,7 +131,7 @@ test('both routes are rate-limited and uncached, and answer 503 with no store or
     assert.equal((await send(base, GAME)).status, 201);
     assert.equal((await send(base, GAME)).status, 429);
   });
-  for (const off of [open({ store: null }), open({ jam: { songOf: null } }), { now: () => NOON }]) {
+  for (const off of [open({ store: null }), open({ jam: { takeOf: null } }), { now: () => NOON }]) {
     await withGameApp(off, async ({ base }) => {
       assert.equal((await fetch(`${base}/api/game/jam?day=5`)).status, 503);
       assert.equal((await send(base, GAME)).status, 503);
@@ -131,21 +139,66 @@ test('both routes are rate-limited and uncached, and answer 503 with no store or
   }
 });
 
+test('on a day that scores the night, the server checks the pick and the board carries it', async () => {
+  await withGameApp(openNight(), async ({ base }) => {
+    const sent = await send(base, nightGame({ night: NIGHTS[0], revealed: true }));
+    assert.equal(sent.status, 201);
+    const { data } = await sent.json();
+    // 4 for the song at two seconds, 3 for the night, 2 more for both: nine of ten.
+    assert.deepEqual([data.secs, data.points, data.night], [2, 9, true]);
+    const text = JSON.stringify(await board(base, NIGHT_DAY));
+    for (const hidden of [SONG, NIGHTS[0], 'revealed']) assert.ok(!text.includes(hidden), hidden);
+  });
+});
+
+test('the song and the night score on their own: either without the other, and no credit for a night that song never saw', async () => {
+  await withGameApp(openNight(), async ({ base }) => {
+    const as = (i, over) => nightGame({ key: String(i).repeat(40), name: `Fan ${i}`, ...over });
+    const scored = async (i, over) => (await (await send(base, as(i, over))).json()).data;
+    // The song alone: the night picked wrong, then no night given at all.
+    const missed = await scored(1, { night: NIGHTS[1] });
+    assert.deepEqual([missed.secs, missed.points, missed.night], [2, 4, false]);
+    const none = await scored(2, {});
+    assert.deepEqual([none.secs, none.points, none.night], [2, 4, false]);
+    // The night alone, after sixteen seconds and a wrong name: three, and no combo.
+    const lost = await scored(3, { guesses: [[16, 'Crickets']], night: NIGHTS[0] });
+    assert.deepEqual([lost.secs, lost.points, lost.night], [0, 3, true]);
+    // A night the song was never played on is no pick at all.
+    assert.equal((await send(base, as(4, { night: '1998-01-01' }))).status, 422);
+    assert.equal((await send(base, as(4, { night: 'last tuesday' }))).status, 400);
+  });
+});
+
+test('a day played before the night was scored keeps its old score, whatever night is sent with it', async () => {
+  await withGameApp(open(), async ({ base }) => {
+    const { data } = await (await send(base, { ...GAME, night: NIGHTS[0], revealed: true })).json();
+    assert.deepEqual([data.points, data.night], [4, false], 'the night counted on a day whose rules have none');
+  });
+});
+
 const raw = JSON.parse(readFileSync(fileURLToPath(new URL('../../hub/dist/data.json', import.meta.url)), 'utf8'));
 // The invented fixture archive has no tape, so no take to play: its board is off.
 const noTakes = createJamSongs(raw)(DAY) === null;
 
 test('an archive with no take to play answers 503 rather than taking a score it can’t check', { skip: !noTakes && 'this archive has takes' }, async () => {
-  await withGameApp(open({ jam: { songOf: createJamSongs(raw) } }), async ({ base }) => {
+  await withGameApp(open({ jam: { takeOf: createJamSongs(raw) } }), async ({ base }) => {
     assert.equal((await send(base, GAME)).status, 503);
   });
 });
 
-test('each day’s song comes from the built archive by the page’s own rules, the same every time', { skip: noTakes && 'this archive has no takes' }, () => {
+test('each day’s take comes from the built archive by the page’s own rules, the same every time, with its night and that song’s own nights', { skip: noTakes && 'this archive has no takes' }, () => {
   const titles = new Set(raw.songs.map((row) => row[0])), days = Array.from({ length: 30 }, (_, i) => i + 1);
   const one = createJamSongs(raw), two = createJamSongs(raw);
-  for (const day of days) assert.ok(titles.has(one(day)), `day ${day}: ${one(day)}`);
-  assert.deepEqual(days.map(one), [...days].reverse().map(two).reverse());
+  for (const day of days) assert.ok(titles.has(one(day).title), `day ${day}: ${one(day).title}`);
+  assert.deepEqual(days.map((d) => one(d).title), [...days].reverse().map((d) => two(d).title).reverse());
+  assert.deepEqual(days.map((d) => one(d).key), [...days].reverse().map((d) => two(d).key).reverse());
+  for (const day of days) {
+    const take = one(day);
+    assert.match(take.key, /^\d{4}-\d{2}-\d{2}(?:-\d+)?$/, `day ${day}: ${take.key}`);
+    assert.ok(take.nights.includes(take.key), `day ${day}: its own night is not among the nights to pick from`);
+    assert.equal(new Set(take.nights).size, take.nights.length, `day ${day}: a night is listed twice`);
+  }
   assert.equal(jamGame.POINTS[1], 5);
+  assert.equal(jamGame.MAX_SCORE, 10);
   assert.throws(() => createJamSongs({ v: 1 }), /not the expected version/);
 });
