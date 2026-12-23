@@ -2,7 +2,8 @@
 // was taped on. The rules live in name-that-jam-game.js, the strip and the play button in name-that-jam-deck.js, the
 // streak card in name-that-jam-week.js, the song finder in name-that-jam-names.js, the night finder
 // in name-that-jam-nights.js, the sound in name-that-jam-sound.js, the wait for its tape in name-that-jam-fetch.js and
-// name-that-jam-wait.js, and the shared boards in name-that-jam-board.js; this file is the page. Games are kept in this browser (long-segue:jam), so the streak is
+// name-that-jam-wait.js, the shared boards in name-that-jam-board.js, and the count of how far games get in
+// name-that-jam-steps.js; this file is the page. Games are kept in this browser (long-segue:jam), so the streak is
 // the reader's own; a score reaches the board only when they put it there. The day's clip is fetched from the tape hosts
 // as this page opens, so it is ready by the first press; nothing plays until that press, and the home
 // screen's tile fetches nothing.
@@ -73,6 +74,12 @@
 
   const game = (v) => HUB.jamGame.game(v.record, v.p.day);
   const done = (v) => HUB.jamGame.over(game(v), v.p.day);
+
+  // Count the steps this game has now reached. Each is told once a day however often it is asked for.
+  function reached(v, ...steps) {
+    const g = game(v), left = g.r && !done(v) ? ['night'] : [];
+    for (const step of [...steps, ...left, ...(done(v) ? ['finished'] : [])]) HUB.jamSteps.count(v.p.day, step);
+  }
 
   // What the status line says while the day runs: the song's own state, or, once it is named or lost with the night
   // still open, that the night is all that is left.
@@ -192,6 +199,7 @@
       if (record === v.record) { renderDeck(v); return; }
       save(v, record);
       render(v);
+      reached(v, 'heard');
     } });
     if (mine !== v.listens) return;
     ended(v, mine, out);
@@ -242,6 +250,7 @@
     if (game(v).r) playOn(v);
     render(v);
     if (!game(v).r) { v.deck.shake(); v.deck.focusPlay(); }
+    reached(v, 'named');
     if (done(v)) v.board.load();
   }
 
@@ -249,6 +258,7 @@
   function pickNight(v, key) {
     save(v, HUB.jamGame.pickNight(v.record, v.p.day, key, key === v.ctx.data.showKey[v.p.take.show.i]));
     render(v);
+    reached(v, 'night', ...(key ? ['night-picked'] : []));
     if (done(v)) v.board.load();
   }
 
@@ -301,6 +311,7 @@
     v.nights.wire(on);
     v.board.wire(on);
     v.board.load();
+    HUB.jamSteps.count(v.p.day, 'opened');
     if (v.step === 'all-time') v.board.landOnAll();
     // The ring and the strip's part, filled by how much of the clip has sounded.
     function frame() {

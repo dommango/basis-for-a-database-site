@@ -228,6 +228,28 @@ async function moderationContract(store) {
   assert.deepEqual((await Promise.all([act('remove-score'), act('remove-score')])).sort(), [false, true]);
 }
 
+// A day's steps are numbers that go up, side by side with the boards and never on them.
+async function stepsContract(store) {
+  assert.deepEqual(await store.jamSteps(), []);
+  await Promise.all([[15, 'opened'], [15, 'opened'], [15, 'heard'], [16, 'opened']].map(([day, step]) => store.countJamStep(day, step)));
+  const counted = [{ day: 15, step: 'heard', reached: 1 }, { day: 15, step: 'opened', reached: 2 }];
+  assert.deepEqual(await store.jamSteps(15), counted);
+  assert.deepEqual(await store.jamSteps(), [...counted, { day: 16, step: 'opened', reached: 1 }]);
+  assert.deepEqual([await store.jams(15), await store.jamDays()], [[], []]);
+}
+
+test('the file store counts the steps of a day’s game', async () => {
+  await withDir((dir) => stepsContract(createFileGameStore({ dir })));
+});
+
+test('on a real Postgres the steps of a day’s game are counted, in a table with room for nothing else', { skip: !process.env.TEST_DATABASE_URL }, () => withSchema('game_steps_test', async (db) => {
+  await migrate(db);
+  await migrate(db);
+  await stepsContract(createPgGameStore(db));
+  const { rows } = await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'game_jam_steps' ORDER BY ordinal_position");
+  assert.deepEqual(rows.map((r) => r.column_name), ['day', 'step', 'reached']);
+}));
+
 test('the file store lets an admin look after Name That Jam’s boards, and keeps it for a fresh instance', async () => {
   await withDir(async (dir) => {
     await moderationContract(createFileGameStore({ dir }));

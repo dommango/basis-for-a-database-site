@@ -72,6 +72,11 @@
     Object.freeze({ from: 8, name: 'Jaded Vet' }),
     Object.freeze({ from: 9, name: 'Bisco Elite' }),
   ]);
+  // The steps of a day's game whose reaching is counted (name-that-jam-steps.js), in the order most games take them:
+  // the page opened, a clip first heard, a first song named, right or wrong, the night being all that is left to play
+  // (or picked before that), a night picked, and the day over. The two of the night are only a day's that scores one.
+  const STEPS = Object.freeze(['opened', 'heard', 'named', 'night', 'night-picked', 'finished']);
+  const NIGHT_STEPS = Object.freeze(['night', 'night-picked']);
   const DAY_MS = 86400000;
   const HOUR_MS = 3600000;
   const VEHICLE = /\bJam\b|Drum|^unknown$|Medley|Soundcheck|Countdown|Improv/;
@@ -84,6 +89,8 @@
 
   // The rules a day is played by: the last set that has begun by then.
   const rulesFor = (day) => RULES.reduce((at, r) => (day >= r.from ? r : at), RULES[0]);
+
+  const stepsFor = (day) => (rulesFor(day).nights ? STEPS : STEPS.filter((s) => !NIGHT_STEPS.includes(s)));
 
   const dayAt = (ms) => Math.floor((ms - FIRST) / DAY_MS) + 1;
   // The puzzle number for a moment on the reader's own clock: their calendar day, not UTC's.
@@ -390,7 +397,7 @@
   const playedBefore = (record, today) => Object.entries(record.days).some(([day, g]) => +day < today && !!g.r);
 
   HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS,
-    rulesFor, dateOf, dayNumber, openDays, closesAt, closedEverywhere, pools, archivePools, pick, nights, listed, startAt, hints,
+    rulesFor, stepsFor, dateOf, dayNumber, openDays, closesAt, closedEverywhere, pools, archivePools, pick, nights, listed, startAt, hints,
     readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
     replay, withNight, namedAt, board, points, score, badge, states, next, week, playedBefore, squares, nightSquare, shareText, stats });
 })();

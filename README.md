@@ -454,7 +454,7 @@ or `views` to skip them. Every test runs with
 no network access; acceptance test **A7** specifically asserts the page
 makes zero network requests outside an allowlist — one script (d3 from
 cdnjs), Google Fonts, `data.json`, the game state (Sixer Card and Tonight's Five) and Call the Jam's
-boards from the page's own server (`/api/game/sixer`, `/api/game/jam`), the GoatCounter beacon host when
+boards and step counts from the page's own server (`/api/game/sixer`, `/api/game/jam`), the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
 the tape" or the home screen's "Play this night", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
 or presses Continue, or Play on a tape that failed, on the player bar)
@@ -890,7 +890,7 @@ commits:
 | `GOATCOUNTER_CODE` | no | A GoatCounter site code (lowercase letters, digits, hyphens only; not a secret). When set, the page counts a visit to each view, a press of a Try button, a press of Hear the tape, Play this night or Play the tour, Bisco Cracked's card being made (its last card reached) or shared (saved, copied or shared, not a closed share sheet), a visit running installed from the Home Screen, and the add-to-Home-Screen hint being shown, dismissed or used to install (`hub/src/core/pwa.js`), through a vendored `count.js` (`hub/src/vendor/goatcounter-count.js`), never a show date, year, song or any show a reader marked. Unset or empty, the page carries no analytics tag and counts nothing. |
 | `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. While `hidden`, readers are not offered the views registered with `preview: true` (held back until they're ready; `hub/src/core/registry.js` sets out what that hides and the `teaser: true` exception) or the Look-alikes arrangement on Every show. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
 | `PREVIEW_KEY` | no | 16–128 letters, digits, `-` or `_`. When set, opening the site with `?preview=<key>` sets a 30-day cookie that shows the held-back views to that browser. Unset or empty, no key opens them. |
-| `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the games (Sixer Cards, confirmed setlists, Tonight's Five entries, Call the Jam's daily boards) are written there, into the `reader_feedback`, `game_cards`, `game_nights`, `game_fives` and `game_jams` tables (and the three behind `/admin/game/jams`) that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
+| `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the games (Sixer Cards, confirmed setlists, Tonight's Five entries, Call the Jam's daily boards) are written there, into the `reader_feedback`, `game_cards`, `game_nights`, `game_fives` and `game_jams` tables (and the four behind `/admin/game/jams`) that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
 | `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and the games are kept, as append-only `feedback.ndjson` and `game.ndjson`, when `DATABASE_URL` is unset. Never served. |
 | `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback` and the setlist page at `/admin/game`, with Call the Jam's boards at `/admin/game/jams`. Never sent to the public page. Unset or empty, neither page exists (404). |
 | `DISCOBISCUITS_API_KEY` | no | A discobiscuits.net API key (16–512 characters, no spaces), the kind the archive bot holds. Set, `/admin/game` pre-fills each started night's setlist from discobiscuits.net and the server confirms it once it is finished; it is sent only to discobiscuits.net, as a Bearer token, and never logged or sent to a page. Unset or empty, setlists are pasted by hand. |
@@ -1147,12 +1147,22 @@ looked the answers up, stands on the day's board and counts on the all-time one 
 
 `/admin/game/jams`, linked from `/admin/game` and under the same sign-in, is where that is done
 (`server/game/jam-admin.js`). It lists every day with its numbers: players, how many named the song, the best and
-average length they needed, nights found, and points. A day opens to its players, in the order they came in.
+average length they needed, nights found, and points; and, under those, how many browsers reached each step of the
+day's game. A day opens to its players, in the order they came in.
 **Remove score** takes one off the day's board and the all-time one, and the same device can't send that day again;
 **Restore score** puts it back as it was. **Hide name** shows a player as "Name hidden" on every day and the
 all-time board, their games and points untouched. A day can also carry a flag and a note, which no public page is
 sent. Nothing is deleted, and every change is logged with who, when and the score or note as it stood
 (`game_jam_admin_log`); there is one admin token, so who is always `admin`.
+
+The steps are where players drop off: opened the game, heard a clip, named a song (right or wrong), got to the night
+(the song is settled and the night still open, or a night was picked before that), picked a night, and finished the day
+(`STEPS` in `name-that-jam-game.js`; days before `NIGHTS_FROM` have no night steps). As a reader reaches one,
+`hub/src/modules/name-that-jam-steps.js` sends the day and the step, and nothing else, to `POST /api/game/jam/step`,
+and `game_jam_steps` adds one to that day's number for that step. Nothing kept says who reached a step or ties one step
+to another: there is no key, name, address or time, and the request carries no cookie. The browser keeps the list of
+steps it has told that day (`long-segue:jam-steps`), so it tells each once. The server can't check that, so a private
+window, a cleared browser or a made-up request counts again: these are rough numbers, for the shape of the drop-off.
 
 ## CI
 

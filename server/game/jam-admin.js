@@ -1,5 +1,5 @@
 // /admin/game/jams: Call the Jam's boards for the admin, inside /admin/game's own sign-in, limits and headers
-// (admin.js). Every day's numbers; and for one day, ?day=N, each player's score to take off the boards or put back,
+// (admin.js). Every day's numbers and how many browsers reached each step of its game; and for one day, ?day=N, each player's score to take off the boards or put back,
 // their name to hide or show, and a flag and a note only the admin sees. Nothing is deleted and every change is
 // logged (jam-moderation.js). A change answers with a redirect back to the day, so a reload repeats nothing.
 // No song or night is named here: a day is its number and its date.
@@ -23,25 +23,30 @@ const noteSchema = z.object({
 
 const EMPTY = Object.freeze({ ...numbersOf([]), flagged: false, note: '' });
 
-// Days whose board is open now are listed before anyone is on them, so one can be flagged.
-function withOpenDays(days, { from, to }) {
-  const open = [];
-  for (let day = Math.max(from, 1); day <= to; day++) if (!days.some((d) => d.day === day)) open.push({ day, ...EMPTY });
-  return [...days, ...open].sort((a, b) => b.day - a.day);
+// Days whose board is open now are listed before anyone is on them, so one can be flagged, and so is a day that was
+// opened with nobody going on its board.
+function withOpenDays(days, steps, { from, to }) {
+  const wanted = new Set(steps.map((s) => s.day));
+  for (let day = Math.max(from, 1); day <= to; day++) wanted.add(day);
+  const more = [...wanted].filter((day) => !days.some((d) => d.day === day)).map((day) => ({ day, ...EMPTY }));
+  return [...days, ...more].sort((a, b) => b.day - a.day).map((d) => ({ ...d, steps: stepsOf(steps, d.day) }));
 }
+
+// A day's counts as { [step]: reached }.
+const stepsOf = (steps, day) => Object.fromEntries(steps.filter((s) => s.day === day).map((s) => [s.step, s.reached]));
 
 // `signedIn`, `login`, `noStore` and `form` are admin.js's own; its error handler comes after these routes.
 export function addJamAdminRoutes(router, { store, signedIn, login, noStore, form, logger, now }) {
   const isDay = (day) => day >= 1 && day <= jamGame.openDays(now()).to;
 
   async function list(res, extra = {}, status = 200) {
-    const [days, log] = await Promise.all([store.jamDays(), store.jamLog()]);
-    return res.status(status).type('html').send(daysPage({ days: withOpenDays(days, jamGame.openDays(now())), log, ...extra }));
+    const [days, steps, log] = await Promise.all([store.jamDays(), store.jamSteps(), store.jamLog()]);
+    return res.status(status).type('html').send(daysPage({ days: withOpenDays(days, steps, jamGame.openDays(now())), log, ...extra }));
   }
 
   async function one(res, day, extra = {}, status = 200) {
-    const [board, log] = await Promise.all([store.jamDay(day), store.jamLog(day)]);
-    return res.status(status).type('html').send(dayPage({ day, board, numbers: numbersOf(board.rows), log, ...extra }));
+    const [board, steps, log] = await Promise.all([store.jamDay(day), store.jamSteps(day), store.jamLog(day)]);
+    return res.status(status).type('html').send(dayPage({ day, board, numbers: numbersOf(board.rows), steps: stepsOf(steps, day), log, ...extra }));
   }
 
   const backTo = (res, day) => res.redirect(303, `${JAM_ADMIN_PATH}?day=${day}`);

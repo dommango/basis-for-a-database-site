@@ -7,6 +7,7 @@
 //   POST /api/game/jam/all    the all-time board: every day's points added up by player, the first 20 (a place, a
 //                             name, the points and the days played) and, for a device that sends its key, its own
 //                             row. A POST only so the key stays out of addresses and logs; it saves nothing
+//   POST /api/game/jam/step   add one to a day's count of a step of the game reached: the day and the step
 // A game is sent as the names given and the length each was given at, the night picked and whether the
 // reader asked for the year, never as a score or a claim to have won: the server plays them through the
 // page's own rules against the day's song and night (jam.js) and works out the points itself. A night that
@@ -17,6 +18,10 @@
 // its SHA-256 hash. The device's key for this game is its own, so nothing here ties a player to their cards,
 // and their public id is a new one each day (player.js), so it ties no day's game to another's. The all-time board
 // adds a device's days up by that stored hash and sends no id at all, nor which days they were (jam-totals.js).
+// A step is counted and nothing more: no key, name or address is asked for, stored or logged with it, and a body that
+// carries anything besides the day and the step is refused. The page sends each step once a day (name-that-jam-steps.js);
+// the server, which knows no player here, can't tell a second time from a second player. The limit on it, like every
+// route's, holds an address in memory for its window.
 // A day is the player's own calendar date, so a board takes games while that date is today anywhere on Earth.
 import express from 'express';
 import { z } from 'zod';
@@ -27,9 +32,11 @@ import { BODY_LIMIT, HONEYPOT, MAX_PLAYERS_PER_IP, bodyErrors, bodyOf, firstIssu
 
 export const JAM_PATH = '/api/game/jam';
 export const JAM_ALL_PATH = `${JAM_PATH}/all`;
+export const JAM_STEP_PATH = `${JAM_PATH}/step`;
 export const JAM_RATE_LIMITS = Object.freeze({
   save: { limit: 60, windowMs: 15 * 60_000 },
   board: { limit: 300, windowMs: 60_000 },
+  step: { limit: 360, windowMs: 15 * 60_000 }, // a save's, for each of the six steps
 });
 
 const { LADDER } = jamGame;
@@ -49,6 +56,7 @@ export const jamSchema = z.object({
   revealed: z.boolean().optional(),
 });
 const allSchema = z.object({ key: keyField.optional() });
+const stepSchema = z.strictObject({ day: z.number().int(), step: z.string().max(20) });
 const dayParam = z.string().regex(/^\d{1,6}$/, 'not a day').transform(Number);
 
 // `takeOf`: a day -> its take, { title, key, nights } (jam.js), or null when the archive could not be read;
@@ -118,6 +126,18 @@ export function createJamRouter({ store, takeOf = null, logger, rateLimits = {},
     if (!store || !takeOf) return refuse(res, 503, OFF);
     const { key } = parsed.data;
     return res.json({ success: true, data: await store.allTime(key ? hashKey(key) : null) });
+  });
+
+  router.post(JAM_STEP_PATH, limiter('step'), express.json({ limit: BODY_LIMIT }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const parsed = stepSchema.safeParse(bodyOf(req));
+    if (!parsed.success) return refuse(res, 400, firstIssue(parsed.error));
+    const { day, step } = parsed.data, open = jamGame.openDays(now());
+    if (day < open.from || day > open.to) return refuse(res, 422, 'day: not a day being played');
+    if (!jamGame.stepsFor(day).includes(step)) return refuse(res, 422, 'step: not a step of that day’s game');
+    if (!store) return refuse(res, 503, OFF);
+    await store.countJamStep(day, step);
+    return res.status(204).end();
   });
 
   router.use(JAM_PATH, bodyErrors);

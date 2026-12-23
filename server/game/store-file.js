@@ -4,7 +4,7 @@
 //
 // One append-only file of newline-delimited JSON: a `card` line per Sixer Card save, a `night`
 // line per confirmed setlist, a `five` line per Tonight's Five save, a `jam` line per Call the
-// Jam game put on its day's board and a `moderation` line per change an admin made to those boards
+// Jam game put on its day's board, a `step` line, a day and a step and no more, per step of that game reached, and a `moderation` line per change an admin made to those boards
 // (jam-moderation-file.js). Reading folds them into the newest of each (a card per run and
 // device key, a night per run and date, a five per run, night and device key, a jam per day and
 // device key). Nothing is rewritten in place.
@@ -35,18 +35,19 @@ const IDS = Object.freeze({
 });
 
 function fold(lines) {
-  const kept = { card: new Map(), night: new Map(), five: new Map(), jam: new Map() }, moderations = [];
+  const kept = { card: new Map(), night: new Map(), five: new Map(), jam: new Map() }, moderations = [], steps = [];
   for (const line of lines) {
     if (!line.trim()) continue;
     let entry;
     try { entry = JSON.parse(line); } catch { continue; } // a torn last line from a crash
     if (entry.event === 'moderation') moderations.push(entry.moderation);
+    if (entry.event === 'step') steps.push(entry.step);
     const id = IDS[entry.event];
     if (!id) continue;
     const item = entry[entry.event], key = id(item), before = kept[entry.event].get(key);
     kept[entry.event].set(key, before?.createdAt ? { ...item, createdAt: before.createdAt } : item);
   }
-  return { cards: [...kept.card.values()], nights: [...kept.night.values()], fives: [...kept.five.values()], jams: [...kept.jam.values()], moderations };
+  return { cards: [...kept.card.values()], nights: [...kept.night.values()], fives: [...kept.five.values()], jams: [...kept.jam.values()], moderations, steps };
 }
 
 export function createFileGameStore({ dir, now = () => new Date() }) {
@@ -180,6 +181,23 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
     // Every day's games added up by device (jam-totals.js), with the row of the device `keyHash` names, if any.
     async allTime(keyHash = null) {
       return addUp(await boardJams(), keyHash);
+    },
+
+    // One more browser at a step of a day's game.
+    countJamStep(day, step) {
+      return serial(() => append('step', { day, step }));
+    },
+
+    // Every count kept, or one day's, as [{ day, step, reached }].
+    async jamSteps(day = null) {
+      await queue;
+      const counts = new Map();
+      for (const s of (await all()).steps) {
+        if (day !== null && s.day !== day) continue;
+        const id = `${s.day}\n${s.step}`;
+        counts.set(id, { ...s, reached: (counts.get(id)?.reached || 0) + 1 });
+      }
+      return [...counts.values()].sort((a, b) => a.day - b.day || (a.step < b.step ? -1 : 1));
     },
 
     ...fileJamModeration({ serial, all, append, now, settled: () => queue.then(all) }),
