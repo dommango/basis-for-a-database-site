@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ33. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ34. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
@@ -722,7 +722,7 @@ await r.check('NJ29', 'A returning reader sees the streak, seven days as dots an
   const s = await deck(page);
   assert(/^streak 2 · last seven days/i.test(s.week) && /Yesterday: named in 4 s\.$/.test(s.week) && !/Seven$|Eight|Nine|Ten/.test(s.week), s.week);
   const dots = await page.evaluate(() => [[...document.querySelectorAll('.nj-dots i')].map((x) => x.className || '-').join(' '), document.querySelector('.nj-dots').getAttribute('aria-label')]);
-  assert(dots[0] === '- - won lost won won today' && /Monday named, Tuesday still to play$/.test(dots[1]), JSON.stringify(dots));
+  assert(dots[0] === '- - won lost won won today' && /Monday named; Tuesday still to play$/.test(dots[1]), JSON.stringify(dots));
   await listen(page, 1);
   assert(!(await deck(page)).week, 'the card is still there once the game is on');
   const kept = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).days, KEY);
@@ -788,8 +788,8 @@ await r.check('NJ32', 'A day started but not finished is called not finished, in
   };
   const won = { h: 1, g: [[1, 'Eight']], r: 'won' }, open4 = { h: 4, g: [[1, 'Other']], r: '' };
   const started = await seen({ 8: won, 10: open4 }), never = await seen({ 8: won, 9: open4 }), only = await seen({ 10: open4 });
-  assert(/Sunday not played, Monday not finished, Tuesday still to play$/.test(started.dots) && /You didn’t finish yesterday’s\.$/.test(started.week), JSON.stringify(started));
-  assert(/Sunday not finished, Monday not played, Tuesday still to play$/.test(never.dots) && !/yesterday/i.test(never.week), JSON.stringify(never));
+  assert(/Sunday not played; Monday not finished; Tuesday still to play$/.test(started.dots) && /You didn’t finish yesterday’s\.$/.test(started.week), JSON.stringify(started));
+  assert(/Sunday not finished; Monday not played; Tuesday still to play$/.test(never.dots) && !/yesterday/i.test(never.week), JSON.stringify(never));
   assert(/You didn’t finish yesterday’s\.$/.test(only.week), 'with yesterday the only day started: ' + JSON.stringify(only));
 });
 
@@ -820,6 +820,33 @@ await r.check('NJ33', 'The play button’s ring shows nothing at all when empty,
   assert(none === 0 && full > 1500 && Math.abs(half / full - 0.5) < 0.03, `${none}, ${half} and ${full} pixels`);
   await ctx.close();
   return `${none}, ${half} and ${full} pixels`;
+});
+
+await r.check('NJ34', 'A day whose song is settled with its night neither picked nor waved off says night left open, in the dots and in yesterday’s line; a finished day, and one before nights were scored, does not', async () => {
+  const won = { h: 1, g: [[1, 'Made Up']], r: 'won' }, lost = { h: 16, g: [[16, 'Made Up']], r: 'lost' };
+  const picked = { night: '1999-01-01', right: true }, skipped = { skip: true };
+  const seen = async (last) => {
+    const ctx = await b.newContext(DESK);
+    // Friday is the last day before nights are scored, Saturday the first with them.
+    const days = { 14: won, 15: won, 16: lost, 17: { ...won, ...picked }, 18: { ...lost, ...skipped }, 19: last };
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify({ days })]);
+    const { page } = await open(ctx, { at: nightNoon + 5 * 86400000 });
+    const got = { line: (await deck(page)).week.split('\n').pop(), dots: await page.getAttribute('.nj-dots', 'aria-label'), tones: await page.$$eval('.nj-dots i', (n) => n.map((x) => x.className).join(' ')) };
+    await ctx.close();
+    return got;
+  };
+  const cases = [
+    [won, 'named, night left open', 'Yesterday: named in 1 s, night left open.'],
+    [lost, 'missed, night left open', 'Yesterday: not named, night left open.'],
+    [{ ...won, ...picked }, 'named', 'Yesterday: named in 1 s, 10 of 10.'],
+    [{ ...lost, ...skipped }, 'missed', 'Yesterday: not named, 0 of 10.'],
+  ];
+  await Promise.all(cases.map(async ([last, word, line]) => {
+    const got = await seen(last);
+    assert(got.dots === `Friday named; Saturday named, night left open; Sunday missed, night left open; Monday named; Tuesday missed; Wednesday ${word}; Thursday still to play`, got.dots);
+    assert(got.line === line, got.line);
+    assert(got.tones === `won won lost won lost ${last.r} today`, got.tones);
+  }));
 });
 
 await desk.close();
