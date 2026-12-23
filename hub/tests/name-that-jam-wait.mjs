@@ -1,0 +1,220 @@
+// Acceptance checks for Call the Jam on a slow tape host, JW1 to JW8: archive.org answering each request after 1, 9
+// and 20 s, never answering, failing as the page opens, refusing slices on top of being slow, and never
+// being asked at all. The tape hosts are
+// answered in the page (cracked-story.mjs's mockTapes); the page's clock starts at a fixed day and runs. Needs an
+// archive with tapes, so this suite runs with the real one.
+// Usage: node tests/name-that-jam-wait.mjs   (after a build)
+// On its own: npm --prefix hub run test:name-that-jam-wait
+import { serve, browser, reporter, assert, sleep } from './harness.mjs';
+import { mockTapes, rangeOf, ARCHIVE, DESK } from './cracked-story.mjs';
+
+const { server, base } = await serve();
+const r = reporter();
+const b = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const NOON = Date.UTC(2026, 11, 22, 17);
+const SLOW = /The tape host, archive\.org, is slow to answer\./;
+
+// Call the Jam opened on a page of its own. o.hold keeps every archive.org request unanswered until release();
+// o.lose(request, n) says whether the nth one fails outright; the rest of o goes to mockTapes.
+async function open(o = {}) {
+  const ctx = await b.newContext(DESK), page = await ctx.newPage();
+  await page.clock.install({ time: NOON });
+  const asked = [], held = [];
+  let holding = !!o.hold;
+  page.on('request', (q) => { if (ARCHIVE.test(q.url())) asked.push({ q, kind: q.method() === 'HEAD' ? 'HEAD' : rangeOf(q) ? 'range' : 'whole', failed: false }); });
+  page.on('requestfailed', (q) => { const a = asked.find((x) => x.q === q); if (a) a.failed = true; });
+  await mockTapes(page, o);
+  let n = 0;
+  await page.route(ARCHIVE, (route) => {
+    if (o.lose && o.lose(route.request(), ++n)) return route.abort('connectionreset');
+    if (holding) return held.push(route);
+    return route.fallback();
+  });
+  await page.goto(`${base}/#name-that-jam`, { waitUntil: 'load' });
+  await page.waitForSelector('.nj-len', { timeout: 20000 });
+  const count = (kind) => asked.filter((a) => a.kind === kind).length;
+  return { ctx, page, asked, held, count, release() { holding = false; held.splice(0).forEach((x) => x.fallback()); } };
+}
+const look = (page) => page.evaluate(() => {
+  const line = document.querySelector('.nj-wait'), bar = line.querySelector('.nj-wait-bar');
+  return { status: document.querySelector('.nj-status').textContent, waiting: !!line.getClientRects().length, says: line.querySelector('[role=status]').textContent,
+    secs: parseInt(line.querySelector('.num').textContent, 10) || 0, moves: getComputedStyle(bar, '::before').animationName !== 'none' };
+});
+const press = (page, secs = 1) => page.click(`.nj-len[data-secs="${secs}"]`);
+const status = (page, re, timeout) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('.nj-status').textContent), re.source, { timeout });
+const loaded = (page, timeout) => page.waitForFunction(() => document.querySelector('.nj-wait').hidden, null, { timeout });
+const alone = (t) => t.count('HEAD') === 1 && t.count('range') === 1 && !t.count('whole') && !t.asked.some((a) => a.failed);
+const tally = (t) => t.asked.map((a) => a.kind + (a.failed ? ' failed' : '')).join(', ');
+
+// Watch the waiting line for 2.5 s from a second into the wait: it is on screen, names the slow host, and its count goes up.
+async function seen(page) {
+  await sleep(1300);
+  const first = await look(page);
+  await sleep(2500);
+  const second = await look(page);
+  assert(first.waiting && SLOW.test(first.says) && first.moves && first.secs >= 1, 'a second or so in: ' + JSON.stringify(first));
+  assert(second.waiting && second.secs > first.secs, 'the count stands still: ' + JSON.stringify([first, second]));
+}
+
+// The checks spend their time waiting and share nothing, so they run side by side.
+const JW = [];
+JW.push(r.check('JW1', 'With archive.org answering each request after 1, 9 or 20 s, a press at once gets its sound from the page’s own one fetch, with nothing dropped or asked twice', async () => {
+  const took = await Promise.all([1000, 9000, 20000].map(async (delay) => {
+    const t = await open({ delay }), t0 = Date.now();
+    await press(t.page);
+    if (delay > 1000) await seen(t.page);
+    await status(t.page, /^(Heard|The tape|archive)/, delay * 2 + 15000);
+    const s = await look(t.page);
+    assert(/^Heard 1 s/.test(s.status) && !s.waiting, `${delay} ms: ${JSON.stringify(s)}`);
+    assert(alone(t), `${delay} ms: ${tally(t)}`);
+    await t.ctx.close();
+    return `${delay / 1000} s: ${((Date.now() - t0) / 1000).toFixed(1)} s`;
+  }));
+  return took.join(', ');
+}));
+
+JW.push(r.check('JW2', 'A 9 s host with nobody pressing: the page says it is waiting, then a press plays what came and asks for nothing more', async () => {
+  const t = await open({ delay: 9000 });
+  await seen(t.page);
+  await loaded(t.page, 25000);
+  assert(alone(t) && /^Pick a length/.test((await look(t.page)).status), tally(t));
+  await press(t.page);
+  await status(t.page, /^Heard 1 s/, 8000);
+  assert(alone(t), 'the press asked again: ' + tally(t));
+  await t.ctx.close();
+}));
+
+JW.push(r.check('JW3', 'A host that never answers: one more request goes out beside the first, a minute on the press ends and says so, the wait stays on screen, and nothing is dropped; another press asks for nothing more, and the tape is still used when it comes', async () => {
+  const run = async (again) => {
+    const t = await open({ hold: true });
+    await press(t.page);
+    await seen(t.page);
+    await t.page.clock.runFor(26000);
+    await sleep(200);
+    assert(t.count('HEAD') === 2 && !t.asked.some((a) => a.failed), 'after 26 s: ' + tally(t));
+    assert(/^Finding the tape/.test((await look(t.page)).status), JSON.stringify(await look(t.page)));
+    await t.page.clock.runFor(35000);
+    await status(t.page, /^The tape still hasn’t come/, 3000);
+    const s = await look(t.page);
+    assert(s.waiting && SLOW.test(s.says) && s.secs >= 60, JSON.stringify(s));
+    await t.page.clock.runFor(120000);
+    assert(t.count('HEAD') === 2 && !t.asked.some((a) => a.failed), 'after three minutes: ' + tally(t));
+    if (again) {
+      await press(t.page);
+      await sleep(300);
+      assert(t.count('HEAD') === 2 && !t.asked.some((a) => a.failed) && /^Finding the tape/.test((await look(t.page)).status), 'pressed again: ' + tally(t));
+    }
+    t.release();
+    await status(t.page, again ? /^Heard 1 s/ : /^The tape is in/, 10000);
+    if (!again) { await press(t.page); await status(t.page, /^Heard 1 s/, 8000); }
+    assert(!(await look(t.page)).waiting, 'the waiting line outlived the wait');
+    await t.ctx.close();
+  };
+  await Promise.all([run(false), run(true)]);
+}));
+
+JW.push(r.check('JW4', 'A fetch that fails as the page opens is quietly tried again with no press, and never said to have failed', async () => {
+  const lost = { 'size requests': (q, n) => n <= 2, slices: (() => { let k = 0; return (q) => !!rangeOf(q) && ++k <= 2; })() };
+  await Promise.all(Object.entries(lost).map(async ([what, lose]) => {
+    const t = await open({ lose });
+    await sleep(500);
+    const s = await look(t.page);
+    assert(s.waiting && /^Pick a length/.test(s.status), `${what}: ${JSON.stringify(s)}`);
+    await loaded(t.page, 10000);
+    assert(t.asked.filter((a) => a.failed).length === 2 && !t.count('whole'), `${what}: ${tally(t)}`);
+    const before = t.asked.length;
+    await press(t.page);
+    await status(t.page, /^Heard 1 s/, 8000);
+    assert(t.asked.length === before, `${what}: the press asked again: ${tally(t)}`);
+    await t.ctx.close();
+  }));
+}));
+
+JW.push(r.check('JW5', 'Where no slice can be had and each answer takes 11 s, a press waits for the stream too, with the wait on screen', async () => {
+  const t = await open({ ranges: false, delay: 11000 });
+  await press(t.page);
+  for (let i = 0; i < 300 && !t.count('whole'); i++) await sleep(100);
+  await sleep(1300);
+  const during = await look(t.page);
+  assert(during.waiting && SLOW.test(during.says), 'while the stream loads: ' + JSON.stringify(during));
+  await status(t.page, /^(Heard|The tape|archive)/, 60000);
+  const s = await look(t.page);
+  assert(/^Heard 1 s/.test(s.status) && !s.waiting && t.count('whole') >= 1, `${JSON.stringify(s)}; ${tally(t)}`);
+  await t.ctx.close();
+}));
+
+JW.push(r.check('JW6', 'The waiting line blames archive.org only while it is being asked: never when relisten has no tape or every request fails at once, and no longer once it has refused slices', async () => {
+  const words = (page) => page.evaluate(() => {
+    const says = document.querySelector('.nj-wait [role=status]'), heard = window.__says = [says.textContent];
+    new MutationObserver(() => heard.push(says.textContent)).observe(says, { childList: true, characterData: true, subtree: true });
+  });
+  const blameless = async (what, o, asks) => {
+    const t = await open(o);
+    await words(t.page);
+    await sleep(1300);
+    const first = await look(t.page);
+    await sleep(4000);
+    const second = await look(t.page), said = await t.page.evaluate(() => window.__says);
+    assert(first.waiting && first.moves && first.says && second.waiting && second.secs > first.secs, `${what}: ${JSON.stringify([first, second])}`);
+    assert(!said.some((x) => /archive/.test(x)), `${what}: ${JSON.stringify(said)}`);
+    assert(asks ? t.asked.length > 0 : t.asked.length === 0, `${what}: ${tally(t)}`);
+    await t.ctx.close();
+  };
+  const refused = async () => {
+    const t = await open({ ranges: false, delay: 2500 });
+    await t.page.waitForFunction((s) => new RegExp(s).test(document.querySelector('.nj-wait [role=status]').textContent), SLOW.source, { timeout: 5000 });
+    await sleep(6000);
+    const s = await look(t.page), n = t.asked.length;
+    assert(s.waiting && s.says && !/archive/.test(s.says), 'slices refused: ' + JSON.stringify(s));
+    assert(n === 2, 'slices refused: ' + tally(t));
+    await t.ctx.close();
+  };
+  await Promise.all([blameless('no tape on relisten', { relisten: false }, false), blameless('every request lost', { lose: () => true }, true), refused()]);
+}));
+
+JW.push(r.check('JW7', 'With reduced motion, by the system setting or the page’s own, the waiting bar holds still and the seconds still count up', async () => {
+  const t = await open({ hold: true });
+  await seen(t.page);
+  const still = async (what) => {
+    const first = await look(t.page);
+    await sleep(2200);
+    const second = await look(t.page);
+    assert(!first.moves && !second.moves && second.waiting && second.secs > first.secs, `${what}: ${JSON.stringify([first, second])}`);
+  };
+  await t.page.emulateMedia({ reducedMotion: 'reduce' });
+  await still('system setting');
+  await t.page.emulateMedia({ reducedMotion: 'no-preference' });
+  await t.page.evaluate(() => document.documentElement.classList.add('rm'));
+  await still('page setting');
+  await t.ctx.close();
+}));
+
+JW.push(r.check('JW8', 'A press after a lost fetch, with a second request out beside its own: its own failing leaves the second be, whose slice plays; the track is streamed only when both fail', async () => {
+  const run = async (both) => {
+    const what = both ? 'both fail' : 'the first fails', t = await open({ hold: true, lose: (q, n) => n <= 2 });
+    const failed = () => t.asked.filter((a) => a.failed).length;
+    const until = async (ok, why) => { for (let i = 0; i < 50 && !ok(); i++) await sleep(100); assert(ok(), `${what}, ${why}: ${tally(t)}`); };
+    await until(() => failed() === 2, 'the page’s own fetch was not lost');
+    await press(t.page);
+    await until(() => t.held.length === 1, 'the press asked for nothing');
+    await t.page.clock.runFor(26000);
+    await until(() => t.held.length === 2, 'no second request');
+    await t.held.shift().abort('connectionreset');
+    await until(() => failed() === 3, 'the first did not fail');
+    await sleep(500);
+    const s = await look(t.page);
+    assert(s.waiting && s.secs >= 26 && /^Finding the tape/.test(s.status), `${what}: ${JSON.stringify(s)}`);
+    assert(failed() === 3 && t.count('HEAD') === 4 && !t.count('whole'), `${what}: ${tally(t)}`);
+    if (both) await t.held.shift().abort('connectionreset');
+    t.release();
+    await status(t.page, /^Heard 1 s/, 10000);
+    assert(both ? t.count('whole') >= 1 && !t.count('range') : failed() === 3 && t.count('range') === 1 && !t.count('whole'), `${what}: ${tally(t)}`);
+    await t.ctx.close();
+  };
+  await Promise.all([run(false), run(true)]);
+}));
+
+await Promise.all(JW);
+await b.close();
+server.close();
+process.exit(r.summary() ? 1 : 0);

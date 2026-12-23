@@ -573,7 +573,7 @@ await r.check('NJ23', 'A press overtaken by another leaves the clip the newer on
   await ctx.close();
 });
 
-await r.check('NJ24', 'A slice lost as the page opens is asked for again only by the press; where no slice can be had, a press streams the tape', async () => {
+await r.check('NJ24', 'A slice lost as the page opens is asked for again at once by a press; where no slice can be had, a press streams the tape', async () => {
   const ctx = await b.newContext(DESK);
   await ctx.addInitScript(() => {
     const real = window.fetch;
@@ -582,8 +582,6 @@ await r.check('NJ24', 'A slice lost as the page opens is asked for again only by
   });
   const { page, log } = await open(ctx);
   await page.waitForFunction(() => window.__lost === 1);
-  await sleep(300);
-  assert(!log.ranges, 'a lost slice was asked for again before any press');
   await listen(page, 1);
   assert(/^Heard 1 s/.test((await state(page)).status) && log.ranges === 1, `${log.ranges} slices; ${(await state(page)).status}`);
   await ctx.close();

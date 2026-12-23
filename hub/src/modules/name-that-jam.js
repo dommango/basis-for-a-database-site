@@ -1,7 +1,7 @@
 // Call the Jam: say how many seconds you need, hear that much of today's take, name the song and say which night it
 // was taped on. The rules live in name-that-jam-game.js, the song finder in name-that-jam-names.js, the night finder
-// in name-that-jam-nights.js, the sound in name-that-jam-sound.js and the shared boards in
-// name-that-jam-board.js; this file is the page. Games are kept in this browser (long-segue:jam), so the streak is
+// in name-that-jam-nights.js, the sound in name-that-jam-sound.js, the wait for its tape in name-that-jam-fetch.js and
+// name-that-jam-wait.js, and the shared boards in name-that-jam-board.js; this file is the page. Games are kept in this browser (long-segue:jam), so the streak is
 // the reader's own; a score reaches the board only when they put it there. The day's clip is fetched from the tape hosts
 // as this page opens, so it is ready by the first press of a length; nothing plays until that press, and the home
 // screen's tile fetches nothing.
@@ -14,6 +14,11 @@
   const STORE = 'jam';
   const OPTIONS = 6;
   const SAID_MS = 4000;
+  // What the status line says of a press that never sounded.
+  const SAYS = Object.freeze({
+    failed: 'The tape would not load. It comes from archive.org, which can be slow to answer. Press a length to try again.',
+    late: 'The tape still hasn’t come. This page is still waiting for it: press a length to keep listening for it, or come back in a few minutes.',
+  });
 
   const night = (ctx, s) => HUB.jamNights.label(s, ctx.derived.showSuffix(s));
 
@@ -33,6 +38,7 @@
         el('span', { class: 'nj-secs num', text: `${secs} s` }), el('span', { class: 'nj-pts mono', text: `${G.POINTS[secs]} pt${G.POINTS[secs] === 1 ? '' : 's'}` })])));
     v.rule = el('p', { class: 'view-hint', text: 'Fewer seconds score more. A wrong name costs a longer listen.' });
     v.said = el('p', { class: 'nj-status mono muted', role: 'status' });
+    v.wait = HUB.jamWait();
     v.clues = el('ul', { class: 'nj-clues', 'aria-label': 'Hints' });
     v.year = el('button', { type: 'button', class: 'link nj-year', text: 'Show me the year' });
     v.box = el('input', { type: 'text', class: 'nj-find', autocomplete: 'off', 'aria-label': 'Name the song', 'aria-describedby': 'nj-hint', placeholder: 'Name the song' });
@@ -43,7 +49,7 @@
     v.tried = el('ol', { class: 'nj-tried', 'aria-label': 'Your names' });
     v.end = el('div', { class: 'nj-end', 'aria-live': 'polite' });
     v.board = HUB.jamBoard({ day: p.day, game: () => game(v) });
-    root.append(v.title, v.ladder, v.rule, v.said, v.clues, v.year, v.ask, v.nights.el, v.tried, v.end, v.board.el);
+    root.append(v.title, v.ladder, v.rule, v.said, v.wait.el, v.clues, v.year, v.ask, v.nights.el, v.tried, v.end, v.board.el);
     render(v);
     return v;
   }
@@ -154,10 +160,20 @@
       render(v);
     } });
     if (mine !== v.listens) return;
-    v.status = out === 'failed' ? 'The tape would not load. It comes from archive.org, which can be slow to answer. Press a length to try again.' : '';
+    v.status = SAYS[out] || '';
     render(v);
+    if (out === 'late') arrives(v, mine);
     const at = document.activeElement, busy = at && (at.matches('input, textarea') || v.nights.el.contains(at));
     if (out === 'played' && !v.ask.hidden && !busy) v.box.focus();
+  }
+
+  // A press that stopped waiting leaves the tape on its way: say so when it comes, or that it won't, unless the reader has
+  // pressed again since.
+  async function arrives(v, mine) {
+    const got = await v.sound.load();
+    if (mine !== v.listens || !v.wait.el.isConnected) return;
+    v.status = got ? 'The tape is in. Press a length to hear it.' : SAYS.failed;
+    render(v);
   }
 
   function name(v, i) {
@@ -204,7 +220,7 @@
 
   function mount(v) {
     const off = [], { show, k } = v.p.take;
-    v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day));
+    v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day), { waiting: v.wait.set, asking: v.wait.asking });
     if (show.source) v.sound.load();   // a night with no recording on relisten has nothing to fetch ahead
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
     on(v.ladder, 'click', (e) => { const b = e.target.closest('.nj-len'); if (b) listen(v, +b.dataset.secs); });
