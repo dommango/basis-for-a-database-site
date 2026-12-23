@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ24. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ30. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
@@ -23,8 +23,9 @@ const SONG_ONLY_NOON = Date.UTC(2026, 11, 22, 17);
 // Counts, in the page, every audio element told to play and every audio context made, and keeps the gains clips rise to.
 const countPlays = () => {
   window.__sound = { plays: 0, contexts: 0, gains: [] };
+  window.__els = [];
   const { play } = HTMLMediaElement.prototype, ramp = AudioParam.prototype.linearRampToValueAtTime, AC = window.AudioContext;
-  HTMLMediaElement.prototype.play = function () { window.__sound.plays++; return play.call(this); };
+  HTMLMediaElement.prototype.play = function () { window.__sound.plays++; if (!window.__els.includes(this)) window.__els.push(this); return play.call(this); };
   AudioParam.prototype.linearRampToValueAtTime = function (v, t) { if (v) window.__sound.gains.push(v); return ramp.call(this, v, t); };
   window.AudioContext = class extends AC { constructor(...a) { super(...a); window.__sound.contexts++; } };
 };
@@ -86,7 +87,7 @@ const state = (page) => page.evaluate(() => ({
 }));
 async function listen(page, secs) {
   await page.click(`.nj-len[data-secs="${secs}"]`);
-  await page.waitForFunction((s) => /^(Heard|Not that one|Pick)/.test(document.querySelector('.nj-status').textContent) || !!document.querySelector('.nj-verdict')
+  await page.waitForFunction((s) => /^(Heard|Not that one|One second)/.test(document.querySelector('.nj-status').textContent) || !!document.querySelector('.nj-verdict')
     || /would not load/.test(document.querySelector('.nj-status').textContent), secs, { timeout: 20000 });
 }
 async function name(page, song) {
@@ -101,7 +102,7 @@ await r.check('NJ1', 'Name That Jam opens on five lengths, shortest first, with 
   const { page, log } = await open(desk);
   const s = await state(page);
   const lens = await page.$$eval('.nj-len', (n) => n.map((x) => x.textContent));
-  assert(s.lens === 5 && lens.join('|') === '1 s5 pts|2 s4 pts|4 s3 pts|8 s2 pts|16 s1 pt' && !s.asking && /^Pick a length/.test(s.status), JSON.stringify({ s, lens }));
+  assert(s.lens === 5 && lens.join('|') === '1 s5 pts|2 s4 pts|4 s3 pts|8 s2 pts|16 s1 pt' && !s.asking && /^One second of tape\. Name the song\.$/.test(s.status), JSON.stringify({ s, lens }));
   await page.waitForFunction(() => window.__hub.view('name-that-jam').sound.load().then((c) => !!c), null, { timeout: 10000 });
   assert(log.ranges === 1 && tapeAsked(log).some((u) => RELISTEN.test(u)), 'the clip was not fetched once as the page opened: ' + tapeAsked(log).join(' '));
   const quiet = await sounds(page);
@@ -117,7 +118,7 @@ await r.check('NJ2', 'Pressing 1 s plays a second of the clip already fetched, a
   await listen(page, 1);
   assert(tapeAsked(log).length === asked, 'the press asked the tape hosts again: ' + tapeAsked(log).slice(asked).join(' '));
   const s = await state(page);
-  assert(/^Heard 1 s\. Name it for 5 points/.test(s.status) && s.asking && s.heard.join() === '1', JSON.stringify(s));
+  assert(/^Heard 1 s\.$/.test(s.status) && s.asking && s.heard.join() === '1', JSON.stringify(s));
   assert(tapeAsked(log).some((u) => RELISTEN.test(u)) && log.ranges >= 1, 'no relisten lookup or byte-range slice: ' + tapeAsked(log).slice(0, 4).join(' '));
   assert(!outside(log).filter((u) => !TAPE.some((re) => re.test(u))).length && !log.errors.length, [...log.errors, ...outside(log)].slice(0, 3).join('; '));
   const paused = await page.evaluate(() => [...document.querySelectorAll('audio')].every((a) => a.paused));
@@ -590,6 +591,161 @@ await r.check('NJ24', 'A slice lost as the page opens is asked for again at once
     await listen(whole.page, 1);
     assert(/^Heard 1 s/.test((await state(whole.page)).status), `delay ${delay}: ${(await state(whole.page)).status}`);
     await whole.page.context().close();
+  }
+});
+
+// The play button and what stands round it.
+const deck = (page) => page.evaluate(() => {
+  const q = (s) => document.querySelector(s), shown = (s) => !!q(s) && !!q(s).getClientRects().length;
+  return { play: shown('.nj-play') ? q('.nj-play-says').textContent : '', named: q('.nj-play').getAttribute('aria-label'), busy: q('.nj-play').getAttribute('aria-disabled') === 'true',
+    lens: [...document.querySelectorAll('.nj-len')].map((x) => x.querySelector('.nj-pts').textContent), missed: shown('.nj-tried') ? q('.nj-tried').innerText.replace(/\s+/g, ' ') : '',
+    ask: shown('.nj-find') ? q('.nj-find').placeholder : '', more: shown('.nj-more') ? q('.nj-more').textContent : '', on: shown('.nj-on') ? q('.nj-on [role=status]').textContent : '',
+    week: shown('.nj-week') ? q('.nj-week').innerText : '' };
+});
+const heardOut = (page, secs) => page.waitForFunction((s) => document.querySelector('.nj-status').textContent === `Heard ${s} s.`, secs, { timeout: 20000 });
+
+await r.check('NJ25', 'One button plays the game: a second first, then Again beside the two ways on; a wrong name turns its part red, is listed under the strip and moves the button to the next length; any part still jumps', async () => {
+  const ctx = await b.newContext(PHONE);
+  const { page, log } = await open(ctx, { delay: 400 });
+  const t = await today(page);
+  let s = await deck(page);
+  assert(s.play === '1 second' && !s.busy && !s.ask && !s.week && !s.missed, 'at the start: ' + JSON.stringify(s));
+  await page.click('.nj-play');
+  s = await deck(page);
+  assert(s.play === 'Cueing' && s.busy, 'while the tape is fetched: ' + JSON.stringify(s));
+  await heardOut(page, 1);
+  s = await deck(page);
+  assert(s.play === 'Again' && s.ask === 'Name the song for 5 points' && s.more === 'Hear 2 s instead, for 4', 'after a clip: ' + JSON.stringify(s));
+  const beside = await page.evaluate(() => { const [x, y] = ['.nj-find', '.nj-more'].map((q) => document.querySelector(q).getBoundingClientRect()); return Math.abs(x.top - y.top) < 1 && y.left >= x.right && y.right <= innerWidth; });
+  assert(beside, 'the song box and the longer listen are not side by side');
+  await name(page, t.wrong[0]);
+  s = await deck(page);
+  assert(s.lens.join('|') === 'missed|4 pts|3 pts|2 pts|1 pt' && s.missed === `1 s ${t.wrong[0].title}` && s.play === '2 s' && !s.ask, 'after a miss: ' + JSON.stringify(s));
+  assert(await page.evaluate(() => document.querySelector('.nj-play').classList.contains('nj-shake') && !!document.querySelector('.nj-clue')), 'no shake, or no hint');
+  await page.click('.nj-play');
+  await heardOut(page, 2);
+  await page.click('.nj-more');
+  await heardOut(page, 4);
+  await page.click('.nj-len[data-secs="16"]');
+  await page.waitForFunction(() => /^Playing 16 s/.test(document.querySelector('.nj-status').textContent), null, { timeout: 5000 });
+  s = await deck(page);
+  assert(s.ask === 'Name the song for 1 point' && !s.more, 'at the longest: ' + JSON.stringify(s));
+  assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
+  await ctx.close();
+});
+
+await r.check('NJ26', 'The ring and the strip’s part fill together over just the clip’s length; with reduced motion they stand full instead', async () => {
+  const sample = (page) => page.evaluate(() => new Promise((done) => {
+    const got = [], look = () => {
+      const on = document.querySelector('.nj-len.playing');
+      if (on) got.push([performance.now(), +getComputedStyle(document.querySelector('.nj-play')).getPropertyValue('--nj-f'), +getComputedStyle(on).getPropertyValue('--nj-f')]);
+      if (!on && got.length) done(got); else requestAnimationFrame(look);
+    };
+    look();
+    document.querySelector('.nj-len[data-secs="2"]').click();
+  }));
+  const ctx = await b.newContext(DESK);
+  const { page } = await open(ctx);
+  const got = await sample(page), took = got[got.length - 1][0] - got[0][0];
+  assert(got.every(([, x, y], i) => x === y && (!i || x >= got[i - 1][1])), 'the fill went back, or the two differ');
+  const half = got.find(([, x]) => x >= 0.5);
+  assert(got[got.length - 1][1] > 0.97 && Math.abs(took - 2000) < 250 && Math.abs(half[0] - got[0][0] - 1000) < 200, `${Math.round(took)} ms, half by ${Math.round(half[0] - got[0][0])}, last ${got[got.length - 1][1]}`);
+  assert(await page.evaluate(() => document.querySelector('.nj-play').style.getPropertyValue('--nj-f') === '0.0000'), 'the ring is not emptied');
+  await ctx.close();
+  const still = await b.newContext({ ...DESK, reducedMotion: 'reduce' }), calm = await open(still);
+  assert((await sample(calm.page)).every(([, x]) => x === 1), 'the ring moved under reduced motion');
+  await still.close();
+  return `${Math.round(took)} ms`;
+});
+
+// Every element that has been told to play: whether it sounds now, and whether it holds the slice.
+const elements = (page) => page.evaluate(() => window.__els.map((a) => ({ playing: !a.paused && !a.ended, slice: a.src.startsWith('blob:'), src: a.getAttribute('src') || '' })));
+
+await r.check('NJ27', 'Named or lost, the tape plays on from where the clip began, past the clip into the rest of its track, asked for only then; Stop ends it, and a length still plays', async () => {
+  for (const won of [true, false]) {
+    const ctx = await b.newContext(DESK);
+    const { page, log } = await open(ctx, { at: nightNoon });
+    const t = await today(page), whole = () => log.requests.filter((u) => ARCHIVE.test(u)).length;
+    await page.click('.nj-len[data-secs="16"]');
+    await page.waitForFunction(() => !!document.querySelector('.nj-find').getClientRects().length, null, { timeout: 10000 });
+    const before = whole();
+    await name(page, won ? { i: t.song, title: t.title } : t.wrong[0]);
+    await page.waitForFunction(() => document.querySelector('.nj-on [role=status]').textContent === 'The tape plays on.', null, { timeout: 5000 });
+    let s = await deck(page), els = await elements(page);
+    assert(!s.play && s.lens[4] === (won ? '+1' : 'missed') && els[0].slice && els[0].playing, JSON.stringify({ s, els }));
+    assert(await page.evaluate(() => window.__els[0].currentTime < 3), 'it did not start again from the clip’s beginning');
+    await page.clock.fastForward(17000);
+    await page.waitForFunction(() => window.__els[1] && !window.__els[1].paused && window.__els[1].currentTime > 0, null, { timeout: 5000 });
+    els = await elements(page);
+    assert(before === 2 && whole() > before && /archive\.org.*#t=\d/.test(els[1].src), JSON.stringify({ before, after: whole(), els }));
+    await page.evaluate(() => { window.__els[0].currentTime = 16.9; });
+    await sleep(600);
+    assert((await deck(page)).on === 'The tape plays on.', 'it stopped with the slice');
+    await page.click('.nj-stop');
+    s = await deck(page);
+    assert(!s.on && (await elements(page)).every((x) => !x.playing) && !(await elements(page))[1].src, 'Stop left it going: ' + JSON.stringify(await elements(page)));
+    await page.click('.nj-len[data-secs="1"]');
+    await page.waitForFunction(() => /^Playing 1 s/.test(document.querySelector('.nj-status').textContent), null, { timeout: 5000 });
+    assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
+    await ctx.close();
+  }
+});
+
+await r.check('NJ28', 'Where the rest of the track is slow the page says it is waiting; where it never comes, the tape ends with the slice and nothing is said to have failed', async () => {
+  for (const lost of [false, true]) {
+    const ctx = await b.newContext(DESK);
+    const { page } = await open(ctx);
+    const t = await today(page);
+    await listen(page, 1);
+    await page.route(ARCHIVE, (route) => (lost ? route.abort('connectionreset') : undefined));
+    await name(page, { i: t.song, title: t.title });
+    await page.waitForFunction(() => document.querySelector('.nj-on [role=status]').textContent === 'The tape plays on.', null, { timeout: 5000 });
+    await page.clock.fastForward(16500);
+    await page.evaluate(() => { window.__els[0].currentTime = 16.8; });
+    if (lost) {
+      await page.waitForFunction(() => document.querySelector('.nj-on').hidden, null, { timeout: 5000 });
+      assert(!(await state(page)).status && await page.evaluate(() => document.querySelector('.nj-wait').hidden), (await state(page)).status);
+    } else {
+      await page.waitForFunction(() => !document.querySelector('.nj-wait').hidden, null, { timeout: 5000 });
+      await page.click('.nj-stop');
+      assert(await page.evaluate(() => document.querySelector('.nj-wait').hidden && document.querySelector('.nj-on').hidden), 'the wait outlived Stop');
+    }
+    await ctx.close();
+  }
+});
+
+await r.check('NJ29', 'A returning reader sees the streak, seven days as dots and how yesterday went before playing, with no song or night named; it goes once they play, and their games are kept', async () => {
+  const ctx = await b.newContext(PHONE);
+  const days = { 7: { h: 2, g: [[2, 'Seven']], r: 'won' }, 8: { h: 16, g: [[16, 'Eight']], r: 'lost' }, 9: { h: 1, g: [[1, 'Nine']], r: 'won' }, 10: { h: 4, g: [[1, 'Other'], [4, 'Ten']], r: 'won' } };
+  await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify({ days })]);
+  const { page, log } = await open(ctx);
+  const s = await deck(page);
+  assert(/^streak 2 · last seven days/i.test(s.week) && /Yesterday: named in 4 s\.$/.test(s.week) && !/Seven$|Eight|Nine|Ten/.test(s.week), s.week);
+  const dots = await page.evaluate(() => [[...document.querySelectorAll('.nj-dots i')].map((x) => x.className || '-').join(' '), document.querySelector('.nj-dots').getAttribute('aria-label')]);
+  assert(dots[0] === '- - won lost won won today' && /Monday named, Tuesday still to play$/.test(dots[1]), JSON.stringify(dots));
+  await listen(page, 1);
+  assert(!(await deck(page)).week, 'the card is still there once the game is on');
+  const kept = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).days, KEY);
+  for (const [d, g] of Object.entries(days)) assert(kept[d].r === g.r && kept[d].h === g.h && JSON.stringify(kept[d].g) === JSON.stringify(g.g), `day ${d}: ${JSON.stringify(kept[d])}`);
+  assert(kept[11].h === 1 && !log.errors.length, JSON.stringify(kept[11]) + log.errors.join());
+  await ctx.close();
+});
+
+await r.check('NJ30', 'The play button is on a small phone’s first screen, every control is big enough to tap, and the Try row stands under the game and over the board', async () => {
+  for (const size of [{ ...PHONE, viewport: { width: 390, height: 600 } }, { ...PHONE, viewport: { width: 320, height: 600 } }, DESK]) {
+    const ctx = await b.newContext(size);
+    const { page } = await open(ctx);
+    await page.waitForFunction(() => !document.querySelector('.nj-board').hidden);
+    const at = await page.evaluate(() => {
+      const box = (q) => { const x = document.querySelector(q).getBoundingClientRect(); return { top: x.top, bottom: x.bottom }; };
+      return { play: box('.nj-play'), tries: box('.tries'), board: box('.nj-board'), rows: document.querySelectorAll('.tries').length, fold: innerHeight, wide: document.documentElement.scrollWidth - innerWidth,
+        spill: [...document.querySelectorAll('.nj-len')].filter((x) => x.scrollWidth > x.clientWidth || x.offsetHeight < 44).length };
+    });
+    assert(at.play.bottom <= at.fold && at.tries.top > at.play.bottom && at.board.top > at.tries.bottom && at.rows === 1 && at.wide <= 1 && !at.spill, `${size.viewport.width} px: ${JSON.stringify(at)}`);
+    await listen(page, 1);
+    const fits = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, tall: ['.nj-find', '.nj-more'].map((q) => document.querySelector(q).offsetHeight) }));
+    assert(fits.wide <= 1 && fits.tall.every((h) => h >= 44), `${size.viewport.width} px: ${JSON.stringify(fits)}`);
+    await ctx.close();
   }
 });
 

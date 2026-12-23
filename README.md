@@ -431,7 +431,7 @@ names no song or night, the day kept on reload, a missing tape said plainly, a l
 first-letter hints on a day of the easier rules, and, on a day that scores the night, the night list before and after
 the song is settled, the year on request, a night scored without the song, a night picked first giving nothing away,
 two shows on one date told apart, giving no night asked about first, long venue names inside their own rows, the board's
-scores clear of the feedback button, yesterday's answer held until its day is over everywhere, a tape that never starts said plainly, and a lost slice streamed only on a press; with both tape hosts stubbed), the Call the Jam slow-tape suite (`tests/name-that-jam-wait.mjs`: archive.org answering after 1, 9 and 20 s, never answering, failing as the page opens and refusing
+scores clear of the feedback button, yesterday's answer held until its day is over everywhere, a tape that never starts said plainly, a lost slice streamed only on a press, the play button and strip through a miss and a jump, the ring filling over the clip's length, the tape playing on once the song is settled, the returning reader's streak card, and the play button on a small phone's first screen; with both tape hosts stubbed), the Call the Jam slow-tape suite (`tests/name-that-jam-wait.mjs`: archive.org answering after 1, 9 and 20 s, never answering, failing as the page opens and refusing
 slices, with no slow request dropped, the wait shown on screen throughout, archive.org named only while it is being asked, the bar still for reduced motion, a press using the page's own fetch, and the track streamed only once no other request is out), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
@@ -459,7 +459,7 @@ boards from the page's own server (`/api/game/sixer`, `/api/game/jam`), the Goat
 the tape" or the home screen's "Play this night", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
 or presses Continue, or Play on a tape that failed, on the player bar)
 `api.relisten.net` and `archive.org`. Call the Jam alone asks those two as it opens, for its day's clip, and plays
-nothing until a length is pressed.
+nothing until play or a length is pressed.
 When `SENTRY_LOADER_KEY` is set, the Sentry loader script
 (`js.sentry-cdn.com`) and its report host are also allowed; the test
 harness injects no key or code, so A7 itself is unaffected and separate
@@ -1049,6 +1049,18 @@ never change. Days before `STARTS_FROM` (#14) are never read from the table. Fro
 `hub/tests/name-that-jam.test.mjs` compares every day open when it runs with `origin/main` and fails on a
 difference, in CI as well; a missing `origin/main` fails in CI and skips the check elsewhere. It runs when the checks
 run, not at deploy time, so a change to a day's start has to be live before that day opens.
+
+The page is one play button under a strip of the five lengths (`name-that-jam-deck.js`). The first press plays a
+second; after a clip the reader names the song or hears the next length for a point less, and the button plays the same
+length again. A wrong name moves it to the next one. The strip keeps score, a part grey once heard, red on a miss and
+green when named, and any part can be pressed to jump to its length. The button's ring and the strip's part fill over
+the clip's own length, by the sound's clock (`progress` in `name-that-jam-sound.js`). Someone who has finished a day
+before sees their streak, the last seven days and how yesterday went until they play (`name-that-jam-week.js`).
+
+Once the song is named or lost the tape plays on from where the clip began, until Stop or the end of the track
+(`playOn` in `name-that-jam-sound.js`): the clip already fetched first, then the rest of the track streamed from
+archive.org by a second element, which asks for nothing before that. If the rest is slow the page says it is waiting;
+if it never comes the tape ends with the clip.
 
 The page fetches the day's clip as it opens (`load` in `name-that-jam-sound.js`), so the first press usually sounds at
 once; it plays nothing before that press, and the home screen fetches nothing. A press joins that fetch, never

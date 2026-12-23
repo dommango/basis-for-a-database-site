@@ -77,7 +77,7 @@ JW.push(r.check('JW2', 'A 9 s host with nobody pressing: the page says it is wai
   const t = await open({ delay: 9000 });
   await seen(t.page);
   await loaded(t.page, 25000);
-  assert(alone(t) && /^Pick a length/.test((await look(t.page)).status), tally(t));
+  assert(alone(t) && /^One second of tape/.test((await look(t.page)).status), tally(t));
   await press(t.page);
   await status(t.page, /^Heard 1 s/, 8000);
   assert(alone(t), 'the press asked again: ' + tally(t));
@@ -119,7 +119,7 @@ JW.push(r.check('JW4', 'A fetch that fails as the page opens is quietly tried ag
     const t = await open({ lose });
     await sleep(500);
     const s = await look(t.page);
-    assert(s.waiting && /^Pick a length/.test(s.status), `${what}: ${JSON.stringify(s)}`);
+    assert(s.waiting && /^One second of tape/.test(s.status), `${what}: ${JSON.stringify(s)}`);
     await loaded(t.page, 10000);
     assert(t.asked.filter((a) => a.failed).length === 2 && !t.count('whole'), `${what}: ${tally(t)}`);
     const before = t.asked.length;

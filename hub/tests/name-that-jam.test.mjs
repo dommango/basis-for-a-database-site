@@ -341,6 +341,24 @@ test('the streak runs to today, or to yesterday while today is open; points add 
     { played: 4, won: 3, points: 10, nights: 0, bestBadge: '', streak: 1, best: 2 });
 });
 
+test('each length reads as named, wrong, heard or unheard, and the next is the shortest not yet heard', () => {
+  const g = (h, names, r = '') => ({ h, g: names.map((s) => [s, 'x']), r });
+  assert.deepEqual(G.states(g(0, [])), ['unheard', 'unheard', 'unheard', 'unheard', 'unheard']);
+  assert.deepEqual(G.states(g(4, [1, 4], 'won')), ['wrong', 'heard', 'named', 'unheard', 'unheard']);
+  assert.deepEqual(G.states(g(16, [16], 'lost')), ['heard', 'heard', 'heard', 'heard', 'wrong']);
+  assert.deepEqual([0, 1, 4, 8, 16].map((h) => G.next(g(h, []))), [1, 2, 8, 16, null]);
+});
+
+test('the last seven days end today, and a reader has played before only once a day before it is settled', () => {
+  const rec = G.readRecord(JSON.stringify({ days: { 3: { h: 1, g: [[1, 'x']], r: 'won' }, 9: { h: 16, g: [[16, 'x']], r: 'lost' }, 10: { h: 2, g: [], r: '' } } }));
+  assert.deepEqual(G.week(rec, 10).map((d) => `${d.day}${d.r}`), ['4', '5', '6', '7', '8', '9lost', '10']);
+  assert.equal(G.week(rec, 9)[0].r, 'won');
+  assert.deepEqual([3, 4, 10].map((day) => G.playedBefore(rec, day)), [false, true, true]);
+  assert.equal(G.playedBefore(G.readRecord(JSON.stringify({ days: { 5: { h: 2, g: [], r: '' } } })), 6), false);
+  assert.equal(G.dateOf(1), Date.UTC(2026, 11, 12));
+  assert.equal(G.dayNumber(new Date(2026, 11, 31)), (G.dateOf(20) - G.dateOf(1)) / 86400000 + 1);
+});
+
 const NIGHTS = G.NIGHTS_FROM;
 // A day of the rules that score the night: the song named at `secs`, and the night picked right, wrong or not at all.
 const dayOf = ({ secs = 2, r = 'won', night = '', right = false, skip = false, shown = false } = {}) =>

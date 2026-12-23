@@ -98,19 +98,20 @@ HUB.tooThin = function tooThin(root, why) {
     const body = el('div', { class: 'mod-body' });
     const answer = el('p', { class: 'try-answer', 'aria-live': 'polite' });
     const next = HUB.registry.after(def.id);
+    const tries = tryRow(def, answer);
     const section = el('section', { class: 'mod', id: def.id, 'aria-labelledby': def.id + '-h' }, [
       el('header', { class: 'mod-head' }, [
         el('h1', { id: def.id + '-h', tabindex: -1, text: def.title }),
         el('p', { class: 'how' }, typeof def.how === 'function' ? def.how(ctx) : def.how),
       ]),
-      tryRow(def, answer),
+      tries,
       body,
       el('nav', { class: 'mod-more', 'aria-label': 'More views' }, [pageLink('home', '← Home'), pageLink(next.id, `Next: ${next.title} →`)]),
       def.by.some((n) => n !== OWNER) ? el('p', { class: 'mod-by', text: 'Made by ' + names(def.by) }) : null,
     ]);
     section.addEventListener('click', onTryClick);
     section.addEventListener('change', onTryPick);
-    return { def, section, body, answer };
+    return { def, section, body, answer, tries };
   }
 
   // 'a', 'a and b', 'a, b and c'.
@@ -159,6 +160,8 @@ HUB.tooThin = function tooThin(root, why) {
     nodes.main.append(made.section);
     try {
       const view = def.poster(made.body, ctx, Object.freeze({ step: target.step || null }));
+      const slot = made.body.querySelector('.try-slot'); // where a view keeps its Try row, if not above its body
+      if (slot && made.tries) slot.replaceWith(made.tries);
       const inst = (!view.thin && def.mount(view, ctx)) || {};
       open = { ...made, view, inst };
       HUB.clock.setActive(def.id, inst);
@@ -255,7 +258,7 @@ HUB.tooThin = function tooThin(root, why) {
         'The Listen links open relisten.net or archive.org in a new tab.',
         `The track lengths are the archive's own: discobiscuits.net lists how long most songs ran, and the page takes those first. Where it lists no length for a song, the page uses the length of that song on the night's recording on relisten.net, and says so next to the length: ${HUB.fmt(timed.relisten)} songs have a length from relisten.net. We read the relisten.net lengths one time, when we made this file, and we matched each track to the setlist by its title. ${HUB.fmt(timed.tracks)} of ${HUB.fmt(t.tracks)} songs, on ${HUB.fmt(timed.shows)} shows, have a length. The other songs show no length, because the page does not guess. You can still play the recording of any night relisten.net has.`,
         'Dissect a show says whether the tapes of a night on the Live Music Archive (archive.org) are soundboard, audience or a matrix of both, and who taped them. We read this one time, when we made this file, from the source each taper lists. A tape is a soundboard only if its chain starts at the board: audience mics that sat next to the board still make an audience tape. The notes of the tapers and the reviews stay on archive.org, one link away.',
-        'The page does not get data from relisten.net or archive.org until you click Hear the tape, Play this night on the home screen, or Play or Continue on the player at the foot of the page, or open Call the Jam, which gets the day’s clip ready but plays nothing until you press a length. Then it gets the recording for that show from api.relisten.net and plays the mp3 file from archive.org. If it cannot connect to one of these sites, it tells you and gives you a link to the show on relisten.net.',
+        'The page does not get data from relisten.net or archive.org until you click Hear the tape, Play this night on the home screen, or Play or Continue on the player at the foot of the page, or open Call the Jam, which gets the day’s clip ready but plays nothing until you press play or a length, and streams on once you have named the song or lost it. Then it gets the recording for that show from api.relisten.net and plays the mp3 file from archive.org. If it cannot connect to one of these sites, it tells you and gives you a link to the show on relisten.net.',
         'The player keeps playing while you look at other pages. It remembers where you stopped in this browser only, so your next visit can offer Continue. It never starts by itself, and what you play is not sent anywhere.',
       ]],
       ['Visits and errors', [

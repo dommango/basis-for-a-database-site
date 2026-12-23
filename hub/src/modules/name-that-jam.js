@@ -1,9 +1,10 @@
-// Call the Jam: say how many seconds you need, hear that much of today's take, name the song and say which night it
-// was taped on. The rules live in name-that-jam-game.js, the song finder in name-that-jam-names.js, the night finder
+// Call the Jam: hear a second of today's take, then name the song or hear more of it, and say which night it
+// was taped on. The rules live in name-that-jam-game.js, the strip and the play button in name-that-jam-deck.js, the
+// streak card in name-that-jam-week.js, the song finder in name-that-jam-names.js, the night finder
 // in name-that-jam-nights.js, the sound in name-that-jam-sound.js, the wait for its tape in name-that-jam-fetch.js and
 // name-that-jam-wait.js, and the shared boards in name-that-jam-board.js; this file is the page. Games are kept in this browser (long-segue:jam), so the streak is
 // the reader's own; a score reaches the board only when they put it there. The day's clip is fetched from the tape hosts
-// as this page opens, so it is ready by the first press of a length; nothing plays until that press, and the home
+// as this page opens, so it is ready by the first press; nothing plays until that press, and the home
 // screen's tile fetches nothing.
 //
 // The song and the night pull on their own: either can be given first, neither waits on the other, and the day is
@@ -14,10 +15,12 @@
   const STORE = 'jam';
   const OPTIONS = 6;
   const SAID_MS = 4000;
-  // What the status line says of a press that never sounded.
+  // What the status line says of a press that never sounded. The play button goes once the song is settled, which leaves the lengths.
+  const press = (g) => (g.r ? 'press a length' : 'press play');
   const SAYS = Object.freeze({
-    failed: 'The tape would not load. It comes from archive.org, which can be slow to answer. Press a length to try again.',
-    late: 'The tape still hasn’t come. This page is still waiting for it: press a length to keep listening for it, or come back in a few minutes.',
+    failed: (g) => `The tape would not load. It comes from archive.org, which can be slow to answer. To try again, ${press(g)}.`,
+    late: (g) => `The tape still hasn’t come. This page is still waiting for it: ${press(g)} to keep listening for it, or come back in a few minutes.`,
+    came: (g) => `The tape is in: ${press(g)} to hear it.`,
   });
 
   const night = (ctx, s) => HUB.jamNights.label(s, ctx.derived.showSuffix(s));
@@ -31,25 +34,25 @@
     const G = HUB.jamGame, p = puzzle(ctx, G.dayNumber(new Date()));
     if (!p) return HUB.tooThin(root, 'No take on record is on tape and long enough to play, so there is no jam to name.');
     const songs = HUB.jamNames.index(ctx.data.songs.filter((s) => !/^unknown$/.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed));
-    const v = { ctx, p, songs, only: null, step: at.step, record: G.readRecord(HUB.storage.get(STORE)), status: '' };
-    v.title = el('p', { class: 'lede nj-title' });
-    v.ladder = el('div', { class: 'nj-ladder', role: 'group', 'aria-label': 'How many seconds you need' },
-      G.LADDER.map((secs) => el('button', { type: 'button', class: 'nj-len', 'data-secs': secs }, [
-        el('span', { class: 'nj-secs num', text: `${secs} s` }), el('span', { class: 'nj-pts mono', text: `${G.POINTS[secs]} pt${G.POINTS[secs] === 1 ? '' : 's'}` })])));
-    v.rule = el('p', { class: 'view-hint', text: 'Fewer seconds score more. A wrong name costs a longer listen.' });
-    v.said = el('p', { class: 'nj-status mono muted', role: 'status' });
+    const v = { ctx, p, songs, only: null, now: null, listens: 0, step: at.step, record: G.readRecord(HUB.storage.get(STORE)), status: '' };
+    const on = new Date(G.dateOf(p.day)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    v.title = el('p', { class: 'label nj-title', text: `Today · #${p.day} · ${on}` });
     v.wait = HUB.jamWait();
+    v.deck = HUB.jamDeck({ wait: v.wait.el });
+    v.week = HUB.jamWeek();
     v.clues = el('ul', { class: 'nj-clues', 'aria-label': 'Hints' });
     v.year = el('button', { type: 'button', class: 'link nj-year', text: 'Show me the year' });
-    v.box = el('input', { type: 'text', class: 'nj-find', autocomplete: 'off', 'aria-label': 'Name the song', 'aria-describedby': 'nj-hint', placeholder: 'Name the song' });
+    v.box = el('input', { type: 'text', class: 'nj-find', autocomplete: 'off', 'aria-label': 'Name the song', 'aria-describedby': 'nj-hint' });
+    v.more = el('button', { type: 'button', class: 'btn nj-more' });
     v.hint = el('p', { class: 'nj-hint muted', id: 'nj-hint', text: 'One name per length. Tap a song to lock it in.' });
     v.opts = el('div', { class: 'nj-opts', role: 'group', 'aria-label': 'Songs that match' });
-    v.ask = el('div', { class: 'nj-ask' }, [v.box, v.hint, v.opts]);
+    v.ask = el('div', { class: 'nj-ask' }, [el('div', { class: 'nj-choice' }, [v.box, v.more]), v.hint, v.opts]);
     v.nights = nightList(v);
     v.tried = el('ol', { class: 'nj-tried', 'aria-label': 'Your names' });
     v.end = el('div', { class: 'nj-end', 'aria-live': 'polite' });
     v.board = HUB.jamBoard({ day: p.day, game: () => game(v) });
-    root.append(v.title, v.ladder, v.rule, v.said, v.wait.el, v.clues, v.year, v.ask, v.nights.el, v.tried, v.end, v.board.el);
+    root.append(el('div', { class: 'nj-song' }, [v.title, v.deck.strip, v.tried, v.deck.el, v.clues, v.year, v.ask]),
+      v.week.el, v.nights.el, v.end, el('div', { class: 'try-slot' }), v.board.el);
     render(v);
     return v;
   }
@@ -78,29 +81,39 @@
     if (done(v)) return '';
     if (g.r === 'won') return 'That’s the song. Say which night it was, or give none, to see how you did.';
     if (g.r) return 'Not that one, and that was the last name. Say which night it was, or give none, to see how you did.';
-    if (!g.h) return 'Pick a length to hear the jam.';
-    return can ? `Heard ${g.h} s. Name it for ${G.POINTS[g.h]} point${G.POINTS[g.h] === 1 ? '' : 's'}, or hear more.`
-      : 'Not that one. Hear a longer stretch to name it again.';
+    if (!g.h) return 'One second of tape. Name the song.';
+    return can ? `Heard ${g.h} s.` : `Not that one. The next name needs ${G.next(g)} s.`;
   }
+
+  // The length the play button plays: the longest heard again while it can still be named, else the next one up.
+  const lengthNow = (v) => (HUB.jamGame.canGuess(v.record, v.p.day) ? game(v).h : HUB.jamGame.next(game(v)));
 
   function render(v) {
     const G = HUB.jamGame, g = game(v), can = G.canGuess(v.record, v.p.day);
-    v.title.textContent = `Call the Jam #${v.p.day}`;
-    for (const b of v.ladder.children) b.classList.toggle('heard', +b.dataset.secs <= g.h);
-    v.said.textContent = v.status || saying(v, g, can);
+    v.deck.render({ g, now: v.now, secs: lengthNow(v), again: can, says: v.status || saying(v, g, can) });
+    v.week.render(v.record, v.p.day);
     const clues = G.hints(g, v.p.day, v.p.take, v.p.title);
     v.clues.hidden = !clues.length;
     v.clues.replaceChildren(...clues.map((h) => el('li', { class: 'nj-clue', 'data-kind': h.kind },
       h.kind === 'year' ? ['From a night in ', el('b', { text: h.text }), '.'] : ['The song starts with ', el('b', { text: h.text }), '.'])));
     v.year.hidden = !G.canReveal(v.record, v.p.day);
     v.ask.hidden = !can;
-    v.rule.hidden = done(v);
-    if (can) options(v);
-    v.tried.replaceChildren(...g.g.filter(([, t], i) => !(g.r === 'won' && i === g.g.length - 1))
-      .map(([secs, t]) => el('li', { class: 'nj-miss' }, [el('span', { class: 'mono muted', text: `${secs} s` }), el('s', { text: t })])));
+    if (can) choices(v, g);
+    const missed = g.g.filter((x, i) => !(g.r === 'won' && i === g.g.length - 1));
+    v.tried.hidden = !missed.length;
+    v.tried.replaceChildren(...missed.map(([secs, t]) => el('li', { class: 'nj-miss' }, [el('span', { class: 'mono muted', text: `${secs} s` }), el('s', { text: t })])));
     v.nights.render();
     renderEnd(v, g);
     v.board.render();
+  }
+
+  // The two ways on after a clip: name the song for what it is worth now, or hear the next length for less.
+  function choices(v, g) {
+    const G = HUB.jamGame, pts = G.POINTS[g.h], next = G.next(g);
+    v.box.placeholder = `Name the song for ${pts} point${pts === 1 ? '' : 's'}`;
+    v.more.hidden = !next;
+    if (next) v.more.textContent = `Hear ${next} s instead, for ${G.POINTS[next]}`;
+    options(v);
   }
 
   // The songs the typed text matches, first OPTIONS of them listed. With more than one, the first says how to name it:
@@ -130,7 +143,7 @@
       // The night the take came from. On a day that scores the night it is the answer, so it goes only where the
       // reader has not just been told it: a right pick already names it above.
       scored && g.right ? null : el('p', { class: 'nj-take mono', text: night(v.ctx, show) }),
-      el('div', { class: 'nj-grid', role: 'img', 'aria-label': `Your squares: ${G.squares(g)}` }, [...G.squares(g)].map((c) => el('i', { class: 'nj-' + Object.keys(G.SQUARE).find((k) => G.SQUARE[k] === c) }))),
+      el('div', { class: 'nj-grid', role: 'img', 'aria-label': `Your squares: ${G.squares(g)}` }, G.states(g).map((s) => el('i', { class: 'nj-' + s }))),
       el('p', { class: 'nj-stats mono muted', text: counts }),
       st.bestBadge ? el('p', { class: 'nj-shelf mono muted', text: `Best badge so far: ${st.bestBadge}` }) : null,
       el('div', { class: 'nj-go' }, [
@@ -146,25 +159,61 @@
     HUB.storage.set(STORE, JSON.stringify(record));
   }
 
-  // A length pressed: inside the press the sound is unlocked, then the clip plays. A listen past the longest heard
+  // What the sound is doing now ({ phase, secs, on }, name-that-jam-deck.js), or null. The ring fills on the hub's own
+  // clock; where that runs no frames (reduced motion) it stands full for as long as the clip plays.
+  function setNow(v, now) {
+    v.now = now && Object.freeze(now);
+    const playing = !!now && now.phase === 'play';
+    v.deck.fill(playing && (HUB.env.reducedMotion || !HUB.clock.quality()) ? 1 : 0);
+    if (playing) HUB.clock.wake();
+  }
+
+  // Play or a length pressed: inside the press the sound is unlocked, then the clip plays. A listen past the longest heard
   // raises it, once the tape has really started.
   // Once it has played, the song box is ready to type in, unless the reader is already typing or picking a night.
   async function listen(v, secs) {
     v.sound.open();
-    const mine = v.listens = (v.listens || 0) + 1;
+    const mine = ++v.listens;
     v.status = `Finding the tape for ${secs} s…`;
+    setNow(v, { phase: 'cue', secs });
     render(v);
     const out = await v.sound.play(secs, { started() {
+      if (mine !== v.listens) return;
       v.status = `Playing ${secs} s…`;
+      setNow(v, { phase: 'play', secs });
       save(v, HUB.jamGame.heard(v.record, v.p.day, secs));
       render(v);
     } });
     if (mine !== v.listens) return;
-    v.status = SAYS[out] || '';
-    render(v);
-    if (out === 'late') arrives(v, mine);
+    ended(v, mine, out);
     const at = document.activeElement, busy = at && (at.matches('input, textarea') || v.nights.el.contains(at));
     if (out === 'played' && !v.ask.hidden && !busy) v.box.focus();
+  }
+
+  // The sound is over, however it ended.
+  function ended(v, mine, out) {
+    setNow(v, null);
+    v.status = SAYS[out] ? SAYS[out](game(v)) : '';
+    render(v);
+    if (out === 'late') arrives(v, mine);
+  }
+
+  // The song is named or lost: the tape plays on from where the clip began, inside the press that settled it.
+  async function playOn(v) {
+    v.sound.open();
+    const mine = ++v.listens;
+    v.status = '';
+    setNow(v, { phase: 'cue', on: true });
+    const out = await v.sound.playOn({ started() { setNow(v, { phase: 'on', on: true }); render(v); } });
+    if (mine === v.listens) ended(v, mine, out);
+  }
+
+  function stopTape(v) {
+    v.listens++;
+    v.sound.stop();
+    setNow(v, null);
+    render(v);
+    v.deck.focusStrip();
   }
 
   // A press that stopped waiting leaves the tape on its way: say so when it comes, or that it won't, unless the reader has
@@ -172,7 +221,7 @@
   async function arrives(v, mine) {
     const got = await v.sound.load();
     if (mine !== v.listens || !v.wait.el.isConnected) return;
-    v.status = got ? 'The tape is in. Press a length to hear it.' : SAYS.failed;
+    v.status = SAYS[got ? 'came' : 'failed'](game(v));
     render(v);
   }
 
@@ -180,7 +229,10 @@
     const s = v.ctx.data.songs[i];
     save(v, HUB.jamGame.guess(v.record, v.p.day, s.title, i === v.p.take.song));
     v.box.value = '';
+    if (!v.now) v.status = '';
+    if (game(v).r) playOn(v);
     render(v);
+    if (!game(v).r) { v.deck.shake(); v.deck.focusPlay(); }
     if (done(v)) v.board.load();
   }
 
@@ -223,7 +275,8 @@
     v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day), { waiting: v.wait.set, asking: v.wait.asking });
     if (show.source) v.sound.load();   // a night with no recording on relisten has nothing to fetch ahead
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
-    on(v.ladder, 'click', (e) => { const b = e.target.closest('.nj-len'); if (b) listen(v, +b.dataset.secs); });
+    v.deck.wire(on, { onPlay: () => listen(v, lengthNow(v)), onLength: (secs) => listen(v, secs), onStop: () => stopTape(v) });
+    on(v.more, 'click', () => listen(v, HUB.jamGame.next(game(v))));
     on(v.box, 'input', () => options(v));
     on(v.box, 'keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -240,7 +293,14 @@
     v.board.wire(on);
     v.board.load();
     if (v.step === 'all-time') v.board.landOnAll();
-    return { destroy() { v.board.close(); clearTimeout(v.saidTimer); v.sound.close(); off.forEach((f) => f()); } };
+    // The ring and the strip's part, filled by how much of the clip has sounded.
+    function frame() {
+      if (!v.now || v.now.phase !== 'play') return false;
+      v.deck.fill(v.sound.progress());
+      return true;
+    }
+
+    return { frame, still: () => setNow(v, v.now), destroy() { v.board.close(); clearTimeout(v.saidTimer); v.sound.close(); off.forEach((f) => f()); } };
   }
 
   // When a day's answer is out, on the reader's own clock: "1:00 AM", or "1:00 AM tomorrow".
@@ -262,6 +322,11 @@
       if (!HUB.jamGame.closedEverywhere(day, now.getTime())) return `Call the Jam #${day} is still being played somewhere in the world. Its answer is out at ${outAt(day, now)}, your time.`;
       const y = puzzle(v.ctx, day);
       return `Call the Jam #${y.day} was ${y.title}, from ${night(v.ctx, y.take.show)}.`;
+    } },
+    { label: 'How the points work', run(v) {
+      const G = HUB.jamGame, [first, ...later] = G.LADDER.map((s) => G.POINTS[s]);
+      const song = `Naming it at ${G.LADDER[0]} s scores ${first}, then ${later.slice(0, -1).join(', ')} and ${later[later.length - 1]}, and a wrong name needs a longer listen`;
+      return G.rulesFor(v.p.day).nights ? `${song}; the night adds ${G.NIGHT_POINTS}, and the song and night together ${G.COMBO_POINTS} more, for ${G.MAX_SCORE}.` : `${song}.`;
     } },
   ];
 

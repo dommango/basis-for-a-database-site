@@ -7,14 +7,19 @@
 //
 // The page calls load() as it opens, so the slice is usually there by the first press. That only fetches: the element
 // and the audio context are made, unlocked with a moment of silence and the audio session set to playback inside the
-// first press of a length, the one gesture iOS needs, and nothing sounds before it. It takes the speakers from the
+// first press, the one gesture iOS needs, and nothing sounds before it. It takes the speakers from the
 // player bar (HUB.player.take) while it plays.
+//
+// Once the song is settled the tape plays on (playOn): the slice again from its start, uncut, and then the rest of the
+// track, streamed from archive.org by a second element, which is asked for nothing before that.
 (function () {
   const IN = 40;           // ms the clip rises over: a click-free start that still leaves a one-second clip whole
   const OUT = 60;          // ms the clip falls over at its end
   const WAIT = 10000;      // ms a clip already in memory may take to start playing before giving up
   const PATIENCE = 60000;  // ms a press waits for the tape, over twice the slowest seen (two answers of 13.3 s): the press
                            // ends then, but what it waited for stays on its way
+  const JOIN = 1;          // s before the slice ends that the streamed rest of the track comes in over it
+  const CROSS = 300;       // ms the one gives way to the other over
   const NAME = 'name-that-jam';
 
   const EVER = 2 ** 31 - 1;  // the longest a timer can run
@@ -32,6 +37,7 @@
   // and stops waiting for the clip, o.asking(on) when its first request to archive.org goes out and its last one ends.
   function jamSound(show, k, at, o = {}) {
     let ac = null, audio = null, gain = null, take = null, cued = null, streaming = false, asks = 0, timer = 0, wake = () => {}, token = 0, closed = false;
+    let rest = null, restGain = null, span = null;   // span: the clip sounding now, { from, secs } on the context's clock
     const waiting = o.waiting || (() => {}), asking = o.asking || (() => {});
 
     function sent() {
@@ -42,20 +48,25 @@
       if (--asks === 0) asking(false);
     }
 
+    // An element through a gain of its own, unlocked by a moment of silence: only inside a press.
+    function unlocked(into) {
+      const a = new Audio(), g = ac.createGain();
+      a.crossOrigin = 'anonymous';
+      a.preload = 'auto';
+      g.gain.value = 0;
+      ac.createMediaElementSource(a).connect(g).connect(into);
+      a.src = HUB.SILENT_WAV;
+      a.play().catch(() => {});
+      a.pause();
+      return [a, g];
+    }
+
     function open() {
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
       if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
       ac = new AC();
-      audio = new Audio();
-      audio.crossOrigin = 'anonymous';
-      audio.preload = 'auto';
-      gain = ac.createGain();
-      gain.gain.value = 0;
-      ac.createMediaElementSource(audio).connect(gain).connect(ac.destination);
-      audio.src = HUB.SILENT_WAV;
-      audio.play().catch(() => {});
-      audio.pause();
+      [audio, gain] = unlocked(ac.destination);
       if (ac.state === 'suspended') ac.resume().catch(() => {});
     }
 
@@ -117,10 +128,28 @@
       clearTimeout(timer);
       wake();
       stream(false);
+      span = null;
       if (!gain) return;
-      gain.gain.cancelScheduledValues(ac.currentTime);
-      gain.gain.value = 0;
-      audio.pause();
+      hush(audio, gain);
+      if (!rest) return;
+      hush(rest, restGain);
+      rest.removeAttribute('src');
+      rest.load();   // lets go of the stream
+    }
+
+    function hush(a, g) {
+      g.gain.cancelScheduledValues(ac.currentTime);
+      g.gain.value = 0;
+      a.pause();
+    }
+
+    // Bring a gain from `from` to `to` over ms. Answers when that began, on the context's clock.
+    function ramp(g, from, to, ms) {
+      const now = ac.currentTime;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(from, now);
+      g.gain.linearRampToValueAtTime(to, now + ms / 1000);
+      return now;
     }
 
     // Wait for the clip for one press, until `ends`: the clip, null when it can't be had, or LATE.
@@ -132,51 +161,112 @@
       return got;
     }
 
-    // Play `secs` seconds from the clip's start. Resolves 'played' once it is over, 'failed' when the tape would not
-    // come or start, 'late' when it is still on its way after PATIENCE (load() has it once it comes), or 'stopped' when
-    // another listen or the page cut it short. o.started() is called as it sounds.
-    async function play(secs, o = {}) {
-      stop();
-      const mine = token, ends = performance.now() + PATIENCE;
-      HUB.player.take(NAME, stop);
+    // Get the clip going from its start, still silent, for the listen `mine`: { got }, or { out }, how it ended instead.
+    async function begin(mine) {
+      const ends = performance.now() + PATIENCE;
       const got = await wanted(ends);
-      if (closed || mine !== token) return 'stopped';
-      if (got === LATE) return 'late';
-      if (!got) return 'failed';
+      if (closed || mine !== token) return { out: 'stopped' };
+      if (got === LATE) return { out: 'late' };
+      if (!got) return { out: 'failed' };
       const left = () => (got.slice ? WAIT : ends - performance.now());   // a stream is still waiting on archive.org
       if (!got.slice) stream(true);
       const ready = await cue(got, left());
-      if (closed || mine !== token) return 'stopped';
+      if (closed || mine !== token) return { out: 'stopped' };
       if (ready !== YES) {
         stop();
-        if (ready === LATE && !got.slice) return 'late';
+        if (ready === LATE && !got.slice) return { out: 'late' };
         drop();
-        return 'failed';
+        return { out: 'failed' };
       }
       audio.currentTime = got.from;
       const started = until(audio, 'playing', left());
       audio.play().catch(() => {});
       const sounding = await started;
-      if (closed || mine !== token) return 'stopped';
+      if (closed || mine !== token) return { out: 'stopped' };
       if (sounding !== YES) {
         stop();
-        if (sounding === LATE && !got.slice) return 'late';
+        if (sounding === LATE && !got.slice) return { out: 'late' };
         drop();
-        return 'failed';
+        return { out: 'failed' };
       }
       stream(false);
-      const p = gain.gain, now = ac.currentTime;
-      p.cancelScheduledValues(now);
-      p.setValueAtTime(0, now);
-      p.linearRampToValueAtTime(got.full, now + IN / 1000);
-      p.setValueAtTime(got.full, now + secs - OUT / 1000);
-      p.linearRampToValueAtTime(0, now + secs);
+      return { got };
+    }
+
+    // Play `secs` seconds from the clip's start. Resolves 'played' once it is over, 'failed' when the tape would not
+    // come or start, 'late' when it is still on its way after PATIENCE (load() has it once it comes), or 'stopped' when
+    // another listen or the page cut it short. o.started() is called as it sounds.
+    async function play(secs, o = {}) {
+      stop();
+      const mine = token;
+      HUB.player.take(NAME, stop);
+      const { got, out } = await begin(mine);
+      if (!got) return out;
+      const now = ramp(gain, 0, got.full, IN);
+      gain.gain.setValueAtTime(got.full, now + secs - OUT / 1000);
+      gain.gain.linearRampToValueAtTime(0, now + secs);
+      span = Object.freeze({ from: now, secs });
       if (o.started) o.started();
       await new Promise((done) => { wake = done; timer = setTimeout(done, secs * 1000 + 30); });
       if (mine !== token) return 'stopped';
+      span = null;
       audio.pause();
       HUB.player.release(NAME);
       return 'played';
+    }
+
+    // How much of the clip has sounded, 0 to 1.
+    const progress = () => (span ? HUB.clamp((ac.currentTime - span.from) / span.secs, 0, 1) : 0);
+
+    // Play the tape on from the clip's start with nothing to cut it, until the track ends. Call it inside a press; it
+    // resolves as play() does.
+    async function playOn(o = {}) {
+      stop();
+      const mine = token;
+      HUB.player.take(NAME, stop);
+      if (!rest) {
+        // The slice's gain was worked out from the slice alone, so the jam getting louder after it is held back here.
+        const limit = ac.createDynamicsCompressor();
+        limit.threshold.value = -6;
+        limit.ratio.value = 20;
+        limit.connect(ac.destination);
+        [rest, restGain] = unlocked(limit);
+      }
+      const { got, out } = await begin(mine);
+      if (!got) return out;
+      ramp(gain, 0, got.full, IN);
+      if (o.started) o.started();
+      const halted = new Promise((done) => { wake = done; });
+      if (got.slice) await carryOn(got, halted, () => mine === token);
+      else await Promise.race([until(audio, 'ended', EVER), halted]);
+      if (mine !== token) return 'stopped';
+      stop();
+      HUB.player.release(NAME);
+      return 'played';
+    }
+
+    // The slice is sounding: the rest of its track is made ready behind it and takes over just before it ends, or as
+    // soon as archive.org has sent it. A rest that never comes ends the tape with the slice.
+    async function carryOn(got, halted, live) {
+      const at = take.at + HUB.jamGame.CLIP_SECS - JOIN, length = Number.isFinite(audio.duration) ? audio.duration : HUB.jamGame.CLIP_SECS;
+      const over = until(audio, 'ended', EVER);
+      let joined = false;
+      rest.src = HUB.crackedMixer.cueUrl(take.track.url, at);
+      const near = new Promise((done) => { timer = setTimeout(done, Math.max(0, length - JOIN - audio.currentTime) * 1000); });
+      await Promise.race([near, over, halted]);
+      if (!live()) return;
+      if (rest.error) { await Promise.race([over, halted]); return; }
+      const playing = until(rest, 'playing', PATIENCE);
+      rest.play().catch(() => {});
+      over.then(() => { if (live() && !joined) stream(true); });
+      const came = await Promise.race([playing, halted]);
+      if (!live()) return;
+      joined = true;
+      stream(false);
+      if (came !== YES) { if (!audio.ended) await Promise.race([over, halted]); return; }
+      ramp(restGain, 0, got.full, CROSS);
+      ramp(gain, got.full, 0, CROSS);
+      await Promise.race([until(rest, 'ended', EVER), halted]);
     }
 
     function close() {
@@ -188,7 +278,7 @@
       if (ac) ac.close().catch(() => {});
     }
 
-    return Object.freeze({ load, open, play, stop, close });
+    return Object.freeze({ load, open, play, playOn, progress, stop, close });
   }
 
   HUB.jamSound = jamSound;
