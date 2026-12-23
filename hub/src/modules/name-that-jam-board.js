@@ -55,14 +55,14 @@
   function jamBoard({ day, game }) {
     let kept = readKept(), entries, asks = 0, gone = false; // entries: undefined until the server answers, null where it can't be reached
     const ready = () => HUB.jamGame.over(game(), day);
-    const heading = el('h2', { class: 'label sx-h' });
+    const heading = el('h2', { class: 'label sx-h', text: 'Today’s board' });
     const cadence = el('p', { class: 'nj-cadence muted', text: 'New game each day, and a fresh board with it.' });
-    const own = el('p', { class: 'nj-own' });
+    const own = el('p', { class: 'nj-own', hidden: true });
     const name = el('input', { class: 'sx-input sx-name', type: 'text', maxlength: '24', autocomplete: 'nickname', spellcheck: 'false', value: kept.name });
     const trap = el('input', { class: 'fb-trap', type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
     const add = el('button', { type: 'button', class: 'btn nj-add', text: 'Put me on the board' });
     const status = el('p', { class: 'sx-status', role: 'status' });
-    const form = el('div', { class: 'nj-join' }, [el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: 'Your name on the board' }), name]), trap,
+    const form = el('div', { class: 'nj-join', hidden: true }, [el('label', { class: 'sx-field' }, [el('span', { class: 'label', text: 'Your name on the board' }), name]), trap,
       el('p', { class: 'sx-hint muted', text: 'Everyone sees this name and your score, on today’s board and added up on the all-time one, never the songs you tried. No account.' }), add]);
     const list = el('ol', { class: 'sx-board' });
     const today = el('div', { class: 'nj-today' }, [heading, cadence, own, form, status, list]);
@@ -80,8 +80,8 @@
 
     // Everything but the rows, so typing a name is never interrupted by a redraw.
     function render() {
-      box.hidden = entries === undefined && all.el.hidden;
       if (entries === undefined) return;
+      box.hidden = false;
       const me = mine(), n = entries ? entries.length : 0;
       heading.textContent = n ? `Today’s board · ${fmt(n)} player${n === 1 ? '' : 's'}` : 'Today’s board';
       own.hidden = !!n && !me;
@@ -143,7 +143,7 @@
     // for the page to have been opened, which starts it at the top.
     function landOnAll() {
       turnTo('all');
-      render();
+      box.hidden = false;
       requestAnimationFrame(() => {
         if (gone) return;
         box.scrollIntoView({ behavior: 'instant', block: 'start' });

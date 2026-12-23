@@ -44,14 +44,15 @@
   // each turn; held still, a turn is one the reader asked for, and is read out politely.
   function sync() {
     clearInterval(timer);
-    const running = onScreen && items.length > 1 && !hovered && !focused && !document.hidden && !HUB.env.reducedMotion;
+    const running = onScreen && !hovered && !focused && !document.hidden && !HUB.env.reducedMotion;
     timer = running ? setInterval(tick, HUB.motion.T.hold * 2) : null;
     slides.setAttribute('aria-live', running ? 'off' : 'polite');
   }
-  // The system's own motion setting can change under a page left open.
+  // The system's own motion setting, and which items are up, can change under a page left open.
   function tick() {
-    if (HUB.env.reducedMotion) sync();
-    else turn();
+    const drawn = items;
+    refresh();
+    if (timer && items === drawn && items.length > 1) turn();
   }
 
   function slide(x) {
@@ -103,7 +104,7 @@
   // The home screen came on or went off: the banner turns only while it is there to read.
   function shown(on) {
     onScreen = on;
-    hovered = focused = false;
+    if (!on) hovered = focused = false;
     document.removeEventListener('visibilitychange', refresh);
     if (on) document.addEventListener('visibilitychange', refresh);
     refresh();

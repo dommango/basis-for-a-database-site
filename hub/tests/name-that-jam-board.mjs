@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam's daily and all-time boards: NB1 to NB18, on phones, against the real game server.
+// Acceptance checks for Name That Jam's daily and all-time boards: NB1 to NB19, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -420,6 +420,23 @@ await r.check('NB18', 'The all-time board says when it can’t be reached and is
   await page.waitForFunction(() => /Nobody/.test(document.querySelector('.nj-all .nj-own').textContent), null, { timeout: 5000 });
   const s = await allBoard(page);
   assert(s.own === 'Nobody’s on it yet.' && s.head === 'All-time board' && !s.rows.length && !ours(log.errors).length, JSON.stringify(s));
+  await page.context().close();
+});
+
+await r.check('NB19', 'By the all-time link before the day’s board answers, Today offers no form and no bare heading, and the boards stay up', async () => {
+  const { page, log } = await open(await phone());
+  const held = hold(page, BOARD);
+  await page.goto('about:blank');
+  await page.goto(`${base}/#call-the-jam-all-time`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__hub && window.__hub.ready && !!document.querySelector('.nj-board .switch').getClientRects().length, null, { timeout: 20000 });
+  const waiting = await held;
+  await page.click('.nj-board [data-board="today"]');
+  await page.click('.nj-len[data-secs="1"]');
+  const s = await board(page);
+  assert(/today’s board/i.test(s.text) && s.head === 'Today’s board' && !s.form && !s.own, JSON.stringify(s));
+  await answer(page, waiting);
+  const after = await board(page);
+  assert((after.own || / player/.test(after.head)) && !after.form && !ours(log.errors).length, JSON.stringify(after));
   await page.context().close();
 });
 

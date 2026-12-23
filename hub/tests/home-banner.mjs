@@ -1,4 +1,4 @@
-// Acceptance checks for the home screen's announcement banner (src/core/home-banner.js): HB1 to HB8.
+// Acceptance checks for the home screen's announcement banner (src/core/home-banner.js): HB1 to HB9.
 // Usage: node tests/home-banner.mjs   (after the export and build; holds on the fixture archive too)
 import { serve, browser, reporter, assert } from './harness.mjs';
 
@@ -102,13 +102,19 @@ await r.check('HB4', 'Close takes it away for good, on the keyboard too; it come
   await context.close();
 });
 
-await r.check('HB5', 'The Portland picks come down as the last night locks, on a page left open too', async () => {
+await r.check('HB5', 'The Portland picks come down as the last night locks, on a page left open and in view too', async () => {
   const { context, page } = await open({}, new Date(Date.parse(LAST_LOCK) - 60_000).toISOString());
   assert((await seen(page)).ids === `${PICKS},${BOARD}`, 'not up a minute before the lock');
-  await page.clock.runFor(61_000);
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.clock.runFor(60_000 + DWELL);
   assert((await seen(page)).ids === BOARD, 'still up after the lock');
   await context.close();
+  const alone = await open({}, new Date(Date.parse(LAST_LOCK) - 60_000).toISOString());
+  await alone.page.evaluate((id) => localStorage.setItem('long-segue:banner-dismissed', id), BOARD);
+  await load(alone.page);
+  assert((await seen(alone.page)).ids === PICKS, 'not up by themselves');
+  await alone.page.clock.runFor(60_000 + DWELL);
+  assert(!(await seen(alone.page)).up, 'up by themselves after the lock');
+  await alone.context.close();
 });
 
 await r.check('HB6', 'Each item opens what it announces, and Back returns: Tonight’s Five, and Call the Jam on its all-time board', async () => {
@@ -163,6 +169,30 @@ await r.check('HB8', 'It turns only while the home screen is on, and goes with t
   await load(page, '/nodata/');
   assert(!(await page.locator('.home-banner').count()), 'links left up with nothing to open them');
   await context.close();
+});
+
+await r.check('HB9', 'A pointer or the focus already on it as the archive arrives still holds it', async () => {
+  for (const [way, reach, leave] of [
+    ['hover', (page) => page.hover('.banner-item.on'), (page) => page.mouse.move(5, 700)],
+    ['focus', (page) => page.focus('.banner-item.on'), (page) => page.evaluate(() => document.activeElement.blur())],
+  ]) {
+    const { context, page } = await open();
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route('**/data.json', async (route) => { await held; await route.continue(); });
+    await page.reload({ waitUntil: 'load' });
+    await reach(page);
+    assert(!(await page.evaluate(() => !!(window.__hub && window.__hub.ready))), 'the archive was in too soon');
+    release();
+    await page.waitForFunction(() => window.__hub && window.__hub.ready);
+    await page.clock.runFor(DWELL * 3);
+    await at(page, PICKS, way);
+    if (way === 'focus') assert(await page.evaluate(() => document.activeElement.matches('.banner-item.on')), 'the focus was lost');
+    await leave(page);
+    await page.clock.runFor(DWELL);
+    await at(page, BOARD, `${way} gone`);
+    await context.close();
+  }
 });
 
 await b.close();
