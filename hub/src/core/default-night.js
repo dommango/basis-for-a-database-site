@@ -3,10 +3,9 @@
 // that need a show start on it.
 //
 // The pool is the counted nights with a setlist and MIN_VOTES votes or more that average MIN_AVG or better. As in
-// Name That Jam, every night in it is scored by a hash of itself and the day, and the lowest wins, passing over the
+// Call the Jam, every night in it is scored by a hash of itself and the day, and the lowest wins, passing over the
 // night that scored lowest the day before, so a night added to the archive moves only the days it wins and the days
-// after them. An archive with no such night (a contributor's own, or the
-// test fixture) opens on its best-rated one.
+// after them. An archive with no such night (a contributor's own, or the test fixture) opens on its best-rated one.
 (function () {
   const MIN_VOTES = 20;
   const MIN_AVG = 4.5;
