@@ -1,13 +1,12 @@
 // Name That Jam's sound: the day's take, heard for just the seconds the reader asked for. Bisco Cracked's tape path:
-// the night's recording from api.relisten.net (HUB.fetchTape), the take found on it (HUB.tapeCue), and SLICE seconds
-// of it from the clip's start fetched by byte range from archive.org (HUB.crackedSlice), so one listen costs a few
-// hundred KB; where a slice cannot be had the track streams from the start (a #t= fragment). One <audio> through a
+// the night's recording from api.relisten.net (HUB.fetchTape), the take found on it (HUB.tapeCue), and CLIP_SECS
+// (name-that-jam-game.js) of it from the clip's start fetched by byte range from archive.org (HUB.crackedSlice), so
+// one listen costs a few hundred KB; where a slice cannot be had the track streams from the start (a #t= fragment). One <audio> through a
 // GainNode, so the clip rises over IN ms and is cut with a short fall at exactly its length even on an iPhone, where
 // audio.volume cannot be set by script. The element and the audio context are made, unlocked with a moment of silence
 // and the audio session set to playback inside the first press of a length, the one gesture iOS needs; nothing is
 // fetched until then. It takes the speakers from the player bar (HUB.player.take) while it plays.
 (function () {
-  const SLICE = 17;        // seconds fetched: the longest clip and its fall
   const IN = 40;           // ms the clip rises over: a click-free start that still leaves a one-second clip whole
   const OUT = 60;          // ms the clip falls over at its end
   const WAIT = 10000;      // ms to wait for the tape to start playing before giving up
@@ -51,7 +50,7 @@
           const cue = tape && HUB.tapeCue(show, tape, k, at);
           if (!cue || closed) return false;
           const track = tape.tracks[cue.j];
-          const got = await HUB.crackedSlice.slice(track, cue.at, { secs: () => SLICE });
+          const got = await HUB.crackedSlice.slice(track, cue.at, { secs: () => HUB.jamGame.CLIP_SECS });
           if (closed) { if (got) URL.revokeObjectURL(got.url); return false; }
           src = got ? got.url : HUB.crackedMixer.cueUrl(track.url, cue.at);
           from = got ? 0 : cue.at;

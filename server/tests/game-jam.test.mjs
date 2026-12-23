@@ -43,6 +43,42 @@ test('a finished game is scored by the server and goes on its day’s board with
   });
 });
 
+test('where a day’s clip starts has no part in its take or its score: listed or not, the same game scores the same', async () => {
+  const listed = Number(Object.keys(jamGame.STARTS)[0]);
+  const at = (day) => Date.UTC(2026, 11, 11 + day, 17);
+  const path = fileURLToPath(new URL('../../hub/src/modules/name-that-jam-game.js', import.meta.url));
+  const source = readFileSync(path, 'utf8'), table = /const STARTS = Object\.freeze\(\{[^}]*\}\);/;
+  assert.match(source, table);
+  // The same rules with the table emptied, and with every day moved.
+  const everyDay = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [i + 1, 7 * i]));
+  const rules = [{}, everyDay].map((starts) => {
+    const HUB = {};
+    // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
+    new Function('HUB', source.replace(table, `const STARTS = Object.freeze(${JSON.stringify(starts)});`))(HUB);
+    return HUB.jamGame;
+  });
+  const show = { date: '2001-11-02', tracks: [{ secs: 1000, tapeSecs: 1000 }] };
+  for (const day of [listed, NIGHT_DAY]) {
+    assert.notEqual(rules[0].startAt(show, 0, day), rules[1].startAt(show, 0, day), `day ${day} did not move`);
+    const games = [[[1, SONG]], [[1, 'Crickets'], [2, SONG]], [[1, 'a'], [2, 'b'], [4, 'c'], [8, 'd'], [16, 'e']]];
+    for (const guesses of games) {
+      const scored = [jamGame, ...rules].map((G) => {
+        const g = G.replay(guesses, SONG);
+        return { g, secs: G.namedAt(g), points: G.score(G.withNight(g, NIGHTS[0], NIGHTS[0]), day) };
+      });
+      assert.deepEqual(scored[1], scored[0]);
+      assert.deepEqual(scored[2], scored[0]);
+    }
+    const hintsAfter = (G, n) => G.hints({ h: 4, g: Array.from({ length: n }, (_, i) => [2 ** i, 'x']), r: '' }, day, { show }, SONG);
+    for (const n of [0, 1, 2]) for (const G of rules) assert.deepEqual(hintsAfter(G, n), hintsAfter(jamGame, n));
+  }
+  // The route is given a day's song and night and no length or start, so there is nothing of the clip to score by.
+  await withGameApp(open({ now: () => at(listed), jam: { takeOf: () => ({ title: SONG, key: NIGHTS[0], nights: ALL_NIGHTS }) } }), async ({ base }) => {
+    const { data } = await (await send(base, { ...GAME, day: listed })).json();
+    assert.deepEqual([data.secs, data.points], [2, 4]);
+  });
+});
+
 test('a claim to have won counts for nothing: a wrong name, an unfinished game or an impossible one is refused', async () => {
   await withGameApp(open(), async ({ base }) => {
     const claims = { points: 5, secs: 1, correct: true, r: 'won' };
