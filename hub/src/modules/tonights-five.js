@@ -55,7 +55,7 @@
     v.tabs = el('div', { class: 'switch sx-nights', role: 'group', 'aria-label': 'Nights' });
     v.note = el('p', { class: 'sx-count mono' });
     v.meanwhile = el('p', { class: 'sx-meanwhile', hidden: true }, ['While you wait: ',
-      el('a', { class: 'link', href: '#name-that-jam', text: 'today’s Name That Jam →', onclick: HUB.hub.go('name-that-jam') })]);
+      el('a', { class: 'link', href: '#name-that-jam', text: 'today’s Call the Jam →', onclick: HUB.hub.go('name-that-jam') })]);
     v.head = el('h2', { class: 'label sx-h' });
     v.picksEl = el('ol', { class: 'sx-picks sx-fives' });
     v.nameEl = el('input', { class: 'sx-input sx-name', type: 'text', maxlength: '24', autocomplete: 'nickname', spellcheck: 'false' });

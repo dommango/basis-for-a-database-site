@@ -1,4 +1,4 @@
-// Song connections: which songs lead to which, and how one night travels through that map.
+// Segue Network: which songs lead to which, and how one night travels through that map.
 (function () {
   const { el, fmt, clamp } = HUB;
   const G = () => HUB.webGraph;
@@ -351,28 +351,19 @@
     } },
   ];
 
-  // The tile: the song with the most segue partners, its nine most frequent, and where the first five went next.
+  // The tile: this view's network in miniature. The song with the most segue partners sits in the middle, the
+  // songs it trades segues with most ring it, and the songs those lead on to sit outside, every tie as wide as it was played.
   function art(ctx) {
-    const { list } = ctx.derived.pairs(), from = new Map();
-    for (const p of list) { if (!from.has(p.a)) from.set(p.a, []); from.get(p.a).push(p); }
-    let hub = null;
-    for (const [song, out] of from) if (!hub || out.length > from.get(hub).length) hub = song;
-    if (hub == null) return HUB.tileArt([]);
-    const top = from.get(hub).slice(0, 9), max = top[0].c;
-    const nodes = top.map((p, i) => ({ song: p.b, c: p.c, x: 66 + (i % 2) * 6, y: 4 + (i * 38) / Math.max(1, top.length - 1) }));
-    const next = nodes.slice(0, 5).flatMap((n) => (from.get(n.song) || []).filter((p) => p.b !== hub).slice(0, 2)
-      .map((p, k) => ({ from: n, c: p.c, x: 104 + k * 8, y: n.y + (k ? 3 : -3) })));
-    const nextMax = Math.max(1, ...next.map((s) => s.c));
-    const curve = (ax, ay, bx, by) => `M${ax} ${ay} C${(ax + bx) / 2} ${ay}, ${(ax + bx) / 2} ${by}, ${bx} ${by}`;
+    const { nodes, links } = G().miniature(ctx.derived.pairs().list);
+    const widest = Math.max(1, ...links.map((l) => l.c)), busiest = Math.max(1, ...nodes.map((n) => n.c));
+    const FILLS = ['var(--now)', 'var(--segue)', 'var(--ground)'];
     return HUB.tileArt([
-      ...nodes.map((n) => ['path', { d: curve(22, 23, n.x, n.y), fill: 'none', stroke: 'var(--segue)', 'stroke-width': 0.4 + (1.6 * n.c) / max }]),
-      ...next.map((s) => ['path', { d: curve(s.from.x, s.from.y, s.x, s.y), fill: 'none', stroke: 'var(--ground)', 'stroke-width': 0.35 + (0.9 * s.c) / nextMax }]),
-      ...next.map((s) => ['circle', { cx: s.x, cy: s.y, r: 1.2, fill: 'var(--ground-fill)' }]),
-      ...nodes.map((n) => ['circle', { cx: n.x, cy: n.y, r: 1 + (1.6 * n.c) / max, fill: 'var(--ground)' }]),
-      ['circle', { cx: 22, cy: 23, r: 4.2, fill: 'var(--now)' }],
+      ...links.map((l) => ['line', { x1: l.a.x, y1: l.a.y, x2: l.b.x, y2: l.b.y,
+        stroke: l.a.ring + l.b.ring < 3 ? 'var(--segue)' : 'var(--ground)', 'stroke-width': 0.4 + (1.6 * l.c) / widest }]),
+      ...nodes.map((n) => ['circle', { cx: n.x, cy: n.y, r: n.ring ? 1.3 + (1.7 * n.c) / busiest : 4.2, fill: FILLS[n.ring] }]),
     ]);
   }
 
-  HUB.register({ id: 'connections', by: 'dommango', order: 2, key: true, title: 'Song connections', does: 'See where each song goes next.',
+  HUB.register({ id: 'connections', by: 'dommango', order: 2, key: true, title: 'Segue Network', does: 'See where each song goes next.',
     art, tries, loop: true, reads: ['song'], poster, mount, explorable: true });
 })();

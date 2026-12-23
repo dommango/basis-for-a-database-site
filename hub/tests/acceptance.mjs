@@ -291,14 +291,14 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     return `${home.tiles.length} tiles, ${words} words around a ${count(home.songs)}-word night`;
   });
   await r.check('H2', 'A tile opens its view under its own address, and Back returns to the tiles', async () => {
-    await page.locator('.tile', { hasText: 'Song connections' }).click();
+    await page.locator('.tile', { hasText: 'Segue Network' }).click();
     await sleep(400);
     const at = await page.evaluate(() => ({ active: window.__hub.active(), hash: location.hash, home: document.getElementById('top').hidden,
       focus: document.activeElement === document.querySelector('#connections h1'), top: scrollY,
       back: !document.querySelector('.deck-back').hidden, here: document.querySelector('.deck-here').textContent }));
     assert(at.active === 'connections' && at.hash === '#connections', JSON.stringify(at));
     assert(at.home && at.focus && at.top === 0, 'the view did not take over the page: ' + JSON.stringify(at));
-    assert(at.back && at.here === 'Song connections', 'the top bar does not name the view: ' + JSON.stringify(at));
+    assert(at.back && at.here === 'Segue Network', 'the top bar does not name the view: ' + JSON.stringify(at));
     await page.locator('#connections .mod-more a', { hasText: 'Next:' }).click();
     await sleep(300);
     const next = OFFERED[OFFERED.indexOf('connections') + 1];
@@ -307,7 +307,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     await sleep(300);
     assert((await hub(page, () => window.__hub.active())) === 'connections', 'Back did not return to the view before');
     const back = await page.evaluate(() => ({ focus: document.activeElement?.id, title: document.title }));
-    assert(back.focus === 'connections-h' && back.title === 'Song connections · Basis for a Database', 'after Back: ' + JSON.stringify(back));
+    assert(back.focus === 'connections-h' && back.title === 'Segue Network · Basis for a Database', 'after Back: ' + JSON.stringify(back));
     await page.goBack();
     await sleep(300);
     const home = await page.evaluate(() => ({ page: window.__hub.page(), hash: location.hash, tiles: document.querySelectorAll('.tile').length,
@@ -1972,15 +1972,15 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     await page.locator('.es-panel [data-open]').click();
     await sleep(600);
     const there = page.locator('#one-show .was-there');
-    assert((await there.getAttribute('aria-pressed')) === 'true', 'Inside one show does not know 1999-05-11 is marked');
+    assert((await there.getAttribute('aria-pressed')) === 'true', 'Dissect a show does not know 1999-05-11 is marked');
     await there.click();
-    assert((await there.getAttribute('aria-pressed')) === 'false' && !(await saved()).includes('1999-05-11'), 'Inside one show did not unmark it');
+    assert((await there.getAttribute('aria-pressed')) === 'false' && !(await saved()).includes('1999-05-11'), 'Dissect a show did not unmark it');
     await page.locator('#one-show [aria-label="Next show"]').click();
     await sleep(400);
     const next = await page.evaluate(() => { const v = window.__hub.view('one-show'); return v.ctx.data.showKey[v.show.i]; });
     assert((await there.getAttribute('aria-pressed')) === 'false', 'the next night reads as marked');
     await there.click();
-    assert((await saved()).includes(next), 'Inside one show did not mark ' + next);
+    assert((await saved()).includes(next), 'Dissect a show did not mark ' + next);
     assert(!log.errors.length, log.errors.join(' | '));
     return next;
   });
@@ -2992,7 +2992,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(!home.back && home.here === '' && home.page === 'home', 'home: ' + JSON.stringify(home));
     await go(page, 'one-show');
     const view = await bar();
-    assert(view.back && view.here === 'Inside one show' && view.page === 'view', 'view: ' + JSON.stringify(view));
+    assert(view.back && view.here === 'Dissect a show' && view.page === 'view', 'view: ' + JSON.stringify(view));
     await page.locator('.deck .wordmark').click();
     await sleep(200);
     assert((await hub(page, () => window.__hub.page())) === 'home', 'the wordmark did not go home');

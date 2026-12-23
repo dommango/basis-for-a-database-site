@@ -1,4 +1,4 @@
-// Inside one show: one show as an arc diagram with its setlist as tape beneath (one-show-tape.js)
+// Dissect a show: one show as an arc diagram with its setlist as tape beneath (one-show-tape.js)
 // and a narrator line for the song at the playhead, which a click, the arrow keys or the night's tape moves.
 (function () {
   const { el, fmt } = HUB;
@@ -350,6 +350,6 @@
     ]);
   }
 
-  HUB.register({ id: 'one-show', by: 'dommango', order: 4, group: 'shows', title: 'Inside one show', does: 'See how one night’s setlist fits together.',
+  HUB.register({ id: 'one-show', by: 'dommango', order: 4, group: 'shows', title: 'Dissect a show', does: 'See how one night’s setlist fits together.',
     art, tries, loop: true, reads: ['show'], poster, mount });
 })();

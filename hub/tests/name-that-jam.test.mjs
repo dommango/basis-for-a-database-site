@@ -294,9 +294,9 @@ test('the share text names no song or night: the puzzle, the length and points, 
   r = G.guess(r, 3, 'Wrong', false);
   r = G.heard(r, 3, 8);
   r = G.guess(r, 3, 'Right', true);
-  assert.equal(G.shareText(3, r.days[3], 'https://example.test/#name-that-jam'), 'Name That Jam #3 · 8 s · 2 pts\n🟥⬜⬜🟩⬛\nhttps://example.test/#name-that-jam');
+  assert.equal(G.shareText(3, r.days[3], 'https://example.test/#name-that-jam'), 'Call the Jam #3 · 8 s · 2 pts\n🟥⬜⬜🟩⬛\nhttps://example.test/#name-that-jam');
   const lost = G.guess(G.heard(G.readRecord(''), 4, 16), 4, 'Wrong', false);
-  assert.equal(G.shareText(4, lost.days[4], 'u'), 'Name That Jam #4 · not named\n⬜⬜⬜⬜🟥\nu');
+  assert.equal(G.shareText(4, lost.days[4], 'u'), 'Call the Jam #4 · not named\n⬜⬜⬜⬜🟥\nu');
 });
 
 test('saved games survive junk in storage, a day at a time', () => {
@@ -483,19 +483,19 @@ test('the days before the night rules keep the takes they were published with, r
 
 test('the share text of a day that scores the night gives the score out of ten and a square for the night, and still names nothing', () => {
   const at = (over) => G.shareText(NIGHTS, dayOf(over), 'u');
-  assert.equal(at({ secs: 2, night: '2001-11-02', right: true }), `Name That Jam #${NIGHTS} · 2 s · 9/10
+  assert.equal(at({ secs: 2, night: '2001-11-02', right: true }), `Call the Jam #${NIGHTS} · 2 s · 9/10
 ⬜🟩⬛⬛⬛
 🟩
 u`);
-  assert.equal(at({ secs: 2, night: '2003-04-11' }), `Name That Jam #${NIGHTS} · 2 s · 4/10
+  assert.equal(at({ secs: 2, night: '2003-04-11' }), `Call the Jam #${NIGHTS} · 2 s · 4/10
 ⬜🟩⬛⬛⬛
 🟥
 u`);
-  assert.equal(at({ secs: 2, skip: true }), `Name That Jam #${NIGHTS} · 2 s · 4/10
+  assert.equal(at({ secs: 2, skip: true }), `Call the Jam #${NIGHTS} · 2 s · 4/10
 ⬜🟩⬛⬛⬛
 ⬛
 u`);
-  assert.equal(at({ secs: 16, r: 'lost', skip: true }), `Name That Jam #${NIGHTS} · not named · 0/10
+  assert.equal(at({ secs: 16, r: 'lost', skip: true }), `Call the Jam #${NIGHTS} · not named · 0/10
 ⬜⬜⬜⬜🟥
 ⬛
 u`);

@@ -341,9 +341,9 @@
   function shareText(day, g, url) {
     const named = g.r === 'won' ? `${g.g[g.g.length - 1][0]} s` : 'not named';
     if (!rulesFor(day).nights) {
-      return [`Name That Jam #${day} · ${g.r === 'won' ? `${named} · ${points(g)} pts` : named}`, squares(g), url].join('\n');
+      return [`Call the Jam #${day} · ${g.r === 'won' ? `${named} · ${points(g)} pts` : named}`, squares(g), url].join('\n');
     }
-    return [`Name That Jam #${day} · ${named} · ${score(g, day)}/${MAX_SCORE}`, squares(g), nightSquare(g), url].join('\n');
+    return [`Call the Jam #${day} · ${named} · ${score(g, day)}/${MAX_SCORE}`, squares(g), nightSquare(g), url].join('\n');
   }
 
   // Games played and won, points, the nights found, the best badge ever earned (only a finished day that scores the

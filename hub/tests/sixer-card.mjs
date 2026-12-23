@@ -434,7 +434,7 @@ let allTitles = [];
     assert(gone.length === 2 && !gone.join().includes('sixer-card'), JSON.stringify(gone));
     await page.evaluate(() => window.__hub.open('name-that-jam'));
     const next = await page.locator('#name-that-jam .mod-more a', { hasText: 'Next:' }).getAttribute('href');
-    assert(next !== '#sixer-card', 'Name That Jam’s Next link still leads to the finished run’s card');
+    assert(next !== '#sixer-card', 'Call the Jam’s Next link still leads to the finished run’s card');
     await page.goto(site + '/#sixer-card', { waitUntil: 'load' });
     await page.waitForFunction(() => window.__hub.active() === 'sixer-card', null, { timeout: 5000 });
     await page.locator('#sixer-card a[href="#sixer-card-rules"]').first().tap();

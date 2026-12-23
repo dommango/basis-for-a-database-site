@@ -68,7 +68,7 @@
     const today = el('div', { class: 'nj-today' }, [heading, cadence, own, form, status, list]);
     const all = HUB.jamAllTime({ key: () => HUB.storage.get(KEY), row, unreachable: UNREACHABLE });
     const tabs = [['today', 'Today'], ['all', 'All time']].map(([which, text]) => el('button', { type: 'button', 'data-board': which, 'aria-pressed': String(which === 'today'), text }));
-    const box = el('section', { class: 'sx-cards nj-board', 'aria-label': 'Name That Jam’s boards', hidden: true }, [
+    const box = el('section', { class: 'sx-cards nj-board', 'aria-label': 'Call the Jam’s boards', hidden: true }, [
       el('div', { class: 'switch', role: 'group', 'aria-label': 'Which board' }, tabs), today, all.el]);
 
     const mine = () => (entries && kept.player && entries.find((e) => e.player === kept.player)) || null;

@@ -73,7 +73,7 @@
     if (!shown) return;
     if (drawn.show !== s.show) disc.replaceChildren(HUB.nightBadge.make(ctx, s.show, DISC));
     link.href = '#one-show-' + ctx.data.showKey[s.show.i];
-    link.setAttribute('aria-label', `${songOf(s)}, ${placeOf(s)}. Open this night in Inside one show`);
+    link.setAttribute('aria-label', `${songOf(s)}, ${placeOf(s)}. Open this night in Dissect a show`);
     song.textContent = songOf(s);
     where.textContent = placeOf(s);
     dressToggle(s);

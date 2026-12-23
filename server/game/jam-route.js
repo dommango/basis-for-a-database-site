@@ -96,7 +96,7 @@ export function createJamRouter({ store, takeOf = null, logger, rateLimits = {},
     const whole = scores ? jamGame.withNight(played, night, take.key) : played;
 
     const keyHash = hashKey(key), ip = req.ip || 'unknown', cap = capFor(day, open);
-    if (!cap.reserve(ip, day, keyHash)) return refuse(res, 400, tooManyPlayers('Name That Jam'));
+    if (!cap.reserve(ip, day, keyHash)) return refuse(res, 400, tooManyPlayers('Call the Jam'));
     let saved;
     try {
       saved = await store.saveJam({ day, keyHash, name, secs: jamGame.namedAt(whole), points: jamGame.score(whole, day),

@@ -53,7 +53,7 @@ test('a score is removed and restored, and a name hidden and shown, from the day
       return page(base, cookie, `?day=${DAY}`);
     };
     const before = await page(base, cookie, `?day=${DAY}`);
-    assert.match(before, /Name That Jam #5 · Wed,? 16 Dec 2026/);
+    assert.match(before, /Call the Jam #5 · Wed,? 16 Dec 2026/);
     assert.match(before, /2 players<.*named by 2: best 1 s, average 2\.5 s<.*points: best 5, average 4</);
     const removed = await act('remove-score');
     assert.match(removed, /Restore score/);
