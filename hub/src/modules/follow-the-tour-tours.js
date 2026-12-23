@@ -24,6 +24,9 @@
     return out;
   }
 
+  // The tours among some shows in date order, each a list of its shows.
+  HUB.toursOf = (shows) => runsOf(shows).filter((run) => run.length >= MIN_SHOWS);
+
   // Where a tour went, for its card: "27 states", or the countries of a tour abroad.
   function where(tour) {
     const parts = [...(tour.states ? [`${tour.states} ${tour.states === 1 ? 'state' : 'states'}`] : []), ...tour.abroad];
@@ -34,7 +37,7 @@
     const { TILES, placeKey } = HUB.dotLayouts;
     const lineOf = new Map();
     story.flat.forEach((stop, g) => { if (stop) lineOf.set(stop.show.i, g); });
-    const all = runsOf(ctx.derived.countable()).filter((shows) => shows.length >= MIN_SHOWS).map((shows) => {
+    const all = HUB.toursOf(ctx.derived.countable()).map((shows) => {
       const keys = [...new Set(shows.map(placeKey))];
       const placed = shows.map((s) => lineOf.get(s.i)).filter((g) => g != null);
       return Object.freeze({

@@ -131,41 +131,93 @@ html.rm .nj-wait-bar::before{animation:none}
 .nj-tap{font-size:.75rem}
 .nj-year{align-self:start;justify-self:start}
 .nj-year[hidden]{display:none}
-.nj-nights{display:grid;gap:8px;max-width:560px;margin:0 0 12px}
+.nj-banner{display:flex;align-items:center;gap:12px;padding:10px 14px;background:color-mix(in srgb,var(--peak-4) 16%,var(--surface));box-shadow:inset 4px 0 0 var(--peak-4);scroll-margin-top:calc(var(--deck-h) + 12px + env(safe-area-inset-top,0px));animation:nj-pop .4s var(--ease-out)}
+.nj-banner.lost{background:color-mix(in srgb,var(--peak-2) 16%,var(--surface));box-shadow:inset 4px 0 0 var(--peak-2)}
+.nj-banner[hidden],.nj-ladder[hidden],.nj-stop[hidden],.nj-replay[hidden]{display:none}
+.nj-banner:focus,.nj-card:focus,.nj-nh:focus{outline:none}
+.nj-banner p{margin:0;min-width:0;display:grid;overflow-wrap:anywhere}
+.nj-banner .label{color:var(--peak-4)}
+.nj-banner.lost .label{color:var(--peak-2)}
+.nj-banner b{font-size:1.25rem}
+.nj-banner-pts{margin-left:auto;font-size:1.25rem}
+@keyframes nj-pop{from{transform:scale(.95);opacity:.3}}
+/* The night: a column, not a grid, so the bar at its foot can stick to the bottom of the screen over the whole of it */
+.nj-nights{display:flex;flex-direction:column;gap:8px;max-width:560px;margin:0 0 12px}
 .nj-nights[hidden]{display:none}
-.nj-nh{margin:0}
-.nj-nsay,.nj-nmine{margin:0;font-size:.875rem}
-.nj-nfind{min-height:44px;background:var(--surface-raised);color:var(--text);font:16px var(--body);padding:0 12px;border:0;box-shadow:inset 0 0 0 1px var(--rule)}
-.nj-nfind:focus-visible{outline:2px solid var(--now);outline-offset:2px}
-.nj-nlist{display:grid;grid-auto-rows:max-content;gap:2px;max-height:50vh;overflow-y:auto;overscroll-behavior:contain;box-shadow:inset 0 0 0 1px var(--rule)}
-.nj-nlist[hidden]{display:none}
-.nj-nyear{position:sticky;top:0;margin:0;padding:6px 10px;background:var(--surface);box-shadow:inset 0 -1px 0 var(--rule)}
-.nj-night{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;min-height:44px;text-align:left;padding:6px 10px;color:var(--text);box-shadow:inset 0 -1px 0 var(--rule);overflow-wrap:anywhere}
+.nj-nh,.nj-nmonth{margin:0;color:var(--return)}
+.nj-nsay{margin:0;font-size:.9375rem}
+.nj-nyears{display:flex;flex-wrap:wrap;gap:6px}
+.nj-nyears[hidden],.nj-nreveal[hidden]{display:none}
+.nj-nyear{flex:none;min-width:58px;min-height:48px;padding:0 8px;display:grid;justify-items:center;align-content:center;box-shadow:inset 0 0 0 1px var(--rule);font:500 .9375rem var(--mono);color:var(--text)}
+.nj-nyear small{font-size:.75rem;font-weight:400;color:var(--text-muted)}
+.nj-nyear:hover{box-shadow:inset 0 0 0 1px var(--text-muted)}
+.nj-nyear[aria-pressed="true"]{background:var(--return);box-shadow:none}
+.nj-nyear[aria-pressed="true"],.nj-nyear[aria-pressed="true"] small{color:var(--surface)}
+@media (max-width:700px){.nj-nyears{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:2px 0 8px}}
+.nj-nreveal,.nj-nskip{align-self:start;min-height:44px}
+.nj-nreveal,.nj-nskip,.nj-open{padding-inline:0}
+.nj-nlist{display:grid;grid-template-columns:minmax(0,1fr)}
+.nj-nlist p{margin:0}
+.nj-nmonth{padding:14px 0 4px}
+.nj-night{display:grid;gap:2px;align-content:center;min-height:56px;padding:8px 12px;text-align:left;color:var(--text);box-shadow:inset 0 -1px 0 var(--rule);overflow-wrap:anywhere;scroll-margin:calc(var(--deck-h) + 12px) 0 calc(150px + var(--player,0px) + var(--pwa-hint,0px))}
+.nj-night b{font-weight:500}
+.nj-night span{font-size:.875rem}
 .nj-night:hover,.nj-night:focus-visible{background:var(--surface-raised)}
-.nj-nwhere{font-size:.75rem}
-.nj-nskip{align-self:start;justify-self:start}
-.nj-nskip[hidden]{display:none}
-.nj-nsure{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;background:var(--surface-raised);box-shadow:inset 2px 0 0 var(--now)}
-.nj-nsure[hidden]{display:none}
-.nj-nsure button{min-height:44px}
-.nj-nkeep{box-shadow:none;text-decoration:underline;text-underline-offset:4px}
-.nj-nsure p{flex:1 0 100%;margin:0}
-.nj-badge{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0;padding:8px 12px;background:var(--surface-raised);box-shadow:inset 2px 0 0 var(--return)}
-.nj-badge-score{font-size:1.25rem}
-.nj-badge-name{font-size:1.125rem}
-.nj-shelf,.nj-stats{margin:0}
+.nj-night[aria-pressed="true"]{background:var(--surface-raised);box-shadow:inset 4px 0 0 var(--return),inset 0 -1px 0 var(--rule)}
+.nj-nbar{position:sticky;bottom:calc(var(--player,0px) + var(--pwa-hint,0px));z-index:2;display:grid;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);box-shadow:inset 0 1.5px 0 var(--return)}
+.nj-nbar[hidden]{display:none}
+.nj-nbar p{margin:0;overflow-wrap:anywhere}
+.nj-nbar div{display:flex;gap:10px}
+.nj-nbar .btn{min-height:48px}
+.nj-ncall,.nj-whole{background:var(--now);color:var(--surface);font-weight:600;border-radius:24px;box-shadow:none}
+.nj-ncall:hover,.nj-whole:hover{box-shadow:inset 0 0 0 2px var(--return)}
+/* The result: a cream card, the tape's label */
+.nj-end{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.nj-end[hidden]{display:none}
+.nj-main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:600px}
+@media (min-width:900px){.nj-end{grid-template-columns:minmax(0,600px) minmax(0,440px);gap:40px}}
+.nj-card{display:grid;gap:8px;padding:18px 16px;background:var(--now);color:var(--surface);scroll-margin-top:calc(var(--deck-h) + 12px + env(safe-area-inset-top,0px));animation:nj-pop .4s var(--ease-out)}
+.nj-card p,.nj-card dl,.nj-card dd{margin:0;overflow-wrap:anywhere}
+.nj-badge-name{margin:0;font:800 clamp(1.4rem,6vw,2.1rem)/1.1 var(--display);overflow-wrap:anywhere}
+.nj-card .num{color:inherit}
+.nj-badge-score{font-size:1.125rem}
+.nj-card dl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:baseline;margin-top:4px;padding-top:10px;border-top:1.5px solid var(--surface)}
+.nj-card dt{font:500 .75rem var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.nj-grid{display:inline-flex;gap:3px;vertical-align:-2px}
+.nj-grid i{width:16px;height:16px;border-radius:2px;background:#39312d}
+.nj-grid i.nj-named{background:#5c8f2f}
+.nj-grid i.nj-wrong{background:#c95050}
+.nj-grid i.nj-heard{background:#867f79}
+/* The tape is marked over the line and the call under it, so the two are told apart by more than their colors */
+.nj-line{display:grid;gap:4px;margin-top:4px}
+.nj-axis{position:relative;margin:0 6px;padding:12px 0}
+.nj-axis svg{display:block;width:100%;height:14px}
+.nj-axis path{fill:none;stroke:var(--ground-fill);stroke-width:1;vector-effect:non-scaling-stroke}
+.nj-at-tape,.nj-at-call{width:12px;height:10px;background:#a34f00;clip-path:polygon(0 0,100% 0,50% 100%)}
+.nj-at-call{background:#1f6c91;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.nj-axis i{position:absolute;margin-left:-6px}
+.nj-axis .nj-at-tape{top:0}
+.nj-axis .nj-at-call{bottom:0}
+.nj-ends{display:flex;justify-content:space-between;gap:8px;font:.75rem var(--mono)}
+.nj-ends i{display:inline-block;margin:0 5px 0 0}
+.nj-ends i + i,.nj-ends .nj-at-call{margin-left:12px}
+.nj-go .btn{min-height:48px}
+.nj-deck-at .nj-deck{margin:0;justify-items:start}
+.nj-deck-at .nj-status,.nj-deck-at .nj-wait [role=status]{text-align:left}
+.nj-copy{margin:0;padding:10px 12px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule);font:.875rem/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.nj-copy[hidden]{display:none}
+.nj-next{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;max-width:600px;padding:14px 16px;background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule)}
+.nj-next .label{margin:0;color:var(--return)}
+.nj-next p{margin:0}
+.nj-next .nj-stats,.nj-next .nj-shelf{grid-column:1/-1;font-size:.8125rem}
+.nj-streak,.nj-count{font-size:1.75rem;line-height:1.4}
+.nj-next .nj-dots{margin-top:4px}
+.nj-fresh[hidden]{display:none}
 .nj-tried{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2px 16px;font-size:.875rem;color:var(--text-muted)}
 .nj-tried[hidden]{display:none}
 .nj-miss{display:flex;gap:6px;align-items:baseline;min-width:0;overflow-wrap:anywhere}
 .nj-miss s{text-decoration-color:var(--peak-2)}
-.nj-end{display:grid;gap:10px;max-width:var(--measure)}
-.nj-take{margin:0;font-size:.875rem;color:var(--text-muted)}
-.nj-grid{display:flex;gap:4px}
-.nj-grid i{width:22px;height:22px;border-radius:3px;background:var(--rule)}
-.nj-grid i.nj-named{background:var(--peak-4)}
-.nj-grid i.nj-wrong{background:var(--peak-2)}
-.nj-grid i.nj-heard{background:var(--ground)}
-.nj-go{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.nj-go{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
 .nj-said{font:.8125rem var(--mono);color:var(--text-muted);overflow-wrap:anywhere;white-space:pre-line}
 .nj-board{max-width:560px}
 .nj-board p{margin:0 0 10px}

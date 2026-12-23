@@ -11,7 +11,8 @@
 // player bar (HUB.player.take) while it plays.
 //
 // Once the song is settled the tape plays on (playOn): the slice again from its start, uncut, and then the rest of the
-// track, streamed from archive.org by a second element, which is asked for nothing before that.
+// track, streamed from archive.org by a second element, which is asked for nothing before that. The whole jam (playWhole)
+// is streamed by that same element, from the take's first second.
 (function () {
   const IN = 40;           // ms the clip rises over: a click-free start that still leaves a one-second clip whole
   const OUT = 60;          // ms the clip falls over at its end
@@ -21,6 +22,8 @@
   const JOIN = 1;          // s before the slice ends that the streamed rest of the track comes in over it
   const CROSS = 300;       // ms the one gives way to the other over
   const NAME = 'name-that-jam';
+
+  const SPLIT = 5;         // s of a take left over after a tape track that mean it runs on into the next one
 
   const EVER = 2 ** 31 - 1;  // the longest a timer can run
   const YES = 'yes', NO = 'no', LATE = 'late';
@@ -70,13 +73,23 @@
       if (ac.state === 'suspended') ac.resume().catch(() => {});
     }
 
-    // The take on its tape, { track, at } or null: looked up once for the tries that go out together, and again for a
+    // Every tape track the take runs over: one, or more where the taper split it.
+    function runOf(tape) {
+      const { j } = HUB.tapeCue(show, tape, k, 0), out = [];
+      for (let i = j, left = show.tracks[k].tapeSecs; i < tape.tracks.length && (i === j || left > SPLIT); i++) {
+        out.push(tape.tracks[i]);
+        left -= tape.tracks[i].secs;
+      }
+      return Object.freeze(out);
+    }
+
+    // The take on its tape, { track, at, run } or null: looked up once for the tries that go out together, and again for a
     // `fresh` one.
     function find(fresh) {
       if (!finding || fresh) {
         const p = HUB.fetchTape(show).then((tape) => {
           const cue = tape && HUB.tapeCue(show, tape, k, at);
-          return cue ? Object.freeze({ track: tape.tracks[cue.j], at: cue.at }) : null;
+          return cue ? Object.freeze({ track: tape.tracks[cue.j], at: cue.at, run: runOf(tape) }) : null;
         }).catch(() => null);
         finding = p;
         p.then((got) => { if (!got && finding === p) finding = null; });
@@ -243,20 +256,57 @@
     // How much of the clip has sounded, 0 to 1.
     const progress = () => (span ? HUB.clamp((ac.currentTime - span.from) / span.secs, 0, 1) : 0);
 
+    // The second element, which streams. The slice's gain was worked out from the slice alone, so the jam getting louder
+    // after it is held back here.
+    function makeRest() {
+      if (rest) return;
+      const limit = ac.createDynamicsCompressor();
+      limit.threshold.value = -6;
+      limit.ratio.value = 20;
+      limit.connect(ac.destination);
+      [rest, restGain] = unlocked(limit);
+    }
+
+    // Play the whole take from its first second to the end of its tape, at the gain worked out for the clip. Call it
+    // inside a press; it resolves as play() does.
+    async function playWhole(o = {}) {
+      stop();
+      const mine = token, live = () => !closed && mine === token;
+      HUB.player.take(NAME, stop);
+      makeRest();
+      const ends = performance.now() + PATIENCE, halted = new Promise((done) => { wake = done; });
+      const got = await wanted(ends, halted);
+      if (!live()) return 'stopped';
+      if (got === LATE) return 'late';
+      if (!got) return 'failed';
+      for (const [i, track] of take.run.entries()) {
+        stream(true);
+        rest.src = track.url;
+        const playing = until(rest, 'playing', i ? PATIENCE : ends - performance.now());
+        rest.play().catch(() => {});
+        const came = await Promise.race([playing, halted]);
+        if (!live()) return 'stopped';
+        if (came !== YES) { stop(); return 'failed'; }
+        stream(false);
+        if (!i) {
+          ramp(restGain, 0, got.full, IN);
+          if (o.started) o.started();
+        }
+        await Promise.race([until(rest, 'ended', EVER), halted]);
+        if (!live()) return 'stopped';
+      }
+      stop();
+      HUB.player.release(NAME);
+      return 'played';
+    }
+
     // Play the tape on from the clip's start with nothing to cut it, until the track ends. Call it inside a press; it
     // resolves as play() does.
     async function playOn(o = {}) {
       stop();
       const mine = token;
       HUB.player.take(NAME, stop);
-      if (!rest) {
-        // The slice's gain was worked out from the slice alone, so the jam getting louder after it is held back here.
-        const limit = ac.createDynamicsCompressor();
-        limit.threshold.value = -6;
-        limit.ratio.value = 20;
-        limit.connect(ac.destination);
-        [rest, restGain] = unlocked(limit);
-      }
+      makeRest();
       const { got, halted, out } = await begin(mine);
       if (!got) return out;
       ramp(gain, 0, got.full, IN);
@@ -302,7 +352,7 @@
       if (ac) ac.close().catch(() => {});
     }
 
-    return Object.freeze({ load, open, play, playOn, progress, stop, close });
+    return Object.freeze({ load, open, play, playOn, playWhole, progress, stop, close });
   }
 
   HUB.jamSound = jamSound;

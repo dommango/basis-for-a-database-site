@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ34. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ36. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one.
 // Usage: node tests/name-that-jam.mjs   (after a build)
@@ -53,41 +53,61 @@ const today = (page) => page.evaluate(() => {
   const wrong = D.songs.filter((s) => s.i !== v.p.take.song && s.timesPlayed >= 40 && /^[A-Za-z ]+$/.test(s.title)).slice(0, 5).map((s) => ({ i: s.i, title: s.title }));
   return { song: v.p.take.song, title: v.p.title, date: v.p.take.show.date, venue: v.p.take.show.venue.name, wrong };
 });
-// The day's own night, two nights the song was played that are not it, one it was not played on, how many nights it
-// was played, and how many the archive has.
+// The day's own night, two nights the song was played that are not it, and every night it was played.
 const nightsOf = (page) => page.evaluate(() => {
   const v = window.__hub.view('name-that-jam'), D = window.__hub.ctx().data;
   const mine = D.showKey[v.p.take.show.i];
-  const has = (s) => s.tracks.some((t) => t.song === v.p.take.song), all = D.shows.filter((s) => s.countable);
-  const others = all.filter(has).map((s) => D.showKey[s.i]).filter((k) => k !== mine);
-  return { mine, others: others.slice(0, 2), never: D.showKey[all.find((s) => !has(s)).i], of: others.length + 1, all: all.length };
+  const all = D.shows.filter((s) => s.countable && s.tracks.some((t) => t.song === v.p.take.song)).map((s) => D.showKey[s.i]);
+  return { mine, others: all.filter((k) => k !== mine).slice(0, 2), all };
 });
-// `asking` while the list is on screen; `mine` is the result line, which stands in the list's place until the end
-// of the day takes it; `inEnd` once it has.
-const nightState = (page) => page.evaluate(() => ({
-  asking: !!document.querySelector('.nj-nlist').getClientRects().length,
-  inEnd: !!document.querySelector('.nj-end .nj-nmine'),
-  rows: document.querySelectorAll('.nj-night').length,
-  says: document.querySelector('.nj-nsay').textContent,
-  find: document.querySelector('.nj-nfind').value,
-  mine: document.querySelector('.nj-nmine')?.textContent ?? '',
-  badge: document.querySelector('.nj-badge')?.textContent || '',
-  year: !document.querySelector('.nj-year').hidden,
-  clues: [...document.querySelectorAll('.nj-clue')].map((x) => x.textContent).join('|'),
-}));
+// The night step: `asking` while it is on screen, `years` its buttons, `rows` the nights listed under `months`, `bar`
+// what the bar at its foot says. `year` is whether the page offers the year on the song's own screen.
+const nightState = (page) => page.evaluate(() => {
+  const shown = (q) => !!document.querySelector(q)?.getClientRects().length, all = (q) => [...document.querySelectorAll(q)];
+  return { asking: shown('.nj-nights'), says: document.querySelector('.nj-nsay').textContent,
+    years: shown('.nj-nyears') ? all('.nj-nyear').map((x) => [x.dataset.year, +x.querySelector('small').textContent]) : [],
+    on: all('.nj-nyear[aria-pressed="true"]').map((x) => x.dataset.year).join(),
+    rows: all('.nj-night').map((x) => x.dataset.key), months: all('.nj-nmonth').map((x) => x.textContent),
+    picked: all('.nj-night[aria-pressed="true"]').map((x) => x.dataset.key).join(),
+    bar: shown('.nj-nbar') ? document.querySelector('.nj-nbar').innerText.replace(/\s+/g, ' ') : '',
+    reveal: shown('.nj-nreveal'), year: shown('.nj-year'), clues: shown('.nj-clues') ? all('.nj-clue').map((x) => x.textContent).join('|') : '',
+    banner: shown('.nj-banner') ? document.querySelector('.nj-banner').innerText.replace(/\s+/g, ' ') : '' };
+});
+// Night keys as [[year, keys]].
+const byYear = (keys) => [...new Set(keys.map((k) => k.slice(0, 4)))].map((y) => [y, keys.filter((k) => k.startsWith(y))]);
+// Pick a night on its year's list, without calling it.
+async function pick(page, key) {
+  if (await page.locator(`.nj-nyear[data-year="${key.slice(0, 4)}"]`).isVisible()) await page.click(`.nj-nyear[data-year="${key.slice(0, 4)}"]`);
+  await page.click(`.nj-night[data-key="${key}"]`);
+}
+async function call(page, key) {
+  await pick(page, key);
+  await page.click('.nj-ncall');
+  await sleep(50);
+}
+async function giveNone(page) {
+  await page.click('.nj-nskip');
+  await page.click('.nj-ncall');
+  await sleep(50);
+}
+const kept = (page) => page.evaluate(() => { const v = window.__hub.view('name-that-jam'); return v.record.days[v.p.day] || null; });
 const state = (page) => page.evaluate(() => ({
   lens: document.querySelectorAll('.nj-len').length,
   heard: [...document.querySelectorAll('.nj-len.heard')].map((x) => +x.dataset.secs),
   status: document.querySelector('.nj-status').textContent,
   asking: !document.querySelector('.nj-ask').hidden,
-  verdict: document.querySelector('.nj-verdict')?.textContent || '',
+  over: !document.querySelector('.nj-end').hidden,
   end: document.querySelector('.nj-end').textContent,
+  badge: document.querySelector('.nj-badge-name')?.textContent || '',
+  score: document.querySelector('.nj-badge-score')?.textContent || '',
+  rows: [...document.querySelectorAll('.nj-card dt')].map((x) => [x, x.nextElementSibling, x.nextElementSibling.nextElementSibling].map((y) => y.textContent.trim()).join('|')),
+  close: document.querySelector('.nj-close')?.textContent || '',
   grid: [...document.querySelectorAll('.nj-grid i')].map((i) => i.className.replace('nj-', '')).join(' '),
   stats: document.querySelector('.nj-stats')?.textContent || '',
 }));
 async function listen(page, secs) {
   await page.click(`.nj-len[data-secs="${secs}"]`);
-  await page.waitForFunction((s) => /^(Heard|Not that one|One second)/.test(document.querySelector('.nj-status').textContent) || !!document.querySelector('.nj-verdict')
+  await page.waitForFunction((s) => /^(Heard|Not that one|One second)/.test(document.querySelector('.nj-status').textContent)
     || /would not load/.test(document.querySelector('.nj-status').textContent), secs, { timeout: 20000 });
 }
 async function name(page, song) {
@@ -137,11 +157,12 @@ await r.check('NJ3', 'A wrong name needs a longer listen; naming it at 2 s score
   await listen(page, 2);
   await name(page, { i: t.song, title: t.title });
   s = await state(page);
-  assert(s.verdict === `Named in 2 s for 4 points: ${t.title}.` && s.grid === 'wrong named unheard unheard unheard' && /4 pts · streak 1/.test(s.stats), JSON.stringify(s));
+  assert(s.over && s.badge === 'Named in 2 s' && s.score === '4 of 5' && s.rows[0] === `Song|${t.title}|+4` && s.rows.length === 2 && /^Night\|[^|]+\|$/.test(s.rows[1]) && !s.close, JSON.stringify(s));
+  assert(s.grid === 'wrong named unheard unheard unheard' && /4 pts · best streak 1/.test(s.stats), JSON.stringify(s));
   await page.click('.nj-share');
   await sleep(200);
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  assert(/^Call the Jam #\d+ · 2 s · 4 pts\n🟥🟩⬛⬛⬛\nhttp:\/\/[^\n]+#name-that-jam$/u.test(text), JSON.stringify(text));
+  assert(/^Call the Jam #11 · 4\/5\n🎵 🟥🟩⬛⬛⬛\n127[^\n]+\/#name-that-jam$/u.test(text), JSON.stringify(text));
   assert(!text.includes(t.title) && !text.includes(t.date) && !text.includes(t.venue), 'the share text gives it away: ' + text);
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await page.close();
@@ -151,7 +172,7 @@ await r.check('NJ3', 'A wrong name needs a longer listen; naming it at 2 s score
 await r.check('NJ4', 'Back later the same day, the named jam is still there and takes no more names', async () => {
   const { page } = await open(desk);
   const s = await state(page);
-  assert(/^Named in 2 s/.test(s.verdict) && !s.asking, JSON.stringify(s));
+  assert(s.over && s.badge === 'Named in 2 s' && !s.asking, JSON.stringify(s));
   await page.close();
 });
 
@@ -171,11 +192,11 @@ await r.check('NJ6', 'On a phone, a wrong name at every length loses the day and
   const t = await today(page);
   for (const [n, secs] of [1, 2, 4, 8, 16].entries()) { await listen(page, secs); await name(page, t.wrong[n]); }
   const s = await state(page);
-  assert(s.verdict === `Not this time. It was ${t.title}.` && s.grid === 'wrong wrong wrong wrong wrong' && /streak 0/.test(s.stats), JSON.stringify(s));
+  assert(s.badge === 'Not this time' && s.score === '0 of 5' && s.rows[0] === `Song|${t.title}|+0` && s.grid === 'wrong wrong wrong wrong wrong' && await page.textContent('.nj-streak') === '0', JSON.stringify(s));
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert(wide <= 1 && !log.errors.length, `${wide} px too wide; ${log.errors.slice(0, 2).join('; ')}`);
   await ctx.close();
-  return s.verdict;
+  return s.badge;
 });
 
 await r.check('NJ7', 'Enter names a song only when it is the one match; with several it spends nothing, keeps the list open and marks the first Tap to name it', async () => {
@@ -232,9 +253,9 @@ await r.check('NJ8', 'On a day of the easier rules, a wrong name shows the night
   assert(!two.join(' ').includes(t.venue) && !two.join(' ').includes(t.title), 'a hint gives the song or the venue away: ' + two.join(' '));
   await listen(page, 4);
   await name(page, { i: t.song, title: t.title });
-  assert(!(await clues()).length, 'hints still shown once the day is over');
-  const { verdict, end } = await state(page);
-  assert(verdict && !/null/.test(end), 'the end of a day with no night to score reads: ' + end);
+  assert(!(await nightState(page)).clues, 'hints still shown once the day is over');
+  const { over, end } = await state(page);
+  assert(over && !/null|undefined/.test(end), 'the end of a day with no night to score reads: ' + end);
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();
   return two.join(' ');
@@ -251,192 +272,185 @@ const nightNoon = await (async () => {
   return Date.UTC(2026, 11, 11 + from, 17);
 })();
 
-await r.check('NJ9', 'On a day that scores the night, every night in the archive is listed until the song is named, then its own; typing narrows them, and both together score ten of ten', async () => {
+await r.check('NJ9', 'On a day that scores the night, the night is asked for only once the song is named, under its banner: the song’s years with how many nights each holds, a year’s nights by month, one call, and both together score ten of ten', async () => {
   const ctx = await b.newContext({ ...DESK, permissions: ['clipboard-read', 'clipboard-write'] });
   const { page, log } = await open(ctx, { at: nightNoon });
-  const t = await today(page), n = await nightsOf(page);
+  const t = await today(page), n = await nightsOf(page), year = n.mine.slice(0, 4);
   const before = await nightState(page);
-  assert(before.asking && before.rows === n.all && n.all > n.of, JSON.stringify({ rows: before.rows, n }));
-  assert(/^[\d,]+ nights in the archive\. One of them is the tape\.$/.test(before.says), before.says);
-  // The box reads a night as loosely as the song box reads a title, and the pick is always a tap on a row.
-  await page.fill('.nj-nfind', t.date.slice(0, 7));
-  const few = await nightState(page);
-  assert(few.rows > 0 && few.rows < before.rows && / of /.test(few.says), JSON.stringify(few));
-  // Naming the song does not end the day while the night is still open.
+  assert(!before.asking && !before.banner && !/which night/i.test(await page.innerText('#name-that-jam')), 'the night is offered before the song: ' + JSON.stringify(before));
   await listen(page, 1);
   await name(page, { i: t.song, title: t.title });
-  const mid = await state(page);
-  assert(!mid.verdict && /^That’s the song\. .*which night/.test(mid.status), JSON.stringify(mid));
-  await page.fill('.nj-nfind', '');
-  const own = await nightState(page);
-  assert(own.rows === n.of && /this song was played/.test(own.says), JSON.stringify({ rows: own.rows, says: own.says, of: n.of }));
-  await page.click(`.nj-night[data-key="${n.mine}"]`);
-  await sleep(50);
-  const after = await nightState(page), s = await state(page);
-  assert(/^Named in 1 s for 5 points/.test(s.verdict), JSON.stringify(s));
-  assert(after.badge === '10 of 10Bisco Elite', JSON.stringify(after.badge));
-  assert(!/null/.test(s.end), 'the end of a day with the night found reads: ' + s.end);
-  assert(/^You had the night: /.test(after.mine) && !after.asking && after.inEnd, JSON.stringify(after));
-  const order = await page.evaluate(() => [...document.querySelector('.nj-end').children].map((x) => x.className));
-  assert(order.indexOf('nj-verdict') < order.indexOf('nj-nmine') && order.indexOf('nj-nmine') < order.indexOf('nj-badge'),
-    'the day reads song, night, badge: ' + order.join(','));
-  assert(!order.some((c) => c.startsWith('nj-take')), 'the night a right pick already named is written out twice: ' + order.join(','));
+  const step = await nightState(page), counts = byYear(n.all).map(([y, x]) => [y, x.length]);
+  assert(step.asking && step.banner.toUpperCase() === `NAMED IN 1 S ${t.title.toUpperCase()} +5` && !(await state(page)).over, JSON.stringify(step));
+  assert(JSON.stringify(step.years) === JSON.stringify(counts) && !step.on && !step.rows.length && !step.bar, JSON.stringify({ step, counts }));
+  assert(step.says === `${n.all.length} nights of it, over ${counts.length} years.`, step.says);
+  assert(await page.evaluate(() => document.activeElement.className === 'nj-banner'), 'the reader is not at the top of the step');
+  await page.click(`.nj-nyear[data-year="${year}"]`);
+  const open1 = await nightState(page);
+  assert(open1.on === year && open1.rows.join() === n.all.filter((k) => k.startsWith(year)).join(), JSON.stringify(open1));
+  const months = [...new Set(open1.rows.map((k) => new Date(`${k.slice(0, 7)}-15T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })))];
+  assert(open1.months.join() === months.join(), JSON.stringify(open1.months));
+  await call(page, n.mine);
+  const s = await state(page);
+  assert(s.over && s.badge === 'Bisco Elite' && s.score === '10 of 10' && s.close === 'You had the night.', JSON.stringify(s));
+  assert(s.rows[0] === `Song|${t.title}|+5` && s.rows[1].startsWith(`Night|${t.date} · ${t.venue}`) && s.rows[1].endsWith('|+3') && s.rows[2] === 'Both|Song and night|+2', JSON.stringify(s.rows));
+  assert(!/null|undefined/.test(s.end) && !(await nightState(page)).asking && !(await nightState(page)).banner, s.end);
+  assert(await page.locator('.nj-axis i').count() === 1, 'a right call is marked twice');
   await page.click('.nj-share');
-  await sleep(200);
+  await page.waitForFunction(() => document.querySelector('.nj-said').textContent === 'Squares copied.', null, { timeout: 3000 });
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  assert(/^Call the Jam #\d+ · 1 s · 10\/10\n🟩⬛⬛⬛⬛\n🟩\nhttp:\/\/[^\n]+#name-that-jam$/u.test(text), JSON.stringify(text));
-  for (const said of [t.title, t.date, t.venue, t.date.slice(0, 4)]) assert(!text.includes(said), 'the share text gives it away: ' + text);
+  assert(/^Call the Jam #\d+ · 10\/10 · Bisco Elite\n🎵 🟩⬛⬛⬛⬛\n🌙 🟩\n127[^\n]+\/#name-that-jam$/u.test(text) && await page.innerText('.nj-copy') === text, JSON.stringify(text));
+  for (const said of [t.title, t.date, t.venue, year]) assert(!text.includes(said), 'the share text gives it away: ' + text);
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();
-  return `${n.all} nights listed, then the song’s ${n.of}`;
+  return `${n.all.length} nights over ${counts.length} years`;
 });
 
-await r.check('NJ10', 'The year is there for the asking, costs nothing, and puts itself in the night finder’s box', async () => {
-  const ctx = await b.newContext(DESK);
-  const { page, log } = await open(ctx, { at: nightNoon });
-  const t = await today(page), year = t.date.slice(0, 4);
-  const before = await nightState(page);
-  assert(before.year && !before.clues && !before.find, JSON.stringify(before));
-  await page.click('.nj-year');
-  await sleep(50);
-  const after = await nightState(page);
-  assert(after.clues === `From a night in ${year}.` && !after.year, JSON.stringify(after));
-  assert(after.find === year && after.rows < before.rows, JSON.stringify({ find: after.find, rows: after.rows, was: before.rows }));
-  assert(!after.clues.includes(t.venue) && !after.clues.includes(t.title), 'the year gave the night or the song away');
-  // It costs nothing: the song is still worth five at one second.
-  await listen(page, 1);
-  await name(page, { i: t.song, title: t.title });
-  await page.click('.nj-nskip');
-  await page.click('.nj-ngive');
-  await sleep(50);
-  const s = await state(page), end = await nightState(page);
-  assert(/for 5 points/.test(s.verdict) && end.badge === '5 of 10Wannabe Wook', JSON.stringify({ verdict: s.verdict, badge: end.badge }));
-  assert(end.mine === 'You gave no night.', end.mine);
-  assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
-  await ctx.close();
-  return `${year}, then ${end.badge}`;
-});
-
-await r.check('NJ11', 'The night stands on its own: a wrong name at every length still scores three for the night', async () => {
-  const ctx = await b.newContext(DESK);
-  const { page, log } = await open(ctx, { at: nightNoon });
-  const t = await today(page), n = await nightsOf(page);
-  await page.click(`.nj-night[data-key="${n.mine}"]`);
-  await sleep(50);
-  await listen(page, 1);
-  assert((await state(page)).asking && !(await nightState(page)).asking, 'the night list is still on screen after the pick, with the song being named');
-  await name(page, t.wrong[0]);
-  for (const [i, secs] of [2, 4, 8, 16].entries()) { await listen(page, secs); await name(page, t.wrong[i + 1]); }
-  const s = await state(page), end = await nightState(page);
-  assert(s.verdict === `Not this time. It was ${t.title}.`, JSON.stringify(s));
-  assert(end.badge === '3 of 10Custy', JSON.stringify(end.badge));
-  assert(/nights 1/.test(s.stats) && /streak 0/.test(s.stats), s.stats);
-  assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
-  await ctx.close();
-  return end.badge;
-});
-
-await r.check('NJ12', 'On a phone the night finder is tappable and the page does not scroll sideways, however many nights are listed', async () => {
-  const ctx = await b.newContext(PHONE);
-  const { page, log } = await open(ctx, { at: nightNoon });
-  const n = await nightsOf(page);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  const box = await page.evaluate(() => {
-    const list = document.querySelector('.nj-nlist'), row = document.querySelector('.nj-night');
-    return { tall: list.getBoundingClientRect().height, scrolls: list.scrollHeight > list.clientHeight + 1,
-      row: row.getBoundingClientRect().height, wide: row.getBoundingClientRect().width <= innerWidth };
-  });
-  assert(wide <= 1, `${wide} px too wide with ${n.all} nights listed`);
-  assert(box.tall <= 520 && box.scrolls, `the night list is ${Math.round(box.tall)} px tall and ${box.scrolls ? 'scrolls' : 'does not scroll'}`);
-  assert(box.row >= 44 && box.wide, `a night row is ${Math.round(box.row)} px tall`);
-  // A row deep in the list can still be reached and tapped.
-  await page.click(`.nj-night[data-key="${n.others[1]}"]`);
-  await sleep(50);
-  const end = await nightState(page);
-  assert(/^You picked /.test(end.mine) && !end.asking && !end.inEnd, JSON.stringify(end));
-  assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
-  await ctx.close();
-  return `${n.all} nights, ${Math.round(box.tall)} px of list, rows ${Math.round(box.row)} px`;
-});
-
-await r.check('NJ13', 'A night picked first is only repeated back, right or wrong, and is still spent after a reload; a lost song is not called right, and leaves its own nights and the year', async () => {
-  const lines = [];
-  for (const pick of ['mine', 'never']) {
+await r.check('NJ10', 'The year is there for the asking on both screens and costs nothing; the night step then lists only that year’s nights', async () => {
+  for (const early of [true, false]) {
     const ctx = await b.newContext(DESK);
-    const { page } = await open(ctx, { at: nightNoon });
-    const n = await nightsOf(page);
-    await page.click(`.nj-night[data-key="${n[pick]}"]`);
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('.nj-nlist'), null, { timeout: 20000 });
-    const s = await nightState(page);
-    assert(!s.asking && /^You picked /.test(s.mine) && !(await page.$('.nj-nmine s')), `${pick}: ${JSON.stringify(s)}`);
-    lines.push(s.mine.replace(/^You picked .*/, 'You picked'));
+    const { page, log } = await open(ctx, { at: nightNoon });
+    const t = await today(page), n = await nightsOf(page), year = t.date.slice(0, 4), rows = n.all.filter((k) => k.startsWith(year)).join();
+    if (early) {
+      assert((await nightState(page)).year, 'the year is not on offer');
+      await page.click('.nj-year');
+      const after = await nightState(page);
+      assert(after.clues === `From a night in ${year}.` && !after.year, JSON.stringify(after));
+    }
+    await listen(page, 1);
+    await name(page, { i: t.song, title: t.title });
+    if (!early) {
+      await pick(page, n.others[0]);
+      assert((await nightState(page)).reveal, 'the year is not on offer at the night');
+      await page.click('.nj-nreveal');
+    }
+    const step = await nightState(page);
+    assert(step.rows.join() === rows && !step.years.length && !step.reveal && !step.clues && step.says === `${rows.split(',').length} night${rows.includes(',') ? 's' : ''} of it in ${year}.`, JSON.stringify(step));
+    assert(!step.bar || step.picked, 'the bar still holds a night of another year: ' + step.bar);
+    await giveNone(page);
+    const s = await state(page);
+    assert(s.score === '5 of 10' && s.badge === 'Wannabe Wook' && s.close === 'You gave no night.', JSON.stringify(s));
+    assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
     await ctx.close();
   }
-  assert(lines[0] === lines[1], 'a right pick reads differently from a wrong one: ' + lines.join(' / '));
+});
+
+await r.check('NJ11', 'A lost song still leaves the night to play, under a red banner and with its year already known, for three points', async () => {
   const ctx = await b.newContext(DESK);
   const { page, log } = await open(ctx, { at: nightNoon });
   const t = await today(page), n = await nightsOf(page);
   await listen(page, 16);
   await name(page, t.wrong[0]);
-  const s = await state(page), night = await nightState(page);
-  assert(!/That’s the song/.test(s.status) && /which night/.test(s.status) && !s.verdict, JSON.stringify(s));
-  assert(night.asking && night.rows === n.of && night.clues === `From a night in ${t.date.slice(0, 4)}.`, JSON.stringify(night));
+  const step = await nightState(page);
+  assert(step.banner.toUpperCase() === `NOT THIS TIME. IT WAS ${t.title.toUpperCase()} +0` && await page.locator('.nj-banner.lost').count() === 1, step.banner);
+  assert(step.asking && !step.years.length && step.rows.includes(n.mine) && step.rows.every((k) => k.startsWith(t.date.slice(0, 4))), JSON.stringify(step));
+  await call(page, n.mine);
+  const s = await state(page);
+  assert(s.badge === 'Custy' && s.score === '3 of 10' && s.rows.length === 2 && s.rows[1].endsWith('|+3') && /nights 1/.test(s.stats), JSON.stringify(s));
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();
+  return s.badge;
 });
 
-await r.check('NJ14', 'A clip that ends while a night is being typed leaves the typing where it is; otherwise the song box is ready', async () => {
+await r.check('NJ12', 'On a phone a tap only selects a night: the bar names it at the foot of the screen, clear of the row and the feedback button, Back lets go of it, and only Call it settles the day', async () => {
+  for (const size of [PHONE, { ...PHONE, viewport: { width: 320, height: 600 } }, DESK]) {
+    const ctx = await b.newContext(size);
+    const { page, log } = await open(ctx, { at: nightNoon });
+    const t = await today(page), n = await nightsOf(page);
+    await listen(page, 1);
+    await name(page, { i: t.song, title: t.title });
+    const biggest = byYear(n.all).map(([, x]) => x).sort((x, y) => y.length - x.length)[0], key = biggest[Math.floor(biggest.length / 2)];
+    await pick(page, key);
+    let s = await nightState(page);
+    assert(s.picked === key && s.bar.startsWith(`Your one call: ${key.slice(0, 10)}`) && /Call it Back$/.test(s.bar) && !(await kept(page)).night, JSON.stringify(s));
+    const at = await page.evaluate(() => {
+      const box = (q) => { const { top, bottom, left, right, height } = document.querySelector(q).getBoundingClientRect(); return { top, bottom, left, right, height }; };
+      return { bar: box('.nj-nbar'), row: box('.nj-night[aria-pressed="true"]'), yes: box('.nj-ncall'), back: box('.nj-nback'), fb: box('.fb-open'), year: box('.nj-nyear'), fold: innerHeight, wide: document.documentElement.scrollWidth - innerWidth };
+    });
+    assert(at.bar.bottom <= at.fold + 1 && at.bar.top > 0 && at.row.bottom <= at.bar.top + 1 && at.wide <= 0, `${size.viewport.width} px: ${JSON.stringify(at)}`);
+    assert(at.back.right <= at.fb.left || at.back.bottom <= at.fb.top, 'the feedback button is over the bar: ' + JSON.stringify(at));
+    assert([at.row, at.yes, at.back, at.year].every((x) => x.height >= 44), 'too small to tap: ' + JSON.stringify(at));
+    await page.click('.nj-nback');
+    s = await nightState(page);
+    assert(!s.bar && !s.picked && s.asking && !(await kept(page)).night && await page.evaluate((k) => document.activeElement.dataset.key === k, key), 'Back did not put things back: ' + JSON.stringify(s));
+    await call(page, key);
+    assert((await kept(page)).night === key && (await state(page)).over, JSON.stringify(await kept(page)));
+    const top = await page.evaluate(() => document.querySelector('.nj-card').getBoundingClientRect().top);
+    assert(top >= 48 && top < at.fold / 2, `the result starts at ${Math.round(top)} px`);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0 && !log.errors.length, log.errors.slice(0, 3).join('; '));
+    await ctx.close();
+  }
+});
+
+await r.check('NJ13', 'A game kept from before still plays: a night on record before its song ends the day with the song, a day left at its night opens there, and a finished day opens on its result', async () => {
+  const first = await open(desk, { at: nightNoon });
+  const t = await today(first.page), n = await nightsOf(first.page), day = await first.page.evaluate(() => window.__hub.view('name-that-jam').p.day);
+  await first.page.close();
+  const from = async (g) => {
+    const ctx = await b.newContext(DESK);
+    await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify({ days: { [day]: g } })]);
+    return open(ctx, { at: nightNoon });
+  };
+  const early = await from({ h: 0, g: [], r: '', night: n.mine, right: true });
+  await listen(early.page, 1);
+  await name(early.page, { i: t.song, title: t.title });
+  assert((await state(early.page)).score === '10 of 10', 'an early night: ' + JSON.stringify(await state(early.page)));
+  const left = await from({ h: 2, g: [[2, t.title]], r: 'won' });
+  assert((await nightState(left.page)).asking && /\+4$/.test((await nightState(left.page)).banner), 'left at its night: ' + JSON.stringify(await nightState(left.page)));
+  await call(left.page, n.others[0]);
+  await left.page.reload({ waitUntil: 'load' });
+  await left.page.waitForFunction(() => window.__hub && window.__hub.ready && document.querySelector('.nj-card').textContent, null, { timeout: 20000 });
+  const s = await state(left.page);
+  assert(s.score === '4 of 10' && s.close.startsWith(`You called ${n.others[0].slice(0, 10)}`) && !(await nightState(left.page)).asking, JSON.stringify(s));
+  for (const x of [early, left]) { assert(!x.log.errors.length, x.log.errors.join('; ')); await x.page.context().close(); }
+});
+
+await r.check('NJ14', 'A clip that ends while something is being typed leaves the typing where it is; otherwise the song box is ready', async () => {
   const ctx = await b.newContext(DESK);
   const { page, log } = await open(ctx, { at: nightNoon });
-  const at = () => page.evaluate(() => document.activeElement.className);
-  await page.click('.nj-len[data-secs="1"]');
-  await page.focus('.nj-nfind');
-  await page.waitForFunction(() => /^Heard/.test(document.querySelector('.nj-status').textContent), null, { timeout: 20000 });
-  await page.keyboard.type('200');
-  assert(await at() === 'nj-nfind' && (await nightState(page)).find === '200', `the typing went to ${await at()}`);
-  await listen(page, 2);
-  assert(await at() === 'nj-find', `after a clip the focus is on ${await at()}`);
+  await listen(page, 1);
+  assert(await page.evaluate(() => document.activeElement.className) === 'nj-find', 'the song box is not ready');
+  await page.click('.nj-len[data-secs="2"]');
+  await page.focus('.deck input');
+  await page.waitForFunction(() => document.querySelector('.nj-status').textContent === 'Heard 2 s.', null, { timeout: 20000 });
+  assert(await page.evaluate(() => document.activeElement.matches('.deck input')), 'the typing was taken away');
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();
 });
 
-await r.check('NJ15', 'Two shows on one date at one venue read apart in the list and in every line about the pick, and only the taped one scores the night', async () => {
+await r.check('NJ15', 'Two shows on one date at one venue read apart in the list, in the bar and on the result, and only the taped one scores the night', async () => {
   // The archive with the show after the day's own moved to its date and venue, and left without a tape so that it
-  // is never the one drawn.
+  // is never the one drawn; both nights are given the day's song.
   const first = await open(desk, { at: nightNoon });
-  const i = await first.page.evaluate(() => window.__hub.view('name-that-jam').p.take.show.i);
+  const { i, k } = await first.page.evaluate(() => { const { show, k: at } = window.__hub.view('name-that-jam').p.take; return { i: show.i, k: at }; });
   await first.page.close();
   const raw = await (await fetch(base + '/data.json')).json();
   const [date, venue] = raw.shows[i], timed = (raw.audio.find((x) => x[0] === i + 1) || [0, '', []])[2].filter(Boolean).length;
+  const swapped = raw.shows[i + 1][6].map((x, at) => (at ? x : ((raw.shows[i][6][k] >> 4) << 4) | (x & 15)));
   const body = JSON.stringify({ ...raw, audio: raw.audio.filter((x) => x[0] !== i + 1), check: { ...raw.check, timed: raw.check.timed - timed },
-    shows: raw.shows.map((s, k) => (k === i + 1 ? [date, venue, s[2], s[3], s[4], 0, s[6]] : s)) });
+    shows: raw.shows.map((s, j) => (j === i + 1 ? [date, venue, s[2], s[3], s[4], 0, swapped] : s)) });
   const said = [];
-  for (const [key, badge] of [[date, '10 of 10Bisco Elite'], [`${date}-2`, '5 of 10Wannabe Wook']]) {
+  for (const [key, score] of [[date, '10 of 10'], [`${date}-2`, '5 of 10']]) {
     const ctx = await b.newContext(DESK);
     await ctx.route('**/data.json*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body }));
     const { page, log } = await open(ctx, { at: nightNoon });
     const t = await today(page), n = await nightsOf(page);
     assert(n.mine === date, `the day's night is ${n.mine}, not ${date}`);
-    await page.fill('.nj-nfind', date);
-    const rows = await page.$$eval('.nj-night', (x) => x.map((y) => y.innerText));
-    assert(rows.length === 2 && rows[0] !== rows[1] && !/show/.test(rows[0].split('\n')[0]) && rows[1].startsWith(`${date} · show 2`), JSON.stringify(rows));
-    await page.click(`.nj-night[data-key="${key}"]`);
-    const picked = (await nightState(page)).mine;
     await listen(page, 1);
     await name(page, { i: t.song, title: t.title });
-    const end = await nightState(page);
-    assert(end.badge === badge, `${key}: ${end.badge}`);
-    said.push([picked, end.mine]);
-    if (key !== date) {
-      const take = await page.textContent('.nj-take');
-      assert(end.mine.includes(`${date} (show 2)`) && !take.includes('show 2'), JSON.stringify({ mine: end.mine, take }));
-    }
+    await pick(page, key);
+    const rows = await page.$$eval('.nj-night', (x, d) => x.filter((y) => y.dataset.key.startsWith(d)).map((y) => y.innerText.split('\n')[0]), date);
+    assert(rows.join('|') === `${date}|${date} · show 2`, JSON.stringify(rows));
+    said.push((await nightState(page)).bar);
+    await page.click('.nj-ncall');
+    const s = await state(page);
+    assert(s.score === score && !s.rows[1].includes('show 2'), `${key}: ${JSON.stringify(s)}`);
+    if (key !== date) assert(s.close.startsWith(`You called ${date} (show 2) · `) && s.close.endsWith('. The right date, but the other show.'), s.close);
     assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
     await ctx.close();
   }
-  assert(said[0][0] !== said[1][0] && said[1][0].includes('(show 2)'), JSON.stringify(said));
-  return said[1][1];
+  assert(!said[0].includes('show 2') && said[1].includes(`${date} (show 2)`), JSON.stringify(said));
+  return said[1];
 });
 
 await r.check('NJ16', 'The home screen, tile and all, asks the tape hosts for nothing; opening Call the Jam does', async () => {
@@ -482,36 +496,57 @@ await r.check('NJ18', 'A clip rises to a gain worked out from its own loudness, 
   return got.map((x) => x.toFixed(3)).join(' and ');
 });
 
-await r.check('NJ19', 'No night guess asks first: Keep looking leaves the night open, a night can still be picked while it asks, and only Give no night ends it', async () => {
+await r.check('NJ19', 'No night guess goes through the same bar: Back leaves the night open, a night can still be picked while it asks, and only Give no night ends the day', async () => {
   for (const size of [PHONE, DESK]) {
     const ctx = await b.newContext(size);
     const { page, log } = await open(ctx, { at: nightNoon });
-    const kept = () => page.evaluate(() => Object.values(window.__hub.view('name-that-jam').record.days)[0] || null);
-    const asks = () => page.evaluate(() => !!document.querySelector('.nj-nsure').getClientRects().length);
-    assert(!(await asks()), 'it asks before it is pressed');
+    const t = await today(page), n = await nightsOf(page);
+    await listen(page, 1);
+    await name(page, { i: t.song, title: t.title });
+    const bar = async () => (await nightState(page)).bar, ask = 'Give no night? The day ends here. Give no night Back';
+    assert(!(await bar()), 'it asks before it is pressed');
     await page.click('.nj-nskip');
-    assert(await asks() && !(await kept()) && (await nightState(page)).asking, 'one press ended the night, or asked nothing');
-    const tall = await page.$$eval('.nj-nsure button', (n) => n.map((x) => x.getBoundingClientRect().height));
-    assert(tall.every((h) => h >= 44), 'too small to tap: ' + tall.join());
-    await page.click('.nj-nkeep');
-    assert(!(await asks()) && !(await kept()) && await page.evaluate(() => document.activeElement.className.includes('nj-nskip')), 'Keep looking did not put things back');
+    assert(await bar() === ask && !(await kept(page)).skip && (await nightState(page)).asking, 'one press ended the night, or asked nothing: ' + await bar());
+    assert(await page.evaluate(() => document.activeElement.className.includes('nj-nback')), 'the focus is not on Back, the press that loses nothing');
+    await page.click('.nj-nback');
+    assert(!(await bar()) && !(await kept(page)).skip && await page.evaluate(() => document.activeElement.className.includes('nj-nskip')), 'Back did not put things back');
     await page.click('.nj-nskip');
-    await page.click('.nj-ngive');
-    assert((await kept()).skip === true && !(await asks()) && !(await nightState(page)).asking, JSON.stringify(await kept()));
+    await pick(page, n.others[0]);
+    assert((await bar()).startsWith('Your one call: ') && !(await kept(page)).night, 'a night can’t be picked while it asks: ' + await bar());
+    await giveNone(page);
+    assert((await kept(page)).skip === true && !(await kept(page)).night && (await state(page)).over, JSON.stringify(await kept(page)));
     assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
     await ctx.close();
   }
 });
 
-await r.check('NJ20', 'Every night row holds its own text at phone and desktop widths, and the feedback button never covers the board’s scores on a phone', async () => {
+await r.check('NJ20', 'Every night row of every year holds its own two lines, date over venue, at phone and desktop widths, and the feedback button never covers the board’s scores on a phone', async () => {
   for (const size of [PHONE, DESK]) {
     const ctx = await b.newContext(size);
     await ctx.route('**/api/game/jam?day=*', (route) => route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ success: true, data: { day: 1, entries: Array.from({ length: 12 }, (_, i) => ({ player: `p${i}`, name: `Player with a long name ${i}`, secs: 2, points: 9, night: true })) } }) }));
     const { page } = await open(ctx, { at: nightNoon });
-    const spilt = await page.$$eval('.nj-night', (rows) => rows.filter((x) => x.scrollHeight > x.clientHeight + 1
-      || (x.nextElementSibling && x.lastElementChild.getBoundingClientRect().bottom > x.nextElementSibling.getBoundingClientRect().top + 1)).map((x) => x.textContent));
-    assert(!spilt.length, `${spilt.length} rows spill at ${size.viewport.width} px: ${spilt[0]}`);
+    const t = await today(page), n = await nightsOf(page);
+    await listen(page, 1);
+    await name(page, { i: t.song, title: t.title });
+    const seen = await page.evaluate(() => {
+      const spilt = [];
+      let rows = 0;
+      // The archive's longest venue name, put in the first row of every year as well, since a song need not have been played there.
+      const long = window.__hub.ctx().data.shows.map(window.HUB.jamNights.where).sort((x, y) => y.length - x.length)[0];
+      for (const year of document.querySelectorAll('.nj-nyear')) {
+        year.click();
+        const list = [...document.querySelectorAll('.nj-night')];
+        list[0].lastElementChild.textContent = long;
+        for (const x of list) {
+          rows++;
+          const [date, venue] = [...x.children].map((y) => y.getBoundingClientRect()), row = x.getBoundingClientRect(), next = x.nextElementSibling?.getBoundingClientRect();
+          if (x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1 || venue.top < date.bottom - 1 || venue.bottom > row.bottom || (next && venue.bottom > next.top + 1)) spilt.push(x.textContent);
+        }
+      }
+      return { spilt, rows, long };
+    });
+    assert(!seen.spilt.length && seen.rows === n.all.length, `${seen.spilt.length} of ${seen.rows} rows spill at ${size.viewport.width} px: ${seen.spilt[0]}`);
     const under = await page.evaluate(() => {
       const fb = document.querySelector('.fb-open').getBoundingClientRect();
       return [...document.querySelectorAll('.nj-board .sx-score')].filter((x) => x.getBoundingClientRect().right > fb.left).length;
@@ -661,7 +696,7 @@ await r.check('NJ26', 'The ring and the strip’s part fill together over just t
 // Every element that has been told to play: whether it sounds now, and whether it holds the slice.
 const elements = (page) => page.evaluate(() => window.__els.map((a) => ({ playing: !a.paused && !a.ended, slice: a.src.startsWith('blob:'), src: a.getAttribute('src') || '' })));
 
-await r.check('NJ27', 'Named or lost, the tape plays on from where the clip began, past the clip into the rest of its track, asked for only then; Stop ends it, and a length still plays', async () => {
+await r.check('NJ27', 'Named or lost, the tape plays on from where the clip began, past the clip into the rest of its track, asked for only then; Stop ends it, and Play the tape starts it again', async () => {
   for (const won of [true, false]) {
     const ctx = await b.newContext(DESK);
     const { page, log } = await open(ctx, { at: nightNoon });
@@ -672,7 +707,7 @@ await r.check('NJ27', 'Named or lost, the tape plays on from where the clip bega
     await name(page, won ? { i: t.song, title: t.title } : t.wrong[0]);
     await page.waitForFunction(() => document.querySelector('.nj-on [role=status]').textContent === 'The tape plays on.', null, { timeout: 5000 });
     let s = await deck(page), els = await elements(page);
-    assert(!s.play && s.lens[4] === (won ? '+1' : 'missed') && els[0].slice && els[0].playing, JSON.stringify({ s, els }));
+    assert(!s.play && await page.evaluate(() => document.querySelector('.nj-ladder').hidden && document.querySelector('.nj-replay').hidden) && els[0].slice && els[0].playing, JSON.stringify({ s, els }));
     assert(await page.evaluate(() => window.__els[0].currentTime < 3), 'it did not start again from the clip’s beginning');
     await page.clock.fastForward(17000);
     await page.waitForFunction(() => window.__els[1] && !window.__els[1].paused && window.__els[1].currentTime > 0, null, { timeout: 5000 });
@@ -684,8 +719,9 @@ await r.check('NJ27', 'Named or lost, the tape plays on from where the clip bega
     await page.click('.nj-stop');
     s = await deck(page);
     assert(!s.on && (await elements(page)).every((x) => !x.playing) && !(await elements(page))[1].src, 'Stop left it going: ' + JSON.stringify(await elements(page)));
-    await page.click('.nj-len[data-secs="1"]');
-    await page.waitForFunction(() => /^Playing 1 s/.test(document.querySelector('.nj-status').textContent), null, { timeout: 5000 });
+    assert(await page.evaluate(() => document.activeElement.className.includes('nj-replay')), 'the focus is not on Play the tape');
+    await page.click('.nj-replay');
+    await page.waitForFunction(() => document.querySelector('.nj-on [role=status]').textContent === 'The tape plays on.' && document.activeElement.matches('.nj-stop'), null, { timeout: 5000 });
     assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
     await ctx.close();
   }
@@ -749,29 +785,34 @@ await r.check('NJ30', 'The play button is on a small phone’s first screen, eve
   }
 });
 
-await r.check('NJ31', 'Once the day is over its result stands untouched while the tape plays on, stops, or a length is heard again: the focus and Squares copied stay', async () => {
+await r.check('NJ31', 'Once the day is over its result stands untouched while the tape plays on, the whole jam plays from its first second, or it stops: the focus and Squares copied stay', async () => {
   for (const at of [SONG_ONLY_NOON, nightNoon]) {
     const ctx = await b.newContext({ ...DESK, permissions: ['clipboard-read', 'clipboard-write'] });
     const { page, log } = await open(ctx, { at });
-    const t = await today(page), scored = at === nightNoon;
-    if (scored) { await page.click('.nj-nskip'); await page.click('.nj-ngive'); }
+    const t = await today(page);
     await listen(page, 1);
     await page.evaluate(() => {
       window.__redrawn = 0;
-      new MutationObserver((all) => { if (all.some((m) => !m.target.closest('.nj-said'))) window.__redrawn++; }).observe(document.querySelector('.nj-end'), { childList: true, subtree: true });
+      new MutationObserver((all) => { if (all.some((m) => m.target.closest('.nj-card, .nj-copy, .nj-dots, .nj-stats'))) window.__redrawn++; }).observe(document.querySelector('.nj-end'), { childList: true, subtree: true });
     });
     await name(page, { i: t.song, title: t.title });
-    await page.waitForFunction(() => document.querySelector('.nj-on [role=status]').textContent === 'The tape plays on.', null, { timeout: 5000 });
+    if (at === nightNoon) await giveNone(page);
+    const on = (text) => page.waitForFunction((x) => document.querySelector('.nj-on [role=status]').textContent === x, text, { timeout: 5000 });
+    const whole = () => page.evaluate(() => ({ button: document.querySelector('.nj-whole').textContent, stop: !!document.querySelector('.nj-stop').getClientRects().length }));
+    await on('The tape plays on.');
+    assert(JSON.stringify(await whole()) === JSON.stringify({ button: 'Play the whole jam', stop: true }), JSON.stringify(await whole()));
+    const drawn = await page.evaluate(() => window.__redrawn);
     await page.click('.nj-share');
     await page.waitForFunction(() => document.querySelector('.nj-said').textContent === 'Squares copied.', null, { timeout: 3000 });
-    await page.evaluate(() => document.querySelector('.nj-len[data-secs="1"]').click());
-    await page.waitForFunction(() => /^Playing 1 s/.test(document.querySelector('.nj-status').textContent), null, { timeout: 3000 });
-    await page.waitForFunction(() => !document.querySelector('.nj-status').textContent, null, { timeout: 3000 });
-    const after = await page.evaluate(() => ({ focus: document.activeElement.className, said: document.querySelector('.nj-said').textContent }));
+    await page.evaluate(() => document.querySelector('.nj-whole').click());
+    await on('The whole jam plays.');
+    const els = await elements(page), after = await page.evaluate(() => ({ focus: document.activeElement.className, said: document.querySelector('.nj-said').textContent }));
+    assert(!els[0].playing && els[1].playing && /archive\.org/.test(els[1].src) && !/#t=/.test(els[1].src), JSON.stringify(els));
+    assert(JSON.stringify(await whole()) === JSON.stringify({ button: 'Stop the tape', stop: false }), JSON.stringify(await whole()));
     assert(after.focus.includes('nj-share') && after.said === 'Squares copied.', JSON.stringify(after));
-    await page.click('.nj-len[data-secs="16"]');
-    await page.waitForFunction(() => /^Playing 16 s/.test(document.querySelector('.nj-status').textContent), null, { timeout: 5000 });
-    assert(await page.evaluate(() => window.__redrawn) === 1, `the result was drawn ${await page.evaluate(() => window.__redrawn)} times`);
+    await page.click('.nj-whole');
+    assert((await elements(page)).every((x) => !x.playing) && (await whole()).button === 'Play the whole jam', 'it did not stop');
+    assert(await page.evaluate(() => window.__redrawn) === drawn, 'the result was drawn again');
     assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
     await ctx.close();
   }
@@ -847,6 +888,62 @@ await r.check('NJ34', 'A day whose song is settled with its night neither picked
     assert(got.line === line, got.line);
     assert(got.tones === `won won lost won lost ${last.r} today`, got.tones);
   }));
+});
+
+await r.check('NJ35', 'The result says how close a wrong call came and marks it and the tape on a line of the song’s nights, all inside a card that reads clearly at 320, 390 and 1280 px', async () => {
+  const said = [];
+  for (const size of [{ ...PHONE, viewport: { width: 320, height: 640 } }, PHONE, DESK]) {
+    const ctx = await b.newContext(size);
+    const { page, log } = await open(ctx, { at: nightNoon });
+    const t = await today(page), n = await nightsOf(page);
+    await listen(page, 1);
+    await name(page, { i: t.song, title: t.title });
+    await call(page, n.others[0]);
+    await sleep(500);
+    const s = await state(page);
+    assert(/ (early|late)(, on the same tour)?\.$/.test(s.close) && s.rows[1].endsWith('|+0') && s.rows.length === 2, JSON.stringify(s));
+    const look = await page.evaluate(() => {
+      const lum = (c) => { const [x, y, z] = c.match(/[\d.]+/g).map(Number).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
+      const card = document.querySelector('.nj-card'), box = card.getBoundingClientRect(), paper = lum(getComputedStyle(card).backgroundColor);
+      const text = [...card.querySelectorAll('h2, p, dt, dd, dd b, .nj-ends span')].filter((x) => x.textContent.trim());
+      return { nights: (card.querySelector('.nj-axis path').getAttribute('d').match(/M/g) || []).length, marks: [...card.querySelectorAll('.nj-axis i')].map((x) => [x.className, parseFloat(x.style.left)]),
+        faint: text.filter((x) => (paper + 0.05) / (lum(getComputedStyle(x).color) + 0.05) < 4.5).map((x) => x.textContent),
+        out: text.filter((x) => { const y = x.getBoundingClientRect(); return y.right > box.right || y.left < box.left || x.scrollWidth > x.clientWidth + 1; }).filter((x) => getComputedStyle(x).display !== 'inline').map((x) => x.textContent),
+        wide: document.documentElement.scrollWidth - innerWidth };
+    });
+    assert(look.nights === n.all.length && look.marks.map(([c]) => c).join() === 'nj-at-tape,nj-at-call', JSON.stringify(look));
+    assert(look.marks.every(([, x]) => x >= 0 && x <= 100) && look.marks[1][1] < look.marks[0][1] === n.others[0] < n.mine, JSON.stringify(look.marks));
+    assert(!look.faint.length && !look.out.length && look.wide <= 0, `${size.viewport.width} px: ${JSON.stringify(look)}`);
+    assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
+    said.push(s.close);
+    await ctx.close();
+  }
+  return said[0].split('. ').pop();
+});
+
+await r.check('NJ36', 'The result shows the streak, seven dots with today’s filled in, and a countdown to midnight that runs, then offers the new jam; a streak past one goes in the share text', async () => {
+  const ctx = await b.newContext({ ...PHONE, timezoneId: 'America/New_York' });
+  const won = (s) => ({ h: s, g: [[s, 'x']], r: 'won' });
+  await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify({ days: { 8: { h: 16, g: [[16, 'x']], r: 'lost' }, 9: won(1), 10: won(2) } })]);
+  const { page, log } = await open(ctx);
+  const t = await today(page);
+  await listen(page, 1);
+  await name(page, { i: t.song, title: t.title });
+  const next = () => page.evaluate(() => ({ streak: document.querySelector('.nj-streak').textContent, dots: [...document.querySelectorAll('.nj-end .nj-dots i')].map((x) => x.className || '-').join(' '),
+    left: document.querySelector('.nj-count').textContent, fresh: !!document.querySelector('.nj-fresh').getClientRects().length, share: document.querySelector('.nj-copy').textContent }));
+  let s = await next();
+  assert(s.streak === '3' && s.dots === '- - - lost won won won' && s.left === '12:00:00' && !s.fresh, JSON.stringify(s));
+  assert(/\n🔥 3\n/u.test(s.share), s.share);
+  assert(/Tuesday named$/.test(await page.getAttribute('.nj-end .nj-dots', 'aria-label')), 'today is not told as named');
+  const toCome = (at, text) => page.clock.setFixedTime(at).then(() => page.waitForFunction((x) => document.querySelector('.nj-count').textContent === x, text, { timeout: 3000 }));
+  await toCome(SONG_ONLY_NOON + 6 * 3600000 + 90000, '05:58:30');
+  await toCome(SONG_ONLY_NOON + 12 * 3600000, 'It’s up');
+  s = await next();
+  assert(s.fresh, 'nothing to open the new jam with');
+  await Promise.all([page.waitForEvent('load'), page.click('.nj-fresh')]);
+  await page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.view('name-that-jam'), null, { timeout: 20000 });
+  assert(await page.evaluate(() => window.__hub.view('name-that-jam').p.day) === 12 && !log.errors.length, log.errors.join('; '));
+  await ctx.close();
 });
 
 await desk.close();

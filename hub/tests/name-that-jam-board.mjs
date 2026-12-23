@@ -129,7 +129,7 @@ await r.check('NB2', 'A game played on the page goes up only when asked, as the 
   const { right, wrong } = await songsOf(page);
   await nameAt(page, 1, wrong);
   await nameAt(page, 2, right);
-  await page.waitForFunction(() => document.querySelector('.nj-verdict'), null, { timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector('.nj-end').hidden, null, { timeout: 5000 });
   assert((await board(page)).form && !log.posts.length, 'sent before it was asked to');
   await shot(page, '2-finished');
   await put(page, 'x');
@@ -329,7 +329,9 @@ await r.check('NB14', 'On a day that scores the night, the night goes up with th
   await nameAt(page, 2, right);
   // The song alone does not finish the day, so there is nothing to put on the board yet.
   assert(!(await board(page)).form, 'the board asked for a name while the night was still open');
+  await page.click(`.nj-nyear[data-year="${mine.slice(0, 4)}"]`);
   await page.click(`.nj-night[data-key="${mine}"]`);
+  await page.click('.nj-ncall');
   await formShown(page);
   await put(page, 'Night owl');
   const s = await board(page), sent = log.posts[0].body;
@@ -461,7 +463,7 @@ await r.check('NB20', 'Each step of a game is told once, as a day and a step wit
   const { right, wrong } = await songsOf(page);
   await nameAt(page, 1, wrong);
   await nameAt(page, 2, right);
-  await page.waitForFunction(() => document.querySelector('.nj-verdict'), null, { timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector('.nj-end').hidden, null, { timeout: 5000 });
   await until('the steps never went: ' + stepsSent(log), () => log.steps.length >= 4);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.active() === 'name-that-jam', null, { timeout: 20000 });
@@ -485,21 +487,22 @@ await r.check('NB21', 'Once the night is scored, its two steps are counted: got 
   const play = async (finish, o) => {
     const { page, log } = await open(await phone(), o);
     await nameAt(page, 1, (await songsOf(page)).right);
-    await page.waitForFunction(() => /which night it was/.test(document.querySelector('#name-that-jam').innerText), null, { timeout: 20000 });
+    await page.waitForFunction(() => !document.querySelector('.nj-nights').hidden, null, { timeout: 20000 });
     const asked = stepsSent(log);
     await finish(page);
-    await page.waitForFunction(() => document.querySelector('.nj-verdict'), null, { timeout: 5000 });
+    await page.waitForFunction(() => !document.querySelector('.nj-end').hidden, null, { timeout: 5000 });
     await sleep(200);
     const out = [asked, stepsSent(log)];
     assert(!ours(log.errors).length, log.errors.join('; '));
     await page.context().close();
     return out;
   };
-  const picked = await play((page) => page.click('.nj-night'));
+  const callOne = async (page) => { for (const q of ['.nj-nyear', '.nj-night', '.nj-ncall']) await page.click(q); };
+  const picked = await play(callOne);
   assert(picked.join(' > ') === 'opened,heard,named,night > opened,heard,named,night,night-picked,finished', picked.join(' > '));
-  const none = await play(async (page) => { await page.click('.nj-nskip'); await page.click('.nj-ngive'); });
+  const none = await play(async (page) => { await page.click('.nj-nskip'); await page.click('.nj-ncall'); });
   assert(none[1] === 'opened,heard,named,night,finished', none[1]);
-  await play((page) => page.click('.nj-night'), { offline: true });
+  await play(callOne, { offline: true });
   clock.ahead = BASE_AHEAD;
 });
 
