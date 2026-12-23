@@ -1,6 +1,7 @@
 // Acceptance checks for Name That Jam: NJ1 to NJ36. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
-// with tapes: the invented fixture archive has none, so this suite runs with the real one.
+// with tapes: the invented fixture archive has none, so this suite runs with the real one. No check's own line names a
+// song or a night, since some play days still to come.
 // Usage: node tests/name-that-jam.mjs   (after a build)
 // On its own: npm --prefix hub run test:name-that-jam
 import { serve, browser, reporter, assert, sleep, showAllTries } from './harness.mjs';
@@ -303,7 +304,6 @@ await r.check('NJ9', 'On a day that scores the night, the night is asked for onl
   for (const said of [t.title, t.date, t.venue, year]) assert(!text.includes(said), 'the share text gives it away: ' + text);
   assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
   await ctx.close();
-  return `${n.all.length} nights over ${counts.length} years`;
 });
 
 await r.check('NJ10', 'The year is there for the asking on both screens and costs nothing; the night step then lists only that year’s nights', async () => {
@@ -450,7 +450,6 @@ await r.check('NJ15', 'Two shows on one date at one venue read apart in the list
     await ctx.close();
   }
   assert(!said[0].includes('show 2') && said[1].includes(`${date} (show 2)`), JSON.stringify(said));
-  return said[1];
 });
 
 await r.check('NJ16', 'The home screen, tile and all, asks the tape hosts for nothing; opening Call the Jam does', async () => {
@@ -891,7 +890,6 @@ await r.check('NJ34', 'A day whose song is settled with its night neither picked
 });
 
 await r.check('NJ35', 'The result says how close a wrong call came and marks it and the tape on a line of the song’s nights, all inside a card that reads clearly at 320, 390 and 1280 px', async () => {
-  const said = [];
   for (const size of [{ ...PHONE, viewport: { width: 320, height: 640 } }, PHONE, DESK]) {
     const ctx = await b.newContext(size);
     const { page, log } = await open(ctx, { at: nightNoon });
@@ -915,10 +913,8 @@ await r.check('NJ35', 'The result says how close a wrong call came and marks it 
     assert(look.marks.every(([, x]) => x >= 0 && x <= 100) && look.marks[1][1] < look.marks[0][1] === n.others[0] < n.mine, JSON.stringify(look.marks));
     assert(!look.faint.length && !look.out.length && look.wide <= 0, `${size.viewport.width} px: ${JSON.stringify(look)}`);
     assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
-    said.push(s.close);
     await ctx.close();
   }
-  return said[0].split('. ').pop();
 });
 
 await r.check('NJ36', 'The result shows the streak, seven dots with today’s filled in, and a countdown to midnight that runs, then offers the new jam; a streak past one goes in the share text', async () => {
