@@ -16,10 +16,13 @@ const outside = (log) => log.requests.filter((u) => !u.startsWith(base) && !FONT
 const tapeAsked = (log) => log.requests.filter((u) => TAPE.some((re) => re.test(u)));
 const VIEW = 'name-that-jam';
 const KEY = 'long-segue:jam';
+// Noon on Name That Jam #11, under the easier rules and before the night is scored: the day a check plays unless it
+// names its own, so what these checks expect never depends on the date they run.
+const SONG_ONLY_NOON = Date.UTC(2026, 11, 22, 17);
 
 async function open(ctx, o = {}) {
   const page = await ctx.newPage();
-  if (o.at) await page.clock.setFixedTime(o.at);
+  await page.clock.setFixedTime(o.at || SONG_ONLY_NOON);
   const log = { errors: [], requests: [], ranges: 0 };
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });

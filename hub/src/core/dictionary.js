@@ -94,7 +94,7 @@
       ['lock', 'When picks close. After that nobody can change theirs, and everyone’s are shown.'],
       ['call', `A guess at what the band will play. Sixer Card also takes two calls on where a song lands: the first song of Night 1 and the last of Night 6, ${CALL_POINTS} points each, on top of your ${PICKS} songs. In Tonight’s Five, tag one of your ${FIVE} to open the night (${OPENER_BONUS} more points) and one for the encore (${ENCORE_BONUS} more).`],
       ['seconds', `In Name That Jam, how much of the tape you ask to hear: ${list(secs)}. Naming it in ${LADDER[0]} second scores ${POINTS[LADDER[0]]} points, and each longer listen scores one less.`],
-      ['squares', 'Your Name That Jam result to share, one square per length. Green is named, red is a wrong name, white is a length you heard without naming it and black is one you didn’t need.'],
+      ['squares', 'Your Name That Jam result to share, one square per length. Green is named, red is a wrong name, white is a length you heard without naming it and black is one you didn’t need. From 26 December a second line has one square for the night: green is right, red is wrong and black is no night given.'],
       ['white whale', 'In Bisco Cracked, the song you’ve never caught that you should have by now, going by how often the band played it in the years you saw them.'],
     ]];
   }
