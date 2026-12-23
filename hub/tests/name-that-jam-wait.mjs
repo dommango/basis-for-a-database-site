@@ -66,7 +66,7 @@ async function seen(page) {
   assert(second.waiting && second.secs > first.secs, 'the count stands still: ' + JSON.stringify([first, second]));
 }
 
-// The checks spend their time waiting and share nothing, so they run side by side, in two waves: every page at once is
+// The checks spend their time waiting and share nothing, so they run side by side, in three waves: every page at once is
 // more than a small machine can open in time.
 const JW = [];
 JW.push(r.check('JW1', 'With archive.org answering each request after 1, 9 or 20 s, a press at once gets its sound from the page’s own one fetch, with nothing dropped or asked twice', async () => {
@@ -180,7 +180,8 @@ JW.push(r.check('JW6', 'The waiting line blames archive.org only while it is bei
     assert(n === 2, 'slices refused: ' + tally(t));
     await t.ctx.close();
   };
-  await Promise.all([blameless('no tape on relisten', { relisten: false }, false), blameless('every request lost', { lose: () => true }, true), refused()]);
+  await Promise.all([blameless('no tape on relisten', { relisten: false }, false), blameless('every request lost', { lose: () => true }, true), refused(),
+    blameless('every request lost, the page’s own server slow', { lose: () => true, tape: async (route) => { await sleep(1300); return route.fulfill({ status: 204 }).catch(() => {}); } }, true)]);
 }));
 
 JW.push(r.check('JW7', 'With reduced motion, by the system setting or the page’s own, the waiting bar holds still and the seconds still count up', async () => {
@@ -269,6 +270,8 @@ JW.push(r.check('JW9', 'Another player taking the speakers ends a press at once,
   };
   await Promise.all([fetching(), starting(), named()]);
 }));
+
+await Promise.all(JW.splice(0));
 
 // What archive.org says of the item asked about: every track of it on `server`.
 const names = (server) => (route) => {

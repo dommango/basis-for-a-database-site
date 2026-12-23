@@ -29,13 +29,14 @@
   }
 
   // The track where the page's own server says day `day`'s item is, its size asked of that server.
-  async function lead(item, file, day, signal) {
+  async function lead(item, file, day, signal, sent) {
     try {
       const res = await fetch(`${URL_TAPE}?day=${day}`, { signal, credentials: 'omit' });
       if (res.status !== 200) return null;
       const { data: { server, dir } } = await res.json();
       const src = dir.endsWith(`/${item}`) ? address(server, dir, file) : null;
       if (!src) return null;
+      sent();
       const head = await fetch(src, { method: 'HEAD', signal });
       return head.ok && !head.redirected ? at(src, Number(head.headers.get('content-length'))) : null;
     } catch (e) {
@@ -45,15 +46,17 @@
 
   // The track at url (archive.org/download/...) on its item's own server, as { size, src }; null when it can't be told.
   // o.day: the day it is the take of, to ask the page's own server first; left out, only the metadata is asked.
-  function find(url, { signal, day } = {}) {
+  // o.sent() is called as a request to archive.org goes out.
+  function find(url, { signal, day, sent = () => {} } = {}) {
     const [, item, file] = TRACK.exec(url) || [];
     if (!item) return Promise.resolve(null);
-    if (!day) return look(item, file, signal);
+    const metadata = () => { sent(); return look(item, file, signal); };
+    if (!day) return metadata();
     return new Promise((done) => {
       let looked = null;
-      const direct = () => { looked = looked || look(item, file, signal).then(done); };
+      const direct = () => { looked = looked || metadata().then(done); };
       const late = setTimeout(direct, LEAD_MS);
-      lead(item, file, day, signal).then((got) => {
+      lead(item, file, day, signal, sent).then((got) => {
         clearTimeout(late);
         if (got) done(got); else direct();
       });
