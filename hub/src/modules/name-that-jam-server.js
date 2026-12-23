@@ -1,7 +1,7 @@
 // Call the Jam's short cut to its tape: the address of a track on the server that keeps its item. archive.org often
 // sends a request for a track on to a cache that must first fetch the tape itself; the item's metadata names a server
 // that has it. Over 24 tapes asked for both ways at once on 2026-12-23 the item's own server had the clip first on 21,
-// in a median 2.0 s against 3.9 s. An item can move, so its server is asked for afresh every time and never kept.
+// in a median 2.0 s against 3.9 s. An item can move, so this page never keeps where it is.
 //
 // The metadata itself can take ten seconds to come, so the page's own server, which looks the open days' tapes up ahead
 // of time (server/game/jam-tape.js), is asked first. What it says is only a lead: it must be of the same item, and the
