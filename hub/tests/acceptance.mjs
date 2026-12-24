@@ -65,6 +65,8 @@ const HELD = REGISTRY.filter((m) => m.preview).map((m) => m.id);
 // A held-back view may carry `teaser: true`: the public page then tiles it, inert, as "Coming soon".
 const TEASERS = REGISTRY.filter((m) => m.preview && m.teaser);
 const OFFERED = VIEWS.filter((id) => !HELD.includes(id));
+// The one view whose long name the top bar may cut short with an ellipsis; its page has the whole of it right below.
+const CUT_SHORT = 'in-the-band';
 const TITLES = REGISTRY.map((m) => m.title);
 // A view whose tile has had its time (the Sixer Card, days after its run) keeps its place in the Menu.
 const TILED = REGISTRY.filter((m) => !m.retired).map((m) => m.id);
@@ -318,10 +320,10 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     // A menu's words: twenty for the page around the tiles and ten a tile (160 when there were fourteen),
     // plus eighty for the two doors, the five headings and the night's name, facts,
     // buttons and two key doors, thirty for the four year doors and their year, and ten for the band's next
-    // announced show. The night's song names are counted apart: they are its setlist,
+    // announced show, and ten for It's Good to Have You in the Band, a long name that needs its line to say what it is. The night's song names are counted apart: they are its setlist,
     // and its length is the band's. A separator like "·" or ">" is not a word.
     const count = (t) => t.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
-    const words = count(home.text) - count(home.songs), budget = 20 + 10 * home.tiles.length + 120;
+    const words = count(home.text) - count(home.songs), budget = 20 + 10 * home.tiles.length + 130;
     assert(words < budget, `the home screen carries ${words} words, over ${budget}; it is a menu, not an essay`);
     return `${home.tiles.length} tiles, ${words} words around a ${count(home.songs)}-word night`;
   });
@@ -3359,7 +3361,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
           return { dot: shows('.deck-whats-new .dot'), bar: shows('.deck-dictionary'), foot: shows('.dictionary-link'),
             whole: here.clientWidth > 0 && here.scrollWidth <= here.clientWidth, wide: document.documentElement.scrollWidth > innerWidth };
         });
-        const ok = at.dot && at.foot && !at.wide && at.bar === (id === 'home' || width > 1290) && (id === 'home' || !at.bar || at.whole);
+        const ok = at.dot && at.foot && !at.wide && at.bar === (id === 'home' || width > 1290) && (id === 'home' || !at.bar || at.whole || id === CUT_SHORT);
         if (!ok) bad.push(`${id} at ${width}: ${JSON.stringify(at)}`);
       }
     }
@@ -3649,7 +3651,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
           await page.setViewportSize({ width, height: 375 });
           const at = await page.evaluate(() => { const h = document.querySelector('.deck-here'); return { w: h.clientWidth, cut: h.scrollWidth > h.clientWidth }; });
           if ((at.w > 0) !== shown) bad.push(`${id} at ${width}: the name is ${shown ? 'missing' : 'showing'}`);
-          if (width >= 600 && width <= 700 && at.cut) bad.push(`${id} at ${width}: the name is cut short`);
+          if (width >= 600 && width <= 700 && at.cut && id !== CUT_SHORT) bad.push(`${id} at ${width}: the name is cut short`);
         }
       }
       assert(!bad.length, bad.join('; '));
@@ -5871,6 +5873,186 @@ const pressPlay = (page) => page.locator('#top-songs .pill').click();
       assert(!after.answer && !after.pressed, `${name}: ${JSON.stringify(after)}`);
     }
     return Object.keys(moves).join(', ');
+  });
+  await ctx.close();
+}
+
+// It's Good to Have You in the Band: every song played with Marlon, counted again here off the setlists.
+const bandCount = (page) => page.evaluate(() => {
+  const D = window.__hub.ctx().data, JAM = /\bJam\b|Drum|^unknown$|Medley|Soundcheck|Countdown|Improv/i, title = (t) => D.songs[t.song].title;
+  const nights = D.shows.filter((s) => s.tracks.length), his = nights.filter((s) => s.date >= '2025-10-31'), before = new Set(), first = new Map();
+  for (const s of nights) {
+    if (s.date < '2025-10-31') { s.tracks.forEach((t) => before.add(title(t))); continue; }
+    const guest = s.sitIns.filter((x) => /\bdrums\b/.test(x.plays) && x.guest.name !== 'Marlon Lewis').flatMap((x) => (x.ks.length ? x.ks : s.tracks.map((t) => t.k)));
+    for (const t of s.tracks) if (!guest.includes(t.k) && !JAM.test(title(t)) && !first.has(title(t))) first.set(title(t), s.date);
+  }
+  return { shows: his.length, first: [...first], debuts: [...first.keys()].filter((x) => !before.has(x) && !his.some((s) => s.date < first.get(x) && s.tracks.some((t) => title(t) === x))).length,
+    left: [...before].filter((x) => !JAM.test(x) && !first.has(x)) };
+});
+const bandScrub = (page, n) => page.evaluate((show) => {
+  const s = document.querySelector('.band-controls input');
+  s.value = show;
+  s.dispatchEvent(new Event('input'));
+}, n);
+{
+  const { ctx, page, log } = await open('/', { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+  const press = () => page.locator('#in-the-band .pill').click();
+  const bars = () => page.locator('.still tbody tr').count();
+  await r.check('MB1', 'The numbers, the first times and the songs still to come are the setlists’ own, with no percentage anywhere', async () => {
+    await go(page, 'in-the-band');
+    const want = await bandCount(page), stats = await page.locator('.band-stats dd').allTextContents();
+    assert(stats.slice(0, 3).join() === [want.shows, want.first.length, want.debuts].join(), `${stats} on the page, ${want.shows}, ${want.first.length}, ${want.debuts} counted`);
+    await page.locator('.band-panel [data-act="whole"]').click();
+    const listed = await page.evaluate(() => [...document.querySelectorAll('.band-rows li')].map((li) => [li.querySelector('.band-name').textContent, li.querySelector('.band-date').textContent]));
+    assert(JSON.stringify([...listed].sort()) === JSON.stringify([...want.first].sort()), 'the first times differ from the setlists');
+    assert(listed.every((x, i) => !i || listed[i - 1][1] <= x[1]), 'the first times are out of order');
+    assert(await bars() === 10, `${await bars()} rows before Show all`);
+    await page.locator('.still .band-acts .link').click();
+    const left = await page.locator('.still tbody th').allTextContents();
+    assert(JSON.stringify([...left].sort()) === JSON.stringify([...want.left].sort()), `${left.length} still to come, ${want.left.length} counted`);
+    assert(!/%/.test(await page.locator('#in-the-band').innerText()), 'a percentage is on the page');
+    assert(!log.errors.length, log.errors.join(' | '));
+    return `${want.first.length} first times in ${want.shows} shows, ${left.length} still to come`;
+  });
+  await r.check('MB2', 'On a phone, Play brings itself, the song and the chart onto one screen, and the chart holds still from song to song', async () => {
+    const bad = [];
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 664 });
+      await go(page, 'home');
+      await go(page, 'in-the-band');
+      // The chart is tallest on a night of many first times, so give the first show sixteen, however few this archive has.
+      await page.evaluate(() => {
+        const v = window.__hub.view('in-the-band'), [first, ...rest] = v.facts.firsts;
+        window.bandOwn = v.facts;
+        v.facts = { ...v.facts, firsts: [[...first, ...Array(Math.max(0, 16 - first.length)).fill(first[0])], ...rest] };
+      });
+      await press();
+      await sleep(1200);
+      const at = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        return { deck: box('.deck').bottom, play: box('.band-controls'), now: box('.band-now'), chart: box('.band-svg'), high: innerHeight, wide: document.documentElement.scrollWidth > innerWidth };
+      });
+      if (at.play.top < at.deck || at.now.top < at.play.bottom || at.chart.top < at.now.bottom || at.chart.bottom > at.high || at.wide) bad.push(`${width}: ${JSON.stringify(at)}`);
+      await press();
+      const tops = await page.evaluate(() => {
+        const v = window.__hub.view('in-the-band'), seen = new Set(), board = document.querySelector('.band-board').getBoundingClientRect().top;
+        v.facts.steps.forEach((_, i) => { v.player.play(i); v.player.stop(); seen.add(Math.round(document.querySelector('.band-svg').getBoundingClientRect().top - board)); });
+        return [...seen];
+      });
+      if (tops.length !== 1) bad.push(`${width}: the chart stands at ${tops}`);
+      await page.evaluate(() => { window.__hub.view('in-the-band').facts = window.bandOwn; });
+    }
+    await page.setViewportSize({ width: 390, height: 664 });
+    assert(!bad.length, bad.join('; '));
+  });
+  await r.check('MB2-end', 'Play ends with the newest first time still up, and from there, or from the latest show, Play has something to play', async () => {
+    const { first, shows } = await bandCount(page), on = (date) => first.filter((x) => x[1] === date).map((x) => x[0]);
+    const newest = on(first.at(-1)[1]), opening = on(first[0][1]), latest = await page.evaluate(() => window.__hub.ctx().data.shows.filter((s) => s.tracks.length).at(-1).date);
+    const playOut = async () => {
+      await page.evaluate(() => { const v = window.__hub.view('in-the-band'); v.player.play(v.facts.steps.length - 2); });
+      await page.waitForFunction(() => !window.__hub.view('in-the-band').player.playing());
+      await sleep(300);
+    };
+    const seen = () => page.evaluate(() => ({ song: document.querySelector('.band-song')?.textContent, lit: document.querySelectorAll('.band-sq:not(.dark)').length, live: !!document.querySelector('.band-board.live'),
+      button: document.querySelector('#in-the-band .pill').textContent, playing: window.__hub.view('in-the-band').player.playing() }));
+    const start = async () => { await page.evaluate(() => document.querySelector('#in-the-band .pill').click()); const got = await seen(); await press(); return got; };
+    await playOut();
+    const end = await seen();
+    assert(end.live && !end.playing && newest.includes(end.song) && end.lit === first.length && end.button === 'Play every first time', 'at the end: ' + JSON.stringify(end));
+    const again = await start();
+    assert(again.playing && again.lit === 1 && opening.includes(again.song), 'Play from the end: ' + JSON.stringify(again));
+    await bandScrub(page, shows);
+    const picked = await start(), many = on(latest).length;
+    assert(picked.playing && picked.lit === (many > 1 ? first.length - many + 1 : 1), 'Play from the latest show: ' + JSON.stringify(picked));
+    await playOut();
+    await bandScrub(page, 1);
+    assert(!(await seen()).live && await page.locator('.band-rows li').count() === opening.length, 'the slider did not leave the last step');
+    await playOut();
+    await page.locator('.try-pick').selectOption({ label: 'Allen at the same point' });
+    assert(!(await seen()).live && await page.locator('.band-allen').count() === 1, 'a Try did not leave the last step');
+    return `ends on ${end.song}`;
+  });
+  await r.check('MB3', 'Play lights one song a second to begin with, or three, goes on from a pause, and starts from the show picked', async () => {
+    await go(page, 'home');
+    await go(page, 'in-the-band');
+    const speeds = await page.locator('#in-the-band select.pick option').allTextContents();
+    assert(speeds.length === 2 && /^1 song a second/.test(speeds[0]) && /^3 songs a second/.test(speeds[1]), speeds.join(' | '));
+    const at = () => page.evaluate(() => window.__hub.view('in-the-band').look.at);
+    await bandScrub(page, 20);
+    const from = await page.evaluate(() => window.__hub.view('in-the-band').facts.steps.findIndex((s) => s.n === 19));
+    await press();
+    await sleep(2500);
+    await press();
+    const slow = await at();
+    assert(slow - from >= 1 && slow - from <= 4, `from step ${from} to ${slow} in 2.5 s`);
+    await page.locator('#in-the-band select.pick').selectOption('3');
+    await press();
+    await sleep(2500);
+    await press();
+    const fast = await at();
+    assert(fast - slow >= 5 && fast - slow <= 10, `from step ${slow} to ${fast} in 2.5 s at three`);
+    const lit = await page.evaluate(() => [document.querySelectorAll('.band-sq:not(.dark)').length, +document.querySelector('.band-total').textContent,
+      window.__hub.view('in-the-band').facts.steps.slice(0, window.__hub.view('in-the-band').look.at + 1).filter((s) => s.row).length]);
+    assert(lit[0] === lit[1] && lit[1] === lit[2], 'squares lit, the count and the songs so far: ' + lit);
+    return `${slow - from} then ${fast - slow} steps`;
+  });
+  await r.check('MB4', 'A show picked on the chart lists its first times and opens; a Try’s answer goes once the chart moves', async () => {
+    await page.locator('.try-pick').selectOption({ label: 'The longest wait he ended' });
+    assert(/^.+, on \d{4}-\d\d-\d\d: the first time since/.test(await page.locator('.try-answer').textContent()), 'no answer');
+    await page.locator('.band-stage').scrollIntoViewIfNeeded();
+    const box = await page.locator('.band-svg').boundingBox();
+    await page.touchscreen.tap(box.x + 28, box.y + 80);
+    const got = await page.evaluate(() => ({ answer: document.querySelector('.try-answer').textContent, picked: window.__hub.view('in-the-band').look.picked, rows: document.querySelectorAll('.band-rows li').length,
+      want: window.__hub.view('in-the-band').facts.firsts[0].length }));
+    assert(!got.answer && got.picked === 0 && got.rows === got.want, JSON.stringify(got));
+    await page.locator('[data-act="open"]').click();
+    const night = await page.evaluate(() => [window.__hub.active(), window.__hub.ctx().data.shows[window.__hub.state().show].date]);
+    assert(night.join() === 'one-show,2025-10-31', night.join());
+  });
+  await r.check('MB5', 'Still to come is searched and filtered, says when nothing matches, and fits a phone', async () => {
+    await go(page, 'in-the-band');
+    for (const [kind, test] of [['original', /original$/], ['cover', /cover$/], ['once', /^.*1 time/]]) {
+      await page.locator(`.still [data-kind="${kind}"]`).click();
+      const rows = await page.locator('.still tbody tr').allTextContents();
+      assert(rows.length === 10 && rows.every((t) => test.test(t)), `${kind}: ${rows[0]}`);
+    }
+    await page.locator('.still [data-kind="all"]').click();
+    await page.locator('.still input').fill('VERY moon');
+    assert((await page.locator('.still tbody th').allTextContents()).join() === 'The Very Moon', 'the search did not find it');
+    await page.locator('.still input').fill('zzz');
+    assert(await bars() === 0 && /No song/.test(await page.locator('.still .band-acts').innerText()), 'nothing says there is no match');
+    await page.locator('.still input').fill('');
+    for (const width of [320, 390, 700, 900]) {
+      await page.setViewportSize({ width, height: 800 });
+      await sleep(300);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `wider than the screen at ${width}`);
+    }
+  });
+  await ctx.close();
+}
+{
+  const { ctx, page } = await open('/', { reducedMotion: 'reduce' });
+  await r.check('MB6', 'With motion off, Play steps song by song on a timer and draws no frames, the list opens on twenty rows, and Allen’s line waits for its Try', async () => {
+    await go(page, 'in-the-band');
+    assert(await page.locator('.still tbody tr').count() === 20, 'rows: ' + await page.locator('.still tbody tr').count());
+    assert(await page.locator('.band-allen').count() === 0, 'Allen’s line is up at rest');
+    await page.locator('.try', { hasText: 'Allen at the same point' }).click();
+    assert(await page.locator('.band-allen').count() === 1, 'the Try drew no line');
+    await page.locator('#in-the-band .pill').click();
+    const got = await page.evaluate(async () => {
+      const seen = [];
+      let frames = 0;
+      for (const end = performance.now() + 2600; performance.now() < end;) {
+        const name = document.querySelector('.band-song').textContent;
+        if (seen.at(-1) !== name) seen.push(name);
+        if (window.__hub.loops()) frames++;
+        await new Promise((f) => setTimeout(f, 20));
+      }
+      return { seen, frames };
+    });
+    await page.locator('#in-the-band .pill').click();
+    assert(got.seen.length >= 2 && got.seen.length <= 4 && !got.frames, JSON.stringify(got));
+    return got.seen.join(', ');
   });
   await ctx.close();
 }
