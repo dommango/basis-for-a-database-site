@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ36. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ37. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one. No check's own line names a
 // song or a night, since some play days still to come.
@@ -940,6 +940,41 @@ await r.check('NJ36', 'The result shows the streak, seven dots with today’s fi
   await page.waitForFunction(() => window.__hub && window.__hub.ready && window.__hub.view('name-that-jam'), null, { timeout: 20000 });
   assert(await page.evaluate(() => window.__hub.view('name-that-jam').p.day) === 12 && !log.errors.length, log.errors.join('; '));
   await ctx.close();
+});
+
+await r.check('NJ37', 'A night called before its song and outside the years the song was played is still marked on the result’s line, inside the card, with the line’s end years reaching it', async () => {
+  // The first day whose song came along in a later year than the archive's first night and is not in its last one.
+  const first = await open(desk, { at: nightNoon });
+  const found = await first.page.evaluate(() => {
+    const G = HUB.jamGame, D = window.__hub.ctx().data, all = G.archivePools(D), shows = D.shows.filter((s) => s.countable);
+    const year = (s) => s.date.slice(0, 4), key = (s) => D.showKey[s.i], from = window.__hub.view('name-that-jam').p.day;
+    for (let day = from; day < from + 200; day++) {
+      const nights = G.nights(D, G.pick(all, day).song), a = nights[0], z = nights[nights.length - 1], early = shows[0], late = shows[shows.length - 1];
+      if (year(early) < year(a) && late.date > z.date) return { day, noon: G.dateOf(day) + 17 * 3600000, early: [key(early), year(early), year(z)], late: [key(late), year(a), year(late)] };
+    }
+    return null;
+  });
+  await first.page.close();
+  assert(found, 'no day has a song with nights on record on both sides of its own');
+  for (const [side, edge] of [['early', 0], ['late', 100]]) {
+    const [key, ...years] = found[side];
+    const ctx = await b.newContext(PHONE);
+    await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify({ days: { [found.day]: { h: 0, g: [], r: '', night: key, right: false } } })]);
+    const { page, log } = await open(ctx, { at: found.noon });
+    const t = await today(page);
+    await listen(page, 1);
+    await name(page, { i: t.song, title: t.title });
+    const look = await page.evaluate(() => {
+      const card = document.querySelector('.nj-card').getBoundingClientRect(), mark = (q) => document.querySelector(`.nj-axis ${q}`);
+      const inside = (q) => { const x = mark(q).getBoundingClientRect(); return x.width > 0 && x.left >= card.left && x.right <= card.right; };
+      return { call: inside('.nj-at-call'), tape: inside('.nj-at-tape'), at: parseFloat(mark('.nj-at-call').style.left), tapeAt: parseFloat(mark('.nj-at-tape').style.left),
+        years: ['first', 'last'].map((x) => document.querySelector(`.nj-ends > span:${x}-child`).textContent), wide: document.documentElement.scrollWidth - innerWidth };
+    });
+    assert(look.call && look.tape && look.at === edge && look.tapeAt > 0 && look.tapeAt < 100 && look.wide <= 0, `${side}: ${JSON.stringify({ call: look.call, tape: look.tape, at: look.at, wide: look.wide })}`);
+    assert(look.years.join() === years.join(), `${side}: the end years do not match the range`);
+    assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
+    await ctx.close();
+  }
 });
 
 await desk.close();

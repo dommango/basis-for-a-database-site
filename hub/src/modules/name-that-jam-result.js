@@ -17,10 +17,11 @@
       states.map((s) => el('i', { class: `nj-${s}` })));
   }
 
-  // Every night of the song on a line from its first to its last, the tape marked above it and the call below.
+  // Every night of the song on a line that also takes in the call, the tape marked above it and the call below.
   function line(nights, answer, pick) {
-    const at = (s) => Date.parse(`${s.date}T00:00:00Z`), from = at(nights[0]), span = at(nights[nights.length - 1]) - from;
-    const x = (s) => (span ? (100 * (at(s) - from)) / span : 50);
+    const dates = [...nights, pick || answer].map((s) => s.date).sort(), first = dates[0], last = dates[dates.length - 1];
+    const at = (date) => Date.parse(`${date}T00:00:00Z`), span = at(last) - at(first);
+    const x = (s) => (span ? (100 * (at(s.date) - at(first))) / span : 50);
     const right = pick === answer;
     return el('div', { class: 'nj-line', role: 'img',
       'aria-label': `Every night of the song on a line, with ${right ? 'the tape, which you called,' : pick ? 'the tape and your call' : 'the tape'} marked` }, [
@@ -28,9 +29,9 @@
         svg('svg', { viewBox: '0 0 100 10', preserveAspectRatio: 'none' }, [svg('path', { d: nights.map((s) => `M${x(s).toFixed(2)} 0V10`).join('') })]),
         el('i', { class: 'nj-at-tape', style: `left:${x(answer).toFixed(2)}%` }),
         pick && !right ? el('i', { class: 'nj-at-call', style: `left:${x(pick).toFixed(2)}%` }) : null]),
-      el('div', { class: 'nj-ends' }, [el('span', { text: nights[0].date.slice(0, 4) }),
+      el('div', { class: 'nj-ends' }, [el('span', { text: first.slice(0, 4) }),
         el('span', {}, [el('i', { class: 'nj-at-tape' }), right ? 'the tape, and your call' : 'the tape', ...(pick && !right ? [el('i', { class: 'nj-at-call' }), 'your call'] : [])]),
-        el('span', { text: nights[nights.length - 1].date.slice(0, 4) })])]);
+        el('span', { text: last.slice(0, 4) })])]);
   }
 
   // The day's result. `answer` is the night the take is from, `nights` every night of its song and `tours` the band's
