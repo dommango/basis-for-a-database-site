@@ -112,7 +112,9 @@
 .ftt-run{display:grid;gap:4px}
 /* a phone stands the stage up: the camera's frame keeps its shape across the middle, and the card above it and the totals below it get the rest */
 @media (max-width:760px){
-  .ftt-stage{aspect-ratio:.58;min-height:0}
+  .ftt-stage{aspect-ratio:.58;min-height:0;display:flex;flex-direction:column;justify-content:flex-end}
+  /* the callout, the totals and the controls stack up from the foot, so controls that wrap to another row push the rest up */
+  .ftt-callout,.ftt-tally,.ftt-bar{position:relative;inset:auto}
   .ftt-inset{display:none}
   /* the year picker starts a second row, with share and full screen beside it, so it is still there for a keyboard */
   .ftt-jump{order:1;flex:1 0 calc(100% - 120px);min-width:0}
@@ -120,10 +122,10 @@
   .ftt-share,.ftt-full{order:2}
   .ftt-shared{order:3;flex:1 0 100%}
   .ftt-card{max-width:none;right:var(--edge)}
-  .ftt-tally{top:auto;bottom:180px;left:var(--edge);right:var(--edge);justify-content:space-between;text-align:left;gap:8px}
+  .ftt-tally{margin:0 var(--edge) 20px;justify-content:space-between;text-align:left;gap:8px}
   .ftt-tally .label{font-size:.625rem}
   .ftt-tally-n{font-size:.95rem}
-  .ftt-callout{bottom:236px;max-width:none;right:var(--edge)}
+  .ftt-callout{order:-1;max-width:none;margin:0 var(--edge) 22px}
   .ftt-call-title{font-size:1rem}
   .ftt-call-sub{font-size:.75rem}
   .ftt-yr-n{font-size:9px}

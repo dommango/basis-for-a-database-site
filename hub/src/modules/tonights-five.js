@@ -70,6 +70,11 @@
     v.shareRow = el('div', { class: 'sx-calls' });
     v.pool = HUB.sixerPool.make({ heading: 'Songs not yet played this run, and their points', rows: prices.rows, window: prices.window, tiers: prices.tiers,
       picked: () => (v.five ? v.five.picks : []), onPick: (t) => toggle(v, t) });
+    // On a phone the list runs for screens under the card, so the count and a Save follow the reader down it (sixer.css).
+    v.barCount = el('p', { class: 'sx-bar-n' });
+    v.barSaid = el('p', { class: 'sx-bar-said' });
+    v.barSave = el('button', { type: 'button', class: 'btn sx-bar-save', text: 'Save my five' });
+    v.pool.el.append(el('div', { class: 'sx-bar' }, [v.barSaid, v.barCount, v.barSave]));
     v.entry = el('div', { class: 'sx-grid' }, [el('section', { class: 'sx-card', 'aria-label': 'Your five' }, [v.head, v.picksEl, v.form]), v.pool.el]);
     v.board = el('section', { class: 'sx-cards', 'aria-label': 'Every five for the night' });
     v.runBoard = el('section', { class: 'sx-cards', 'aria-label': 'The run so far' });
@@ -131,7 +136,7 @@
     if (open) renderEntry(v);
     else renderShare(v);
     HUB.fiveResult.render(v.result, v, {
-      share: (status) => sharePicture(v, v.resultPicture, (text, state) => say({ status }, text, state)),
+      share: (status) => sharePicture(v, v.resultPicture, (text, state) => write(status, text, state)),
       board: () => showBoard(v, v.resultNight),
     });
     HUB.fiveBoard.night(v.board, v, night);
@@ -192,6 +197,8 @@
     const S = HUB.sixer, f = v.five, n = f.picks.length, saved = v.mine.get(f.night);
     const kept = saved ? (same(f, own(saved)) ? 'saved' : 'changes not saved') : 'not saved yet';
     v.head.textContent = `Your five for ${nightName(v.i)} · ${n} of ${S.FIVE} songs · up to ${most(f, v.prices)} points · ${kept}`;
+    v.barCount.replaceChildren(el('b', { text: `${n} of ${S.FIVE} songs` }), ' ', el('span', { text: kept }));
+    for (const b of [v.save, v.barSave]) b.classList.toggle('sx-ready', n === S.FIVE && kept !== 'saved');
     const tag = (t, kind, label) => el('button', { type: 'button', class: 'sx-tag', 'data-title': t, 'data-tag': kind, 'aria-pressed': String(f[kind] === t), text: label });
     v.picksEl.replaceChildren(...f.picks.map((t) => el('li', { class: 'sx-slot' }, [
       el('span', { class: 'sx-pts num', text: String(v.prices.byTitle.get(t).points) }), el('span', { class: 'sx-t', text: t }),
@@ -232,26 +239,28 @@
     return how;
   }
 
+  function write(line, text, state) {
+    line.textContent = text;
+    line.dataset.state = state;
+  }
+
   function say(v, text, state) {
-    v.status.textContent = text;
-    v.status.dataset.state = state;
+    for (const line of [v.status, v.barSaid]) write(line, text, state);
   }
 
   function changed(v, five) {
     v.five = five;
     v.kept = { ...v.kept, [five.night]: five };
     HUB.sixerApi.writeFiveDraft({ name: v.name, nights: v.kept });
+    say(v, '', '');
     renderEntry(v);
   }
 
   function toggle(v, title) {
     if (!v.five || v.nights[v.i].five !== 'open') return undefined;
     const f = v.five;
-    if (f.picks.includes(title)) {
-      return changed(v, { ...f, picks: f.picks.filter((t) => t !== title), opener: f.opener === title ? '' : f.opener, encore: f.encore === title ? '' : f.encore });
-    }
+    if (f.picks.includes(title)) return changed(v, { ...f, picks: f.picks.filter((t) => t !== title), opener: f.opener === title ? '' : f.opener, encore: f.encore === title ? '' : f.encore });
     if (f.picks.length >= HUB.sixer.FIVE) return say(v, `Your five is full. Take a song off to make room.`, 'error');
-    say(v, '', '');
     return changed(v, { ...f, picks: [...f.picks, title] });
   }
 
@@ -271,14 +280,23 @@
     return 'The game is not taking fives right now. Try again soon.';
   }
 
-  async function submit(v) {
+  // The name field is at the top of the page: a save pressed in the foot bar goes there when the name is what's wrong.
+  function toName(v) {
+    v.nameEl.focus({ preventScroll: true });
+    v.nameEl.scrollIntoView({ block: 'center' });
+  }
+
+  async function submit(v, fromBar = false) {
     const S = HUB.sixer, f = v.five, name = v.name.trim(), i = v.i, run = v.run;
     if (f.picks.length < S.FIVE) return say(v, `Pick ${S.FIVE - f.picks.length} more song${S.FIVE - f.picks.length === 1 ? '' : 's'}.`, 'error');
-    if (name.length < 2) return say(v, 'Give a name of 2 to 24 characters for the board.', 'error');
-    v.save.disabled = true;
+    if (name.length < 2) {
+      if (fromBar) toName(v);
+      return say(v, 'Give a name of 2 to 24 characters for the board.', 'error');
+    }
+    v.save.disabled = v.barSave.disabled = true;
     say(v, 'Saving…', 'busy');
     const r = await HUB.sixerApi.five({ ...f, name }, v.trap.value);
-    v.save.disabled = false;
+    v.save.disabled = v.barSave.disabled = false;
     if (v.gone) return undefined;
     // The reader may have turned to another night or run since: then what is said names the one saved.
     const here = v.run.id === run.id;
@@ -287,7 +305,10 @@
       tell(`Too late: ${nightName(i)} has started and its fives are locked.`, 'error');
       return load(v);
     }
-    if (!r.ok) return tell(refusal(r), 'error');
+    if (!r.ok) {
+      if (fromBar && here && v.i === i && r.status === 409) toName(v);
+      return tell(refusal(r), 'error');
+    }
     if (here) v.mine = new Map(v.mine).set(f.night, { ...own(f), name });
     renderEntry(v);
     tell(`Saved. You can change it until ${run.startWords(i)}.`, 'sent');
@@ -360,6 +381,7 @@
     });
     on(v.nameEl, 'input', () => { v.name = v.nameEl.value; if (v.five) changed(v, v.five); });
     on(v.save, 'click', () => submit(v));
+    on(v.barSave, 'click', () => submit(v, true));
     on(v.share, 'click', () => sharePicture(v, v.picture, (text, state) => say(v, text, state)));
     const lockTimer = setInterval(() => tick(v), 30000);
     load(v);

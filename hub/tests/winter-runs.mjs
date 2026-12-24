@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five on the runs after Ardmore, Portland and Colorado, played end to end on a
-// phone against the real game server: WR1 to WR13.
+// phone against the real game server: WR1 to WR15.
 // Usage: node tests/winter-runs.mjs   (after the export and build; holds on the fixture archive too)
 //
 // Served as in tests/tonights-five.mjs: the site's own app, a throwaway file store, and one clock for the server,
@@ -12,7 +12,7 @@ import { browser, reporter, assert } from './harness.mjs';
 import { readDist } from '../../server/static.js';
 import { createApp } from '../../server/app.js';
 import { createFileGameStore } from '../../server/game/store-file.js';
-import { COLORADO, PORTLAND } from '../../server/game/run.js';
+import { COLORADO, PORTLAND, SIXER } from '../../server/game/run.js';
 import { confirmNight } from '../../server/game/nights.js';
 
 const HOUR = 3600_000;
@@ -82,6 +82,23 @@ await r.check('WR1', 'Portland leads: three nights, all open, each song with its
   assert(last.open && /^Night 3 is open for picks\. .* on Saturday 2 January\.$/.test(last.note), last.note);
   assert(last.wide <= 0, `${last.wide}px too wide`);
   await page.close();
+});
+
+await r.check('WR15', 'With every song listed, on any run, nothing is wider than the phone, down to 320 px', async () => {
+  for (const [day, id] of [['2026-12-14T20:00:00Z', SIXER.id], ['2026-12-28T17:00:00Z', PORTLAND.id]]) {
+    clock.at = Date.parse(day);
+    for (const width of [320, 340, 360]) {
+      const ctx = await b.newContext({ viewport: { width, height: 740 }, isMobile: true, hasTouch: true }), page = await open(ctx);
+      // A title as long as the archive's longest, whichever archive this is.
+      await page.evaluate(() => { const v = window.__hub.view('tonights-five'); v.pool.shown = Infinity;
+        v.pool.setRows(v.prices.rows.map((x, k) => (k ? x : { ...x, title: 'The Very Hallucinogenic Song Title That Never Seems to End' }))); });
+      // A phone zooms out to fit a page too wide for it, so it is the page's width against the screen's own that tells.
+      const s = await seen(page), over = await page.evaluate((w) => document.documentElement.scrollWidth - w, width);
+      assert(s.open && s.run === id, `${id} is not the run open for picks: ${s.run}`);
+      assert(over <= 0, `${s.run} at ${width}: ${over}px too wide`);
+      await ctx.close();
+    }
+  }
 });
 
 const T = rows.map((x) => x.title);
@@ -236,6 +253,55 @@ await r.check('WR13', 'At its longest the countdown stays on one line above the 
     assert(/^10 days, 10 hr, 59 min$/.test(box.text) && box.right <= box.edge && box.bottom <= box.art, `${width}: ${JSON.stringify(box)}`);
     await ctx.close();
   }
+});
+
+await r.check('WR14', 'On a phone the count and a Save follow the reader down the song list, clear of the feedback button; a save there with no name goes up to the name field', async () => {
+  clock.at = Date.parse('2026-12-28T17:00:00Z');
+  for (const width of [320, 360, 390]) {
+    const ctx = await b.newContext({ viewport: { width, height: 740 }, isMobile: true, hasTouch: true }), page = await open(ctx);
+    const save = page.locator('#tonights-five .sx-bar-save'), said = page.locator('#tonights-five .sx-bar-said');
+    const song = page.locator('#tonights-five .sx-song'), count = async () => (await page.locator('#tonights-five .sx-bar-n').textContent());
+    const down = async () => { await song.nth(10).evaluate((n) => n.scrollIntoView({ block: 'center' })); };
+    // Both Saves are filled in the cream of the page's play buttons, or neither is.
+    const cream = () => page.evaluate(() => { const probe = document.createElement('i'); probe.style.color = 'var(--now)'; document.body.append(probe);
+      const now = getComputedStyle(probe).color; probe.remove();
+      return ['.sx-save', '.sx-bar-save'].map((s) => getComputedStyle(document.querySelector(`#tonights-five ${s}`)).backgroundColor === now).join(); });
+    await down();
+    assert(await cream() === 'false,false', `${width}: Save stands out before the five is full`);
+    assert(await count() === '0 of 5 songs not saved yet', `${width}: ${await count()}`);
+    for (let k = 8; k < 13; k++) await song.nth(k).tap();
+    assert(await count() === '5 of 5 songs not saved yet', `${width}: ${await count()}`);
+    assert(await cream() === 'true,true', `${width}: Save does not stand out on a full five`);
+    await down();
+    const at = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect(), bar = box('#tonights-five .sx-bar'), s = box('#tonights-five .sx-bar-save'), f = box('.fb-open');
+      return { foot: Math.round(innerHeight - bar.bottom), clear: f.left - s.right, tall: s.height };
+    });
+    assert(at.foot === 0 && at.clear >= 0 && at.tall >= 44, `${width}: ${JSON.stringify(at)}`);
+    await song.nth(7).tap();
+    assert(await said.textContent() === 'Your five is full. Take a song off to make room.' && await said.isVisible(), `${width}: ${await said.textContent()}`);
+    await song.nth(8).tap();
+    assert(await said.textContent() === '' && /^4 of 5/.test(await count()), `${width}: ${await said.textContent()}, ${await count()}`);
+    await song.nth(8).tap();
+    await save.tap();
+    const name = page.locator('#tonights-five .sx-name');
+    assert(await name.evaluate((n) => { const q = n.getBoundingClientRect(); return document.activeElement === n && q.top > 48 && q.bottom < innerHeight; }), `${width}: the name field is not on screen with the focus`);
+    assert(await said.textContent() === 'Give a name of 2 to 24 characters for the board.', `${width}: ${await said.textContent()}`);
+    await name.fill(`Phone Fan ${width}`);
+    assert(await said.textContent() === '', `${width}: with a name typed the bar still says ${await said.textContent()}`);
+    await down();
+    await save.tap();
+    await page.waitForFunction(() => /^Saved/.test(document.querySelector('#tonights-five .sx-bar-said').textContent), null, { timeout: 5000 });
+    assert(await count() === '5 of 5 songs saved', `${width}: ${await count()}`);
+    assert(await cream() === 'false,false', `${width}: Save still stands out once saved`);
+    await page.locator('#tonights-five .sx-tag[data-tag="opener"]').first().tap();
+    assert(await said.textContent() === '' && await count() === '5 of 5 songs changes not saved', `${width}: with a tag pressed the bar still says ${await said.textContent()}, ${await count()}`);
+    assert(await cream() === 'true,true', `${width}: Save does not stand out with changes not saved`);
+    await ctx.close();
+  }
+  const desk = await b.newContext({ viewport: { width: 1280, height: 900 } }), page = await open(desk);
+  assert(!await page.locator('#tonights-five .sx-bar').isVisible(), 'the bar shows beside a desktop’s two columns');
+  await desk.close();
 });
 
 await r.check('WR12', 'No errors anywhere in the runs', async () => { assert(!errors.length, errors.join(' | ')); });

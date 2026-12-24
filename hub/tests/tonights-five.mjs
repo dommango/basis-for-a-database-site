@@ -340,6 +340,15 @@ await r.check('TF19', 'The page opens on last night’s result for a player: son
   });
   await box.locator('.sx-result-share').click();
   await page.waitForFunction(() => window.__shared === 'tonights-five.png', null, { timeout: 5000 });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => false });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async () => {} } });
+  });
+  await box.locator('.sx-result-share').click();
+  await box.getByText('Picture copied: paste it into a post.', { exact: true }).waitFor({ timeout: 5000 });
+  const elsewhere = await page.locator('#tonights-five .sx-card .sx-status, #tonights-five .sx-bar-said').allTextContents();
+  assert(elsewhere.length === 2 && elsewhere.every((t) => t === ''), 'the result’s Share also wrote by the entry: ' + JSON.stringify(elsewhere));
+  assert(!ours(log.errors).length, 'sharing the result: ' + ours(log.errors).join(' | '));
   await box.locator('.sx-result-board').click();
   const after = await five(page);
   assert(after.i === 1 && after.board.length === 2, JSON.stringify({ i: after.i, board: after.board }));
