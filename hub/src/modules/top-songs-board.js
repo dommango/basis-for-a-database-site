@@ -1,8 +1,8 @@
 // The leaderboard in Top songs over the years: the ten most-played songs after a show, as numbered rows with a bar
 // each. The rows stay in rank order in the page, so they read aloud in order too.
 // It has to be readable while it plays, so:
-//  - Counts and bars change on every show. The order, the places and the arrows change together, and never while
-//    a change of order is still moving; at the faster speeds a few shows go by between two changes.
+//  - The board is always that of one show: plays, bars, places and arrows change together. A new order waits until
+//    the last one has finished moving, so at the faster speeds the board may trail the show line by a moment.
 //  - No row crosses another. Rows that keep their order among themselves slide together; any other row fades out
 //    where it was before the slide and fades in at its new place after it.
 (function () {
@@ -79,18 +79,13 @@
   HUB.topSongsBoard = function topSongsBoard(run, titleOf) {
     const list = el('ol', { class: 'lb-list' }), note = el('p', { class: 'lb-note' });
     const root = el('div', { class: 'lb' }, [list, note]);
-    // counted: the show the counts are of. placed: the show the order is of, which may trail it while playing.
-    let rows = new Map(), counted = null, placed = null, resting = true, busyUntil = 0, landing = 0;
+    // placed: the show the board is of, or is moving to; it may trail the one asked for while playing.
+    let rows = new Map(), placed = null, resting = true, busyUntil = 0, landing = 0;
 
-    function count(i) {
-      const most = run.plays(run.leader(i), i);
-      for (const row of rows.values()) {
-        row.n = run.plays(row.song, i);
-        row.count.textContent = fmt(row.n);
-        row.bar.style.width = `${(row.n / most) * 100}%`;
-        say(row);
-      }
-      counted = i;
+    function count(row, i) {
+      row.n = run.plays(row.song, i);
+      row.count.textContent = fmt(row.n);
+      row.bar.style.width = `${(row.n / run.plays(run.leader(i), i)) * 100}%`;
     }
 
     function reorder(top) {
@@ -100,36 +95,46 @@
       if (list.contains(focused)) focused.focus({ preventScroll: true });
     }
 
-    // The whole board after show i: counts, order, places and arrows.
+    // The whole board after show i: order, plays, places and arrows.
     function arrange(i, every) {
-      const { rows: top, tied } = run.board(i), old = rows, was = [...old.keys()];
-      // At rest an arrow says what the show on screen changed; while playing, what changed since the order last up.
+      const { rows: top, tied } = run.board(i), old = rows, changed = !sameOrder(top);
+      // At rest an arrow says what the show on screen changed; while playing, what changed since the board last up.
       const moved = run.movesBetween(every && placed !== null && placed < i ? placed : i - 1, i);
-      const changed = top.length !== was.length || top.some((r, k) => r.song !== was[k]);
       const moves = changed && placed !== null && !HUB.env.reducedMotion && list.isConnected && list.clientHeight > 0;
       clearTimeout(landing);
-      for (const { li } of old.values()) li.getAnimations().forEach((a) => a.cancel());
-      if (changed) reorder(top);
-      // A row just come in is out of sight until its move ends, so its place can be right from the start.
-      for (const r of top) if (!old.has(r.song)) rows.get(r.song).rank.textContent = r.rank;
+      landing = 0;
+      if (changed) {
+        for (const { li } of old.values()) li.getAnimations().forEach((a) => a.cancel());
+        reorder(top);
+      }
+      // A row just come in is out of sight until its move ends, so it can be right from the start.
+      for (const r of top) if (!old.has(r.song)) { rows.get(r.song).rank.textContent = r.rank; count(rows.get(r.song), i); }
       placed = i;
-      count(i);
-      note.textContent = tied ? `${plural(tied, 'more song')} tied at ${fmt(top.at(-1).n)}.` : '';
-      const land = () => top.forEach((r) => place(rows.get(r.song), r.rank, moved(r.song), every > 0));
+      const land = () => {
+        landing = 0;
+        for (const r of top) { count(rows.get(r.song), i); place(rows.get(r.song), r.rank, moved(r.song), every > 0); }
+        note.textContent = tied ? `${plural(tied, 'more song')} tied at ${fmt(top.at(-1).n)}.` : '';
+      };
       if (!moves) { land(); return; }
       const ms = every ? MOVE_MS : JUMP_MS;
       travel(list, old, rows, ms);
-      // Places change half way, while the rows that trade are out of sight, so they never read out of order.
+      // Plays and places change half way, while the rows that trade are out of sight, so they never read out of order.
       landing = setTimeout(land, ms / 2);
       busyUntil = performance.now() + ms + (every && every < ms ? REST_MS : 0);
     }
 
+    function sameOrder(top) {
+      const was = [...rows.keys()];
+      return top.length === was.length && top.every((r, k) => r.song === was[k]);
+    }
+
     function show(i, song, every = 0) {
-      const jumped = !every && i !== counted, stopped = !every && !resting;
-      if (jumped) for (const row of rows.values()) { clearTimeout(row.arrow); row.arrow = 0; }
-      const due = every ? placed !== i && performance.now() >= busyUntil : jumped || (stopped && placed !== i);
-      if (due || placed === null) arrange(i, every);
-      else if (counted !== i) count(i);
+      const stopped = !every && !resting;
+      if (i !== placed) {
+        if (!every && !stopped) for (const row of rows.values()) { clearTimeout(row.arrow); row.arrow = 0; }
+        // While playing, a move under way ends first, and a new order also waits for its rest.
+        if (!every || (!landing && (performance.now() >= busyUntil || sameOrder(run.board(i).rows)))) arrange(i, every);
+      }
       resting = !every;
       for (const [s, row] of rows) row.button.setAttribute('aria-pressed', String(s === song));
     }

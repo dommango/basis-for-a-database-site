@@ -5703,32 +5703,37 @@ const pressPlay = (page) => page.locator('#top-songs .pill').click();
     assert(slow >= 1 && slow <= 5 && fast >= 12 && fast <= 32, `${slow} shows at 1 a second, ${fast} at 8`);
     return `${slow} and ${fast} shows in 3 s; ${options.join(' | ')}`;
   });
-  await r.check('TL10', 'At every speed the playing board can be read in any frame: no row over another, places in order, counts on every show', async () => {
+  await r.check('TL10', 'At every speed the playing board can be read in any frame: no row over another, and order, places and plays all of one show', async () => {
     const said = [];
     for (const speed of [1, 3, 8, 24]) {
       await page.locator('#rot-speed').selectOption(String(speed));
       // The first months, when places change most.
       await toYear(page, 1996);
       await sleep(700);
-      const got = await page.evaluate(async (ms) => {
+      const got = await page.evaluate(async ({ ms, speed }) => {
         const v = window.__hub.view('top-songs'), bad = [], moves = new Set(), shows = new Set();
-        const song = (li) => +li.querySelector('.lb-row').dataset.song, n = (li) => +li.querySelector('.lb-n').textContent;
+        const boards = new Map(), board = (i) => boards.get(i) || boards.set(i, new Map(v.run.board(i).rows.map((r) => [r.song, r]))).get(i);
+        // The latest show, up to a second and a half back, that every row in sight is right for.
+        const oneShow = (rows) => {
+          for (let i = v.at; i >= Math.max(0, v.at - Math.ceil(speed * 1.5)); i--) if (rows.every((r) => board(i).get(r.song)?.n === r.n && board(i).get(r.song).rank === r.rank)) return i;
+          return -1;
+        };
         document.querySelector('#top-songs .pill').click();
         for (const end = performance.now() + ms; performance.now() < end && !bad.length;) {
           await new Promise(requestAnimationFrame);
           const rows = [...document.querySelectorAll('.lb-list > li')].filter((li) => +getComputedStyle(li).opacity > 0.02)
-            .map((li) => ({ y: li.getBoundingClientRect().top, h: li.offsetHeight, rank: +li.querySelector('.lb-rank').textContent, name: li.querySelector('.lb-name').textContent })).sort((a, b) => a.y - b.y);
+            .map((li) => ({ y: li.getBoundingClientRect().top, h: li.offsetHeight, rank: +li.querySelector('.lb-rank').textContent, n: +li.querySelector('.lb-n').textContent, song: +li.querySelector('.lb-row').dataset.song, name: li.querySelector('.lb-name').textContent })).sort((a, b) => a.y - b.y);
           rows.slice(1).forEach((row, i) => {
             if (row.y < rows[i].y + rows[i].h - 1) bad.push(`${rows[i].name} over ${row.name} after show ${v.at + 1}`);
             if (row.rank < rows[i].rank) bad.push(`${rows[i].rank} above ${row.rank} after show ${v.at + 1}`);
           });
           moves.add([...document.querySelectorAll('.lb-list > li:not(.lb-gone) .lb-name')].map((n) => n.textContent).join());
           shows.add(v.at);
-          for (const li of document.querySelectorAll('.lb-list > li:not(.lb-gone)')) if (n(li) !== v.run.plays(song(li), v.at)) bad.push(`${n(li)} plays shown after show ${v.at + 1}: ${li.textContent}`);
+          if (oneShow(rows) < 0) bad.push(`after show ${v.at + 1} no one show has ${rows.map((r) => `${r.rank} ${r.name} ${r.n}`).join(', ')}`);
         }
         document.querySelector('#top-songs .pill').click();
         return { bad: bad.slice(0, 3), orders: moves.size, shows: shows.size };
-      }, speed === 1 ? 6000 : 4000);
+      }, { ms: speed === 1 ? 6000 : 4000, speed });
       assert(!got.bad.length && (speed === 1 || got.orders > 1), `${speed} a second: ${JSON.stringify(got)}`);
       said.push(`${speed} a second: ${got.shows} shows, ${got.orders} orders`);
       await agrees(page);
