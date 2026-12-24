@@ -379,8 +379,6 @@ HUB.makeDerived = function makeDerived(D) {
   const { closest } = HUB.makeSimilar(D);
   // Openers, closers and encores per song, and a year's typical night: core/set-stats.js.
   const { setPositions, typicalSetlist } = HUB.makeSetStats(D, (song) => VEHICLE.test(D.songs[song].title));
-  // Songs ranked by the setlists since their last play, and which of those waits are dusted off: core/overdue.js.
-  const overdue = once('overdue', () => HUB.makeOverdue(setlists(), (song) => VEHICLE.test(D.songs[song].title)));
   // Each night's rarity, the average gap of its songs, and the nights ranked by it: core/rarity.js.
   const rarity = once('rarity', () => HUB.makeRarity(setlists(), (song) => VEHICLE.test(D.songs[song].title)));
   // The all-timer nights, the deepest rooms and the hottest weekday, up to the charted frontier: core/all-timers.js.
@@ -393,8 +391,8 @@ HUB.makeDerived = function makeDerived(D) {
   const fingerprints = once('fingerprints', () => HUB.makeFingerprints(self, HUB.lineup.eras));
 
   const self = { countable, setlists, onThisDay, returns, segueAt, totals, pairs, longestChain, yearly, songYearly,
-    songSegues, songNights, coversByArtist, gaps, bustOutsFor, overdue, rarity, allTimers, guests, teases, fingerprints, runs, runOf, similar, closest, setPositions, typicalSetlist, showByKey, showSuffix, takes, entries,
-    longest, timed, unfinished, unfinishedFor, leftHanging, whiteWhale, BUSTOUT, OVERDUE_MIN: HUB.makeOverdue.PLAYS_MIN, RARITY_MIN: HUB.makeRarity.SONGS_MIN,
+    songSegues, songNights, coversByArtist, gaps, bustOutsFor, rarity, allTimers, guests, teases, fingerprints, runs, runOf, similar, closest, setPositions, typicalSetlist, showByKey, showSuffix, takes, entries,
+    longest, timed, unfinished, unfinishedFor, leftHanging, whiteWhale, BUSTOUT, RARITY_MIN: HUB.makeRarity.SONGS_MIN,
     ROOM_MIN: HUB.makeAllTimers.ROOM_MIN, DAY_MIN: HUB.makeAllTimers.DAY_MIN, range, eras, stretches };
   // The record book's rankings live in records.js, beside this file rather than in it, and read
   // the selectors above so every board counts segues and shows the way the rest of the hub does.

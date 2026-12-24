@@ -132,7 +132,7 @@ await r.check('R1', 'Every view file the build found registers its view, with a 
 const inGutter = (page) => page.evaluate(() => {
   const out = [];
   const unseen = (el) => { const sr = el.closest('.sr-only'); return !!sr && getComputedStyle(sr).clipPath === 'inset(50%)'; };
-  const skip = (el) => el.closest('.scroll-x, .sil-track, dialog, .deck, #tip, .preview-card, svg, canvas, [hidden]') || unseen(el);
+  const skip = (el) => el.closest('.scroll-x, dialog, .deck, #tip, .preview-card, svg, canvas, [hidden]') || unseen(el);
   for (const el of document.querySelectorAll('#top *, #main *, #about *, #dictionary *, #whats-new *')) {
     if (skip(el) || !el.getClientRects().length) continue;
     const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
@@ -469,91 +469,6 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     }
     assert(counts.length === 5 && counts.every((c) => c === TOTAL.shows), counts.join(','));
     return counts.join(',');
-  });
-  await r.check('P1-silence', 'Bust-outs counts every setlist away at the return of the longest one', async () => {
-    await go(page, 'bust-outs');
-    await sleep(400);
-    await page.locator('#bust-outs .sil-side .btn').click();
-    await sleep(400);
-    const n = await page.locator('.sil-count').textContent(), longest = await page.evaluate(() => window.__hub.ctx().derived.gaps()[0].len);
-    assert(n === commas(longest), `counter reads ${n}, the longest is ${longest}`);
-    const to = await page.evaluate(() => window.__hub.view('bust-outs').g.to.date);
-    const [now, lbl, mark] = await page.evaluate(() => ['.sil-now', '.sil-count-lbl', '.sil-mark'].map((q) => document.querySelector(q).textContent));
-    assert(now.startsWith(to), `the strip names ${now} at the end, not the return on ${to}`);
-    assert(lbl.includes(to) && !/setlists later/.test(lbl), 'label: ' + lbl);
-    assert(mark.includes(to) && mark.includes(`after ${n} setlists`), 'mark: ' + mark);
-    const at = await page.evaluate(() => { const v = window.__hub.view('bust-outs'); return v.list[v.g.fromPos + v.k] === v.g.to; });
-    assert(at, 'the playhead is not on the return show');
-  });
-  await r.check('G1', 'Bust-outs rides whichever one is clicked, and opens the night the song came back', async () => {
-    await go(page, 'bust-outs');
-    await sleep(300);
-    await page.locator('#bust-outs .sil-row').nth(3).click();
-    await sleep(300);
-    const at = await page.evaluate(() => {
-      const v = window.__hub.view('bust-outs'), g = v.rows[3];
-      return { same: v.g === g, len: window.HUB.fmt(g.len), head: v.head.textContent, k: v.k, top: v.track.scrollTop,
-        spacer: v.spacer.style.height, want: (g.len + 1) * 7 + 'px', pressed: [...document.querySelectorAll('.sil-row[aria-pressed="true"]')].map((b) => b.dataset.i),
-        to: g.to.date, count: document.querySelector('.sil-count').textContent };
-    });
-    assert(at.same && at.head.includes(at.len + ' setlists'), JSON.stringify(at));
-    assert(at.k === 0 && at.top === 0 && at.count === '0' && at.spacer === at.want, 'the strip did not restart: ' + JSON.stringify(at));
-    assert(at.pressed.length === 1 && at.pressed[0] === '3', 'row marked: ' + at.pressed.join(','));
-    await page.locator('#bust-outs .sil-side .link').click();
-    await sleep(500);
-    const arcs = await page.evaluate(() => ({ active: window.__hub.active(), date: document.querySelector('.inv-info .num')?.textContent }));
-    assert(arcs.active === 'one-show' && arcs.date === at.to, `wanted the night of ${at.to}, got ${JSON.stringify(arcs)}`);
-    return `${at.len} setlists, back on ${at.to}`;
-  });
-  await r.check('P4-bustouts-threshold', 'Bust-outs lists every bust-out at the house line of 100 setlists, with Show all', async () => {
-    await go(page, 'bust-outs');
-    await sleep(300);
-    const got = await page.evaluate(() => {
-      const d = window.__hub.ctx().derived, v = window.__hub.view('bust-outs');
-      return { threshold: d.BUSTOUT, rows: v.rows.length, more: document.querySelector('#bust-outs .sil-list + .link').textContent };
-    });
-    const want = await recountBustOuts(page);
-    assert(got.threshold === 100 && got.rows === want.rows, JSON.stringify({ got, want }));
-    assert(got.more === `Show all ${got.rows} bust-outs`, 'Show all button: ' + got.more);
-    return `${got.rows} bust-outs at ${got.threshold}+ setlists`;
-  });
-  await r.check('P5-overdue', 'Bust-outs: Most overdue now rides the longest current wait to the newest setlist and marks it already at or past its usual gap', async () => {
-    await go(page, 'bust-outs');
-    await sleep(300);
-    const want = await page.evaluate(() => {
-      const v = window.__hub.view('bust-outs'), D = v.ctx.data, list = v.list, at = new Map(), plays = new Map(), gaps = new Map();
-      list.forEach((s, pos) => {
-        for (const song of new Set(s.tracks.map((t) => t.song))) {
-          if (at.has(song)) gaps.set(song, [...(gaps.get(song) || []), pos - at.get(song) - 1]);
-          at.set(song, pos);
-          plays.set(song, (plays.get(song) || 0) + 1);
-        }
-      });
-      const vehicle = /\bJam\b|Drum|^unknown$|Medley|Soundcheck|Countdown|Improv/;
-      const rows = [...plays].filter(([song, n]) => n >= 10 && !vehicle.test(D.songs[song].title) && at.get(song) < list.length - 1)
-        .map(([song, n]) => ({ song, n, len: list.length - 1 - at.get(song) })).sort((a, b) => b.len - a.len || b.n - a.n || a.song - b.song);
-      const top = rows[0], g = [...gaps.get(top.song)].sort((a, b) => a - b), usual = g[Math.floor(0.95 * (g.length - 1))];
-      return { title: D.songs[top.song].title, len: top.len, from: list[at.get(top.song)].date, newest: list[list.length - 1].date,
-        dusted: top.len >= 15 && top.len >= usual, next: D.songs[rows[1].song].title };
-    });
-    await page.locator('#bust-outs .try', { hasText: 'Most overdue now' }).click();
-    await sleep(300);
-    const n = (k) => k.toLocaleString('en-US');
-    const said = await page.locator('#bust-outs .try-answer').textContent();
-    assert(said.startsWith(`Most overdue of songs played 10+ times: ${want.title}, ${n(want.len)} setlists since ${want.from}${want.dusted ? ', already at or past its usual gap' : ''}.`), said);
-    assert(said.includes(` Next: ${want.next} `), said);
-    await page.locator('#bust-outs .sil-side .btn').click();
-    await sleep(400);
-    const end = await page.evaluate(() => ({ count: document.querySelector('.sil-count').textContent, now: document.querySelector('.sil-now').textContent,
-      lbl: document.querySelector('.sil-count-lbl').textContent, mark: document.querySelector('.sil-mark').textContent,
-      open: document.querySelector('#bust-outs .sil-side .link').hidden, skip: document.querySelector('#bust-outs .sil-side .btn').textContent }));
-    assert(end.count === n(want.len) && end.now.startsWith(want.newest) && end.lbl.includes(want.newest), JSON.stringify(end));
-    assert(end.mark.includes(`still no ${want.title}`) && end.open && end.skip === 'Skip to the newest setlist', JSON.stringify(end));
-    await page.locator('#bust-outs .sil-row').first().click();
-    await sleep(300);
-    const back = await page.evaluate(() => !document.querySelector('#bust-outs .sil-side .link').hidden && !!window.__hub.view('bust-outs').g.to);
-    assert(back, 'a bust-out row did not bring back the night it returned');
-    return said;
   });
   await r.check('P7-rarity', 'Show rarity: the Record book ranks the rarest setlist first, Every show colours by it, and the newest reading stops at the frontier', async () => {
     await go(page, 'record-book');
@@ -930,12 +845,12 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     await page.evaluate(() => {
       const orig = HUB.registry.get.bind(HUB.registry);
       HUB.registry.get = (id) => {
-        if (id !== 'bust-outs') return orig(id);
+        if (id !== 'timelines') return orig(id);
         const real = orig(id);
         return real && { ...real, poster: () => { throw new Error('A7-errors synthetic failure'); } };
       };
     });
-    await page.evaluate(() => window.__hub.open('bust-outs'));
+    await page.evaluate(() => window.__hub.open('timelines'));
     await page.waitForSelector('[role="alert"]', { timeout: 10000 });
     await sleep(200);
 
@@ -1110,8 +1025,8 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     await sleep(600);
     const st = await page.evaluate(() => ({ active: window.__hub.active(), date: window.__hub.view('one-show')?.show.date }));
     assert(st.active === 'one-show' && st.date === '1999-05-11', JSON.stringify(st));
-    for (const [old, now] of [['web', 'connections'], ['lifespans', 'timelines'], ['road', 'follow-the-tour'], ['tour-map', 'follow-the-tour'], ['silence', 'bust-outs'],
-      ['gaps', 'bust-outs'], ['rotation', 'top-songs'],
+    for (const [old, now] of [['web', 'connections'], ['lifespans', 'timelines'], ['road', 'follow-the-tour'], ['tour-map', 'follow-the-tour'], ['silence', 'timelines'],
+      ['gaps', 'timelines'], ['bust-outs', 'timelines'], ['rotation', 'top-songs'],
       ['yours', 'biscuits-cracked'], ['your-shows', 'biscuits-cracked'], ['climb', 'segues-by-year'], ['call', 'segue-chains'],
       ['guess-trend', 'segues-by-year'], ['guess-song', 'segue-chains'], ['show-fingerprints', 'every-show']]) {
       await page.evaluate((h) => { location.hash = h; }, old);
@@ -1238,7 +1153,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     await page.evaluate(() => { location.hash = 'no-such-view'; });
     text = await notice();
     assert(text === '"#no-such-view" is not an address here. Showing the home screen.' && (await hub(page, () => window.__hub.page())) === 'home', text);
-    await go(page, 'bust-outs');
+    await go(page, 'timelines');
     assert((await notice()) === '', 'the notice outlived the next page the reader opened');
     assert((await page.locator('.router-notice').count()) === 1, 'more than one notice region');
   });
@@ -3416,11 +3331,11 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await sleep(200);
     const [home, lead] = await page.evaluate(() => [document.activeElement.dataset.id, document.querySelector('.tile').dataset.id]);
     assert(home && home === lead, 'on the home screen the skip link landed on ' + home + ', not the first tile');
-    await go(page, 'bust-outs');
+    await go(page, 'timelines');
     await page.locator('.skip').focus();
     await page.keyboard.press('Enter');
     await sleep(200);
-    assert((await page.evaluate(() => document.activeElement.id)) === 'bust-outs-h', 'in a view the skip link did not land on its heading');
+    assert((await page.evaluate(() => document.activeElement.id)) === 'timelines-h', 'in a view the skip link did not land on its heading');
   });
   await ctx.close();
 }
@@ -3713,7 +3628,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await page.waitForFunction(() => document.getElementById('tip').classList.contains('on'));
     const shown = await page.evaluate(() => document.getElementById('tip').textContent);
     assert(shown.length > 0, 'tooltip has no content while shown');
-    await go(page, 'bust-outs');
+    await go(page, 'timelines');
     await sleep(200);
     const [text, vis] = await page.evaluate(() => {
       const t = document.getElementById('tip');
@@ -4938,7 +4853,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
   r.setPage(page);
   // Opening a view the usual way, but waiting for the error boundary rather than for the
-  // view itself to become active (which never happens: connections and bust-outs both need d3,
+  // view itself to become active (which never happens: connections and segues-by-year both need d3,
   // and d3 is blocked).
   async function openBroken(id) {
     await page.evaluate((i) => window.__hub.open(i), id);
@@ -4958,7 +4873,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(first.hash === '#connections', 'the address was not updated: ' + first.hash);
     assert(/couldn.t draw/i.test(first.message), 'no failure message: ' + JSON.stringify(first.message));
     assert(first.h1s.length === 0, 'an orphaned heading stayed on the page: ' + first.h1s.join(', '));
-    await openBroken('bust-outs'); // bust-outs also needs d3; opening a second broken view must not pile up behind the first
+    await openBroken('segues-by-year'); // segues-by-year also needs d3; opening a second broken view must not pile up behind the first
     const second = await page.evaluate(() => ({
       sections: document.querySelectorAll('#main section').length,
       h1s: [...document.querySelectorAll('#main h1')].map((h) => h.textContent),
