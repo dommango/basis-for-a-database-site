@@ -312,12 +312,12 @@ test('an archive with no take to play answers 503 rather than taking a score it 
 test('each day’s take comes from the built archive by the page’s own rules, the same every time, with its night among the archive’s own', { skip: noTakes && 'this archive has no takes' }, () => {
   const titles = new Set(raw.songs.map((row) => row[0])), days = Array.from({ length: 30 }, (_, i) => i + 1);
   const one = createJamSongs(raw), two = createJamSongs(raw);
-  for (const day of days) assert.ok(titles.has(one(day).title), `day ${day}: ${one(day).title}`);
-  assert.deepEqual(days.map((d) => one(d).title), [...days].reverse().map((d) => two(d).title).reverse());
-  assert.deepEqual(days.map((d) => one(d).key), [...days].reverse().map((d) => two(d).key).reverse());
+  for (const day of days) assert.ok(titles.has(one(day).title), `day ${day} is of no song in the archive`);
+  // Some of these days are yet to come, and this runs in public: a failure says the day, never its song or night.
+  for (const day of [...days].reverse()) assert.ok(one(day).title === two(day).title && one(day).key === two(day).key, `day ${day} differs when asked for in another order`);
   for (const day of days) {
     const take = one(day);
-    assert.match(take.key, /^\d{4}-\d{2}-\d{2}(?:-\d+)?$/, `day ${day}: ${take.key}`);
+    assert.match(take.key, /^\d{4}-\d{2}-\d{2}(?:-\d+)?$/, `day ${day}: not a night’s key`);
     assert.ok(take.nights.has(take.key), `day ${day}: its own night is not among the nights to pick from`);
     assert.deepEqual([...take.nights], [...one(1).nights], `day ${day}: the nights to pick from depend on the day`);
   }

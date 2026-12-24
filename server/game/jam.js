@@ -11,7 +11,7 @@ import { compileFunction } from 'node:vm';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'hub', 'src');
 // The Dockerfile copies these same files into the image the server runs from.
-const SHARED = ['core/lineup.js', 'core/data.js', 'modules/name-that-jam-game.js'];
+const SHARED = ['core/lineup.js', 'core/data.js', 'modules/name-that-jam-list.js', 'modules/name-that-jam-game.js'];
 
 function run(file, name, value) {
   const path = join(SRC, file);

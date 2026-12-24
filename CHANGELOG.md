@@ -32,6 +32,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - On a phone, Tonight's Five keeps your count and a Save button at the foot of the screen as you scroll the songs.
 - Tonight's Five lights up Save my five in cream once all five songs are picked, until they're saved.
 - Fixed: on small phones, song lists in Tonight's Five and Sixer Card fit the screen, and Follow the Tour's Play button no longer covers the totals.
+- From 1 January, every Call the Jam comes from the versions fans name as favorites. No version repeats until all have been played, and the same song won’t turn up twice in a week.
 - New: a weekly board for Call the Jam. It adds up your points Monday to Sunday, shows each day as a bar, and starts fresh every Monday, so anyone can lead it.
 - Call the Jam's boards have a page of their own, with today, this week and all time side by side. Your result says where you stand and leads there.
 - New: Past jams. Play any earlier day of Call the Jam from a calendar, or press Deal me one. It’s just for fun: your streak, points, badges and the boards never see it.

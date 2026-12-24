@@ -1050,6 +1050,17 @@ seven, and each wrong name earns a hint: the year of the night after one, the so
 venue is never a hint: with the year it names the night on about half of days, and the setlist names the song.
 Days before `EASIER_FROM` keep their rules, so no day already played changes its song.
 
+From `LIST_FROM` (#21, 1 January 2027) every day draws from one list, whatever the era: the versions fans name as
+favorites (`hub/src/modules/name-that-jam-list.js`), each still held to the length, tape and 120-plays rules. Every
+version is played once before any comes round again, and a song rests `SONG_GAP` days between its versions. A version
+whose tape was measured starts its clip at the measured spot, as long as the game still plays that same recording; the
+rest start a fifth of the way in.
+
+The list says which versions can come up, never when. A day's take is worked out from a hash of the take and the day as
+it is asked for, passing over what earlier days have used, and is stored nowhere, so nothing in the repository, the data
+or the page pairs a day to come with its jam, and nothing added to them may. That keeps answers out of sight, not out of
+reach: the rules run in the browser, so someone who runs this code for a later day gets its answer.
+
 A day listed in `STARTS` starts its clip that many seconds into its take instead. The table holds day numbers and
 seconds only, and moves nothing but the start: not the take, not the score. A listed start that would leave the
 day's take too short for the longest clip is passed over for the rules' own. A day open anywhere must

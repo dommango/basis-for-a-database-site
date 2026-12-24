@@ -86,7 +86,7 @@ COPY --from=build --chown=node:node /app/server ./server
 COPY --from=build --chown=node:node /app/hub/skeleton.mjs ./hub/skeleton.mjs
 COPY --from=build --chown=node:node /app/hub/dist ./hub/dist
 COPY --from=build --chown=node:node /app/hub/src/core/util.js /app/hub/src/core/lineup.js /app/hub/src/core/data.js ./hub/src/core/
-COPY --from=build --chown=node:node /app/hub/src/modules/name-that-jam-game.js ./hub/src/modules/
+COPY --from=build --chown=node:node /app/hub/src/modules/name-that-jam-list.js /app/hub/src/modules/name-that-jam-game.js ./hub/src/modules/
 
 ENV NODE_ENV=production
 USER node
