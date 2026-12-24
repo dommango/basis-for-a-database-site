@@ -79,7 +79,7 @@
 @media (max-width:700px){
   .search{position:static}
   .search-toggle{display:inline-flex}
-  .search-field{position:absolute;top:10px;right:12px;display:none}
+  .search-field{position:absolute;top:10px;right:12px;z-index:1;display:none}
   .search.open .search-field{display:block}
   .search.open .search-input{width:min(70vw,300px)}
 }

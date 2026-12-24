@@ -91,7 +91,7 @@
     toggle.classList.toggle('pb-go', go);
     toggle.disabled = s.state === 'finding';
     if (go) {
-      toggle.replaceChildren(HUB.icon('play', 16, true), el('span', { class: 'pb-go-t' }, ['Continue ', el('span', { class: 'pb-go-date num', text: s.show.date })]));
+      toggle.replaceChildren(HUB.icon('play', 16, true), el('span', { class: 'pb-go-t' }, ['Continue ', el('span', { class: 'pb-go-date', text: s.show.date })]));
       toggle.setAttribute('aria-label', `Continue ${s.show.date}, the show you were playing: ${songOf(s)}, ${mmss(s.at)} in`);
       toggle.title = `Picks up ${s.show.date} where you stopped, whatever night is on screen`;
       return;

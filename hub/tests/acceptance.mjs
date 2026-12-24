@@ -2953,13 +2953,14 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await r.check('PB-phone', 'On a phone Continue and its night’s date sit inside their button, clear of everything else in the bar, on every page and from 320 px', async () => {
     const bad = [];
     const look = () => page.evaluate(() => {
-      const box = (n) => n.getBoundingClientRect(), b = box(document.querySelector('.pb-toggle')), t = document.querySelector('.pb-go-t');
+      const box = (n) => n.getBoundingClientRect(), b0 = document.querySelector('.pb-toggle'), b = box(b0), t = document.querySelector('.pb-go-t');
       const text = document.createRange(); text.selectNodeContents(t);
       const w = box(text), others = [...document.querySelectorAll('.pb-tr .icon-btn:not(.pb-toggle), .pb-text')].filter((n) => n.getClientRects().length).map(box);
-      return { says: t.textContent, inside: w.left >= b.left && w.right <= b.right && w.top >= b.top && w.bottom <= b.bottom, tall: b.height, on: b.right <= innerWidth,
+      const ink = (n) => getComputedStyle(n).color;
+      return { says: t.textContent, inked: ink(document.querySelector('.pb-go-date')) === ink(b0) && ink(b0) !== getComputedStyle(b0).backgroundColor, inside: w.left >= b.left && w.right <= b.right && w.top >= b.top && w.bottom <= b.bottom, tall: b.height, on: b.right <= innerWidth,
         over: others.filter((o) => o.left < b.right && o.right > b.left).length, song: box(document.querySelector('.pb-song')).width, wide: document.documentElement.scrollWidth > innerWidth };
     });
-    const judge = (where, at) => { if (at.says !== `Continue ${kept.date}` || !at.inside || at.tall < 44 || !at.on || at.over || at.song < 60 || at.wide) bad.push(`${where}: ${JSON.stringify(at)}`); };
+    const judge = (where, at) => { if (at.says !== `Continue ${kept.date}` || !at.inked || !at.inside || at.tall < 44 || !at.on || at.over || at.song < 60 || at.wide) bad.push(`${where}: ${JSON.stringify(at)}`); };
     for (const id of PAGES()) { await go(page, id); judge(id, await look()); }
     for (const width of [320, 360, 430, 640, 641]) { await page.setViewportSize({ width, height: 844 }); judge(width, await look()); }
     assert(!bad.length, bad.slice(0, 3).join('; '));
