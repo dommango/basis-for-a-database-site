@@ -395,7 +395,7 @@ two tape hosts (A7-bar), and the bar never covering the data credit or the feedb
 the Follow the Tour map suite (`tests/follow-the-tour.mjs`: playing, stepping
 years, what the map keeps from earlier years, the camera, the totals and
 callouts, sharing a year, reduced motion, a picked tour stepped stop by stop, the
-States lens), the Follow the Tour sound suite
+States lens, the stage on a phone), the Follow the Tour sound suite
 (`tests/follow-the-tour-sound.mjs`), the Bisco Cracked story suite
 (`tests/biscuits-cracked.mjs`: every card for the five sample fans at phone, short-phone and
 desk width with motion on and off, the fans' colours, a thin list's short story,
