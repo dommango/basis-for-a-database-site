@@ -48,7 +48,7 @@
   .deck-right{gap:4px}
   .deck-right .deck-dictionary{margin-left:6px}
 }
-@media (max-width:600px){
+@media (max-width:700px){
   .deck-whats-new .wn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .deck-whats-new{position:relative;flex-direction:column;justify-content:center;gap:1px;min-width:30px;margin-right:2px}
   .deck-whats-new svg{display:block}
