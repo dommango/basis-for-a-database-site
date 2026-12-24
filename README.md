@@ -503,8 +503,8 @@ npm run test:fixture    # build:fixture, then every suite that needs no real arc
 ```
 
 `hub/tests/fixture-archive.json` is an archive in the real one's schema, made
-up from end to end: 24 invented venues in real cities, 28 invented songs and
-114 nights from 1999 to 2024, with two tours of eight shows or more,
+up from end to end: 24 invented venues in real cities, 29 invented songs and
+120 nights from 1999 to 2025, with two tours of eight shows or more,
 multi-night stands, New Year's runs, a song that sits out more than 100
 setlists before it comes back, an overdue song, covers, a mashup, songs left
 unfinished and finished on a later night, performance marks, sit-ins, teases,
