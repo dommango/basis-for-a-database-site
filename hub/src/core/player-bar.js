@@ -2,7 +2,7 @@
 // Hidden until there is a tape to play or one waiting to continue, so a reader who never listens never sees it.
 // It shows the night's fingerprint disc, the song, the night (a link to it in Dissect a show), the night's tape as
 // a line to seek along, each tape track as wide as it runs, and previous, play or pause, and next. A place kept from
-// an earlier visit is a Continue button: it starts nothing by itself. While the bar shows, the page keeps its height
+// an earlier visit is a Continue button that names its night, which need not be the night on screen: it starts nothing by itself. While the bar shows, the page keeps its height
 // clear at the foot (--player), so it never covers the data credit or the feedback button.
 (function () {
   const { el, mmss } = HUB;
@@ -85,16 +85,18 @@
     time(s);
   }
 
-  // Play and pause name what they will do; a kept place reads Continue, with where it stopped.
+  // Play and pause name what they will do; a kept place reads Continue and the date of its own night, with where it stopped.
   function dressToggle(s) {
     const go = s.state === 'saved';
     toggle.classList.toggle('pb-go', go);
     toggle.disabled = s.state === 'finding';
     if (go) {
-      toggle.replaceChildren(HUB.icon('play', 16, true), el('span', { text: 'Continue' }));
-      toggle.setAttribute('aria-label', `Continue ${songOf(s)}, ${mmss(s.at)} in`);
+      toggle.replaceChildren(HUB.icon('play', 16, true), el('span', { class: 'pb-go-t' }, ['Continue ', el('span', { class: 'pb-go-date', text: s.show.date })]));
+      toggle.setAttribute('aria-label', `Continue ${s.show.date}, the show you were playing: ${songOf(s)}, ${mmss(s.at)} in`);
+      toggle.title = `Picks up ${s.show.date} where you stopped, whatever night is on screen`;
       return;
     }
+    toggle.removeAttribute('title');
     toggle.replaceChildren(HUB.icon(s.playing ? 'pause' : 'play', 18, true));
     toggle.setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
   }

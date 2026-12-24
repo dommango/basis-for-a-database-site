@@ -114,7 +114,7 @@ Pull requests are welcome. Before opening one:
 - If fans will notice the change, add one line in their words to
   `CHANGELOG.md` under the merge day's `## YYYY-MM-DD` heading (UTC), newest
   first, following the standard at the top of that file. The build inlines it
-  into the site's What's new page and fails on a malformed section; the tests
+  into the site's Release notes page and fails on a malformed section; the tests
   fail any item over 200 characters.
 
 ## Add a view

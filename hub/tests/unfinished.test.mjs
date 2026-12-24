@@ -4,7 +4,7 @@
 // Usage: node --test tests/unfinished.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadDerived, fixture } from './derived-harness.mjs';
+import { loadDerived, loadHub, fixture } from './derived-harness.mjs';
 
 const makeDerived = loadDerived();
 const SONG = 'Basis for a Day';
@@ -82,4 +82,21 @@ test('a play marked unfinished with no finish linked to it is left hanging', () 
   assert.deepEqual(hanging.map((h) => [h.show.date, h.track.k]), [['2002-02-01', 1]]);
   assert.ok(Object.isFrozen(hanging));
   assert.equal(derived([endNight({ finishes: [] })]).leftHanging().length, 0, 'an unmarked play is never left hanging');
+});
+
+// What the view says of the longest wait, from its own Try, over a stand-in for the drawn page.
+function longestWait(spec) {
+  const data = fixture(spec), rows = makeDerived(data).unfinished();
+  const HUB = loadHub([]);
+  let def = null;
+  Object.assign(HUB, { el: () => ({}), fmt: (n) => String(n), mmss: String, register: (d) => { def = d; } });
+  loadHub(['unfinished.js'], HUB);
+  const node = { replaceChildren() {}, querySelectorAll: () => [], querySelector: () => null };
+  return def.tries[0].run({ ctx: { data, derived: makeDerived(data) }, rows, shown: rows.length, i: 0, card: node, listEl: node, strip: { select() {} } });
+}
+
+test('the view counts the wait in days, with the setlists in between', () => {
+  const said = longestWait([openNight(), filler(1), filler(2), endNight({ date: '2002-12-29' })]);
+  assert.match(said, /finished 362 days later, 2 setlists in between\.$/);
+  assert.doesNotMatch(said, /nights later/);
 });

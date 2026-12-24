@@ -17,7 +17,7 @@
   // How long the band left it hanging, in the words a fan would use.
   function gap(row) {
     if (!row.days) return 'the same day, at a second show';
-    return row.days === 1 ? 'the next night' : `${fmt(row.days)} nights later`;
+    return row.days === 1 ? 'the next night' : `${fmt(row.days)} days later`;
   }
   function between(row) {
     return row.len ? `, ${fmt(row.len)} setlist${row.len === 1 ? '' : 's'} in between` : '';

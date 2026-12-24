@@ -159,7 +159,7 @@ hub/            The page itself
                  fan that picks two of its songs, the spare, the pinned takes and their stand-ins, which card brings each
                  song in, and the backup takes, from modules/biscuits-cracked-soundtrack.js; cracked-fans.test.mjs: the same
                  cards and each one's soundtrack for the five invented fans in sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
-                 malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
+                 malformed CHANGELOG.md, and no item runs past 200 characters; changelog.test.mjs: when the unread dot on the Release notes link lights and clears, from core/changelog.js; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
                  name-that-jam.test.mjs: Call the Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, a song's nights by year and month, how close a wrong call came, lengths and how each went, the last seven days, what the home screen's tile says, points out of ten, badges, share text,
                  saved games, the replay of a sent game, the days a board is open, when a day is over everywhere, the week a day is in and the board's order, from modules/name-that-jam-game.js, each step told once a day whatever other tabs are open, from modules/name-that-jam-steps.js, and each clip's loudness, from modules/name-that-jam-level.js, on derived-harness.mjs;
                  name-that-jam-move.test.mjs: the code a move carries, two devices' games brought together and what is asked first, from modules/name-that-jam-move.js;
@@ -211,7 +211,7 @@ archive/upcoming.json       (the band's announced dates; read, never fetched liv
                                             hub/src/basemap.json (Natural Earth outlines, inlined)
                                             hub/src/jam.json     (the jam and its beats, inlined)
                                             hub/src/constellation.json (Every show's eras layout, inlined)
-                                            CHANGELOG.md         (the What's new page, inlined)
+                                            CHANGELOG.md         (the Release notes page, inlined)
 ```
 
 `export.py` never touches the network — it only reads the sqlite archive,
@@ -450,7 +450,7 @@ and reduced motion, closed for good, taken down once out of date, each opening w
 or a pasted code carrying the key, name and games, the link cleared from the address before the error reporter sees it and kept
 out of the offline copy, and a device with its own games asked before any are merged or replaced). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
-the notes, data dictionary and What's new pages at desktop and 390 px phone width, lays the phone
+the notes, data dictionary and Release notes pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
 contact sheets (every card of the five sample fans, and five frames of every
 hand-off, one picture per width); add `cracked` after the folder for the sheets alone,

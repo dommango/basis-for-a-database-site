@@ -143,7 +143,7 @@
     if (next) { root.querySelector('.home-sub').append(next); placeFoot(root); }
     root.querySelector('#home-doors').replaceChildren(...HUB.homeNight.doors(ctx));
     const first = HUB.homeNight.opening(ctx), years = el('nav', { class: 'night-years', 'aria-labelledby': 'year-doors-h' });
-    night = HUB.homeNight.build(root.querySelector('#home-night'), ctx, { first, years, wait: true, onDeal: (s) => strip.go(s.i) });
+    night = HUB.homeNight.build(root.querySelector('#home-night'), ctx, { first, years, wait: true, onDeal: (s) => strip.go(s.i), settle: () => strip.settle() });
     strip = HUB.homeStrip.build(root.querySelector('#home-strip'), ctx, { first: first.show, onNight: night.put, onLand: (animate) => night.land(animate) });
     root.querySelector('#home-strip-foot').replaceChildren(years);
     root.querySelector('#home-tiles').replaceWith(el('nav', { id: 'home-tiles', 'aria-label': 'Views' }, groups(ctx)));

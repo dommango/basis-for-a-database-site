@@ -1,4 +1,4 @@
-// The top bar: the way home and the Menu of every view on the left, What's new, the notes on the data, the data dictionary and
+// The top bar: the way home and the Menu of every view on the left, Release notes, the notes on the data, the data dictionary and
 // the Motion control on the right. Inside a view the bar also names it, so the reader always knows where they are.
 (function () {
   const { el } = HUB;
@@ -34,7 +34,9 @@
     here = el('span', { class: 'deck-here', 'aria-hidden': 'true' });
     searchSlot = disabledSearch();
     whatsNewDot = el('span', { class: 'dot', 'aria-hidden': 'true', hidden: true });
-    const whatsNew = el('a', { class: 'deck-whats-new', href: '#whats-new', onclick: HUB.hub.go('whats-new') }, [el('span', { class: 'wn-label', text: "What's new" }), whatsNewDot]);
+    // The narrow bar shows the icon over the one word "Notes" (deck.css); a screen reader is told the whole name at any width.
+    const whatsNew = el('a', { class: 'deck-whats-new', href: '#whats-new', onclick: HUB.hub.go('whats-new') }, [HUB.icon('notes', 18),
+      el('span', { class: 'wn-label', text: 'Release notes' }), el('span', { class: 'wn-short', 'aria-hidden': 'true', text: 'Notes' }), whatsNewDot]);
     const deck = el('header', { class: 'deck' }, el('div', { class: 'deck-in' }, [
       el('nav', { class: 'deck-left', 'aria-label': 'Site' }, [
         el('a', { class: 'wordmark', href: '#', 'aria-label': 'Basis for a Database, home', onclick: HUB.hub.go('home') },
@@ -58,7 +60,7 @@
   function setPage(where, def) {
     back.hidden = where.page === 'home';
     jump.setPage(where);
-    here.textContent = def ? def.title : where.page === 'about' ? 'About the data' : where.page === 'dictionary' ? 'Data dictionary' : where.page === 'whats-new' ? "What's new"
+    here.textContent = def ? def.title : where.page === 'about' ? 'About the data' : where.page === 'dictionary' ? 'Data dictionary' : where.page === 'whats-new' ? 'Release notes'
       : where.page === 'sixer-card-rules' ? 'Sixer Card rules' : '';
     whatsNewDot.hidden = !HUB.changelog.hasUnseen();
   }
