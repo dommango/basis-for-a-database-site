@@ -1126,11 +1126,11 @@ line. Beside it are the streak, the last seven days and a countdown to midnight 
 `name-that-jam-week.js`). The share text (`shareText`) gives the score and badge, a row for the song, a row for the night
 and the streak once it has passed one, and names no song, night, year or venue.
 
-Under the game is the day's board (`hub/src/modules/name-that-jam-board.js`): a place, a name, the
-seconds, whether the night was found and the points, most points first and equal points sharing a place. A
-reader's first finished game goes on it only when they give a name and press Put me on the board. Unless they untick Put my
+The day's board is the first tab of the boards' own screen (`hub/src/modules/jam-boards.js`, below): a place, a name, the
+seconds, whether the night was found and the points, most points first and equal points sharing a place. The way onto it
+is part of the day's result (`hub/src/modules/name-that-jam-board.js`). A reader's first finished game goes on it only when they give a name and press Put me on the board. Unless they untick Put my
 score up each day from now on, each later one goes up by itself under that name (the choice is kept in
-`long-segue:jam-board`, and the box stays under the board's heading to turn it off); if it is refused, the form comes back. `POST /api/game/jam`
+`long-segue:jam-board`, and from then on the box stays on the game's page, before the game is over too, to turn it off); if it is refused, the form comes back. `POST /api/game/jam`
 takes the names they gave, the length each was given at, the show key they picked for the night and whether they
 asked for the year, never a score: the server (`server/game/jam-route.js`) works out the day's song and the night
 it came from and plays the game through the page's own rules (`server/game/jam.js` runs those files, so the two
