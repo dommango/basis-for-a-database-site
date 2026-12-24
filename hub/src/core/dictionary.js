@@ -13,7 +13,8 @@
   function inASetlist() {
     return ['In a setlist', [
       shared('segue'),
-      ['segued', 'A night that is 60% segued ran 60% of its songs straight into the next one.'],
+      ['segued', 'On a night that is 60% segued, 60% of the songs segued into the next one.'],
+      ['segues out of, segues into', 'Segues out of a song start there and segue into another song. Segue chains counts them in times: every appearance in a setlist, not shows, so a song that comes back the same night counts again.'],
       ['segue pair', 'Two songs joined by a segue, in that order. A into B and B into A are two different pairs.'],
       ['unbroken run, or chain', 'Songs joined by segues, one after another, with no stop. It ends when the band stops or the set does.'],
       shared('reprise'),

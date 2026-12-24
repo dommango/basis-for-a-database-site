@@ -12,6 +12,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-24
 - A song fingerprint's centre is now one blue all over: the deeper the blue, the more often the song segued into the next one. Grey means it never has.
+- Segue chains now leads with the song each one segues into most and how often. Every step of your chain shows its own count, and a link opens that song on the Segue Network.
 - Top songs by year is now Top songs over the years: the all-time ranking, from the first show to the latest. Press Play every show and watch it change setlist by setlist, at the speed you like.
 - The bubbles view of the top songs is gone. The leaderboard tells the story on its own.
 - What's new is now called Release notes. On a phone it has an icon and a name instead of a bare dot, and the dot comes back for every new note, even a second one the same day.

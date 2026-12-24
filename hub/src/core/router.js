@@ -1,12 +1,14 @@
 // Addresses. No hash is the home screen; #about is the notes on the data and #dictionary the data dictionary; #connections is a view;
 // #one-show-1999-05-11(-2) is a view with a night loaded; #follow-the-tour-2001 is a view on one
-// year; #sixer-card-rules is the Sixer Card's own rules page, address-only like About and Release notes.
+// year; #connections/i-man is the Segue Network with a song picked, by its slug on discobiscuits.net, and the bar then
+// shows the view's own address; #sixer-card-rules is the Sixer Card's own rules page, address-only like About and Release notes.
 // Opening a page adds a history entry, so the browser's Back button returns to where the reader was.
 (function () {
   const { el } = HUB;
   const RE = /^([a-z]+(?:-[a-z]+)*?)(?:-(\d{4}-\d{2}-\d{2})(?:-([12]))?|-(\d{4}))?$/;
   const SHOW_VIEWS = new Set(['one-show', 'every-show']);
   const YEAR_VIEWS = new Set(['follow-the-tour']);
+  const SONG_VIEW = /^connections\/([a-z0-9-]+)$/;
   // Addresses from before the views were renamed, kept so links already shared still land.
   const OLD_NAMES = Object.freeze({ inverted: 'one-show', web: 'connections', lifespans: 'timelines', road: 'tour-map', silence: 'bust-outs',
     gaps: 'bust-outs', rotation: 'top-songs', yours: 'your-shows', climb: 'segues-by-year', 'guess-trend': 'segues-by-year',
@@ -30,6 +32,12 @@
     if (name === 'dictionary') return { page: 'dictionary', notice: null };
     if (name === 'whats-new') return { page: 'whats-new', notice: null };
     if (name === 'sixer-card-rules') return { page: 'sixer-card-rules', notice: null };
+    const picked = SONG_VIEW.exec(name);
+    if (picked) {
+      const song = ctx.data.songs.findIndex((s) => slugOf(s) === picked[1]);
+      return { page: 'view', id: 'connections', show: null, year: null, song: song < 0 ? null : song,
+        notice: song < 0 ? `No song at "#${name}" in the archive.` : null };
+    }
     const m = RE.exec(name);
     const id = m && (OLD_NAMES[m[1]] || m[1]);
     if (Object.hasOwn(STEPS, name)) return { page: 'view', ...STEPS[name], show: null, year: null, notice: null };
@@ -53,6 +61,10 @@
     } else if (m[4]) notice = `${HUB.registry.get(id).title} doesn't open on one year.` + showing(id);
     return { page: 'view', id, show, year, notice };
   }
+
+  const slugOf = (song) => song.page.split('/').pop();
+  // The address that opens the Segue Network on one song, for a link that has to work in a new tab too.
+  const songAddress = (song) => '#connections/' + slugOf(ctx.data.songs[song]);
 
   // The address for a page: a view that draws the loaded night carries that night's date, and a
   // view that is on one year carries the year.
@@ -126,6 +138,7 @@
     const target = parse(location.hash);
     if (target.show != null) HUB.store.set({ show: target.show, cursor: 0 }, 'hash');
     if (target.year != null) HUB.store.set({ year: target.year }, 'hash');
+    if (target.song != null) HUB.store.set({ song: target.song }, 'hash');
     HUB.hub.show(target, { focus: !!e });
     write(target, false);
     count(target);
@@ -149,5 +162,5 @@
     count(target);
   }
 
-  HUB.router = Object.freeze({ start, parse, push });
+  HUB.router = Object.freeze({ start, parse, push, songAddress });
 })();

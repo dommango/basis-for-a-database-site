@@ -1743,31 +1743,66 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     await go(page, 'segue-chains');
     await sleep(400);
     const at = await page.evaluate(() => ({
-      run: document.querySelector('#segue-chains .call-run').textContent,
+      map: document.querySelector('#segue-chains .call-map').textContent,
+      run: document.querySelector('#segue-chains .call-run').hidden,
+      lead: document.querySelector('#segue-chains .call-lead').textContent,
+      sum: document.querySelector('#segue-chains .call-sum').textContent,
       moves: [...document.querySelectorAll('#segue-chains .call-move .cm')].map((n) => n.textContent),
-      counts: [...document.querySelectorAll('#segue-chains .call-move .num:last-child')].map((n) => +n.textContent.replace(/,/g, '')),
+      counts: [...document.querySelectorAll('#segue-chains .call-move .cn')].map((n) => +n.textContent.replace(/,/g, '')),
       openers: document.querySelectorAll('#segue-chains .call-open').length,
     }));
-    assert(/has opened [\d,]+ shows\.$/.test(at.run), 'the opening line reads ' + JSON.stringify(at.run));
+    assert(/opened [\d,]+ shows$/.test(at.map) && at.run, 'the opening chain reads ' + JSON.stringify(at.map));
+    assert(at.lead.startsWith(`Most often into ${at.moves[0]}: ${at.counts[0]} of its `), 'the lead reads ' + JSON.stringify(at.lead));
+    assert(/played [\d,]+ times, counting every appearance, not shows .*[\d,]+ of those times it segued into another song/.test(at.sum), 'the counts read ' + JSON.stringify(at.sum));
     assert(at.moves.length === 8 && at.openers === 10, `${at.moves.length} ways out, ${at.openers} openers listed`);
     assert(at.counts.every((n, i) => i === 0 || n <= at.counts[i - 1]), 'the ways out are not ordered by how often: ' + at.counts.join(','));
     await page.locator('#segue-chains .call-move').first().click();
     await sleep(700);
     const next = await page.evaluate(() => ({
-      path: [...document.querySelectorAll('#segue-chains .call-map span:not(.call-chev)')].map((n) => n.textContent),
-      run: document.querySelector('#segue-chains .call-run').textContent,
+      path: [...document.querySelectorAll('#segue-chains .call-map .cq')].map((n) => n.textContent),
+      hops: [...document.querySelectorAll('#segue-chains .call-hop .num')].map((n) => n.textContent),
+      run: document.querySelector('#segue-chains .call-run').hidden,
       head: document.querySelector('#segue-chains .call-q').textContent,
     }));
     assert(next.path.length === 2 && next.path[1] === at.moves[0], 'the chain reads ' + next.path.join(' > '));
-    assert(/played this chain, in this order, [\d,]+ times?\.$/.test(next.run), 'the chain line reads ' + JSON.stringify(next.run));
-    assert(next.head === 'Out of ' + at.moves[0], 'the list is headed ' + JSON.stringify(next.head));
-    await page.locator('#segue-chains .try', { hasText: 'Follow the most-played road' }).click();
+    assert(next.hops.join() === `${at.counts[0]} times` && next.run, 'the segue is counted ' + JSON.stringify(next.hops));
+    assert(next.head === 'Segues out of ' + at.moves[0], 'the list is headed ' + JSON.stringify(next.head));
+    await page.locator('#segue-chains .try', { hasText: 'Follow the most common chain' }).click();
     await sleep(700);
     const road = await page.evaluate(() => ({ run: document.querySelector('#segue-chains .call-run').textContent,
       said: document.querySelector('#segue-chains .try-answer').textContent }));
-    assert(/played this chain, in this order, [\d,]+ times?\.$/.test(road.run), 'the road is a chain the band never played: ' + JSON.stringify(road.said));
-    assert(road.said.endsWith(' ' + road.run), `the road answer ${JSON.stringify(road.said)} disagrees with the chain line ${JSON.stringify(road.run)}`);
-    return `${next.path.join(' > ')} — ${next.run}`;
+    assert(/^The band has segued through all \d+ songs in a row (?:once: \d{4}-\d\d-\d\d|[\d,]+ times)\.$/.test(road.run), 'the Try lands on a chain the band never made: ' + JSON.stringify(road.said));
+    assert(road.said.endsWith(' ' + road.run), `the Try answer ${JSON.stringify(road.said)} disagrees with the chain line ${JSON.stringify(road.run)}`);
+    // A chain the band never made whole says nothing: walk the first row until the count runs out.
+    const whole = () => page.evaluate(() => {
+      const D = window.__hub.ctx().derived, T = window.__hub.ctx().data.songs;
+      const path = [...document.querySelectorAll('#segue-chains .call-map .cq')].map((n) => n.textContent);
+      const n = D.setlists().reduce((a, s) => a + s.tracks.filter((_, k) => path.every((t, j) => s.tracks[k + j]
+        && T[s.tracks[k + j].song].title === t && (j === path.length - 1 || D.segueAt(s, k + j)))).length, 0);
+      return { n, len: path.length, hidden: document.querySelector('#segue-chains .call-run').hidden,
+        hops: [...document.querySelectorAll('#segue-chains .call-hop .num')].map((x) => x.textContent) };
+    });
+    let step = await whole();
+    while (step.n && step.len < 10) {
+      await page.locator('#segue-chains .call-move').first().click();
+      await sleep(50);
+      step = await whole();
+    }
+    assert(!step.n && step.hidden, 'a chain never made whole still has a line: ' + JSON.stringify(step));
+    assert(step.hops.length === step.len - 1 && step.hops.every((h) => /^(once|[1-9][\d,]* times)$/.test(h)), 'a step has no count: ' + step.hops.join(', '));
+    // The way to the Segue Network keeps the song on a plain click and in a tab of its own.
+    const song = await page.evaluate(() => [...document.querySelectorAll('#segue-chains .call-map .cq')].at(-1).textContent);
+    const door = page.locator('#segue-chains .call-door');
+    const onNetwork = (p) => p.waitForFunction((t) => document.querySelector('#connections .ego-h')?.textContent === t, song, { timeout: 10000 });
+    const [tab] = await Promise.all([ctx.waitForEvent('page'), door.click({ modifiers: ['ControlOrMeta'] })]);
+    await onNetwork(tab);
+    await tab.close();
+    await door.click();
+    await onNetwork(page);
+    assert(await page.evaluate(() => location.hash) === '#connections', 'the bar does not show the view\'s own address');
+    await page.goBack();
+    await page.waitForFunction(() => HUB.hub.where().id === 'segue-chains', null, { timeout: 5000 });
+    return `${next.path.join(' > ')} — ${next.hops[0]}`;
   });
   await r.check('P3-attract', 'Attract mode starts after six idle seconds and stops at the first input', async () => {
     await go(page, 'connections');
