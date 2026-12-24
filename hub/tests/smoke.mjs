@@ -92,13 +92,13 @@ for (const v of views) {
 }
 
 await r.check('S3-A7', 'One external script, Google Fonts, data.json and the games’ own server; nothing from the tape before Play', async () => {
-  const JAM = /^\/api\/game\/jam(\?day=\d+|\/step)$/;
+  const JAM = /^\/api\/game\/jam(\?day=\d+|\/step|\/week|\/all)$/;
   const { requests } = first.log;
   const scripts = requests.filter((q) => q.type === 'script');
   assert(scripts.length === 1 && scripts[0].url === D3, 'scripts: ' + scripts.map((s) => s.url).join(', '));
   const other = requests.filter((q) => !q.url.startsWith(base) && !FONTS.test(q.url) && q.url !== D3 && !q.url.startsWith('data:') && q.url !== first.log.jam);
   assert(!other.length, 'unexpected: ' + other.map((q) => q.url).join(', '));
-  // The page's own server: the page, its data, the Sixer Card's game state (server/game/route.js) and Name That Jam's board and step counts (server/game/jam-route.js).
+  // The page's own server: the page, its data, the Sixer Card's game state (server/game/route.js) and Name That Jam's boards and step counts (server/game/jam-route.js).
   const local = requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
   assert(local.every((u) => u === '/' || u === '/data.json' || /^\/api\/game\/sixer(\?run=sixer-2026)?$/.test(u) || JAM.test(u)), 'local: ' + local.join(', '));
 });

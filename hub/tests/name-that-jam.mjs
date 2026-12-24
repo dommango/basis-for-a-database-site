@@ -519,11 +519,9 @@ await r.check('NJ19', 'No night guess goes through the same bar: Back leaves the
   }
 });
 
-await r.check('NJ20', 'Every night row of every year holds its own two lines, date over venue, at phone and desktop widths, and the feedback button never covers the board’s scores on a phone', async () => {
+await r.check('NJ20', 'Every night row of every year holds its own two lines, date over venue, at phone and desktop widths', async () => {
   for (const size of [PHONE, DESK]) {
     const ctx = await b.newContext(size);
-    await ctx.route('**/api/game/jam?day=*', (route) => route.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: { day: 1, entries: Array.from({ length: 12 }, (_, i) => ({ player: `p${i}`, name: `Player with a long name ${i}`, secs: 2, points: 9, night: true })) } }) }));
     const { page } = await open(ctx, { at: nightNoon });
     const t = await today(page), n = await nightsOf(page);
     await listen(page, 1);
@@ -546,12 +544,6 @@ await r.check('NJ20', 'Every night row of every year holds its own two lines, da
       return { spilt, rows, long };
     });
     assert(!seen.spilt.length && seen.rows === n.all.length, `${seen.spilt.length} of ${seen.rows} rows spill at ${size.viewport.width} px: ${seen.spilt[0]}`);
-    const under = await page.evaluate(() => {
-      const fb = document.querySelector('.fb-open').getBoundingClientRect();
-      return [...document.querySelectorAll('.nj-board .sx-score')].filter((x) => x.getBoundingClientRect().right > fb.left).length;
-    });
-    const scores = await page.locator('.nj-board .sx-score').count();
-    assert(scores === 12 && !under, `${under} of ${scores} scores reach under the feedback button at ${size.viewport.width} px`);
     await ctx.close();
   }
 });
@@ -766,17 +758,16 @@ await r.check('NJ29', 'A returning reader sees the streak, seven days as dots an
   await ctx.close();
 });
 
-await r.check('NJ30', 'The play button is on a small phone’s first screen, every control is big enough to tap, and the Try row stands under the game and over the board', async () => {
+await r.check('NJ30', 'The play button is on a small phone’s first screen, every control is big enough to tap, and the Try row stands under the game, with no board below', async () => {
   for (const size of [{ ...PHONE, viewport: { width: 390, height: 600 } }, { ...PHONE, viewport: { width: 320, height: 600 } }, DESK]) {
     const ctx = await b.newContext(size);
     const { page } = await open(ctx);
-    await page.waitForFunction(() => !document.querySelector('.nj-board').hidden);
     const at = await page.evaluate(() => {
       const box = (q) => { const x = document.querySelector(q).getBoundingClientRect(); return { top: x.top, bottom: x.bottom }; };
-      return { play: box('.nj-play'), tries: box('.tries'), board: box('.nj-board'), rows: document.querySelectorAll('.tries').length, fold: innerHeight, wide: document.documentElement.scrollWidth - innerWidth,
+      return { play: box('.nj-play'), tries: box('.tries'), boards: document.querySelectorAll('.nj-board').length, rows: document.querySelectorAll('.tries').length, fold: innerHeight, wide: document.documentElement.scrollWidth - innerWidth,
         spill: [...document.querySelectorAll('.nj-len')].filter((x) => x.scrollWidth > x.clientWidth || x.offsetHeight < 44).length };
     });
-    assert(at.play.bottom <= at.fold && at.tries.top > at.play.bottom && at.board.top > at.tries.bottom && at.rows === 1 && at.wide <= 1 && !at.spill, `${size.viewport.width} px: ${JSON.stringify(at)}`);
+    assert(at.play.bottom <= at.fold && at.tries.top > at.play.bottom && !at.boards && at.rows === 1 && at.wide <= 1 && !at.spill, `${size.viewport.width} px: ${JSON.stringify(at)}`);
     await listen(page, 1);
     const fits = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, tall: ['.nj-find', '.nj-more'].map((q) => document.querySelector(q).offsetHeight) }));
     assert(fits.wide <= 1 && fits.tall.every((h) => h >= 44), `${size.viewport.width} px: ${JSON.stringify(fits)}`);

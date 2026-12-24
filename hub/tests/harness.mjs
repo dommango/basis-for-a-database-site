@@ -72,6 +72,11 @@ export function serve(opts = {}) {
       res.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' });
       return res.end(JSON.stringify({ success: true, data: { day: Number(new URL(req.url, 'http://x').searchParams.get('day')), entries: [] } }));
     }
+    // Its boards that add days up, asked for as they are turned to: nobody on them either.
+    if (/^\/api\/game\/jam\/(all|week)$/.test(file) && req.method === 'POST') {
+      res.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ success: true, data: { players: 0, entries: [], mine: null } }));
+    }
     // Call the Jam tells the server each step of a game it reaches (src/modules/name-that-jam-steps.js).
     if (file === '/api/game/jam/step' && req.method === 'POST') { res.writeHead(204); return res.end(); }
     // Where the day's tape is kept: not known here, so the page asks archive.org itself. tests/name-that-jam-wait.mjs answers it.
