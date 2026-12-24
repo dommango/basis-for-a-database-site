@@ -39,7 +39,7 @@
     v.still = HUB.bandStill(facts.waiting, isPhone);
     v.player = HUB.songsPlayer({ length: facts.steps.length, all: SPEEDS, usual: SPEEDS[0],
       show(at) { if (at !== v.look.at) look(v, { at }); },
-      changed(playing) { if (!playing && v.look.at === facts.steps.length - 1) look(v, {}); else drawPlay(v); } });
+      changed() { drawPlay(v); } });
     v.board = el('div', { class: 'band-board' }, [
       el('div', { class: 'band-controls' }, [v.play, v.scrub]), v.speed, v.after, legend(), v.stage,
       el('p', { class: 'view-hint', text: 'Each square is a song’s first time with Marlon. Pick a show to see its songs.' }), v.now, v.panel]);
@@ -59,9 +59,10 @@
     v.look = Object.freeze({ ...REST, ...next });
     draw(v);
   }
+  const ended = ({ facts }, at) => at === facts.steps.length - 1;
   function drawPlay(v) {
-    const on = v.player.playing();
-    v.play.replaceChildren(HUB.icon(on ? 'pause' : 'play', 14, true), on ? 'Pause' : v.look.at === null ? PLAY : 'Play on');
+    const on = v.player.playing(), { at } = v.look;
+    v.play.replaceChildren(HUB.icon(on ? 'pause' : 'play', 14, true), on ? 'Pause' : at === null || ended(v, at) ? PLAY : 'Play on');
   }
   function drawChart(v) {
     const { picked, at, allen } = v.look;
@@ -93,7 +94,8 @@
     const { facts, look: { at, picked } } = v;
     if (v.player.playing()) { v.player.stop(); return; }
     v.still.mark(null);
-    v.player.play(at ?? (picked === null ? 0 : facts.steps.findIndex((s) => s.n === picked)));
+    const from = at ?? (picked === null ? 0 : facts.steps.findIndex((s) => s.n === picked));
+    v.player.play(ended(v, from) ? 0 : from);
     // Bring the controls to the top, so they, the song and the chart are all in sight.
     v.board.scrollIntoView({ block: 'start', behavior: HUB.env.reducedMotion ? 'auto' : 'smooth' });
   }

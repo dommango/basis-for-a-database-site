@@ -5812,13 +5812,40 @@ const bandScrub = (page, n) => page.evaluate((show) => {
       await press();
       const tops = await page.evaluate(() => {
         const v = window.__hub.view('in-the-band'), seen = new Set(), board = document.querySelector('.band-board').getBoundingClientRect().top;
-        v.facts.steps.forEach((s, i) => { v.player.play(i); v.player.stop(); if (i < v.facts.steps.length - 1) seen.add(Math.round(document.querySelector('.band-svg').getBoundingClientRect().top - board)); });
+        v.facts.steps.forEach((_, i) => { v.player.play(i); v.player.stop(); seen.add(Math.round(document.querySelector('.band-svg').getBoundingClientRect().top - board)); });
         return [...seen];
       });
       if (tops.length !== 1) bad.push(`${width}: the chart stands at ${tops}`);
     }
     await page.setViewportSize({ width: 390, height: 664 });
     assert(!bad.length, bad.join('; '));
+  });
+  await r.check('MB2-end', 'Play ends with the newest first time still up, and from there, or from the latest show, Play has something to play', async () => {
+    const { first, shows } = await bandCount(page), on = (date) => first.filter((x) => x[1] === date).map((x) => x[0]);
+    const newest = on(first.at(-1)[1]), opening = on(first[0][1]), latest = await page.evaluate(() => window.__hub.ctx().data.shows.filter((s) => s.tracks.length).at(-1).date);
+    const playOut = async () => {
+      await page.evaluate(() => { const v = window.__hub.view('in-the-band'); v.player.play(v.facts.steps.length - 2); });
+      await page.waitForFunction(() => !window.__hub.view('in-the-band').player.playing());
+      await sleep(300);
+    };
+    const seen = () => page.evaluate(() => ({ song: document.querySelector('.band-song')?.textContent, lit: document.querySelectorAll('.band-sq:not(.dark)').length, live: !!document.querySelector('.band-board.live'),
+      button: document.querySelector('#in-the-band .pill').textContent, playing: window.__hub.view('in-the-band').player.playing() }));
+    const start = async () => { await page.evaluate(() => document.querySelector('#in-the-band .pill').click()); const got = await seen(); await press(); return got; };
+    await playOut();
+    const end = await seen();
+    assert(end.live && !end.playing && newest.includes(end.song) && end.lit === first.length && end.button === 'Play every first time', 'at the end: ' + JSON.stringify(end));
+    const again = await start();
+    assert(again.playing && again.lit === 1 && opening.includes(again.song), 'Play from the end: ' + JSON.stringify(again));
+    await bandScrub(page, shows);
+    const picked = await start(), many = on(latest).length;
+    assert(picked.playing && picked.lit === (many > 1 ? first.length - many + 1 : 1), 'Play from the latest show: ' + JSON.stringify(picked));
+    await playOut();
+    await bandScrub(page, 1);
+    assert(!(await seen()).live && await page.locator('.band-rows li').count() === opening.length, 'the slider did not leave the last step');
+    await playOut();
+    await page.locator('.try-pick').selectOption({ label: 'Allen at the same point' });
+    assert(!(await seen()).live && await page.locator('.band-allen').count() === 1, 'a Try did not leave the last step');
+    return `ends on ${end.song}`;
   });
   await r.check('MB3', 'Play lights one song a second to begin with, or three, goes on from a pause, and starts from the show picked', async () => {
     await go(page, 'home');
