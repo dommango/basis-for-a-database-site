@@ -28,7 +28,7 @@ test('every view in the repo is found, once, with its file', () => {
   const { views, scripts } = discoverViews(join(hub, 'src'));
   assert.ok(views.length >= 14, `only ${views.length} views`);
   assert.equal(new Set(views.map((v) => v.id)).size, views.length);
-  assert.deepEqual(views.find((v) => v.id === 'bust-outs'), { id: 'bust-outs', file: 'modules/gaps.js' });
+  assert.deepEqual(views.find((v) => v.id === 'top-songs'), { id: 'top-songs', file: 'modules/top-songs.js' });
   for (const v of views) assert.ok(scripts.includes(v.file), v.file);
 });
 

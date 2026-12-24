@@ -131,8 +131,7 @@ hub/            The page itself
                  beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
                  derived-harness.mjs on synthetic setlists; similar.test.mjs: Shows like this one
                  from core/similar.js, on the same harness; set-stats.test.mjs: openers, closers
-                 and a year's typical night from core/set-stats.js, on that harness too; overdue.test.mjs: Bust-outs'
-                 Most overdue now and its dusted-off mark from core/overdue.js, on it as well; rarity.test.mjs: each night's
+                 and a year's typical night from core/set-stats.js, on that harness too; rarity.test.mjs: each night's
                  setlist rarity from core/rarity.js, on it too; all-timers.test.mjs: the deepest rooms
                  and the hottest weekday from core/all-timers.js, on it again; guests.test.mjs: who sat in
                  and the songs guests join most from core/guests.js, on it once more; teases.test.mjs: the songs
@@ -528,8 +527,8 @@ Playwright suites that check its real figures (`acceptance.mjs`,
 `biscuits-cracked-play.mjs`, `biscuits-cracked-slice.mjs`, `biscuits-cracked-film.mjs`, `name-that-jam.mjs`, `name-that-jam-wait.mjs`, `name-that-jam-board.mjs`, `past-jams.mjs`, `feedback.mjs`), need the
 real archive and run under `npm test`.
 
-A view the archive is too thin to draw (no tour of eight shows, no bust-out, no
-2024 setlist to chart) says so in one line instead of drawing: it returns
+A view the archive is too thin to draw (too few rated setlists to chart, no jam
+on tape) says so in one line instead of drawing: it returns
 `HUB.tooThin(root, why)` from its poster (`hub/src/core/hub.js`). A new view
 that needs data the fixture lacks adds invented rows to the fixture in the
 same pull request. The smoke suite fails a view that shows that line; set

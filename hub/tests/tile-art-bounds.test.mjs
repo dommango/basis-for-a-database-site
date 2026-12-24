@@ -117,8 +117,9 @@ function fullNetwork() {
 }
 
 test('segue-network tile: a full network stays inside the 120x46 canvas, and every song on it is tied to another', () => {
-  const art = loadArt('connections.js', ['connections-graph.js']);
-  const root = art({ derived: makeDerived(fixture(fullNetwork())) });
+  const art = loadArt('connections.js', ['segue-words.js', 'connections-graph.js']);
+  const data = fixture(fullNetwork());
+  const root = art({ data, derived: makeDerived(data) });
   const dots = shapesOf(root, 'circle').map((c) => c.attrs), ties = shapesOf(root, 'line').map((l) => l.attrs);
   assert.equal(dots.length, 25, 'one in the middle, eight round it, sixteen outside');
   for (const { cx, cy, r } of dots) {
@@ -128,7 +129,8 @@ test('segue-network tile: a full network stays inside the 120x46 canvas, and eve
 });
 
 test('segue-network tile: an archive with no segues draws an empty picture', () => {
-  const art = loadArt('connections.js', ['connections-graph.js']);
-  const root = art({ derived: makeDerived(fixture([{ date: '2010-01-01', venue: 'A', songs: [['A', 0, 0, 300], ['B', 0, 0, 300]], votes: 20, cal: 5 }])) });
+  const art = loadArt('connections.js', ['segue-words.js', 'connections-graph.js']);
+  const data = fixture([{ date: '2010-01-01', venue: 'A', songs: [['A', 0, 0, 300], ['B', 0, 0, 300]], votes: 20, cal: 5 }]);
+  const root = art({ data, derived: makeDerived(data) });
   assert.equal(root.children.length, 0);
 });

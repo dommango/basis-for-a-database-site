@@ -16,8 +16,9 @@
   // Addresses of views that have gone, and the step of the view that does their job now: marking the shows you were
   // at moved from Your shows into Bisco Cracked, and Tour map's states, tours and stands into Follow the Tour's
   // States lens, whose address the bar then shows. #road still lands: its old name leads to tour-map, then here.
+  // Bust-outs has no heir of its own; Song timelines, which shows how long each song was away, is the nearest thing to it.
   const MOVED = Object.freeze({ 'your-shows': Object.freeze({ id: 'biscuits-cracked', step: 'shows' }),
-    'tour-map': Object.freeze({ id: 'follow-the-tour', step: 'states' }) });
+    'tour-map': Object.freeze({ id: 'follow-the-tour', step: 'states' }), 'bust-outs': Object.freeze({ id: 'timelines' }) });
   // Addresses that open a view on one of its steps: a link to them lands there, and the bar then shows the view's own address.
   const STEPS = Object.freeze({ 'call-the-jam-all-time': Object.freeze({ id: 'jam-boards', step: 'all-time' }),
     // Where the skeleton's script leaves the address once it has taken a moved game out of it (hub/skeleton.mjs).

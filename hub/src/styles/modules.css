@@ -32,7 +32,7 @@
 .home-lede .night-badge{margin:-2px 8px 0 0}
 /* the song disc (core/song-disc.js): a song's plays by year around the mark */
 .song-disc{display:inline-block;vertical-align:middle;flex:none}
-.search-option .song-disc,.sil-row .song-disc{margin:-4px 8px -2px 0}
+.search-option .song-disc{margin:-4px 8px -2px 0}
 .ego-head,.takes-head,.rot-picked{display:flex;align-items:center;gap:14px;min-width:0}
 .takes-disc:empty,.rot-picked[hidden]{display:none}
 .rot-picked{margin-top:12px}

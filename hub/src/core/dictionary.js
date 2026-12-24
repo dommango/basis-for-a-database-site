@@ -26,7 +26,7 @@
       ['unfinished', 'The band left the song without its ending that night. If discobiscuits.net names the later play that finishes it, Unfinished joins the two. With no such play it is left hanging.'],
       ['beginning, middle or ending only', 'The band played just that part of the song.'],
       ['tease', 'A bit of one song played inside another. Teases also counts samples, jams on another song, intros, fake-outs (the band makes as if to start a song, then doesn’t) and lyric quotes (a line sung from another song).'],
-      ['jam, Drumz', 'Open playing that the setlist lists by itself, not as part of a song. It counts as one of the night’s songs, but never as a debut, a one-off or overdue.'],
+      ['jam, Drumz', 'Open playing that the setlist lists by itself, not as part of a song. It counts as one of the night’s songs, but never as a debut or a one-off.'],
       ['rock opera nights', 'Nights that discobiscuits.net marks as holding one of the band’s rock operas. The button on Every show goes by that mark, not by the songs on the setlist, and dims every other night.'],
     ]];
   }
@@ -37,7 +37,6 @@
       ['counted show', 'A concert the band played for the public. Cancelled dates, radio and studio sessions, web streams and VIP soundchecks are in the archive but not in the show counts.'],
       ['gap', 'How many setlists the band played between two plays of a song. A night with no setlist in the archive doesn’t count toward it.'],
       shared('bust-out', `The games use a shorter wait, ${HUB.sixer.BUSTOUT_GAP} setlists, so more songs are worth bust-out points.`),
-      ['overdue', `A song still waiting to come back, longest wait first. Only songs on ${fmt(d.OVERDUE_MIN)} setlists or more are ranked. One past its usual gap has been gone as long as nearly every wait it has had before.`],
       ['longest dark', 'On Song timelines, the most whole calendar years in a row a song sat out before the band played it again, counted shows only. The longest wait comes first. If a song is still gone, the wait it’s on now doesn’t count.'],
       ['debut', 'The first setlist in the archive with that song on it. Many setlists from 1995 to 1998 are missing, so an early debut may not be the true first time.'],
       ['one-off', 'A song the band has played at one counted show and never again.'],
