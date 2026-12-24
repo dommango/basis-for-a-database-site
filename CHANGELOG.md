@@ -12,7 +12,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-24
 - New: Call the Jam's tile on the home screen tells you today's jam is up and the streak you're on, or your score and how long until the next one.
-- Put your name on the Call the Jam board once and your score goes up by itself each day after. Untick the box under the board to stop it.
+- Put your name on the Call the Jam board once and your score goes up by itself each day after. Untick the box above the scores to stop it.
 - Call the Jam ends on a new result card: your score, the song and its night. From there you can play the whole jam, share your squares or open the night.
 - Your Call the Jam result now shows your streak, your last seven days and a countdown to the next jam. Shared squares say which row is which, and carry your streak.
 - From 26 December, Call the Jam asks for the night once the song is settled: pick a year, tap a night, then call it. Your result shows your badge and how close you came.
