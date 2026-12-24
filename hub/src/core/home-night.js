@@ -40,12 +40,11 @@
       if (HUB.dotLayouts.TILES[HUB.dotLayouts.placeKey(s)]) r.states.add(HUB.dotLayouts.placeKey(s));
       rows.set(s.year, r);
     }
-    const top = new Map();
-    for (const [song, byYear] of ctx.derived.songYearly()) {
-      for (const [y, n] of byYear) if (!top.has(y) || n > top.get(y).n) top.set(y, { song, n });
-    }
+    // The most-played song by the end of a year, as Top songs over the years ranks it, so the door and the view agree.
+    const run = HUB.songRun(ctx.derived);
+    const topBy = (y) => { const at = run.endOf(y), song = run.leader(at); return run.shows[at].year > y ? null : { song, n: run.plays(song, at) }; };
     return {
-      of: (y) => { const r = rows.get(y), t = top.get(y); return { nights: r.nights.length, states: r.states.size, top: t ? t.song : null, topN: t ? t.n : 0, share: share.get(y) }; },
+      of: (y) => { const r = rows.get(y), t = topBy(y); return { nights: r.nights.length, states: r.states.size, top: t ? t.song : null, topN: t ? t.n : 0, share: share.get(y) }; },
     };
   }
 
@@ -197,7 +196,7 @@
       el('p', { class: 'label year-doors-h', id: 'year-doors-h', text: `In ${s.year}` }),
       door('every-show', 'Every show', [el('b', { text: fmt(y.nights) }), ` night${y.nights === 1 ? '' : 's'}`]),
       door('follow-the-tour', 'Toured', [el('b', { text: fmt(y.states) }), ` state${y.states === 1 ? '' : 's'} and provinces`]),
-      door('top-songs', 'Most played', y.top == null ? ['No setlists that year'] : [el('b', { text: ctx.data.songs[y.top].title }), `, ${plural(y.topN, 'night')}`]),
+      door('top-songs', 'Most played by then', y.top == null ? ['No setlists yet'] : [el('b', { text: ctx.data.songs[y.top].title }), `, ${plural(y.topN, 'play')}`]),
       door('segues-by-year', 'Segued', y.share == null ? ['Too few songs on record'] : [el('b', { text: HUB.pct(y.share) }), ' of songs']),
     ];
   }
