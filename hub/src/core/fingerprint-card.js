@@ -2,7 +2,7 @@
 // "What's this?" under it, or from Every show's legend. It closes when another night or song loads.
 // The night's badge (core/night-badge.js) or the song's disc (core/song-disc.js) is drawn big, its
 // parts numbered and named below, with that night's or song's own facts. The centre here is always the
-// badge's own: setlist rarity for a night, the share that segued for a song.
+// badge's own: setlist rarity for a night, how often it segued for a song.
 (function () {
   const { el, svg, fmt } = HUB;
   const ASK = "What's this?";
@@ -108,14 +108,15 @@
   function openSong(ctx, song) {
     const D = HUB.songDisc, scale = D.scale(ctx.derived), byYear = ctx.derived.songYearly().get(song) || new Map();
     const row = ctx.derived.songSegues().get(song), nights = ctx.derived.songNights().get(song), share = D.seguedShare(ctx, song);
-    const L = D.layout(byYear, share, scale, ART), at = songSpots(L, scale);
+    const L = D.layout(byYear, scale, ART), at = songSpots(L, scale);
     const drummers = ctx.derived.eras().filter((e) => e.drums !== 'guest drummers').map((e) => e.name.replace(/ era$/, ''));
     const shows = [...byYear.values()].reduce((a, n) => a + n, 0);
     open(ctx.data.songs[song].title, body(D.make(ctx, song, ART), [
       { text: `The ring is ${scale.Y0} to ${scale.Y1}, clockwise from the top. Each year gets a slice.`, angle: at.ring, to: L.rb },
       { text: 'A longer bar is a year they played it more. No bar, they didn’t play it.', angle: at.bar, to: at.big ? at.big.r1 + 2 : 0 },
       ...(scale.breaks.length ? [{ text: `A break in the ring is a new drummer: ${drummers.join(', then ')}.`, angle: at.drummer, to: L.rb }] : []),
-      { text: 'The centre fills blue by how often it ran straight into the next song.', centre: true },
+      { text: share ? 'The centre is how often it segued into the next song: the deeper the blue, the more often.'
+        : 'The centre is how often it segued into the next song: the deeper the blue, the more often. This one never has, so it stays grey.', centre: true },
     ], [
       at.big ? `Played at ${plural(shows, 'show')} across ${plural(byYear.size, 'year')}. Biggest year: ${at.big.year}, with ${fmt(byYear.get(at.big.year))}` : null,
       row ? `Segued out of ${fmt(row.segued)} of ${plural(row.plays, 'play')}, reprises included (${HUB.pct(share)})` : null,

@@ -79,7 +79,7 @@
   function pictures() {
     return ['The pictures', [
       ['show fingerprint', `One night as a disc. The ring is the setlist, clockwise from the top, and a gap is where the band stopped. Blue is an all-timer. The centre is setlist rarity, from grey (heavy rotation) to amber (long gone). Tap ${HUB.fingerprintCard.ASK} by a big one to see it explained.`],
-      ['song fingerprint', 'One song as a disc. Each year gets a slice, with a longer bar for a year they played it more. A break in the ring is a new drummer. The centre fills blue by how often the song ran straight into the next one.'],
+      ['song fingerprint', 'One song as a disc. Each year gets a slice, with a longer bar for a year they played it more. A break in the ring is a new drummer. The centre is how often the song segued into the next one: the deeper the blue, the more often. Grey means it never has.'],
       ['look-alikes', 'Nights whose setlists read most alike, by the songs and segue pairs they share. Sharing something the band rarely plays counts for more. Nights like this one, on Dissect a show, goes by songs alone.'],
     ]];
   }

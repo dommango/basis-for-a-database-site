@@ -4648,7 +4648,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       const near = (spots) => { const a = Object.entries(spots).filter(([k, v]) => k !== 'big' && v !== null).map(([, v]) => v); let least = Infinity;
         a.forEach((p, i) => a.slice(i + 1).forEach((q) => { const d = Math.abs(p - q) % (2 * Math.PI); least = Math.min(least, d, 2 * Math.PI - d); })); return least; };
       const nights = c.data.shows.filter((s) => s.tracks.length).map((s) => near(F.nightSpots(c.derived.fingerprints().of(s))));
-      const songs = c.data.songs.map((_, i) => near(F.songSpots(S.layout(c.derived.songYearly().get(i) || new Map(), 0, scale, 200), scale)));
+      const songs = c.data.songs.map((_, i) => near(F.songSpots(S.layout(c.derived.songYearly().get(i) || new Map(), scale, 200), scale)));
       return { nights: nights.length, songs: songs.length, least: Math.min(...nights, ...songs) };
     });
     // Two numbers 20 px across, 112 px out from the middle, touch at 0.18 radians.
