@@ -1,5 +1,5 @@
 // Show rarity: how rare a night's setlist was, as the average gap of its songs. A song's gap is
-// the setlists since the band last played it, counted the way Bust-outs counts one: setlists only,
+// the setlists since the band last played it, counted the way a bust-out is: setlists only,
 // so a night with no setlist is not a night without the song. The average is plain, over the
 // night's distinct songs, and a night is scored only when there is enough of it to say:
 //  - it is a counted show (no radio, studio or VIP set) with a complete setlist, two sets or more,

@@ -119,9 +119,9 @@ Pull requests are welcome. Before opening one:
 
 ## Add a view
 
-A view is one tile on the home screen and the page it opens (Bust-outs, Tour
-map, Segue chains). Adding one is a single file; nothing else needs a list
-edited.
+A view is one tile on the home screen and the page it opens (Song
+timelines, Teases, Segue chains). Adding one is a single file; nothing else
+needs a list edited.
 
 1. Create `hub/src/modules/<your-view>.js`, kebab-case. The build
    (`hub/build-views.mjs`, run by `hub/build.mjs`) joins every file in that
@@ -183,7 +183,7 @@ edited.
 | Field | What it holds |
 | --- | --- |
 | `ctx.data` | The archive, decoded once by `hub/src/core/data.js`. `data.shows[i]` is one show: `date`, `year`, `venue` (`name`, `city`, `lat`, `lon`), `avg` and `votes` (the fan rating), `countable` (false for a cancelled or non-public date), `tracks`, `lineup`, `sitIns`, `teases`, `page` (its discobiscuits.net link). Each track has `song` (an index into `data.songs`), `set`, `segue` (1 when it segues into the next), `secs` and `marks`. `data.songs[n].title` names a song. `data.showKey[i]` is the show's address key. |
-| `ctx.derived` | Counts worked out once and shared by every view (`hub/src/core/derived.js`); each is a function, called the first time it is needed and remembered after. `countable()` and `setlists()` are the shows to count and the shows with a setlist; `totals()`, `range()`, `yearly()`, `songYearly()`, `pairs()` (song-to-song segues), `gaps()` and `overdue()` (bust-outs), `unfinished()`, `rarity()`, `guests()`, `teases()`, `runs()`, `eras()`, `records` (the Record book's boards) and more. Read the list at the end of `derived.js` before working out a count of your own: if it is there, use it, so every view counts shows, songs and segues the same way. |
+| `ctx.derived` | Counts worked out once and shared by every view (`hub/src/core/derived.js`); each is a function, called the first time it is needed and remembered after. `countable()` and `setlists()` are the shows to count and the shows with a setlist; `totals()`, `range()`, `yearly()`, `songYearly()`, `pairs()` (song-to-song segues), `gaps()` and `bustOutsFor()` (bust-outs), `unfinished()`, `rarity()`, `guests()`, `teases()`, `runs()`, `eras()`, `records` (the Record book's boards) and more. Read the list at the end of `derived.js` before working out a count of your own: if it is there, use it, so every view counts shows, songs and segues the same way. |
 | `ctx.store` | The shared selection: `store.get()` gives `{ show, song, year, cursor }`; `store.set(patch)` changes it; `store.subscribe(keys, fn)` returns an unsubscribe for `destroy()`. |
 | `ctx.palette` | The page's colours, read from `hub/src/styles/tokens.css`: `text`, `textMuted`, `rule`, `segue`, `return`, `now`, `ground` and more. Draw with these, never a literal colour. |
 | `ctx.clock`, `ctx.motion`, `ctx.env` | Animation: `frame(now)` on your mount's instance runs while it returns `true`; `clock.wake()` asks for frames again. `env.reducedMotion` and `env.finePointer` say what the reader's device wants. |

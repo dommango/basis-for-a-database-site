@@ -131,8 +131,7 @@ hub/            The page itself
                  beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
                  derived-harness.mjs on synthetic setlists; similar.test.mjs: Shows like this one
                  from core/similar.js, on the same harness; set-stats.test.mjs: openers, closers
-                 and a year's typical night from core/set-stats.js, on that harness too; overdue.test.mjs: Bust-outs'
-                 Most overdue now and its dusted-off mark from core/overdue.js, on it as well; rarity.test.mjs: each night's
+                 and a year's typical night from core/set-stats.js, on that harness too; rarity.test.mjs: each night's
                  setlist rarity from core/rarity.js, on it too; all-timers.test.mjs: the deepest rooms
                  and the hottest weekday from core/all-timers.js, on it again; guests.test.mjs: who sat in
                  and the songs guests join most from core/guests.js, on it once more; teases.test.mjs: the songs

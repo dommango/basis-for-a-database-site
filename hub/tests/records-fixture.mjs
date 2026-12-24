@@ -15,10 +15,10 @@ const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const SET_NAMES = ['Set I', 'Set II', 'Set III', 'Set IV', 'Encore', 'Encore 2'];
 
 // The source files under test, loaded the way the built page loads them: records.js,
-// similar.js, set-stats.js, overdue.js, rarity.js and all-timers.js first, because derived.js composes them in.
+// similar.js, set-stats.js, rarity.js and all-timers.js first, because derived.js composes them in.
 export function loadDerived() {
   const HUB = {};
-  for (const file of ['core/records.js', 'core/similar.js', 'core/set-stats.js', 'core/overdue.js', 'core/rarity.js', 'core/all-timers.js', 'core/derived.js']) {
+  for (const file of ['core/records.js', 'core/similar.js', 'core/set-stats.js', 'core/rarity.js', 'core/all-timers.js', 'core/derived.js']) {
     new Function('HUB', readFileSync(join(src, file), 'utf8'))(HUB);
   }
   return HUB.makeDerived;
