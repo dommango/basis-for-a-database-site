@@ -160,7 +160,7 @@ hub/            The page itself
                  song in, and the backup takes, from modules/biscuits-cracked-soundtrack.js; cracked-fans.test.mjs: the same
                  cards and each one's soundtrack for the five invented fans in sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
-                 name-that-jam.test.mjs: Call the Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, the nights to pick from, lengths and how each went, the last seven days, points out of ten, badges, share text,
+                 name-that-jam.test.mjs: Call the Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, a song's nights by year and month, how close a wrong call came, lengths and how each went, the last seven days, points out of ten, badges, share text,
                  saved games, the replay of a sent game, the days a board is open, when a day is over everywhere and the board's order, from modules/name-that-jam-game.js, each step told once a day whatever other tabs are open, from modules/name-that-jam-steps.js, and each clip's loudness, from modules/name-that-jam-level.js, on derived-harness.mjs;
                  tile-art-bounds.test.mjs: the Unfinished, Dissect a show and Segue Network home tiles' art stays inside
                  its 120x46 canvas, from modules/unfinished.js, modules/one-show.js and modules/connections.js, on that harness;
@@ -429,9 +429,9 @@ Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused st
 Call the Jam suite (`tests/name-that-jam.mjs`: the clip fetched as the page opens and never from the home screen, nothing played before a press, a 1 s press
 playing what was fetched and asking for a name, a lost fetch asked for again, each clip's loudness evened out, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
 names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, the year and
-first-letter hints on a day of the easier rules, and, on a day that scores the night, the night list before and after
-the song is settled, the year on request, a night scored without the song, a night picked first giving nothing away,
-two shows on one date told apart, giving no night asked about first, long venue names inside their own rows, the board's
+first-letter hints on a day of the easier rules, and, on a day that scores the night, the night asked for only once
+the song is settled, its years and months, the year on request, a night scored without the song, a tap that only selects and the bar that settles it, games kept from before,
+two shows on one date told apart, giving no night asked about first, long venue names inside their own rows, the result card with how close the call was, its streak and countdown, the board's
 scores clear of the feedback button, yesterday's answer held until its day is over everywhere, a tape that never starts said plainly, a lost slice streamed only on a press, the play button and strip through a miss and a jump, the ring filling over the clip's length, the tape playing on once the song is settled, the returning reader's streak card, and the play button on a small phone's first screen; with both tape hosts stubbed), the Call the Jam slow-tape suite (`tests/name-that-jam-wait.mjs`: archive.org answering after 1, 9 and 20 s, never answering, failing as the page opens and refusing
 slices, the item's own server bringing the clip while the usual address is slow and the usual address bringing it when that server can't, retried and streamed as ever while that server hangs, the clip had with no metadata request where the page's own server says where the tape is and with one where it can't or is wrong, with no slow request dropped, the wait shown on screen throughout, archive.org named only while it is being asked, the bar still for reduced motion, a press using the page's own fetch, the track streamed only once no other request to the usual address is out, and another player taking the speakers ending a press at once), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
@@ -1053,16 +1053,17 @@ run, not at deploy time, so a change to a day's start has to be live before that
 
 The page is one play button under a strip of the five lengths (`name-that-jam-deck.js`). The first press plays a
 second; after a clip the reader names the song or hears the next length for a point less, and the button plays the same
-length again. A wrong name moves it to the next one. The strip keeps score, a part grey once heard, red on a miss and
-green when named, and any part can be pressed to jump to its length. The button's ring and the strip's part fill over
+length again. A wrong name moves it to the next one. The strip keeps score, a part grey once heard and red on a
+miss, until the song is settled and it goes, and any part can be pressed to jump to its length. The button's ring and the strip's part fill over
 the clip's own length, by the sound's clock (`progress` in `name-that-jam-sound.js`). Someone who has finished a day
 before, or started yesterday's, sees their streak, the last seven days and how yesterday went until they play
 (`name-that-jam-week.js`).
 
 Once the song is named or lost the tape plays on from where the clip began, until Stop or the end of the track
-(`playOn` in `name-that-jam-sound.js`): the clip already fetched first, then the rest of the track streamed from
+(`playOn` in `name-that-jam-sound.js`; Play the tape starts it again while the night is being looked for): the clip already fetched first, then the rest of the track streamed from
 archive.org by a second element, which asks for nothing before that. If the rest is slow the page says it is waiting;
-if it never comes the tape ends with the clip.
+if it never comes the tape ends with the clip. Play the whole jam, on the result, streams the take from its first second
+(`playWhole`).
 
 The page fetches the day's clip as it opens (`load` in `name-that-jam-sound.js`), so the first press usually sounds at
 once; it plays nothing before that press, and the home screen fetches nothing. A press joins that fetch, never
@@ -1092,19 +1093,16 @@ one-letter slip in a longer word, and a short list of fans' own names for a few 
 
 From `NIGHTS_FROM` (#15, 26 December 2026) the night is played as well, and a day is scored out of ten.
 
-- **The night.** The reader picks it from a list of real nights, never types it, so the question stays a
-  recognition one. Until the song is named or lost the list is every countable night in the archive, and nothing on
-  it, the count and the wording included, says anything about the song; from then on it is the nights that song was
-  played (`listed` in `name-that-jam-game.js`; a median 237 of them, 380 at worst). A night picked before the song
-  is settled is only repeated back, with no word on whether it was right. `hub/src/modules/name-that-jam-nights.js` is the song search again, pointed at nights: the same
-  box and rows, the same loose reading of what was typed (`name-that-jam-names.js`'s `fold`), and a night answers
-  to its date, venue, city and state, a typed month or whole date (`2001-11`) finding only the nights in it. The
-  second show on one date is marked `show 2`, as everywhere else on the site. Rows are grouped by year inside a scrolling list, 44 px to a row, so the
-  longest list is still tappable on a phone.
-- **They pull independently.** The song and the night are two separate actions: either can be given first, and
-  neither waits on the other. Naming the song at one second leaves the night to play, and losing it at sixteen
-  does too. The day is over, and only then scored and shown, once the song is named or lost **and** the night is
-  picked or waved off with No night guess, which asks first (`over`).
+- **The night.** It is its own step once the song is named or lost (`hub/src/modules/name-that-jam-nights.js`), under a
+  banner with the song and its points. The reader picks a real night and never types one, so the question stays a
+  recognition one: a button for each year the song was played, with how many nights of it that year holds, then the
+  year's nights by month, date over venue. Where the year is known the list is that year's from the start. A tap only
+  selects; the bar at the foot of the screen names the night, and Call it settles it. No night guess goes through the
+  same bar, since neither can be taken back. The second show on one date is marked `show 2`, as everywhere else on the site.
+- **The rules take them in either order.** The page asks for the night second, since a night called before its song
+  earned nothing extra, but the rules and the server still accept one, and a game kept with an early night ends when its
+  song is settled. The day is over, and only then scored and shown, once the song is named or lost **and** the night is
+  picked or waved off (`over`).
 - **Scoring, out of `MAX_SCORE` (10).** The song's `POINTS` as before (5 down to 1), `NIGHT_POINTS` (3) for the
   night, and `COMBO_POINTS` (2) more for both. Each stands without the other: a wrong name never blocks the
   night's credit, and a wrong night never touches the song's points or the streak, which stays the song's alone.
@@ -1112,12 +1110,19 @@ From `NIGHTS_FROM` (#15, 26 December 2026) the night is played as well, and a da
   5–6 **Wannabe Wook**, 7 **Flat Brim Scenester**, 8 **Jaded Vet**, 9–10 **Bisco Elite**. The best one ever earned
   sits beside the streak on the reader's own shelf; days before `NIGHTS_FROM` earned none, so they don't count.
 - **The year is theirs for the asking**, free, for as long as the day is open, the song named or not: Show me the year gives the same fact a
-  wrong name would have earned, and puts itself in the night finder's box so that year's nights are what they are
-  looking at. That it was asked for is kept with the day and sent with the game (`revealed`); nothing is made of
-  it yet.
+  wrong name would have earned, and the night step then lists only that year's nights. That it was asked for is kept with
+  the day and sent with the game (`revealed`); nothing is made of it yet.
 - **No take drawn from #15 on comes round again** until its pool has been walked (`once`): a round of 782 all-timer takes and 184
   Marlon-era ones, so about two and a half years before a repeat, since a repeat would hand the night to anyone
   who remembered it. Takes from #1 to #14 aren't counted as drawn, so one of those can still come up. Days before `NIGHTS_FROM` keep the draw, the hints and the score they were played on.
+
+The finished day is a card like a tape's label (`hub/src/modules/name-that-jam-result.js`): the badge, the score, the song
+with its squares, the night, and the two points for both. It says how far off a wrong call was (`closeness` in
+`name-that-jam-nights.js`; a tour is what Follow the Tour counts as one, `HUB.toursOf`) and marks the tape and the call on
+a line of every night the song was played. Days before `NIGHTS_FROM` get the same card out of five, with no badge, call or
+line. Beside it are the streak, the last seven days and a countdown to midnight on the reader's clock (`jamNext` in
+`name-that-jam-week.js`). The share text (`shareText`) gives the score and badge, a row for the song, a row for the night
+and the streak once it has passed one, and names no song, night, year or venue.
 
 Under the game is the day's board (`hub/src/modules/name-that-jam-board.js`): a place, a name, the
 seconds, whether the night was found and the points, most points first and equal points sharing a place. A
@@ -1164,7 +1169,7 @@ sent. Nothing is deleted, and every change is logged with who, when and the scor
 (`game_jam_admin_log`); there is one admin token, so who is always `admin`.
 
 The steps are where players drop off: opened the game, heard a clip, named a song (right or wrong), got to the night
-(the song is settled and the night still open, or a night was picked or waved off before that), picked a night, and finished the day
+(the song is settled and the night still open), picked a night, and finished the day
 (`STEPS` in `name-that-jam-game.js`; days before `NIGHTS_FROM` have no night steps). As a reader reaches one,
 `hub/src/modules/name-that-jam-steps.js` sends the day and the step, and nothing else, to `POST /api/game/jam/step`,
 and `game_jam_steps` adds one to that day's number for that step. Nothing kept says who reached a step or ties one step

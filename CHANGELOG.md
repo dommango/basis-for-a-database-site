@@ -10,6 +10,11 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - At most one example. No mechanics, thresholds or counts, beyond a single headline number.
 - The detail lives in the view itself, not here.
 
+## 2026-12-24
+- Call the Jam ends on a new result card: your score, the song and its night. From there you can play the whole jam, share your squares or open the night.
+- Your Call the Jam result now shows your streak, your last seven days and a countdown to the next jam. Shared squares say which row is which, and carry your streak.
+- From 26 December, Call the Jam asks for the night once the song is settled: pick a year, tap a night, then call it. Your result shows your badge and how close you came.
+
 ## 2026-12-23
 - Call the Jam now counts how many games reach each step, from opening it to finishing the day. Only daily totals are kept, never who played. About the data says exactly what is counted.
 - Call the Jam has one big play button now. Press it for a second of tape, then name the song or hear more for fewer points. The five lengths above it keep score, and you can still tap any of them.

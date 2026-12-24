@@ -1,6 +1,6 @@
 // Call the Jam's controls: the strip of five lengths, which is also the scoreboard for the song, the one play button
-// under it with what the page says of the tape, and the line that stands there once the song is settled and the tape
-// plays on. The rules are name-that-jam-game.js's and the sound name-that-jam-sound.js's; this file only draws what
+// under it with what the page says of the tape, and, once the song is settled and both have gone, the line that says the
+// tape plays on, or the button that starts it again. The rules are name-that-jam-game.js's and the sound name-that-jam-sound.js's; this file only draws what
 // it is told and says what was pressed.
 (function () {
   const { el, svg } = HUB;
@@ -35,7 +35,8 @@
     const bars = el('span', { class: 'nj-bars', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i')]);
     const halt = el('button', { type: 'button', class: 'btn nj-stop', text: 'Stop' });
     const on = el('div', { class: 'nj-on', hidden: true }, [bars, onSays, halt]);
-    const deck = el('div', { class: 'nj-deck' }, [play, said, wait, on]);
+    const replay = el('button', { type: 'button', class: 'btn nj-replay', text: 'Play the tape', hidden: true });
+    const deck = el('div', { class: 'nj-deck' }, [play, said, wait, on, replay]);
 
     function drawStrip(g, now, next) {
       const states = G.states(g);
@@ -60,16 +61,19 @@
       face.dataset.shows = again && !cueing && !playing ? 'again' : 'play';
     }
 
-    // g: the game; now: what the sound is doing, { phase: 'cue' or 'play', secs, on }, or null, `on` set where the tape
-    // plays on past the song; secs: the length the button plays; again: whether it was heard; says: the status line.
-    function render({ g, now, secs, again, says }) {
-      drawStrip(g, now, G.next(g));
-      play.hidden = !!g.r;
+    // g: the game; now: what the sound is doing, { phase: 'cue' or 'play', secs, on, whole }, or null, `on` set where the
+    // tape plays on past the song and `whole` where it is the whole jam, which the result's own button stops; secs: the
+    // length the button plays; again: whether it was heard; over: whether the day is; says: the status line.
+    function render({ g, now, secs, again, over, says }) {
+      if (!g.r) drawStrip(g, now, G.next(g));
+      strip.hidden = play.hidden = !!g.r;
       if (!g.r) drawPlay({ now, secs, again, first: !g.h });
       if (said.textContent !== says) said.textContent = says;
       said.hidden = !!g.r && !says;
-      const onNow = !!now && now.on, words = !onNow ? '' : now.phase === 'cue' ? 'Cueing the tape…' : 'The tape plays on.';
+      const onNow = !!now && now.on, words = !onNow ? '' : now.phase === 'cue' ? 'Cueing the tape…' : now.whole ? 'The whole jam plays.' : 'The tape plays on.';
       on.hidden = !onNow;
+      halt.hidden = onNow && !!now.whole;
+      replay.hidden = !g.r || over || onNow;
       bars.hidden = !onNow || now.phase === 'cue';
       if (onSays.textContent !== words) onSays.textContent = words;
     }
@@ -86,13 +90,14 @@
       play.classList.add('nj-shake');
     }
 
-    function wire(listen, { onPlay, onLength, onStop }) {
+    function wire(listen, { onPlay, onLength, onReplay, onStop }) {
       listen(strip, 'click', (e) => { const b = e.target.closest('.nj-len'); if (b) onLength(+b.dataset.secs); });
       listen(play, 'click', () => { if (play.getAttribute('aria-disabled') !== 'true') onPlay(); });
       listen(halt, 'click', onStop);
+      listen(replay, 'click', () => { onReplay(); halt.focus({ preventScroll: true }); });
     }
 
-    return Object.freeze({ strip, el: deck, render, fill, shake, wire, focusPlay: () => play.focus(), focusStrip: () => parts[0].button.focus({ preventScroll: true }) });
+    return Object.freeze({ strip, el: deck, render, fill, shake, wire, focusPlay: () => play.focus(), focusReplay: () => replay.focus({ preventScroll: true }) });
   }
 
   HUB.jamDeck = jamDeck;

@@ -16,6 +16,7 @@ const win = {};
 new Function('window', readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'util.js'), 'utf8'))(win);
 const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js', 'name-that-jam-level.js']);
 HUB.hash01 = win.HUB.hash01;
+HUB.fmt = win.HUB.fmt;
 const G = HUB.jamGame;
 const MARLON = '2025-10-31';
 
@@ -240,33 +241,25 @@ test('the song finder reads names loosely: punctuation, run-together words, init
   for (const title of Object.keys(N.ALIASES)) assert.ok(N.ALIASES[title].every((a) => typeof a === 'string' && a === a.toLowerCase()), title);
 });
 
-test('the night finder reads what was typed as loosely as the song finder: punctuation, case, any order, and a part of a date', () => {
+test('the night step groups a song’s nights by year and by month, and tells how far a wrong call was', () => {
   const N = HUB.jamNights;
-  const shows = [
-    { date: '2001-03-11', year: 2001, venue: { name: 'Higher Ground', city: 'Winooski', state: 'VT' } },
-    { date: '2001-11-02', year: 2001, venue: { name: 'Crystal Ballroom', city: 'Portland', state: 'OR' } },
-    { date: '2001-11-30', year: 2001, venue: { name: 'The Fillmore', city: 'San Francisco', state: 'CA' } },
-    { date: '2003-04-11', year: 2003, venue: { name: 'State Theater', city: 'Portland', state: 'ME' } },
-    { date: '2005-06-07-2', year: 2005, venue: { name: 'Mr. Smalls', city: 'Millvale', state: 'PA' } },
-  ].map((show) => ({ show, key: show.date, hay: N.haystack(show) }));
-  const found = (text) => N.narrow(shows, text).map((x) => x.key);
-  assert.deepEqual(found(''), shows.map((x) => x.key), 'an empty box lists them all');
-  assert.deepEqual(found('   '), shows.map((x) => x.key));
-  assert.deepEqual(found('portland'), ['2001-11-02', '2003-04-11'], 'a city');
-  assert.deepEqual(found('crystal'), ['2001-11-02'], 'part of a venue');
-  assert.deepEqual(found('CRYSTAL BALLROOM'), ['2001-11-02'], 'case does not count');
-  assert.deepEqual(found('mr smalls'), ['2005-06-07-2'], 'a full stop does not count');
-  assert.deepEqual(found('2001-11'), ['2001-11-02', '2001-11-30'], 'a month, and no other night with an 11 in it');
-  assert.deepEqual(found('2001-11-02'), ['2001-11-02'], 'a whole date');
-  assert.deepEqual(found('2001-11-3'), ['2001-11-30'], 'a date still being typed');
-  assert.deepEqual(found('portland 2001-11'), ['2001-11-02'], 'a month and a city');
-  assert.deepEqual(found('2001'), ['2001-03-11', '2001-11-02', '2001-11-30'], 'a year');
-  assert.deepEqual(found('portland 2003'), ['2003-04-11'], 'two words, both of which must be in it');
-  assert.deepEqual(found('2003 portland'), ['2003-04-11'], 'in either order');
-  assert.deepEqual(found('portland ca'), [], 'a word that is in no night leaves none');
-  // Rows are grouped by year, in the order they came.
-  assert.deepEqual(N.grouped(shows).map((g) => [g.head, g.rows.length]), [['2001', 3], ['2003', 1], ['2005', 1]]);
-  assert.equal(N.label(shows[1].show, ''), '2001-11-02 · Crystal Ballroom, Portland');
+  const night = (date, name = 'Hall') => ({ date, venue: { name, city: 'Portland', state: 'OR' } });
+  const [a, b, c, d, e] = ['2001-03-11', '2001-11-02', '2001-11-30', '2003-04-11', '2005-06-07'].map((x) => night(x));
+  assert.deepEqual(N.byYear([a, b, c, d, e]).map((g) => [g.head, g.shows.length]), [['2001', 3], ['2003', 1], ['2005', 1]]);
+  assert.deepEqual(N.byMonth([a, b, c]).map((g) => [g.head, g.shows.map((s) => s.date)]), [['March', ['2001-03-11']], ['November', ['2001-11-02', '2001-11-30']]]);
+  assert.equal(N.label(b, ''), '2001-11-02 · Hall, Portland');
+  assert.equal(N.label(b, 'show 2'), '2001-11-02 (show 2) · Hall, Portland');
+  const far = (pick, answer, tours = []) => N.closeness(pick, answer, tours);
+  assert.equal(far(night('2003-04-03'), night('2003-12-31')), 'The right year, 9 months early.');
+  assert.equal(far(night('2003-12-31'), night('2003-12-30')), 'The right year, 1 day late.');
+  assert.equal(far(b, c, [[b, c]]), '28 days early, on the same tour.');
+  const [eve, after] = [night('2002-12-30'), night('2003-01-02')];
+  assert.equal(far(after, eve, [[a], [eve, after]]), '3 days late, on the same tour.', 'a tour over the new year');
+  assert.equal(far(after, eve), '3 days late.', 'two years by the calendar, three days by the clock');
+  assert.equal(far(night('2002-12-30'), night('2004-01-02')), '1 year early.');
+  assert.equal(far(night('2003-12-31'), night('2003-01-01')), 'The right year, 12 months late.');
+  assert.equal(far(night('2010-01-01'), night('2001-01-01')), '9 years late.');
+  assert.equal(far(night('2003-12-31', 'Early'), night('2003-12-31', 'Late')), 'The right date, but the other show.');
 });
 
 test('a name needs a listen first, one name per length, and a wrong name needs a longer listen', () => {
@@ -318,9 +311,9 @@ test('the share text names no song or night: the puzzle, the length and points, 
   r = G.guess(r, 3, 'Wrong', false);
   r = G.heard(r, 3, 8);
   r = G.guess(r, 3, 'Right', true);
-  assert.equal(G.shareText(3, r.days[3], 'https://example.test/#name-that-jam'), 'Call the Jam #3 · 8 s · 2 pts\n🟥⬜⬜🟩⬛\nhttps://example.test/#name-that-jam');
+  assert.equal(G.shareText(3, r.days[3], 'https://example.test/#name-that-jam'), 'Call the Jam #3 · 2/5\n🎵 🟥⬜⬜🟩⬛\nhttps://example.test/#name-that-jam');
   const lost = G.guess(G.heard(G.readRecord(''), 4, 16), 4, 'Wrong', false);
-  assert.equal(G.shareText(4, lost.days[4], 'u'), 'Call the Jam #4 · not named\n⬜⬜⬜⬜🟥\nu');
+  assert.equal(G.shareText(4, lost.days[4], 'u'), 'Call the Jam #4 · 0/5\n🎵 ⬜⬜⬜⬜🟥\nu');
 });
 
 test('saved games survive junk in storage, a day at a time', () => {
@@ -463,28 +456,6 @@ test('the year is there for the asking, free, until a wrong name has already giv
   assert.equal(G.canReveal(G.pickNight(won, NIGHTS, '', false), NIGHTS), false, 'the year is still offered once the day is over');
 });
 
-test('the nights listed are every countable one while the song is open, whatever the song, and its own once it is named or lost', () => {
-  const A = archive([
-    { date: '2001-11-02', songs: [['Helicopters'], ['Spaga']] },
-    { date: '2002-02-02', countable: false, songs: [['Helicopters']] },
-    { date: '2003-04-11', songs: [['Spaga']] },
-    { date: '2004-01-01', songs: [] },
-    { date: '2005-06-07', songs: [['Helicopters']] },
-  ]);
-  const D = { shows: A.shows, showKey: A.shows.map((s) => A.key(s)) };
-  const at = (r, title) => G.listed(D, G.game(r, NIGHTS), A.songs.find((s) => s.title === title).i).map((s) => s.date);
-  const every = ['2001-11-02', '2003-04-11', '2004-01-01', '2005-06-07'];
-  const fresh = G.readRecord(''), missed = G.guess(G.heard(fresh, NIGHTS, 1), NIGHTS, 'Wrong', false);
-  for (const open of [fresh, G.heard(fresh, NIGHTS, 1), missed, G.reveal(fresh, NIGHTS)]) {
-    for (const title of ['Helicopters', 'Spaga']) assert.deepEqual(at(open, title), every, title);
-  }
-  const named = G.guess(G.heard(fresh, NIGHTS, 1), NIGHTS, 'Right', true), lost = G.guess(G.heard(missed, NIGHTS, 16), NIGHTS, 'Wrong', false);
-  for (const settled of [named, lost]) {
-    assert.deepEqual(at(settled, 'Helicopters'), ['2001-11-02', '2005-06-07']);
-    assert.deepEqual(at(settled, 'Spaga'), ['2001-11-02', '2003-04-11']);
-  }
-});
-
 test('a song’s own nights are every countable night it was played, and never another song’s', () => {
   const A = archive([
     { date: '2001-11-02', songs: [['Helicopters'], ['Spaga']] },
@@ -526,22 +497,25 @@ test('the days before the night rules keep the takes they were published with, r
 
 test('the share text of a day that scores the night gives the score out of ten and a square for the night, and still names nothing', () => {
   const at = (over) => G.shareText(NIGHTS, dayOf(over), 'u');
-  assert.equal(at({ secs: 2, night: '2001-11-02', right: true }), `Call the Jam #${NIGHTS} · 2 s · 9/10
-⬜🟩⬛⬛⬛
-🟩
+  assert.equal(at({ secs: 2, night: '2001-11-02', right: true }), `Call the Jam #${NIGHTS} · 9/10 · Bisco Elite
+🎵 ⬜🟩⬛⬛⬛
+🌙 🟩
 u`);
-  assert.equal(at({ secs: 2, night: '2003-04-11' }), `Call the Jam #${NIGHTS} · 2 s · 4/10
-⬜🟩⬛⬛⬛
-🟥
+  assert.equal(at({ secs: 2, night: '2003-04-11' }), `Call the Jam #${NIGHTS} · 4/10 · Custy
+🎵 ⬜🟩⬛⬛⬛
+🌙 🟥
 u`);
-  assert.equal(at({ secs: 2, skip: true }), `Call the Jam #${NIGHTS} · 2 s · 4/10
-⬜🟩⬛⬛⬛
-⬛
+  assert.equal(at({ secs: 2, skip: true }), `Call the Jam #${NIGHTS} · 4/10 · Custy
+🎵 ⬜🟩⬛⬛⬛
+🌙 ⬛
 u`);
-  assert.equal(at({ secs: 16, r: 'lost', skip: true }), `Call the Jam #${NIGHTS} · not named · 0/10
-⬜⬜⬜⬜🟥
-⬛
+  assert.equal(at({ secs: 16, r: 'lost', skip: true }), `Call the Jam #${NIGHTS} · 0/10 · Likely a Narc
+🎵 ⬜⬜⬜⬜🟥
+🌙 ⬛
 u`);
+  const streak = (n) => G.shareText(NIGHTS, dayOf({ secs: 2, skip: true }), 'u', n);
+  assert.equal(streak(1), streak(0), 'a streak of one is not told');
+  assert.ok(streak(5).endsWith('\n🌙 ⬛\n🔥 5\nu'), streak(5));
   for (const text of ['2001-11-02', '2003-04-11', '2001', 'Crystal']) {
     assert.ok(!at({ secs: 2, night: '2001-11-02', right: true }).includes(text), text);
   }
