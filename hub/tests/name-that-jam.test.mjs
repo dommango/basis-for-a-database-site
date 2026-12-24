@@ -277,6 +277,35 @@ test('a measured start is used from the list’s first day, on its own recording
   assert.equal(G.startAt(having({ secs: x.start + G.CLIP_SECS - 1 }), k, LIST), Math.round((x.start + G.CLIP_SECS - 1) * 0.2));
 });
 
+// The built archive, or null where none has been built.
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+function builtArchive() {
+  const file = join(ROOT, 'hub', 'dist', 'data.json'), core = { ...win.HUB };
+  if (!existsSync(file)) return null;
+  // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
+  new Function('HUB', readFileSync(join(ROOT, 'hub', 'src', 'core', 'data.js'), 'utf8'))(core);
+  return core.data.read(JSON.parse(readFileSync(file, 'utf8')));
+}
+
+test('no answer and no name to choose is a drum solo or a placeholder, and Moshi-Drum Jam stays', () => {
+  const titles = ['Drums', 'Drumz', 'drum solo', 'Drums Jam', 'unknown', 'Moshi-Drum Jam', 'Helicopters'];
+  const songs = titles.map((title, i) => ({ title, timesPlayed: i }));
+  assert.deepEqual(HUB.jamNames.choices(songs).map((s) => s.title), ['Helicopters', 'Moshi-Drum Jam']);
+  assert.deepEqual(songs.map((s) => s.title), titles, 'the archive’s own songs were reordered');
+  assert.deepEqual(HUB.jamList.filter((x) => /drum/i.test(x.song)), []);
+});
+
+test('every song on the list is a title in the archive, at its own place in that night’s setlist', (t) => {
+  const D = builtArchive();
+  if (!D || !D.shows.some((s) => s.source)) { t.skip('no archive with tapes is built here'); return; }
+  const names = new Set(HUB.jamNames.choices(D.songs).map((s) => s.title));
+  for (const [i, x] of HUB.jamList.entries()) {
+    const [key, k] = x.key.split('#'), track = D.shows[D.showKey.indexOf(key)]?.tracks[k];
+    assert.ok(names.has(x.song), `row ${i + 1} is no song a reader can name`);
+    assert.ok(track && D.songs[track.song].title === x.song, `row ${i + 1} is not that night’s song at that place`);
+  }
+});
+
 // What these two hold: no file here pairs a day to come with its jam, and the list's own order gives no hint of one. The
 // answer only exists once the rules are run for that day.
 test('the list says which versions can come up and nothing of when: no day in a row, and an order the draw ignores', () => {
@@ -292,7 +321,7 @@ test('the list says which versions can come up and nothing of when: no day in a 
 });
 
 test('no file in the repository names a day to come beside its jam', (t) => {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const root = ROOT;
   let files;
   try {
     files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\0');
@@ -301,10 +330,7 @@ test('no file in the repository names a day to come beside its jam', (t) => {
     return;
   }
   // The real answers where the archive has been built, and the list's alone where it has not.
-  const built = join(root, 'hub', 'dist', 'data.json'), core = { ...win.HUB };
-  // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
-  new Function('HUB', readFileSync(join(root, 'hub', 'src', 'core', 'data.js'), 'utf8'))(core);
-  const data = existsSync(built) ? core.data.read(JSON.parse(readFileSync(built, 'utf8'))) : null;
+  const data = builtArchive();
   const draws = [listed(), ...(data ? [{ songs: data.songs, p: G.archivePools(data) }] : [])].map((A) => ({ songs: A.songs, p: A.p || pools(A) })).filter(({ p }) => G.pick(p, LIST));
   const from = Math.max(LIST, G.openDays(Date.now()).to + 1);
   // Every way a line might name the day: its number, as #21 or a table's 21:, and its date.

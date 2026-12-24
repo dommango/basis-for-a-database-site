@@ -63,5 +63,10 @@
     return [...exact, ...loose];
   }
 
-  HUB.jamNames = Object.freeze({ ALIASES, fold, index, find });
+  // The archive's songs a reader may name, most played first: its own titles and no others. A setlist's placeholder
+  // for a song nobody knows, or for the drummer playing alone (Drumz), is not a song to name; Moshi-Drum Jam is.
+  const NO_SONG = /^(?:unknown|drum[sz]?(?: (?:solo|jam|break))?)$/i;
+  const choices = (songs) => songs.filter((s) => !NO_SONG.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed);
+
+  HUB.jamNames = Object.freeze({ ALIASES, fold, choices, index, find });
 })();

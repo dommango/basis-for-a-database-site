@@ -48,7 +48,7 @@
   function build(root, ctx, { day, past = false }) {
     const G = HUB.jamGame, p = puzzle(ctx, day), store = past ? PAST_STORE : STORE;
     if (!p) return HUB.tooThin(root, 'No take on record is on tape and long enough to play, so there is no jam to name.');
-    const songs = HUB.jamNames.index(ctx.data.songs.filter((s) => !/^unknown$/.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed));
+    const songs = HUB.jamNames.index(HUB.jamNames.choices(ctx.data.songs));
     const v = { ctx, p, songs, only: null, now: null, listens: 0, past, store, record: readGames(store), status: '' };
     const on = new Date(G.dateOf(p.day)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: past ? 'numeric' : undefined, timeZone: 'UTC' });
     v.title = el('p', { class: 'label nj-title', text: `${past ? 'Past jam' : 'Today'} · #${p.day} · ${on}` });
