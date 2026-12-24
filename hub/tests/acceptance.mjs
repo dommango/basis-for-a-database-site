@@ -3725,7 +3725,9 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const at = await on();
     assert(at.touch === 'pan-y', 'touch-action is ' + at.touch);
     const cdp = await phone.ctx.newCDPSession(p);
-    await cdp.send('Input.synthesizeScrollGesture', { x: Math.round(at.x), y: Math.round(at.y), yDistance: -160, gestureSourceType: 'touch', speed: 800 });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+    for (let i = 1; i <= 16; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y - i * 10 }] }); await sleep(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await sleep(300);
     const after = await on();
     assert(after.top - at.top > 100, `the page moved ${after.top - at.top}px under a 160px swipe`);
