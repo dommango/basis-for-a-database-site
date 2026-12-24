@@ -699,7 +699,7 @@ await r.check('NB29', 'A score an admin removes is gone from the week, its bar w
   clock.ahead = BASE_AHEAD;
 });
 
-await r.check('NB30', 'A screen left open past midnight is on the new day at the next return, tab or Try; a return on the same day moves nothing', async () => {
+await r.check('NB30', 'A screen left open past midnight is on the new day at the next return or tab; a return on the same day moves nothing', async () => {
   onDay(PAST_WEEK + 6);
   const { page, log, ...sunday } = await look(await phone(), 'week');
   const midnight = async (day) => { onDay(day); await page.clock.setSystemTime(Date.now() + clock.ahead); };
@@ -723,12 +723,6 @@ await r.check('NB30', 'A screen left open past midnight is on the new day at the
   await midnight(PAST_WEEK + 8);
   const [ask] = await Promise.all([page.waitForRequest(BOARD), turnTo(page, 'today')]);
   assert(ask.url().endsWith(`day=${PAST_WEEK + 8}`) && (await board(page)).tab === 'today', ask.url());
-
-  await midnight(PAST_WEEK + 14);
-  await page.selectOption('.try-pick', '0');
-  await answered(page);
-  const said = await page.textContent('.try-answer');
-  assert(/ends on Sunday, 31 January,/.test(said) && (await board(page)).tab === 'week' && lastAsk() === PAST_WEEK + 14, said);
   assert(!ours(log.errors).length, log.errors.join('; '));
   await page.context().close();
   clock.ahead = BASE_AHEAD;

@@ -69,19 +69,6 @@
     return { destroy() { document.removeEventListener('visibilitychange', seen); for (const board of Object.values(v.boards)) board.close(); } };
   }
 
-  const tries = [
-    { label: 'What starts over on Monday?', run(v) {
-      turnTo(v, 'week');
-      const G = HUB.jamGame, last = G.weekOf(dayNow()).to;
-      const sunday = new Date(G.dateOf(last)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-      return `The week’s board: this one ends on Sunday, ${sunday}, and everyone begins at 0 again on Monday, while all time keeps adding up.`;
-    } },
-    { label: 'Who can see my name?', run(v) {
-      turnTo(v, 'today');
-      return `Everyone who opens the boards sees the name you gave and your score out of ${HUB.jamGame.maxScore(dayNow())}, but never the songs you tried.`;
-    } },
-  ];
-
   HUB.register({ id: 'jam-boards', by: 'dommango', order: 6.6, group: 'games', title: 'Call the Jam boards', retired: () => true,
-    does: 'See who leads Call the Jam today, this week and all time.', tries, poster, mount });
+    does: 'See who leads Call the Jam today, this week and all time.', poster, mount });
 })();
