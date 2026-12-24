@@ -5,6 +5,7 @@
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const month = (date) => MONTHS[+date.slice(5, 7) - 1];
   const BIG = 5;        // a night with this many first times may be named beside its squares
+  const PHONE = 216;    // the line and the squares under it, together, so a phone shows them with Play and the song
 
   // Where everything sits at a width: narrow is a phone.
   function layout(facts, width) {
@@ -13,8 +14,10 @@
     const breaks = starts.filter(Boolean).length - 1, col = (width - left - right - breaks * gap) / shows.length;
     let x = left;
     const xs = shows.map((s, n) => { if (n && starts[n]) x += gap; const at = x; x += col; return at; });
-    const top = 18, high = narrow ? 150 : 250, most = 1.1 * Math.max(sofar.at(-1), allen.sofar[Math.min(shows.length, allen.sofar.length) - 1] || 0);
-    const base = top + high + (narrow ? 30 : 46) + Math.max(...firsts.map((f) => f.length)) * (sq + pad);
+    // On a phone a night of many first times takes its room from the line, never from the screen.
+    const stack = Math.max(...firsts.map((f) => f.length)) * (sq + pad);
+    const top = 18, high = narrow ? Math.min(150, PHONE - stack) : 250, most = 1.1 * Math.max(sofar.at(-1), allen.sofar[Math.min(shows.length, allen.sofar.length) - 1] || 0);
+    const base = top + high + (narrow ? 30 : 46) + stack;
     return { narrow, left, end: width - right, width, col, xs, top, high, most, base, sq, pad, height: base + (narrow ? 34 : 40),
       y: (songs) => top + high - (songs / most) * high };
   }

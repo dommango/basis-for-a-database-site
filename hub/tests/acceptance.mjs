@@ -5802,6 +5802,12 @@ const bandScrub = (page, n) => page.evaluate((show) => {
       await page.setViewportSize({ width, height: 664 });
       await go(page, 'home');
       await go(page, 'in-the-band');
+      // The chart is tallest on a night of many first times, so give the first show sixteen, however few this archive has.
+      await page.evaluate(() => {
+        const v = window.__hub.view('in-the-band'), [first, ...rest] = v.facts.firsts;
+        window.bandOwn = v.facts;
+        v.facts = { ...v.facts, firsts: [[...first, ...Array(Math.max(0, 16 - first.length)).fill(first[0])], ...rest] };
+      });
       await press();
       await sleep(1200);
       const at = await page.evaluate(() => {
@@ -5816,6 +5822,7 @@ const bandScrub = (page, n) => page.evaluate((show) => {
         return [...seen];
       });
       if (tops.length !== 1) bad.push(`${width}: the chart stands at ${tops}`);
+      await page.evaluate(() => { window.__hub.view('in-the-band').facts = window.bandOwn; });
     }
     await page.setViewportSize({ width: 390, height: 664 });
     assert(!bad.length, bad.join('; '));
