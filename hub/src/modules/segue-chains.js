@@ -4,6 +4,7 @@
   const { el, fmt } = HUB;
   const OPENERS_SHOWN = 10; // the openers list starts this long, with the rest a click away
   const MOVES_SHOWN = 8;    // the segues out of one song, most common first
+  const NIGHTS_NAMED = 3;   // a whole chain names its nights up to this many times, and only counts past it
 
   // A song is played, a segue goes out of one song and into the next, and both are counted in times:
   // every appearance in a setlist, so a song that came back the same night counts again. Only openers count shows.
@@ -27,10 +28,10 @@
     return { list, total: list.reduce((a, p) => a + p.c, 0) };
   }
 
-  // How many times the band segued through these songs in this order inside one set.
-  function chainCount(ctx, seq) {
-    return ctx.derived.setlists().reduce((n, s) => n + s.tracks.filter((_, k) => (
-      seq.every((song, j) => s.tracks[k + j]?.song === song && (j === seq.length - 1 || ctx.derived.segueAt(s, k + j))))).length, 0);
+  // The night of each time the band segued through these songs in this order inside one set.
+  function chainNights(ctx, seq) {
+    return ctx.derived.setlists().flatMap((s) => s.tracks.filter((_, k) => (
+      seq.every((song, j) => s.tracks[k + j]?.song === song && (j === seq.length - 1 || ctx.derived.segueAt(s, k + j))))).map(() => s.date));
   }
 
   // A chain the band has really segued through from this song: each step takes the segue that keeps the
@@ -39,7 +40,7 @@
     let path = [start];
     for (let k = 0; k < steps; k++) {
       const best = movesOut(ctx, path[path.length - 1]).list.reduce((a, p) => {
-        const n = chainCount(ctx, [...path, p.b]);
+        const n = chainNights(ctx, [...path, p.b]).length;
         return n > a.n ? { b: p.b, n } : a;
       }, { b: null, n: 0 });
       if (!best.n) break;
@@ -61,6 +62,7 @@
     v.moves = el('ol', { class: 'call-moves' });
     v.back = el('button', { type: 'button', class: 'link', text: 'Back one song' });
     v.again = el('button', { type: 'button', class: 'btn', text: 'Back to the opener' });
+    v.door = el('a', { class: 'link call-door' });
     v.listEl = el('ol', { class: 'call-openers' });
     v.more = el('button', { type: 'button', class: 'link call-more' });
     root.append(
@@ -69,7 +71,7 @@
       el('div', { class: 'call-card' }, [
         el('div', { class: 'call-trail' }, [el('div', { class: 'label', text: 'The chain so far' }), v.map, v.run]),
         el('div', { class: 'call-now', 'aria-live': 'polite' }, [v.q, v.lead]), v.sum,
-        el('div', {}, [v.cols, v.moves]), el('div', { class: 'call-nav' }, [v.back, v.again])]),
+        el('div', {}, [v.cols, v.moves]), el('div', { class: 'call-nav' }, [v.back, v.again, v.door])]),
       el('h2', { class: 'label call-h', text: 'Every song the band has opened with · click one to start a chain' }),
       v.listEl, v.more);
     renderList(v, OPENERS_SHOWN);
@@ -111,9 +113,10 @@
   function runLine(v) {
     const n = v.path.length;
     if (n < 3) return [];
-    const c = chainCount(v.ctx, v.path);
-    if (!c) return [];
-    return [`The band has segued through all ${fmt(n)} songs in a row `, el('b', { text: times(c) }), '.'];
+    const nights = chainNights(v.ctx, v.path);
+    if (!nights.length) return [];
+    const named = nights.length <= NIGHTS_NAMED ? `: ${[...new Set(nights)].join(', ')}.` : '.';
+    return [`The band has segued through all ${fmt(n)} songs in a row `, el('b', { text: times(nights.length) }), named];
   }
 
   // The lead: the song this one segues into most, and how many of its segues out that is.
@@ -166,6 +169,8 @@
     v.lead.replaceChildren(...leadLine(v, list, total));
     v.lead.hidden = !list.length;
     v.sum.textContent = summary(v, list, total);
+    v.door.href = HUB.router.songAddress(cur);
+    v.door.textContent = `See ${D.songs[cur].title} on the Segue Network →`;
     renderMoves(v, list, total, grow);
   }
 

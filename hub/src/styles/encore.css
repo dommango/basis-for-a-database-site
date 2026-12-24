@@ -36,10 +36,11 @@
 .cb i{display:block;height:100%;background:var(--segue-fill)}
 .call-nav{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .call-nav .link{display:inline-flex;align-items:center;min-height:44px}
+.call-door{margin-left:auto;font-size:.9rem;font-weight:500}
 .call-h{margin-top:28px;max-width:880px}
 .call-more{display:inline-flex;align-items:center;min-height:44px;justify-self:start}
 @media (max-width:560px){.call-move,.call-cols{grid-template-columns:1.75rem minmax(0,1fr) 3.5rem}.call-move .cs,.call-cols .cs{display:none}
-  .call-cols .cn{grid-column:3}.call-move .cb{grid-area:2/2/3/4;height:3px}.call-arrow{width:32px}.call-map{font-size:.875rem}.call-map,.call-stop{column-gap:8px}}
+  .call-cols .cn{grid-column:3}.call-move .cb{grid-area:2/2/3/4;height:3px}.call-arrow{width:32px}.call-map{font-size:.875rem}.call-map,.call-stop{column-gap:8px}.call-door{margin-left:0}}
 
 /* the text box the page's forms share: Bisco Cracked's paste box and search, and the feedback note */
 .yours-box{width:100%;min-width:0;background:var(--surface-raised);color:var(--text);font:13px/1.6 var(--mono);
