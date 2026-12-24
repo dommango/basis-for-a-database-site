@@ -139,7 +139,7 @@ ${esc(note)}</textarea></label>
   <button class="primary" type="submit">Save flag and note</button>
 </form>
 <h2 class="part">Players, in the order they came in</h2>
-<p class="count">Removing a score takes it off this day’s board and the all-time one until you restore it. Hiding a name hides it on every day and the all-time board; the scores still count.</p>
+<p class="count">Removing a score takes it off this day’s board, its week’s and the all-time one until you restore it. Hiding a name hides it on every day, every week and the all-time board; the scores still count.</p>
 ${board.rows.map((r) => playerCard(day, r)).join('\n') || '<p>Nobody has put a score up.</p>'}
 ${logPart(log)}
 ${signOut}`);

@@ -2,7 +2,7 @@
 // fixed column lists are part of the SQL text.
 import { NameTakenError } from './store-errors.js';
 import { jamPlayerOf, playerOf } from './player.js';
-import { TOP, boardOf } from './jam-totals.js';
+import { TOP, boardOf, eachDay } from './jam-totals.js';
 import { shownName } from './jam-moderation.js';
 import { HIDDEN, pgJamModeration } from './jam-moderation-pg.js';
 
@@ -11,20 +11,23 @@ const NIGHT = `night, text, sets, encore, segues, counted, auto, confirmed_at AS
 const FIVE = `night, name, picks, opener, encore, created_at AS "createdAt", updated_at AS "updatedAt"`;
 const NAME_INDEXES = new Set(['idx_game_cards_run_name', 'idx_game_fives_run_night_name']);
 const JAM = 'name, secs, points, night, key_hash AS "keyHash"';
-// Call the Jam's all-time board, as jam-totals.js sets it out: the first $1 players, and the device $2 names.
-const ALL_TIME = `WITH totals AS (
-    SELECT key_hash, sum(points)::int AS points, count(*)::int AS days,
+// Call the Jam's boards of points added up, as jam-totals.js sets them out: the first $1 players, and the device $2
+// names. The week's takes only the days $3 to $4, and gives the points of each as { [day]: points }.
+const SUMS = ({ each, days }) => `WITH totals AS (
+    SELECT key_hash, sum(points)::int AS points, count(*)::int AS days, ${each} AS each,
       (array_agg(name ORDER BY created_at DESC, id DESC))[1] AS name,
       COALESCE(max(created_at) FILTER (WHERE points > 0), min(created_at)) AS reached
-    FROM game_jams WHERE removed_at IS NULL GROUP BY key_hash
+    FROM game_jams WHERE removed_at IS NULL${days} GROUP BY key_hash
   ), ranked AS (
     SELECT row_number() OVER (ORDER BY points DESC, days, reached, key_hash)::int AS rank,
-      count(*) OVER ()::int AS players, name, points, days, key_hash
+      count(*) OVER ()::int AS players, name, points, days, each, key_hash
     FROM totals
   )
-  SELECT rank, players, name, points, days, key_hash AS "keyHash",
+  SELECT rank, players, name, points, days, each, key_hash AS "keyHash",
     EXISTS (SELECT 1 FROM game_jam_hidden_names h WHERE h.key_hash = ranked.key_hash) AS hidden FROM ranked
   WHERE rank <= $1 OR key_hash = $2::text ORDER BY rank`;
+const ALL_TIME = SUMS({ each: 'NULL', days: '' });
+const WEEK = SUMS({ each: 'json_object_agg(day, points)', days: ' AND day BETWEEN $3 AND $4' });
 const UNIQUE_VIOLATION = '23505';
 
 const at = (v) => new Date(v).toISOString();
@@ -166,6 +169,13 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
     // Every day's games added up by device, with the row of the device `keyHash` names, if any.
     async allTime(keyHash = null) {
       const rows = (await query(ALL_TIME, [TOP, keyHash])).map(boardName);
+      return boardOf(rows, rows.length ? rows[0].players : 0, keyHash);
+    },
+
+    // The same over one week's days, { from, to }, each row with the points of each day.
+    async weekTotals(week, keyHash = null) {
+      const rows = (await query(WEEK, [TOP, keyHash, week.from, week.to]))
+        .map((row) => ({ ...boardName(row), each: eachDay(week, (day) => row.each[day]) }));
       return boardOf(rows, rows.length ? rows[0].players : 0, keyHash);
     },
 
