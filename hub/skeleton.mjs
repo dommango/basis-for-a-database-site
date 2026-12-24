@@ -82,6 +82,17 @@ function landingScript(landing) {
   return at ? `<script>history.replaceState(null,'','/#${at.view}')</script>` : '';
 }
 
+// A link that moves Call the Jam to another device (hub/src/modules/move-jam.js) carries the player's key and games after
+// #move-jam=. This takes them out of the address, and out of its history entry, before any other script on the page can
+// read or report it: it stands ahead of the Sentry loader, and hears a link opened in a page already up before a later
+// listener does. The code is held here and handed over once. What the browser itself saved of the address as it opened
+// (Chrome's History list) is out of any page's reach.
+const MOVE_SCRIPT = `<script>(function(){var held=null,mark='#move-jam=',next='#move-jam-open';
+function take(){if(location.hash.indexOf(mark)!==0)return;held=location.hash.slice(mark.length);
+try{history.replaceState(history.state,'',next)}catch(e){location.replace(next)}}
+take();addEventListener('popstate',take);addEventListener('hashchange',take);
+window.jamMoveCode=function(){var code=held;held=null;return code}})()</script>`;
+
 // The Sentry Loader Script, only when a key is configured (SENTRY_LOADER_KEY,
 // read in server/config.js). `sentryOnLoad` is defined before the loader tag so
 // the loader's own shim can queue calls to it as soon as it parses; the shim also
@@ -142,6 +153,7 @@ function head({ siteUrl, analytics, sentryKey, release, preview, landing, pwa },
     + previewTag(preview)
     + socialTags(siteUrl, landing)
     + landingScript(landing)
+    + MOVE_SCRIPT
     + sentryTags(sentryKey, release)
     + liftedHead
     + '<style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>'

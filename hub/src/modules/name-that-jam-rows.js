@@ -16,13 +16,19 @@
     return key();
   }
 
-  function kept() {
+  // Take on the key of a player moved here from another device (move-jam.js).
+  const setKey = (moved) => HUB.storage.set(KEY, moved);
+
+  // What is kept of the reader's place, from its stored text.
+  function readKept(stored) {
     let k = null;
-    try { k = JSON.parse(HUB.storage.get(KEPT) || 'null'); } catch (e) { k = null; }
+    try { k = JSON.parse(stored || 'null'); } catch (e) { k = null; }
     const text = (x) => (typeof x === 'string' ? x : '');
     // auto: true or false as the reader last chose, null where they have never been asked.
     return Object.freeze({ name: text(k && k.name), player: text(k && k.player), day: k && Number.isInteger(k.day) ? k.day : null, auto: k && typeof k.auto === 'boolean' ? k.auto : null });
   }
+
+  const kept = () => readKept(HUB.storage.get(KEPT));
 
   function keep(next) {
     const all = Object.freeze({ ...kept(), ...next });
@@ -47,5 +53,5 @@
       el('span', { class: 'num sx-score' }, end)])]);
   }
 
-  HUB.jamRows = Object.freeze({ URL_BASE, UNREACHABLE, key, makeKey, kept, keep, askDay, mineOf, row });
+  HUB.jamRows = Object.freeze({ URL_BASE, UNREACHABLE, key, makeKey, setKey, readKept, kept, keep, askDay, mineOf, row });
 })();

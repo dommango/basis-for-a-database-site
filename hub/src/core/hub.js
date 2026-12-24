@@ -265,6 +265,7 @@ HUB.tooThin = function tooThin(root, why) {
         'The page counts how far games of Call the Jam get each day: how many browsers opened it, heard a clip, named a song, got to the night, picked a night and finished. Each step adds one to that day’s number on this site’s own server, once a day from one browser. The server keeps no name, player key or address with it, and nothing that ties one step to another.',
         'So that no step is counted twice, this browser remembers which steps it has already sent for each day still being played. That list never leaves it.',
         'Past jams are played for fun. No step of one is counted, and how it went is kept in this browser only, apart from the games that count.',
+        'Move your games puts your games, your board name and your player key in a link, after the #, the part of an address a browser never sends to a site. Nothing about the move is sent to this site’s server. The page takes them out of the address as soon as the link is opened, but the browser may still keep the link in its own history; the code, pasted in, leaves nothing there. Anyone who has either can play as you.',
       ]],
       ['Visits and errors', [
         ...(reportsErrors ? ['Errors in the page are reported to Sentry, with IP storage turned off. No personal data is sent.'] : []),

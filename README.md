@@ -125,7 +125,7 @@ hub/            The page itself
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
                  biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, name-that-jam-wait.mjs, name-that-jam-board.mjs, past-jams.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
-                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs and home-banner.mjs, which hold on any archive; jam-fixture.mjs
+                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs, home-banner.mjs and move-jam.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
                  beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
@@ -162,6 +162,7 @@ hub/            The page itself
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
                  name-that-jam.test.mjs: Call the Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, a song's nights by year and month, how close a wrong call came, lengths and how each went, the last seven days, what the home screen's tile says, points out of ten, badges, share text,
                  saved games, the replay of a sent game, the days a board is open, when a day is over everywhere, the week a day is in and the board's order, from modules/name-that-jam-game.js, each step told once a day whatever other tabs are open, from modules/name-that-jam-steps.js, and each clip's loudness, from modules/name-that-jam-level.js, on derived-harness.mjs;
+                 name-that-jam-move.test.mjs: the code a move carries, two devices' games brought together and what is asked first, from modules/name-that-jam-move.js;
                  tile-art-bounds.test.mjs: the Unfinished, Dissect a show and Segue Network home tiles' art stays inside
                  its 120x46 canvas, from modules/unfinished.js, modules/one-show.js and modules/connections.js, on that harness;
                  contrast.test.mjs: text colours in src/styles/tokens.css
@@ -445,7 +446,9 @@ a name held by another device, a save after the night starts refused, fives scor
 result above the entry, a player's own row marked and linked to on every board, a row opening its picks by tap or key, the
 Sixer Card's late-fan link and its scored board, and a copy with no game server), and the home banner suite
 (`tests/home-banner.mjs`: the home screen's announcements turning by themselves, held still under the pointer, the focus
-and reduced motion, closed for good, taken down once out of date, each opening what it announces, and at phone and desk width). `node
+and reduced motion, closed for good, taken down once out of date, each opening what it announces, and at phone and desk width), and the Move your games suite (`tests/move-jam.mjs`: a link
+or a pasted code carrying the key, name and games, the link cleared from the address before the error reporter sees it and kept
+out of the offline copy, and a device with its own games asked before any are merged or replaced). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes, data dictionary and What's new pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
@@ -516,7 +519,7 @@ under `archive/`. `test:fixture` runs the Python tests for the fixture, the
 gazetteer and the tape facts, the `node:test` suites that run on synthetic
 data (the build checks, the changelog, the derived views, the tape, the white
 whale, the eras, the Record book and the colour contrast) and the Playwright
-smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs and home banner suites on the fixture-built page. `npm run test:server:fixture` runs the
+smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs, home banner and Move your games suites on the fixture-built page. `npm run test:server:fixture` runs the
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
@@ -1140,7 +1143,7 @@ was asked for is stored but not sent back. Privacy, rate limits, the honeypot an
 the Sixer Card's, counted per day, and the device key is this game's own, so a player here is not tied to their cards.
 The short player id beside each name is a hash of the day and the key hash (`server/game/player.js`): the reader's browser
 finds their own row by it, and since it is a new one each day it ties no day's game to another's.
-One game per device per day, the first standing, and a name is one device's for that day. A day is the
+One game per device key per day, the first standing, and a name is one key's for that day (Move your games, below, can put one key on two devices). A day is the
 player's own calendar date, so its board takes games while that date is today anywhere on Earth.
 
 The boards are a screen of their own (`#jam-boards`, `hub/src/modules/jam-boards.js`), a view with no tile: Today, This week and
@@ -1172,6 +1175,17 @@ opens. Today's cell opens the real game, and Deal me one a random day never play
 (`HUB.jamPage`) in blue under a ribbon, by the rules that day had, with no streak, countdown or board. Past games are kept
 under `long-segue:jam-past`; the streak, points, badges and home tile read `long-segue:jam` alone, so a missed day played
 later mends nothing. Nothing is sent to the site's own server: no score, no step, and no question of where the tape is.
+
+**Move your games** (`#move-jam`, `hub/src/modules/move-jam.js`) takes the game from one browser to another with no
+account and no server work. The old device copies a link or a code holding its player key, board name and both sets of games
+(`pack` in `name-that-jam-move.js`); either is shown only when the browser refuses to copy it, in a box to copy from by hand, and the page says that whoever has it can play as you. The link
+carries the code after `#`, which no browser sends to a server. A script in the page's head (`hub/skeleton.mjs`) takes it
+out of the address and its history entry before the error reporter or the router can read it. That is as far as a page can
+reach: Chrome still lists the link as opened in its own saved History, so the page says so, and the code, pasted in, never
+passes through an address. A device with no games takes the moved ones at once. One with games is asked: keep the best of
+both, replace its own, or stay as it is. The best of both keeps every day either has and the better score of a day both
+have; a day where neither is plainly better, and which of two board names to go on under, are the player's to pick. The
+boards know a player by the key, so scores already up follow it.
 
 What the server can't check is how many seconds someone really heard, or whether they looked the song up:
 `data.json` is public and the pick is worked out in the page. The night is in the same position — the page asks

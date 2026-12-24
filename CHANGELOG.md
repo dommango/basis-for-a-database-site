@@ -14,6 +14,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - New: a weekly board for Call the Jam. It adds up your points Monday to Sunday, shows each day as a bar, and starts fresh every Monday, so anyone can lead it.
 - Call the Jam's boards have a page of their own, with today, this week and all time side by side. Your result says where you stand and leads there.
 - New: Past jams. Play any earlier day of Call the Jam from a calendar, or press Deal me one. It’s just for fun: your streak, points, badges and the boards never see it.
+- New: Move your games. Take your Call the Jam games, streak and board name to a new phone or computer with a link or a code. No account.
 - New: Call the Jam's tile on the home screen tells you today's jam is up and the streak you're on, or your score and how long until the next one.
 - Put your name on the Call the Jam board once and your score goes up by itself each day after. Untick the box on the game’s page to stop it.
 - Call the Jam ends on a new result card: your score, the song and its night. From there you can play the whole jam, share your squares or open the night.

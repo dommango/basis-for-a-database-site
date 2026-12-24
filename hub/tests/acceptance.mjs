@@ -3071,7 +3071,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
         alone: document.getElementById('top').hidden && document.getElementById('main').hidden, hash: location.hash };
     });
     assert(at.groups.length === 6, 'groups: ' + at.groups.join(', '));
-    assert(at.notes === 25, at.notes + ' notes, expected 25');
+    assert(at.notes === 26, at.notes + ' notes, expected 26');
     assert(!at.groups.includes('Visits and errors'), 'the notes claim visits or error reporting with neither configured: ' + at.groups.join(', '));
     assert(at.clear, 'the heading is hidden under the top bar or below the fold');
     assert(at.focus, 'focus did not land on the heading');
