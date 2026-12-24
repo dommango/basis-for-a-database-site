@@ -24,6 +24,9 @@
 .sx-input:disabled,.sx-field select:disabled{opacity:.6;cursor:not-allowed}
 .sx-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .sx-save:disabled,.sx-bar-save:disabled{opacity:.6;cursor:progress}
+/* A full five not saved yet: saving it is the next step, so Save is the page's cream button. */
+.sx-ready{background:var(--now);color:var(--surface);font-weight:600;box-shadow:none}
+.sx-ready:hover{box-shadow:inset 0 0 0 2px var(--return)}
 .sx-status{min-height:1.5em;font-size:.875rem;line-height:1.5}
 .sx-status[data-state="sent"]{color:var(--text)}
 .sx-status[data-state="error"]{color:var(--now)}

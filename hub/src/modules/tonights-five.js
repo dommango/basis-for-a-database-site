@@ -198,6 +198,7 @@
     const kept = saved ? (same(f, own(saved)) ? 'saved' : 'changes not saved') : 'not saved yet';
     v.head.textContent = `Your five for ${nightName(v.i)} · ${n} of ${S.FIVE} songs · up to ${most(f, v.prices)} points · ${kept}`;
     v.barCount.replaceChildren(el('b', { text: `${n} of ${S.FIVE} songs` }), ' ', el('span', { text: kept }));
+    for (const b of [v.save, v.barSave]) b.classList.toggle('sx-ready', n === S.FIVE && kept !== 'saved');
     const tag = (t, kind, label) => el('button', { type: 'button', class: 'sx-tag', 'data-title': t, 'data-tag': kind, 'aria-pressed': String(f[kind] === t), text: label });
     v.picksEl.replaceChildren(...f.picks.map((t) => el('li', { class: 'sx-slot' }, [
       el('span', { class: 'sx-pts num', text: String(v.prices.byTitle.get(t).points) }), el('span', { class: 'sx-t', text: t }),

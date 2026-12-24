@@ -262,10 +262,16 @@ await r.check('WR14', 'On a phone the count and a Save follow the reader down th
     const save = page.locator('#tonights-five .sx-bar-save'), said = page.locator('#tonights-five .sx-bar-said');
     const song = page.locator('#tonights-five .sx-song'), count = async () => (await page.locator('#tonights-five .sx-bar-n').textContent());
     const down = async () => { await song.nth(10).evaluate((n) => n.scrollIntoView({ block: 'center' })); };
+    // Both Saves are filled in the cream of the page's play buttons, or neither is.
+    const cream = () => page.evaluate(() => { const probe = document.createElement('i'); probe.style.color = 'var(--now)'; document.body.append(probe);
+      const now = getComputedStyle(probe).color; probe.remove();
+      return ['.sx-save', '.sx-bar-save'].map((s) => getComputedStyle(document.querySelector(`#tonights-five ${s}`)).backgroundColor === now).join(); });
     await down();
+    assert(await cream() === 'false,false', `${width}: Save stands out before the five is full`);
     assert(await count() === '0 of 5 songs not saved yet', `${width}: ${await count()}`);
     for (let k = 8; k < 13; k++) await song.nth(k).tap();
     assert(await count() === '5 of 5 songs not saved yet', `${width}: ${await count()}`);
+    assert(await cream() === 'true,true', `${width}: Save does not stand out on a full five`);
     await down();
     const at = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect(), bar = box('#tonights-five .sx-bar'), s = box('#tonights-five .sx-bar-save'), f = box('.fb-open');
@@ -285,6 +291,9 @@ await r.check('WR14', 'On a phone the count and a Save follow the reader down th
     await save.tap();
     await page.waitForFunction(() => /^Saved/.test(document.querySelector('#tonights-five .sx-bar-said').textContent), null, { timeout: 5000 });
     assert(await count() === '5 of 5 songs saved', `${width}: ${await count()}`);
+    assert(await cream() === 'false,false', `${width}: Save still stands out once saved`);
+    await page.locator('#tonights-five .sx-tag').first().tap();
+    assert(await cream() === 'true,true', `${width}: Save does not stand out with changes not saved`);
     await ctx.close();
   }
   const desk = await b.newContext({ viewport: { width: 1280, height: 900 } }), page = await open(desk);
