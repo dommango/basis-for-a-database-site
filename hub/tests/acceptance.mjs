@@ -320,10 +320,10 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     // A menu's words: twenty for the page around the tiles and ten a tile (160 when there were fourteen),
     // plus eighty for the two doors, the five headings and the night's name, facts,
     // buttons and two key doors, thirty for the four year doors and their year, and ten for the band's next
-    // announced show. The night's song names are counted apart: they are its setlist,
+    // announced show, and ten for It's Good to Have You in the Band, a long name that needs its line to say what it is. The night's song names are counted apart: they are its setlist,
     // and its length is the band's. A separator like "·" or ">" is not a word.
     const count = (t) => t.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
-    const words = count(home.text) - count(home.songs), budget = 20 + 10 * home.tiles.length + 120;
+    const words = count(home.text) - count(home.songs), budget = 20 + 10 * home.tiles.length + 130;
     assert(words < budget, `the home screen carries ${words} words, over ${budget}; it is a menu, not an essay`);
     return `${home.tiles.length} tiles, ${words} words around a ${count(home.songs)}-word night`;
   });

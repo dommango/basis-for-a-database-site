@@ -98,9 +98,9 @@
   .band-now .band-story{min-height:2.8em}
   .band-rows .band-story{margin-left:22px;flex-basis:100%;text-align:left}
   .still-find .yours-box{width:100%}
-  /* A song's row is three lines: its name and kind, how often and how long ago, its first and last date. */
+  /* A song's row is three lines, in words that need no headings: its name and kind, how often and how long ago, its first and last date. */
   .still-list,.still-list tbody{display:block}
-  .still-list thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .still-list thead{display:none}
   .still-list tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .6ch;padding:9px 0;border-top:1px solid var(--rule);font-size:.75rem;line-height:1.5}
   .still-list tbody tr :is(th,td),.still-list tbody tr :is(th,td):last-child{border:0;padding:0;width:auto}
   .still-list tbody tr th{flex:none;width:calc(100% - 5rem)}
