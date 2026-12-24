@@ -136,7 +136,7 @@
     if (open) renderEntry(v);
     else renderShare(v);
     HUB.fiveResult.render(v.result, v, {
-      share: (status) => sharePicture(v, v.resultPicture, (text, state) => say({ status }, text, state)),
+      share: (status) => sharePicture(v, v.resultPicture, (text, state) => write(status, text, state)),
       board: () => showBoard(v, v.resultNight),
     });
     HUB.fiveBoard.night(v.board, v, night);
@@ -239,11 +239,13 @@
     return how;
   }
 
+  function write(line, text, state) {
+    line.textContent = text;
+    line.dataset.state = state;
+  }
+
   function say(v, text, state) {
-    for (const line of [v.status, v.barSaid]) {
-      line.textContent = text;
-      line.dataset.state = state;
-    }
+    for (const line of [v.status, v.barSaid]) write(line, text, state);
   }
 
   function changed(v, five) {
