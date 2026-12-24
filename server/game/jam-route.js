@@ -103,7 +103,7 @@ export function createJamRouter({ store, takeOf = null, tapeAt = () => null, log
     if (!take) return refuse(res, 503, OFF);
     const played = jamGame.replay(guesses, take.title);
     if (!played) return refuse(res, 422, 'guesses: not a finished game of that day’s jam');
-    // A night only counts on a day whose rules score one, and must be one the page could have listed.
+    // A night only counts on a day whose rules score one, and must be one of the archive's, of the day's song or not.
     const scores = jamGame.rulesFor(day).nights;
     if (night && scores && !take.nights.has(night)) return refuse(res, 422, 'night: not a night of the archive');
     const whole = scores ? jamGame.withNight(played, night, take.key) : played;

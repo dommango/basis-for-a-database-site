@@ -1053,8 +1053,8 @@ run, not at deploy time, so a change to a day's start has to be live before that
 
 The page is one play button under a strip of the five lengths (`name-that-jam-deck.js`). The first press plays a
 second; after a clip the reader names the song or hears the next length for a point less, and the button plays the same
-length again. A wrong name moves it to the next one. The strip keeps score, a part grey once heard, red on a miss and
-green when named, and any part can be pressed to jump to its length. The button's ring and the strip's part fill over
+length again. A wrong name moves it to the next one. The strip keeps score, a part grey once heard and red on a
+miss, until the song is settled and it goes, and any part can be pressed to jump to its length. The button's ring and the strip's part fill over
 the clip's own length, by the sound's clock (`progress` in `name-that-jam-sound.js`). Someone who has finished a day
 before, or started yesterday's, sees their streak, the last seven days and how yesterday went until they play
 (`name-that-jam-week.js`).
@@ -1169,7 +1169,7 @@ sent. Nothing is deleted, and every change is logged with who, when and the scor
 (`game_jam_admin_log`); there is one admin token, so who is always `admin`.
 
 The steps are where players drop off: opened the game, heard a clip, named a song (right or wrong), got to the night
-(the song is settled and the night still open, or a night was picked or waved off before that), picked a night, and finished the day
+(the song is settled and the night still open), picked a night, and finished the day
 (`STEPS` in `name-that-jam-game.js`; days before `NIGHTS_FROM` have no night steps). As a reader reaches one,
 `hub/src/modules/name-that-jam-steps.js` sends the day and the step, and nothing else, to `POST /api/game/jam/step`,
 and `game_jam_steps` adds one to that day's number for that step. Nothing kept says who reached a step or ties one step
