@@ -3696,6 +3696,22 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(!(await back.isVisible()), 'the way back stays up with nothing to go back from');
     assert(!log.errors.length, log.errors.join(' | '));
   });
+  await r.check('SN5', 'Drumz is no song: the Segue Network and Segue chains neither pick it nor count a segue into it or out of it', async () => {
+    const got = await page.evaluate(() => {
+      const c = window.__hub.ctx(), id = c.data.songs.findIndex((s) => s.title === 'Drumz'), W = window.HUB.segueWords;
+      const near = c.derived.pairs().list.filter((p) => p.b === id).map((p) => p.a);
+      return { id, near: near.length, nights: c.data.shows.filter((s) => s.tracks.some((t) => t.song === id)).length, in: W.segues(c).filter((p) => p.a === id || p.b === id).length,
+        short: near.every((a) => W.movesOut(c, a).list.length === c.derived.pairs().list.filter((p) => p.a === a && p.b !== a).length - 1) };
+    });
+    assert(got.id >= 0 && got.near > 0 && got.nights === 7, 'Drumz left the setlists: ' + JSON.stringify(got));
+    assert(got.in === 0 && got.short, 'a segue still ends at Drumz: ' + JSON.stringify(got));
+    await page.evaluate(() => { location.hash = '#connections/drumz'; });
+    await sleep(500);
+    await settled(page);
+    const at = await page.evaluate(() => ({ orbit: window.__hub.view('connections').orbit, head: document.querySelector('#connections .ego-h')?.textContent }));
+    assert(at.orbit === null && !at.head, 'its address picks it: ' + at.head);
+    return '7 setlists, no segues';
+  });
   await ctx.close();
 
   const still = await open('/#connections', { reducedMotion: 'reduce' });

@@ -8,7 +8,7 @@
     },
     // Keep node objects (and their positions) across threshold changes.
     build(ctx, min, plays, prev) {
-      const pairs = ctx.derived.pairs().list.filter((p) => p.c >= min && p.a !== p.b);
+      const pairs = HUB.segueWords.segues(ctx).filter((p) => p.c >= min);
       const old = new Map((prev || []).map((n) => [n.id, n]));
       const ids = [...new Set(pairs.flatMap((p) => [p.a, p.b]))];
       const nodes = ids.map((id) => old.get(id) || { id, name: ctx.data.songs[id].title, p: plays.get(id) });

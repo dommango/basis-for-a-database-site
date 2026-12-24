@@ -84,9 +84,15 @@
 
   // ---- A picked song and its orbits ----
 
+  // The song the store holds, where it is one: Drumz, which a setlist can link here, is not.
+  function picked(ctx) {
+    const { song } = ctx.store.get();
+    return song != null && HUB.segueWords.isSong(ctx, song) ? song : null;
+  }
+
   // Bring the picture round to the song the store holds: into orbit, from one sun to the next, or back to the web.
   function pick(v, live) {
-    const song = HUB.store.get().song, glide = {};
+    const song = picked(v.ctx), glide = {};
     v.glide = glide;
     v.hover = null;
     HUB.webPanel.render(v.panel, v.ctx, song, v.min, minFloor());
@@ -95,7 +101,7 @@
     if (song == null && !v.orbit) return;
     const fromMix = v.mix, was = v.orbit && song != null ? spots(v) : null;
     if (song != null) {
-      const pairs = v.ctx.derived.pairs().list, by = (key, other) => pairs.filter((p) => p[key] === song && p[other] !== song && p.c >= v.min).map((p) => ({ id: p[other], c: p.c }));
+      const all = HUB.segueWords.segues(v.ctx), by = (key, other) => all.filter((p) => p[key] === song && p.c >= v.min).map((p) => ({ id: p[other], c: p.c }));
       v.orbit = O().build(song, by('a', 'b'), by('b', 'a'), { W: v.W, H: v.H, nameOf: (id) => v.ctx.data.songs[id].title, radiusOf: (id) => v.rS(v.plays.get(id) || 0) });
       v.was = was;
       v.orbitNames = new Map();
@@ -264,7 +270,7 @@
     return [ctx.data.songs[id].title, ['Played', ...count(n)],
       ...(list.length ? [['Segued out of', count(total)[0], `${count(total)[1]} (${HUB.pct(total / n)})`],
         [list.length === 1 ? 'Always into' : 'Most often into', ctx.data.songs[list[0].b].title, `, ${HUB.segueWords.times(list[0].c)}`]] : [['Never segued into another song', '']]),
-      [ctx.store.get().song === id ? 'Click for the whole web' : 'Click for its segues out', '']];
+      [picked(ctx) === id ? 'Click for the whole web' : 'Click for its segues out', '']];
   }
 
   // The song at a place on the canvas, in whichever of the two pictures is up: { id, hover } or null.
@@ -303,7 +309,7 @@
     });
     on(v.cv, 'pointerleave', () => { point(null); refresh(v); });
     on(v.cv, 'click', (e) => {
-      const hit = songAt(v, ...local(e)), cur = ctx.store.get().song;
+      const hit = songAt(v, ...local(e)), cur = picked(ctx);
       point(null);
       ctx.store.set({ song: hit && hit.id !== cur ? hit.id : null }, 'connections');
     });
@@ -329,7 +335,7 @@
     d3.select(v.cv).call(dragB);
     off.push(() => { d3.select(v.cv).on('.drag', null); v.sim.on('tick', null); v.sim.stop(); });
     const unsub = ctx.store.subscribe(['song', 'cursor', 'show'], (st, changed) => {
-      if (changed.includes('song')) { if (st.song != null) stopTrace(v); pick(v, true); }
+      if (changed.includes('song')) { if (picked(ctx) != null) stopTrace(v); pick(v, true); }
       if (changed.includes('show')) v.routeOn = false;
       refresh(v);
     });
@@ -398,7 +404,7 @@
   function wherePlayed(v, ctx) {
     stopTrace(v);
     const d = ctx.derived;
-    let song = ctx.store.get().song;
+    let song = picked(ctx);
     if (song == null) song = v.byPlays[0].id;
     ctx.store.set({ song }, 'connections');
     const title = ctx.data.songs[song].title, p = d.setPositions(song);
@@ -413,9 +419,9 @@
     { label: 'Where this song sits in a show', run: wherePlayed },
     { label: 'The most common segue', run(v, ctx) {
       stopTrace(v);
-      const p = ctx.derived.pairs(), top = p.list[0], name = (i) => ctx.data.songs[i].title;
+      const list = HUB.segueWords.segues(ctx), top = list[0], name = (i) => ctx.data.songs[i].title;
       ctx.store.set({ song: top.a }, 'connections');
-      return `${name(top.a)} segued into ${name(top.b)} ${fmt(top.c)} times. The next most common segue was made ${fmt(p.list[1].c)}.`;
+      return `${name(top.a)} segued into ${name(top.b)} ${fmt(top.c)} times. The next most common segue was made ${fmt(list[1].c)}.`;
     } },
     { label: 'Trace one night through the web', run(v, ctx) {
       ctx.store.set({ song: null }, 'connections');
@@ -425,24 +431,24 @@
     { label: 'The song that segues into the most others', run(v, ctx) {
       stopTrace(v);
       const outs = new Map();
-      for (const p of ctx.derived.pairs().list) if (p.a !== p.b) outs.set(p.a, (outs.get(p.a) || 0) + 1);
+      for (const p of HUB.segueWords.segues(ctx)) outs.set(p.a, (outs.get(p.a) || 0) + 1);
       const [song, n] = [...outs].reduce((a, b) => (b[1] > a[1] ? b : a));
       ctx.store.set({ song }, 'connections');
       return `${ctx.data.songs[song].title} has segued into ${fmt(n)} different songs.`;
     } },
     { label: 'Show the rarer segues', run(v, ctx) {
       stopTrace(v);
-      const p = ctx.derived.pairs();
+      const list = HUB.segueWords.segues(ctx);
       ctx.store.set({ song: null }, 'connections');
       setMin(v, 3);
-      return `Now drawing every segue made ${v.min} times or more. ${fmt(p.once)} of the ${fmt(p.list.length)} segues from one song into another were made exactly once, too many to draw.`;
+      return `Now drawing every segue made ${v.min} times or more. ${fmt(list.filter((p) => p.c === 1).length)} of the ${fmt(list.length)} segues from one song into another were made exactly once, too many to draw.`;
     } },
   ];
 
   // The tile: this view's network in miniature. The song with the most segue partners sits in the middle, the
   // songs it trades segues with most ring it, and the songs those lead on to sit outside, every tie as wide as it was played.
   function art(ctx) {
-    const { nodes, links } = G().miniature(ctx.derived.pairs().list);
+    const { nodes, links } = G().miniature(HUB.segueWords.segues(ctx));
     const widest = Math.max(1, ...links.map((l) => l.c)), busiest = Math.max(1, ...nodes.map((n) => n.c));
     const FILLS = ['var(--now)', 'var(--segue)', 'var(--ground)'];
     return HUB.tileArt([

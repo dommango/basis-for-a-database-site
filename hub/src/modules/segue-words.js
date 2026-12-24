@@ -7,9 +7,16 @@
   const COUNTED = 'counting every appearance, not shows (a reprise counts again)';
   const times = (n) => (n === 1 ? 'once' : `${fmt(n)} times`);
 
-  // Every segue out of this song into another one, most common first.
+  // Drumz has a line in seven setlists but is neither a song nor a jam: it stays on those nights' own setlists, and no
+  // segue is counted into or out of it.
+  const isSong = (ctx, id) => ctx.data.songs[id].title !== 'Drumz';
+
+  // Every segue from one song into another one, most common first.
+  const segues = (ctx) => ctx.derived.pairs().list.filter((p) => p.a !== p.b && isSong(ctx, p.a) && isSong(ctx, p.b));
+
+  // The segues out of this song.
   function movesOut(ctx, song) {
-    const list = ctx.derived.pairs().list.filter((p) => p.a === song && p.b !== song);
+    const list = segues(ctx).filter((p) => p.a === song);
     return { list, total: list.reduce((a, p) => a + p.c, 0) };
   }
 
@@ -29,5 +36,5 @@
     return `${fmt(total)} of those times it segued into another song${list.length > 1 ? `, ${fmt(list.length)} different songs in all` : ''}.`;
   }
 
-  HUB.segueWords = Object.freeze({ COUNTED, times, movesOut, leadLine, segued });
+  HUB.segueWords = Object.freeze({ COUNTED, times, isSong, segues, movesOut, leadLine, segued });
 })();

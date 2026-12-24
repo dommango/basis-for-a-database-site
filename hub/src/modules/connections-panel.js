@@ -1,10 +1,10 @@
 // Segue Network helper: the key above the picture and the panel beside it.
 (function () {
   const { el, svg, fmt } = HUB;
-  const { COUNTED, times, movesOut, leadLine, segued } = HUB.segueWords;
+  const { COUNTED, times, segues, movesOut, leadLine, segued } = HUB.segueWords;
 
-  // Every segue into this song out of another one, most common first.
-  const movesInto = (ctx, song) => ctx.derived.pairs().list.filter((p) => p.b === song && p.a !== song);
+  // The segues into this song, most common first.
+  const movesInto = (ctx, song) => segues(ctx).filter((p) => p.b === song);
 
   const icon = (w, shapes) => svg('svg', { width: w, height: 18, viewBox: `0 0 ${w} 18`, 'aria-hidden': 'true' }, shapes.map(([tag, attrs]) => svg(tag, attrs)));
   const dot = (cx, r, fill) => ['circle', { cx, cy: 9, r, fill }];
