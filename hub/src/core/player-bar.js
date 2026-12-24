@@ -3,7 +3,7 @@
 // It shows the night's fingerprint disc, the song, the night (a link to it in Dissect a show), the night's tape as
 // a line to seek along, each tape track as wide as it runs, and previous, play or pause, and next. A place kept from
 // an earlier visit is a Continue button that names its night, which need not be the night on screen: it starts nothing by itself. That
-// and a tape that failed can be closed, which forgets the place. On a phone the seek line is a 44px row with a handle and the clock (player.css). While the bar shows, the page keeps its height
+// and a tape or a track that failed can be closed, which forgets the place. On a phone the seek line is a 44px row with a handle and the clock (player.css). While the bar shows, the page keeps its height
 // clear at the foot (--player), so it never covers the data credit or the feedback button.
 (function () {
   const { el, mmss } = HUB;
@@ -75,22 +75,22 @@
     if (s.k >= 0) return title(s);
     return s.tape && s.tape.tracks[s.j] ? s.tape.tracks[s.j].title : `Track ${s.j + 1}`;
   }
+  const setOf = (s) => (s.k >= 0 ? ctx.data.setNames[s.show.tracks[s.k].set] : '');
   function placeOf(s) {
-    const v = s.show.venue || {}, set = s.k >= 0 ? ctx.data.setNames[s.show.tracks[s.k].set] : '';
-    return [s.show.date, [v.name, v.city].filter(Boolean).join(', '), set].filter(Boolean).join(' · ');
+    const v = s.show.venue || {};
+    return [s.show.date, [v.name, v.city].filter(Boolean).join(', '), setOf(s)].filter(Boolean).join(' · ');
   }
 
   // The same line in parts, so a phone, short of room, keeps the date and the city alone (player.css).
   function drawPlace(s) {
-    const v = s.show.venue || {}, all = placeOf(s), both = !!(v.name && v.city), town = v.city || v.name || '';
-    const main = [s.show.date, town].filter(Boolean).join(' · ').length + (both ? v.name.length + 2 : 0);
+    const v = s.show.venue || {}, town = v.city || v.name || '', set = setOf(s);
     where.replaceChildren(el('span', { class: town ? 'pb-date' : '', text: s.show.date + (town ? ' · ' : '') }),
-      el('span', { class: 'pb-venue', text: both ? v.name + ', ' : '' }), town, el('span', { class: 'pb-set', text: all.slice(main) }));
+      el('span', { class: 'pb-venue', text: v.name && v.city ? v.name + ', ' : '' }), town, el('span', { class: 'pb-set', text: set ? ' · ' + set : '' }));
   }
 
   function render(s) {
     const shown = s.state !== 'idle';
-    root.dataset.state = s.state;
+    root.dataset.state = s.note ? 'failed' : s.state;
     root.hidden = !shown;
     document.body.classList.toggle('has-player', shown);
     sized();
@@ -101,7 +101,7 @@
     drawPlace(s);
     dressToggle(s);
     prev.disabled = next.disabled = s.state !== 'ready';
-    close.hidden = s.state !== 'saved' && s.state !== 'failed';
+    close.hidden = s.state !== 'saved' && !s.note;
     said.textContent = s.state === 'failed' ? 'Could not get this tape.' : s.note;
     away.href = HUB.relisten.SHOW + s.show.date.replace(/-/g, '/');
     note.hidden = !s.note;

@@ -13,7 +13,7 @@
 // holding a player key, and taken down the moment one is made (HUB.pwa.keyMinted), in this
 // tab or, through the storage event, any other tab of the same browser. Never shown with the
 // player bar either: it waits for the player to say it holds nothing, comes down when a tape
-// goes on, and then leaves the foot of the page alone until the next visit.
+// goes on, and may come back once the bar is closed.
 (function () {
   const { el, svg } = HUB;
   if (!document.querySelector('meta[name="pwa"]')) { HUB.pwa = Object.freeze({ engaged() {}, keyMinted() {} }); return; }
@@ -56,8 +56,7 @@
   let node = null;
   let shown = false;
   let engagedThisVisit = false;
-  let playerRead = false;   // the player has read back its saved place, so whether the bar shows is known
-  let barSeen = false;      // the player bar has been up on this visit
+  let barDown = false;   // the player has read back its saved place and holds nothing, so its bar is not up
 
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -79,7 +78,7 @@
   function eligible() {
     return !standalone() && !shown && HUB.storage.get('pwa-hint-dismissed') !== '1'
       && variant() && (engagedThisVisit || RETURNING) && !playingThisRun()
-      && playerRead && !barSeen;
+      && barDown;
   }
 
   function maybeShow() {
@@ -112,9 +111,8 @@
 
   HUB.player.subscribe((kind, s) => {
     if (kind !== 'state') return;
-    playerRead = true;
-    if (s.state !== 'idle') barSeen = true;
-    if (shown && barSeen) remove();
+    barDown = s.state === 'idle';
+    if (shown && !barDown) remove();
     maybeShow();
   });
 

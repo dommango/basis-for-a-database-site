@@ -64,7 +64,8 @@ body.has-player .fb-open,body.has-pwa-hint .fb-open{bottom:calc(16px + var(--pla
   .pb-drag .pb-clock{color:var(--now)}
   .pb-drag .pb-head{box-shadow:0 0 0 5px color-mix(in srgb,var(--now) 30%,transparent)}
   /* A kept place: Continue over its night's date, so the line beside it is the city alone. Neither it nor a tape that
-     failed has arrows, which do nothing until a tape is in. */
+     failed has arrows, which do nothing until a tape is in. A track that failed looks like a tape that did
+     (player-bar.js), but keeps its arrows, which still move to another. */
   .pb-tr .pb-go{width:auto;padding:0 14px 0 10px}
   .pb-go-t{display:grid;line-height:1.15;text-align:left}
   .pb-go-date{font-size:.6875rem;font-weight:500}

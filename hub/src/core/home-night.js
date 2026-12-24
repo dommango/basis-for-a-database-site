@@ -110,11 +110,9 @@
     play.addEventListener('click', () => {
       settle();
       if (play.hidden) return;
-      const { state, playing, note } = HUB.player.state(), held = HUB.player.holds(show);
-      if (held && (state === 'finding' || (playing && !note))) return;
+      const { state, playing } = HUB.player.state(), held = HUB.player.holds(show);
+      if (held && (state === 'finding' || playing)) return;
       HUB.visits.event('tape/play');
-      // A track that would not load still reads as playing, with a note: the first toggle pauses it, the second loads it again.
-      if (held && playing) HUB.player.toggle();
       if (held) HUB.player.toggle(); else HUB.player.play(show);
     });
     parts.date.addEventListener('click', plain(() => { settle(); HUB.hub.openShow(show.i); }));
