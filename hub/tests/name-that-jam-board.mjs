@@ -1,5 +1,5 @@
 // Acceptance checks for Name That Jam's boards, the day's, the week's and all time's, and the way onto them from the
-// game's result: NB1 to NB29, on phones, against the real game server.
+// game's result: NB1 to NB30, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -695,6 +695,41 @@ await r.check('NB29', 'A score an admin removes is gone from the week, its bar w
   await store.moderateJam({ day: PAST_WEEK + 6, player: sunday.player, action: 'remove-score' });
   const { page, rows, heat } = await look(await phone(), 'week');
   assert(rows[0] === '1|tractorbeam|48 of 70' && /Sunday not played$/.test(heat[0]), rows[0] + heat[0]);
+  await page.context().close();
+  clock.ahead = BASE_AHEAD;
+});
+
+await r.check('NB30', 'A screen left open past midnight is on the new day at the next return, tab or Try; a return on the same day moves nothing', async () => {
+  onDay(PAST_WEEK + 6);
+  const { page, log, ...sunday } = await look(await phone(), 'week');
+  const midnight = async (day) => { onDay(day); await page.clock.setSystemTime(Date.now() + clock.ahead); };
+  const back = async () => { await setHidden(page, true); await setHidden(page, false); };
+  const lastAsk = () => log.posts.at(-1).body.day;
+  assert(sunday.rows.length === 5 && lastAsk() === PAST_WEEK + 6, JSON.stringify(sunday));
+
+  await page.setViewportSize({ width: 390, height: 400 });
+  const still = () => page.evaluate(() => [window.keptBoard === document.querySelector('.nj-board'), document.activeElement.dataset.board, Math.round(scrollY)].join());
+  await page.evaluate(() => { window.keptBoard = document.querySelector('.nj-board'); document.querySelector('[data-board="week"]').focus(); scrollTo(0, 120); });
+  const before = await still(), asked = log.posts.length;
+  await back();
+  assert(/^true,week,[1-9]/.test(before) && await still() === before && log.posts.length === asked, `${before} became ${await still()}`);
+
+  await midnight(PAST_WEEK + 7);
+  await back();
+  await answered(page);
+  const monday = await board(page);
+  assert(monday.tab === 'week' && monday.own === 'Nobody’s on it yet.' && !monday.rows.length && lastAsk() === PAST_WEEK + 7, JSON.stringify(monday));
+
+  await midnight(PAST_WEEK + 8);
+  const [ask] = await Promise.all([page.waitForRequest(BOARD), turnTo(page, 'today')]);
+  assert(ask.url().endsWith(`day=${PAST_WEEK + 8}`) && (await board(page)).tab === 'today', ask.url());
+
+  await midnight(PAST_WEEK + 14);
+  await page.selectOption('.try-pick', '0');
+  await answered(page);
+  const said = await page.textContent('.try-answer');
+  assert(/ends on Sunday, 31 January,/.test(said) && (await board(page)).tab === 'week' && lastAsk() === PAST_WEEK + 14, said);
+  assert(!ours(log.errors).length, log.errors.join('; '));
   await page.context().close();
   clock.ahead = BASE_AHEAD;
 });

@@ -36,27 +36,34 @@
     return Object.freeze({ el: box, load, loaded: () => !!entries, close() { gone = true; } });
   }
 
+  const dayNow = () => HUB.jamGame.dayNumber(new Date());
+
   function poster(root, ctx, at) {
-    const day = HUB.jamGame.dayNumber(new Date());
+    const day = dayNow();
     const boards = { today: today(day), week: HUB.jamTotals.week(day), 'all-time': HUB.jamTotals.allTime() };
     const tabs = TABS.map(([which, text]) => el('button', { type: 'button', 'data-board': which, text }));
     const v = { day, boards, tabs, on: null };
     root.append(el('section', { class: 'nj-board', 'aria-label': 'Call the Jam’s boards' }, [
       el('div', { class: 'switch', role: 'group', 'aria-label': 'Which board' }, tabs), ...TABS.map(([which]) => boards[which].el),
       el('a', { class: 'link nj-togame', href: '#name-that-jam', text: '← Today’s jam', onclick: HUB.hub.go('name-that-jam') })]));
-    turnTo(v, boards[at.step] ? at.step : 'today');
+    bringUp(v, boards[at.step] ? at.step : 'today');
     return v;
   }
 
-  function turnTo(v, which) {
-    v.on = v.boards[which];
+  function bringUp(v, which) {
+    v.on = which;
     for (const b of v.tabs) b.setAttribute('aria-pressed', String(b.dataset.board === which));
-    for (const board of Object.values(v.boards)) board.el.hidden = board !== v.on;
-    v.on.load();
+    for (const [name, board] of Object.entries(v.boards)) board.el.hidden = name !== which;
+    v.boards[which].load();
+  }
+
+  function turnTo(v, which) {
+    if (dayNow() === v.day) bringUp(v, which);
+    else HUB.hub.reopen(which);
   }
 
   function mount(v) {
-    const seen = () => { if (!document.hidden && !v.on.loaded()) v.on.load(); };
+    const seen = () => { if (!document.hidden && (dayNow() !== v.day || !v.boards[v.on].loaded())) turnTo(v, v.on); };
     for (const b of v.tabs) b.addEventListener('click', () => turnTo(v, b.dataset.board));
     document.addEventListener('visibilitychange', seen);
     return { destroy() { document.removeEventListener('visibilitychange', seen); for (const board of Object.values(v.boards)) board.close(); } };
@@ -65,13 +72,13 @@
   const tries = [
     { label: 'What starts over on Monday?', run(v) {
       turnTo(v, 'week');
-      const G = HUB.jamGame, last = G.weekOf(v.day).to;
+      const G = HUB.jamGame, last = G.weekOf(dayNow()).to;
       const sunday = new Date(G.dateOf(last)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
       return `The week’s board: this one ends on Sunday, ${sunday}, and everyone begins at 0 again on Monday, while all time keeps adding up.`;
     } },
     { label: 'Who can see my name?', run(v) {
       turnTo(v, 'today');
-      return `Everyone who opens the boards sees the name you gave and your score out of ${HUB.jamGame.maxScore(v.day)}, but never the songs you tried.`;
+      return `Everyone who opens the boards sees the name you gave and your score out of ${HUB.jamGame.maxScore(dayNow())}, but never the songs you tried.`;
     } },
   ];
 
