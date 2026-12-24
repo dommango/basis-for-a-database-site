@@ -27,7 +27,7 @@ with, or on a date the band never played, a highly rated one that changes each d
 live games first, then Follow the Tour and Segue Network. A banner under its title, which a reader can
 close, points out what's on, one thing at a time. Each tile opens its own interactive view: every show as its
 fingerprint in the shape of the site's mark, one night's setlist drawn, song connections, segues year by
-year, the chains one song led into, the songs left open one night and
+year, the chains of segues out of one song, the songs left open one night and
 finished on a later one, and more. On every page but the home screen, the Menu in
 the top bar goes straight to any of them. Bisco Cracked plays the nights a reader
 was at back as a story, card by card, over a soundtrack of six songs on tape

@@ -1,15 +1,36 @@
-/* Segue chains: a card holding the chain so far and what the band played out of its last song */
+/* Segue chains: a card holding the chain so far and the segues out of its last song */
 .call-card{background:var(--surface-raised);padding:clamp(18px,3vw,32px);display:grid;gap:14px;max-width:880px}
-.call-map{font-family:var(--mono);font-size:.85rem;color:var(--text-muted);line-height:1.9;overflow-wrap:anywhere}
-.call-map .cur{color:var(--text)}
-.call-chev{color:var(--segue);margin:0 8px}
-.call-run{font-size:var(--fs-body-l)}
+.call-trail{display:grid;gap:14px;padding-bottom:18px;box-shadow:inset 0 -1px 0 var(--rule)}
+.call-map{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px 14px;font-family:var(--mono);font-size:.95rem;color:var(--text-muted)}
+.call-stop{display:flex;gap:14px;align-items:start;min-width:0}
+.call-song{display:grid;grid-template-columns:14px minmax(0,auto);gap:4px 8px;align-items:center}
+.call-song .cq{overflow-wrap:anywhere;line-height:1.5}
+.call-song.cur .cq{color:var(--text);font-weight:600}
+/* the dot goes from grey to the segue blue in five steps, by how many of the song's plays segued into the next */
+.call-dot{width:12px;height:12px;border-radius:50%;justify-self:center;background:color-mix(in srgb,var(--segue) var(--mix),var(--ground-fill))}
+.call-dot[data-step="0"]{--mix:10%}.call-dot[data-step="1"]{--mix:32%}.call-dot[data-step="2"]{--mix:54%}
+.call-dot[data-step="3"]{--mix:76%}.call-dot[data-step="4"]{--mix:98%}
+.call-song.cur .call-dot{outline:1.5px solid var(--text);outline-offset:2px}
+.call-under{font-size:.75rem;white-space:nowrap}
+.call-song .call-under{grid-column:2}
+.call-hop{display:grid;gap:4px;justify-items:center}
+.call-arrow{display:flex;align-items:center;width:52px;height:1.425rem}
+.call-arrow::before{content:'';flex:1;height:var(--w);background:var(--segue)}
+.call-arrow::after{content:'';border:5px solid transparent;border-left:8px solid var(--segue);border-right:0}
+.call-run,.call-sum{font-size:.9rem;max-width:var(--measure)}
+.call-run b{color:var(--text)}
+.call-lead{font-size:var(--fs-body-l)}
 .call-q{font-size:var(--fs-display-m);line-height:1.15}
-.call-sum{font-size:.9rem;max-width:var(--measure)}
 .call-moves,.call-openers{list-style:none;margin:0;padding:0;display:grid;max-width:880px}
 .call-move,.call-open{width:100%;min-height:44px;display:grid;gap:4px 16px;align-items:center;text-align:left;
   padding:8px 0;box-shadow:inset 0 -1px 0 var(--rule);font:inherit;color:var(--text)}
-.call-move{grid-template-columns:3ch minmax(0,1fr) minmax(60px,1.1fr) 5ch}
+.call-move,.call-cols{grid-template-columns:1.75rem minmax(0,1.1fr) minmax(60px,1fr) 3.5rem 3.5rem}
+.call-cols{display:grid;gap:4px 16px;padding:8px 0;box-shadow:inset 0 -1px 0 var(--rule)}
+.call-cols[hidden]{display:none}
+.call-cols .cm{grid-column:2}
+.call-cols .cn{grid-column:4}
+.call-move .cn,.call-move .cs,.call-cols .cn,.call-cols .cs{text-align:right}
+.call-move .cs{color:var(--text-muted);font-weight:400}
 .call-open{grid-template-columns:3ch minmax(0,1fr) auto}
 .call-move .rk,.call-open .rk{color:var(--text-muted)}
 .call-move:hover .cm,.call-open:hover .st{box-shadow:inset 0 -1.5px 0 var(--segue)}
@@ -20,9 +41,11 @@
 .cb i{display:block;height:100%;background:var(--segue-fill)}
 .call-nav{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .call-nav .link{display:inline-flex;align-items:center;min-height:44px}
+.call-door{margin-left:auto;font-size:.9rem;font-weight:500}
 .call-h{margin-top:28px;max-width:880px}
 .call-more{display:inline-flex;align-items:center;min-height:44px;justify-self:start}
-@media (max-width:560px){.call-move{grid-template-columns:3ch minmax(0,1fr) 5ch}.call-move .cb{display:none}}
+@media (max-width:560px){.call-move,.call-cols{grid-template-columns:1.75rem minmax(0,1fr) 3.5rem}.call-move .cs,.call-cols .cs{display:none}
+  .call-cols .cn{grid-column:3}.call-move .cb{grid-area:2/2/3/4;height:3px}.call-arrow{width:32px}.call-map{font-size:.875rem}.call-map,.call-stop{column-gap:8px}.call-door{margin-left:0}}
 
 /* the text box the page's forms share: Bisco Cracked's paste box and search, and the feedback note */
 .yours-box{width:100%;min-width:0;background:var(--surface-raised);color:var(--text);font:13px/1.6 var(--mono);
