@@ -115,8 +115,8 @@
       { text: `The ring is ${scale.Y0} to ${scale.Y1}, clockwise from the top. Each year gets a slice.`, angle: at.ring, to: L.rb },
       { text: 'A longer bar is a year they played it more. No bar, they didn’t play it.', angle: at.bar, to: at.big ? at.big.r1 + 2 : 0 },
       ...(scale.breaks.length ? [{ text: `A break in the ring is a new drummer: ${drummers.join(', then ')}.`, angle: at.drummer, to: L.rb }] : []),
-      { text: share ? 'The centre is how often it ran straight into the next song: the deeper the blue, the more often.'
-        : 'The centre is how often it ran straight into the next song: the deeper the blue, the more often. This one never has, so it stays grey.', centre: true },
+      { text: share ? 'The centre is how often it segued into the next song: the deeper the blue, the more often.'
+        : 'The centre is how often it segued into the next song: the deeper the blue, the more often. This one never has, so it stays grey.', centre: true },
     ], [
       at.big ? `Played at ${plural(shows, 'show')} across ${plural(byYear.size, 'year')}. Biggest year: ${at.big.year}, with ${fmt(byYear.get(at.big.year))}` : null,
       row ? `Segued out of ${fmt(row.segued)} of ${plural(row.plays, 'play')}, reprises included (${HUB.pct(share)})` : null,
