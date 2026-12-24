@@ -36,11 +36,11 @@
 
   // The day's result. `answer` is the night the take is from, `nights` every night of its song and `tours` the band's
   // (HUB.toursOf); `showOf` finds a show by its key and `suffixOf` tells it from another on its date. `url` is the link
-  // the share text ends on.
-  function jamResult({ day, title, answer, nights, tours, showOf, suffixOf, url }) {
+  // the share text ends on. A `past` jam, played for fun, has no streak and no wait for the next one beside it.
+  function jamResult({ day, title, answer, nights, tours, showOf, suffixOf, url, past = false }) {
     const G = HUB.jamGame, { label, closeness } = HUB.jamNights;
     const read = (s) => label(s, suffixOf(s));
-    const next = HUB.jamNext();
+    const next = past ? null : HUB.jamNext();
     const card = el('section', { class: 'nj-card', tabindex: '-1', 'aria-label': 'Your result' });
     const whole = el('button', { type: 'button', class: 'btn nj-whole', text: WHOLE });
     const said = el('span', { class: 'nj-said', role: 'status' });
@@ -50,7 +50,7 @@
       el('div', { class: 'nj-main' }, [card, el('div', { class: 'nj-go' }, [whole,
         el('button', { type: 'button', class: 'btn nj-share', text: 'Share your squares' }),
         el('button', { type: 'button', class: 'link nj-open', text: 'Open the night' }), said]), deckAt, copy]),
-      next.el]);
+      next && next.el]);
     let timer = 0;
 
     function close(g, pick) {
@@ -77,9 +77,9 @@
       if (!box.hidden) return;
       const g = G.game(record, day);
       draw(g);
-      copy.textContent = G.shareText(day, g, url, G.stats(record, day).streak);
+      copy.textContent = G.shareText(day, g, url, past ? 0 : G.stats(record, day).streak, past);
       deckAt.append(deck);
-      next.show(record, day);
+      if (next) next.show(record, day);
       box.hidden = false;
     }
 
@@ -119,7 +119,7 @@
     }
 
     return Object.freeze({ el: box, card, show, sounding, wire, focusWhole: () => whole.focus({ preventScroll: true }),
-      close() { clearTimeout(timer); next.close(); } });
+      close() { clearTimeout(timer); if (next) next.close(); } });
   }
 
   HUB.jamResult = jamResult;

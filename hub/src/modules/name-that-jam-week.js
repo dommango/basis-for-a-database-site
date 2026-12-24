@@ -53,6 +53,12 @@
     return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime();
   }
 
+  // When a day is over everywhere, and its answer can be told, on the reader's own clock: "1:00 AM", or "1:00 AM tomorrow".
+  function outAt(day, now) {
+    const at = new Date(HUB.jamGame.closesAt(day)), time = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return at.toDateString() === now.toDateString() ? time : `${time} tomorrow`;
+  }
+
   function clockOf(ms) {
     const secs = Math.ceil(ms / 1000), two = (n) => String(n).padStart(2, '0');
     return `${two(Math.floor(secs / 3600))}:${two(Math.floor(secs / 60) % 60)}:${two(secs % 60)}`;
@@ -97,4 +103,5 @@
   HUB.jamWeek = jamWeek;
   HUB.jamNext = jamNext;
   HUB.jamDayEnd = endOf;
+  HUB.jamOutAt = outAt;
 })();

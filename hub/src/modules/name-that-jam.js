@@ -10,12 +10,17 @@
 // the tape hosts as this page opens, so it is ready by the first press; nothing plays until that press, and the home
 // screen's tile fetches nothing.
 //
+// The same page plays a past jam for fun (`past`, opened from past-jams.js): all blue, under a ribbon that says so, kept
+// under a key of its own (PAST_STORE) that nothing here reads for the streak, and with no streak card, no board, no
+// step counted and no word to the site's own server.
+//
 // The night is asked for once the song is named or lost, on days whose rules score it, and the day is over once it is
 // called or waved off. A night on record before its song (the rules allow it) ends the day with the song. The year of
 // the night is there for the asking, free, from the first screen on.
 (function () {
   const { el, fmt } = HUB;
   const STORE = 'jam';
+  const PAST_STORE = 'jam-past';
   const OPTIONS = 6;
   // What the status line says of a press that never sounded.
   const SAYS = Object.freeze({
@@ -31,16 +36,24 @@
     return take && Object.freeze({ day, take, title: ctx.data.songs[take.song].title });
   }
 
-  function poster(root, ctx, at) {
-    const G = HUB.jamGame, p = puzzle(ctx, G.dayNumber(new Date()));
+  // What every page of past jams says of itself.
+  const ribbon = () => el('p', { class: 'nj-ribbon', text: 'Just for fun · nothing here counts' });
+
+  const readGames = (store) => HUB.jamGame.readRecord(HUB.storage.get(store));
+
+  const poster = (root, ctx, at) => build(root, ctx, { day: HUB.jamGame.dayNumber(new Date()), step: at.step });
+
+  // The page for one day: today's, or a `past` one.
+  function build(root, ctx, { day, step = null, past = false }) {
+    const G = HUB.jamGame, p = puzzle(ctx, day), store = past ? PAST_STORE : STORE;
     if (!p) return HUB.tooThin(root, 'No take on record is on tape and long enough to play, so there is no jam to name.');
     const songs = HUB.jamNames.index(ctx.data.songs.filter((s) => !/^unknown$/.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed));
-    const v = { ctx, p, songs, only: null, now: null, listens: 0, step: at.step, record: G.readRecord(HUB.storage.get(STORE)), status: '' };
-    const on = new Date(G.dateOf(p.day)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-    v.title = el('p', { class: 'label nj-title', text: `Today · #${p.day} · ${on}` });
+    const v = { ctx, p, songs, only: null, now: null, listens: 0, step, past, store, record: readGames(store), status: '' };
+    const on = new Date(G.dateOf(p.day)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: past ? 'numeric' : undefined, timeZone: 'UTC' });
+    v.title = el('p', { class: 'label nj-title', text: `${past ? 'Past jam' : 'Today'} · #${p.day} · ${on}` });
     v.wait = HUB.jamWait();
     v.deck = HUB.jamDeck({ wait: v.wait.el });
-    v.week = HUB.jamWeek();
+    v.week = past ? null : HUB.jamWeek();
     v.clues = el('ul', { class: 'nj-clues', 'aria-label': 'Hints' });
     v.year = el('button', { type: 'button', class: 'link nj-year', text: 'Show me the year' });
     v.box = el('input', { type: 'text', class: 'nj-find', autocomplete: 'off', 'aria-label': 'Name the song', 'aria-describedby': 'nj-hint' });
@@ -52,9 +65,13 @@
     v.banner = el('div', { class: 'nj-banner', tabindex: '-1' });
     v.nights = nightStep(v);
     v.result = result(v);
-    v.board = HUB.jamBoard({ day: p.day, game: () => game(v) });
-    root.append(el('div', { class: 'nj-song' }, [v.title, v.banner, v.deck.strip, v.tried, v.deck.el, v.clues, v.year, v.ask]),
-      v.week.el, v.nights.el, v.result.el, el('div', { class: 'try-slot' }), v.board.el);
+    v.board = past ? null : HUB.jamBoard({ day: p.day, game: () => game(v) });
+    root.classList.toggle('nj-past', past);
+    root.append(...[past ? ribbon() : null, el('div', { class: 'nj-song' }, [v.title, v.banner, v.deck.strip, v.tried, v.deck.el, v.clues, v.year, v.ask]),
+      past ? null : v.week.el, v.nights.el, v.result.el,
+      past ? el('button', { type: 'button', class: 'link nj-allpast', text: '← All past jams', onclick: () => HUB.hub.reopen(`from-${p.day}`) }) : null,
+      el('div', { class: 'try-slot' }),
+      ...(past ? [] : [el('a', { class: 'link nj-topast', href: '#past-jams', text: 'Play a past jam, just for fun', onclick: HUB.hub.go('past-jams') }), v.board.el])].filter(Boolean));
     render(v);
     return v;
   }
@@ -77,17 +94,18 @@
   }
 
   function result(v) {
-    const { ctx, p } = v;
-    return HUB.jamResult({ day: p.day, title: p.title, answer: p.take.show, nights: songNights(v), tours: HUB.toursOf(ctx.derived.countable()),
+    const { ctx, p, past } = v;
+    return HUB.jamResult({ day: p.day, past, title: p.title, answer: p.take.show, nights: songNights(v), tours: HUB.toursOf(ctx.derived.countable()),
       showOf: (key) => ctx.data.shows[ctx.data.showKey.indexOf(key)] || null, suffixOf: (s) => ctx.derived.showSuffix(s),
-      url: new URL('#name-that-jam', location.href).href.replace(/^https?:\/\//, '') });
+      url: new URL(past ? '#past-jams' : '#name-that-jam', location.href).href.replace(/^https?:\/\//, '') });
   }
 
   const game = (v) => HUB.jamGame.game(v.record, v.p.day);
   const done = (v) => HUB.jamGame.over(game(v), v.p.day);
 
-  // Count the steps this game has now reached. Each is told once a day however often it is asked for.
+  // Count the steps this game has now reached. Each is told once a day however often it is asked for, a past jam's never.
   function reached(v, ...steps) {
+    if (v.past) return;
     const g = game(v), left = g.r && !done(v) ? ['night'] : [];
     for (const step of [...steps, ...left, ...(done(v) ? ['finished'] : [])]) HUB.jamSteps.count(v.p.day, step);
   }
@@ -113,7 +131,7 @@
   function render(v) {
     const G = HUB.jamGame, g = game(v), can = G.canGuess(v.record, v.p.day);
     renderDeck(v);
-    v.week.render(v.record, v.p.day);
+    v.week?.render(v.record, v.p.day);
     const { year, letter } = hintsOf(v);
     v.clues.hidden = !!g.r || !(year || letter);
     v.clues.replaceChildren(...[year && ['year', 'From a night in ', year], letter && ['letter', 'The song starts with ', letter]].filter(Boolean)
@@ -126,7 +144,7 @@
     banner(v, g);
     v.nights.render();
     if (done(v)) v.result.show(v.record, v.deck.el);
-    v.board.render();
+    v.board?.render();
   }
 
   // The two ways on after a clip: name the song for what it is worth now, or hear the next length for less.
@@ -164,9 +182,12 @@
     if (n.getBoundingClientRect().top < parseFloat(getComputedStyle(n).scrollMarginTop)) n.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
 
+  // Only this day's game is written over what is kept, so a tab open on another day loses nothing.
   function save(v, record) {
+    const { day } = v.p;
+    if (record === v.record) return;
     v.record = record;
-    HUB.storage.set(STORE, JSON.stringify(record));
+    HUB.storage.set(v.store, JSON.stringify({ days: { ...readGames(v.store).days, [day]: record.days[day] } }));
   }
 
   // What the sound is doing now ({ phase, secs, on, whole }, name-that-jam-deck.js), or null. The ring fills on the hub's own
@@ -249,7 +270,7 @@
     render(v);
     if (game(v).r) { playOn(v); land(done(v) ? v.result.card : v.banner); } else { v.deck.shake(); v.deck.focusPlay(); }
     reached(v, 'named');
-    if (done(v)) v.board.load();
+    if (done(v)) v.board?.load();
   }
 
   // The night called, as the archive's key for that show; '' is the reader asking for no night at all.
@@ -258,7 +279,7 @@
     render(v);
     land(v.result.card);
     reached(v, 'night', ...(key ? ['night-picked'] : []));
-    if (done(v)) v.board.load();
+    if (done(v)) v.board?.load();
   }
 
   // The year, asked for. It costs nothing, and the night step then opens on that year's nights.
@@ -267,9 +288,10 @@
     render(v);
   }
 
+  // The site's own server only knows the tapes of the days still open, so a past jam's is not asked for there.
   function mount(v) {
     const off = [], { show, k } = v.p.take;
-    v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day), { day: v.p.day, waiting: v.wait.set, asking: v.wait.asking });
+    v.sound = HUB.jamSound(show, k, HUB.jamGame.startAt(show, k, v.p.day), { day: v.past ? undefined : v.p.day, waiting: v.wait.set, asking: v.wait.asking });
     if (show.source) v.sound.load();   // a night with no recording on relisten has nothing to fetch ahead
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
     v.deck.wire(on, { onPlay: () => listen(v, lengthNow(v)), onLength: (secs) => listen(v, secs), onReplay: () => playOn(v), onStop: () => stopTape(v) });
@@ -284,9 +306,11 @@
     on(v.year, 'click', () => reveal(v));
     v.result.wire(on, { onWhole: () => (v.now && v.now.whole ? stopTape(v) : playOn(v, true)), onOpen: () => HUB.hub.openShow(v.p.take.show.i) });
     v.nights.wire(on);
-    v.board.wire(on);
-    v.board.load();
-    HUB.jamSteps.count(v.p.day, 'opened');
+    if (v.board) {
+      v.board.wire(on);
+      v.board.load();
+      HUB.jamSteps.count(v.p.day, 'opened');
+    }
     if (v.step === 'all-time') v.board.landOnAll();
     // The ring and the strip's part, filled by how much of the clip has sounded.
     function frame() {
@@ -295,13 +319,7 @@
       return true;
     }
 
-    return { frame, still: () => setNow(v, v.now), destroy() { v.board.close(); v.result.close(); v.sound.close(); off.forEach((f) => f()); } };
-  }
-
-  // When a day's answer is out, on the reader's own clock: "1:00 AM", or "1:00 AM tomorrow".
-  function outAt(day, now) {
-    const at = new Date(HUB.jamGame.closesAt(day)), time = at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    return at.toDateString() === now.toDateString() ? time : `${time} tomorrow`;
+    return { frame, still: () => setNow(v, v.now), destroy() { v.board?.close(); v.result.close(); v.sound.close(); off.forEach((f) => f()); } };
   }
 
   const tries = [
@@ -314,7 +332,7 @@
     } },
     { label: 'Yesterday’s jam', run(v) {
       const day = v.p.day - 1, now = new Date();
-      if (!HUB.jamGame.closedEverywhere(day, now.getTime())) return `Call the Jam #${day} is still being played somewhere in the world. Its answer is out at ${outAt(day, now)}, your time.`;
+      if (!HUB.jamGame.closedEverywhere(day, now.getTime())) return `Call the Jam #${day} is still being played somewhere in the world. Its answer is out at ${HUB.jamOutAt(day, now)}, your time.`;
       const y = puzzle(v.ctx, day);
       return `Call the Jam #${y.day} was ${y.title}, from ${night(v.ctx, y.take.show)}.`;
     } },
@@ -343,6 +361,8 @@
       ...G.LADDER.map((s, i) => ['rect', { x: x0, y: 22 + i * 4.6, width: at(s) - x0, height: 2.6, fill: HUB.tileRamp(1 - i / G.LADDER.length) }]),
     ]);
   }
+
+  HUB.jamPage = Object.freeze({ STORE, PAST_STORE, ribbon, readGames, build, mount });
 
   HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'games', title: 'Call the Jam', badge: () => HUB.jamTile.now().badge, badgeTone: 'accent',
     does: () => HUB.jamTile.now().does, how: HUB.jamTile.DOES,

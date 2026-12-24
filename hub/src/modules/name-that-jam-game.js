@@ -353,9 +353,10 @@
 
   // What a reader pastes: the puzzle, the score and, on days that score the night, the badge; the song's squares; the
   // night's own on those days; the streak once it has passed one; then the link. No song, night, year or venue is named.
-  function shareText(day, g, url, streak = 0) {
+  // A `past` jam says it was one, played for fun.
+  function shareText(day, g, url, streak = 0, past = false) {
     const { nights: scored } = rulesFor(day), total = score(g, day);
-    return [[`Call the Jam #${day}`, `${total}/${maxScore(day)}`, ...(scored ? [badge(total)] : [])].join(' · '),
+    return [[`Call the Jam #${day}${past ? ' (past jam, for fun)' : ''}`, `${total}/${maxScore(day)}`, ...(scored ? [badge(total)] : [])].join(' · '),
       `🎵 ${squares(g)}`, ...(scored ? [`🌙 ${nightSquare(g)}`] : []), ...(streak > 1 ? [`🔥 ${streak}`] : []), url].join('\n');
   }
 

@@ -70,23 +70,23 @@ const TITLES = REGISTRY.map((m) => m.title);
 const TILED = REGISTRY.filter((m) => !m.retired).map((m) => m.id);
 const D3 = 'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js';
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
-// A7 allows exactly these two hosts, and only once the reader presses Hear the tape, but for Call the Jam, which
-// asks for its day's clip as it opens (stubTapeLookup answers it; tests/name-that-jam.mjs checks what it asks). The
+// A7 allows exactly these two hosts, and only once the reader presses Hear the tape, but for Call the Jam and
+// a past jam, which ask for their day's clip as they open (stubTapeLookup answers it; log.past holds the past jams T1 opened; tests/name-that-jam.mjs checks what it asks). The
 // GoatCounter beacon host A7-visits checks below needs its own config, so this baseline
 // (this suite's harness sets no GOATCOUNTER_CODE) stays just these two.
 const RELISTEN = /^https:\/\/api\.relisten\.net\//;
 const ARCHIVE = /^https:\/\/(?:[a-z0-9-]+\.)*archive\.org\//;
 const TAPE = [RELISTEN, ARCHIVE];
 // Everything the page asked the network for that is not the page, its data, d3 or the fonts.
-const tapeAsked = (log) => log.requests.filter((q) => TAPE.some((re) => re.test(q.url)) && q.url !== log.jam);
-const outside = (log, base, allow = []) => log.requests.filter((q) => !q.url.startsWith(base) && q.url !== log.jam
+const tapeAsked = (log) => log.requests.filter((q) => TAPE.some((re) => re.test(q.url)) && q.url !== log.jam && !log.past?.includes(q.url));
+const outside = (log, base, allow = []) => log.requests.filter((q) => !q.url.startsWith(base) && q.url !== log.jam && !log.past?.includes(q.url)
   && !FONTS.test(q.url) && q.url !== D3 && !q.url.startsWith('data:') && !allow.some((re) => re.test(q.url)));
 
 async function open(path = '/', opts = {}) {
   const ctx = await (opts.browser || b).newContext({ viewport: opts.viewport || { width: 1280, height: 900 }, reducedMotion: opts.reducedMotion || 'no-preference',
     hasTouch: !!opts.hasTouch, isMobile: !!opts.isMobile, deviceScaleFactor: 1, userAgent: opts.userAgent });
   const page = await ctx.newPage();
-  const log = { errors: [], warnings: [], requests: [] };
+  const log = { errors: [], warnings: [], requests: [], past: [] };
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); if (m.type() === 'warning') log.warnings.push(m.text()); });
   page.on('request', (q) => log.requests.push({ url: q.url(), type: q.resourceType() }));
@@ -396,6 +396,8 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
         assert((await btn.getAttribute('aria-pressed')) === 'true', `${id} · ${label} is not marked as pressed`);
         assert((await hub(page, () => window.__hub.active())) === id, `${id} · ${label} left the view`);
         pressed++;
+        const past = await hub(page, () => { const v = window.__hub.view('past-jams'); return v && v.p ? HUB.relisten.API + v.p.take.show.date : null; });
+        if (past) log.past.push(past);
       }
     }
     assert(pressed >= 20, 'only ' + pressed + ' Try buttons on the page');
@@ -3068,7 +3070,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
         alone: document.getElementById('top').hidden && document.getElementById('main').hidden, hash: location.hash };
     });
     assert(at.groups.length === 6, 'groups: ' + at.groups.join(', '));
-    assert(at.notes === 24, at.notes + ' notes, expected 24');
+    assert(at.notes === 25, at.notes + ' notes, expected 25');
     assert(!at.groups.includes('Visits and errors'), 'the notes claim visits or error reporting with neither configured: ' + at.groups.join(', '));
     assert(at.clear, 'the heading is hidden under the top bar or below the fold');
     assert(at.focus, 'focus did not land on the heading');
