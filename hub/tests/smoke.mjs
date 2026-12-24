@@ -2,7 +2,7 @@
 // or a contributor's own. Every registered view opens without "This view couldn't draw", every Try
 // returns without an error, no view says the archive is too thin to draw it (HUB.tooThin; set
 // SMOKE_ALLOW_THIN=1 for an archive that really is), A7's outside-load allowlist holds, and Top songs
-// by year plays through every year on either chart. It counts nothing, so it asserts no figure from any
+// over the years plays through every show. It counts nothing, so it asserts no figure from any
 // one archive; acceptance.mjs holds the real archive's figures.
 // Usage: node tests/smoke.mjs   (after a build: npm run build or npm run build:fixture, from the root)
 import { serve, browser, reporter, assert, sleep, showAllTries, stubTapeLookup, jamLookup } from './harness.mjs';
@@ -122,37 +122,37 @@ for (const v of views.filter((x) => x.tries)) {
 }
 await second.ctx.close();
 
-// Top songs by year's Play, run on a held clock so every frame of every year is drawn without waiting for it.
+// Top songs over the years' Play, run on a held clock so every frame of every show is drawn without waiting for it.
 const third = await open();
-await r.check('S5-top-songs', 'Play the years reaches the last year on the bubbles, and when the reader switches chart as it plays', async () => {
+await r.check('S5-top-songs', 'Play every show stops at each show in turn, and Play again starts over from the first', async () => {
   const { page, log } = third;
   await go(page, log, 'top-songs');
   await page.clock.install({ time: 0 });
   await page.clock.pauseAt(60_000);
-  const { Y0, Y1, bar } = await page.evaluate(() => ({ ...window.__hub.ctx().derived.range(), bar: HUB.motion.T.bar }));
-  const draw = (mode) => page.locator(`#top-songs [data-mode="${mode}"]`).click();
-  const play = () => page.locator('#top-songs .pill').click();
-  const on = async (year, button, when) => {
-    const got = await page.evaluate(() => [...['.rot-year', '.pill'].map((c) => document.querySelector('#top-songs ' + c).textContent), document.querySelector('#rot-year').value]);
+  const shows = await page.evaluate(() => window.__hub.ctx().data.shows.filter((s) => s.countable && s.tracks.length).map((s) => s.date));
+  // Every line the view says it stands after, in the order it said them.
+  await page.evaluate(() => {
+    const line = document.querySelector('#top-songs .rot-after');
+    window.__after = [];
+    new MutationObserver(() => window.__after.push(line.textContent)).observe(line, { childList: true, characterData: true, subtree: true });
+  });
+  const button = () => page.locator('#top-songs .pill').textContent();
+  const fastest = +await page.locator('#rot-speed option').last().getAttribute('value');
+  await page.locator('#rot-speed').selectOption(String(fastest));
+  const all = (shows.length / fastest) * 1000 + 2000;
+  const whole = async (how) => {
+    const said = await page.evaluate(() => window.__after.splice(0).map((t) => t.split(' · ')[1]));
     const bad = await problems(page, log);
-    assert(got.join() === [year, button, year].join() && !bad.length, `${when}: ${[`on ${got.join(', ')}, not ${year}, ${button}`, ...bad].join(' | ')}`);
+    assert(!bad.length && await button() === 'Play every show', `${how}: ${await button()} ${bad.join(' | ')}`);
+    assert(said.join() === shows.join(), `${how}: ${said.length} stops for ${shows.length} shows`);
   };
-  await draw('bubbles');
-  await play();
-  await on(Y0, 'Pause', 'bubbles, at the start');
-  await page.clock.runFor((Y1 - Y0 + 1) * bar);
-  await on(Y1, 'Play the years', 'bubbles, at the end');
-  await draw('board');
-  await play();
-  for (let year = Y0; year < Y1; year++) {
-    const mode = (year - Y0) % 2 ? 'board' : 'bubbles';
-    await draw(mode);
-    await page.clock.runFor(bar);
-    if (year + 1 < Y1) await on(year + 1, 'Pause', `switched to ${mode} in ${year}`);
+  for (const time of ['first time', 'again']) {
+    await page.locator('#top-songs .pill').click();
+    assert(await button() === 'Pause', `${time}: Play did not start`);
+    await page.clock.runFor(all);
+    await whole(time);
   }
-  await page.clock.runFor(bar);
-  await on(Y1, 'Play the years', 'switching, at the end');
-  return `${Y0} to ${Y1}`;
+  return `${shows.length} shows, ${shows[0]} to ${shows.at(-1)}`;
 });
 await third.ctx.close();
 

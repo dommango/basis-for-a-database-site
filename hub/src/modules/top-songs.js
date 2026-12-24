@@ -1,58 +1,51 @@
-// Top songs by year, drawn two ways over one year slider. The leaderboard (top-songs-board.js) ranks the year's
-// ten most-played songs. The bubbles are every song with 20 or more plays, travelling through the years at once:
-// x = cumulative plays (log), y = plays this year, area = plays this year. RETURN marks a comeback year.
-// The picked song's disc (core/song-disc.js) sits under the chart.
+// Top songs over the years: the whole history played show by show, on plays so far from the first show on
+// (top-songs-run.js), as a leaderboard of the ten most-played songs (top-songs-board.js). The year slider only
+// jumps: to where things stood at the end of a year. Play (top-songs-play.js) goes on from there, one show at a time.
+// The picked song's disc (core/song-disc.js) sits under the board.
 (function () {
-  const { el, fmt, clamp } = HUB;
-  const MODES = [['board', 'Leaderboard'], ['bubbles', 'Bubbles']];
-  const HINTS = { board: 'The number on the right is how many shows had the song that year. The arrow is its move since the year before.',
-    bubbles: 'Higher means played more that year. Click a bubble to trace it.' };
-  let Y0, Y1;
-
-  function series(ctx) {
-    const out = [];
-    for (const [song, ym] of ctx.derived.songYearly()) {
-      const total = [...ym.values()].reduce((a, b) => a + b, 0);
-      if (total < 20) continue;
-      const per = [], cum = [];
-      let c = 0, debut = null;
-      for (let y = Y0; y <= Y1; y++) { const n = ym.get(y) || 0; if (n && debut === null) debut = y; c += n; per.push(n); cum.push(c); }
-      out.push({ song, title: ctx.data.songs[song].title, per, cum, debut, total });
-    }
-    return out;
-  }
-  const comeback = (s, yi) => { if (!s.per[yi]) return false; let k = yi - 1, gap = 0; while (k >= 0 && !s.per[k]) { gap++; k--; } return k >= 0 && gap >= 2; };
+  const { el, fmt } = HUB;
+  const HINT = 'The number on the right is every show so far that had the song. An arrow marks a song that just changed places.';
+  const PLAY = 'Play every show';
+  const placeName = ({ name, city, state }) => [name, city, state].filter(Boolean).join(', ');
 
   function poster(root, ctx) {
-    ({ Y0, Y1 } = ctx.derived.range());
-    const v = { ctx, S: series(ctx), year: Y1 - 1, playing: false, trails: [], mode: 'board' };
-    v.board = HUB.topSongsBoard(HUB.songRanks(ctx.derived.songYearly(), (song) => ctx.data.songs[song].title));
-    v.cv = el('canvas', { role: 'img', 'aria-label': 'Songs as bubbles moving through the years' });
-    v.stage = el('div', { class: 'stage rot-stage', 'data-tip-anchor': '' }, v.cv);
-    v.play = el('button', { type: 'button', class: 'pill' }, [HUB.icon('play', 14, true), 'Play the years']);
-    v.scrub = el('input', { type: 'range', id: 'rot-year', min: Y0, max: Y1, step: 1, value: Y1 - 1, 'aria-label': 'Year' });
-    v.yearEl = el('span', { class: 'rot-year num', text: String(Y1 - 1) });
+    const { Y0, Y1 } = ctx.derived.range(), run = HUB.songRun(ctx.derived);
+    // at: the show the board stands after.
+    const v = { ctx, run, at: run.last, board: HUB.topSongsBoard(run, (song) => ctx.data.songs[song].title) };
+    v.play = el('button', { type: 'button', class: 'pill' }, [HUB.icon('play', 14, true), PLAY]);
+    v.scrub = el('input', { type: 'range', id: 'rot-year', min: Y0, max: Y1, step: 1, 'aria-label': 'Jump to the end of a year' });
+    v.yearEl = el('span', { class: 'rot-year num' });
     v.eraStrip = HUB.eraStrip(ctx);
+    v.after = el('p', { class: 'rot-after' });
+    v.speed = el('select', { class: 'pick', id: 'rot-speed', 'aria-label': 'Playing speed' });
     v.picked = el('div', { class: 'rot-picked' });
-    v.modeBtns = MODES.map(([mode, text]) => el('button', { type: 'button', 'data-mode': mode, text }));
-    v.hint = el('p', { class: 'view-hint' });
+    v.player = player(v);
+    fillSpeeds(v);
     root.append(
-      el('div', { class: 'switch', role: 'group', 'aria-label': 'How to draw the year' }, v.modeBtns),
-      el('div', { class: 'rot-controls' }, [v.play, el('div', { class: 'rot-scrub' }, [v.scrub, v.eraStrip.root]), v.yearEl]), v.board.root, v.stage, v.hint, v.picked);
-    setMode(v, v.mode);
+      el('div', { class: 'rot-controls' }, [v.play, el('div', { class: 'rot-scrub' }, [v.scrub, v.eraStrip.root]), el('div', { class: 'rot-at' }, [v.yearEl, v.speed])]),
+      v.after, v.board.root, el('p', { class: 'view-hint', text: HINT }), v.picked);
+    draw(v);
     showPicked(v);
     return v;
   }
 
-  // Leaderboard or bubbles, on the year already showing. The canvas can only be measured once it is on the page.
-  function setMode(v, mode) {
-    v.mode = mode;
-    v.modeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-    v.board.root.hidden = mode !== 'board';
-    v.stage.hidden = mode !== 'bubbles';
-    v.hint.textContent = HINTS[mode];
-    if (mode === 'bubbles') size(v);
-    draw(v, v.year);
+  // Playback over every show, and the button that says whether it is running.
+  function player(v) {
+    return HUB.songsPlayer({
+      length: v.run.shows.length,
+      show(at) { v.at = at; draw(v); },
+      changed(playing) {
+        v.play.replaceChildren(HUB.icon(playing ? 'pause' : 'play', 14, true), playing ? 'Pause' : PLAY);
+        if (!playing) draw(v);
+      },
+    });
+  }
+
+  // The speeds on offer (fewer with motion off), each with how long it takes to play every show.
+  function fillSpeeds(v) {
+    const long = (secs) => (secs < 100 ? `${Math.max(5, Math.round(secs / 5) * 5)} sec` : `${Math.round(secs / 60)} min`);
+    v.speed.replaceChildren(...v.player.speeds().map((s) => el('option', { value: s, text: `${s} show${s === 1 ? '' : 's'} a second · ${long(v.player.lasts(s))} in all` })));
+    v.speed.value = String(v.player.speed());
   }
 
   // The picked song, wherever it was picked, as its disc and name under the chart.
@@ -63,190 +56,105 @@
       el('span', { class: 'rot-picked-t', text: v.ctx.data.songs[song].title })]));
   }
 
-  function size(v) {
-    v.W = v.stage.clientWidth || 800;
-    v.H = Math.round(clamp(v.W * 0.62, 320, 560));
-    v.g = HUB.setCanvasSize(v.cv, v.W, v.H);
-    const maxCum = Math.max(...v.S.map((s) => s.total)), maxPer = Math.max(...v.S.flatMap((s) => s.per));
-    v.x = d3.scaleLog().domain([1, maxCum]).range([48, v.W - 20]).clamp(true);
-    v.y = d3.scaleLinear().domain([0, maxPer]).range([v.H - 30, 16]);
-    v.r = d3.scaleSqrt().domain([0, maxPer]).range([1.5, v.W < 500 ? 10 : 16]);
-  }
-
-  function at(v, s, yf) {
-    const i = clamp(Math.floor(yf - Y0), 0, Y1 - Y0), j = Math.min(i + 1, Y1 - Y0), f = yf - Y0 - i;
-    const e = HUB.env.reducedMotion ? Math.round(f) : clamp(HUB.motion.settle(f * HUB.motion.T.bar), 0, 1.2);
-    // The spring overshoots: a song falling to no plays would swing below none, and a circle can't have a negative radius.
-    const per = Math.max(0, HUB.lerp(s.per[i], s.per[j], e)), cum = HUB.lerp(s.cum[i], s.cum[j], e);
-    return { x: v.x(Math.max(1, cum)), y: v.y(per), r: v.r(per), live: s.debut !== null && s.debut <= yf + 0.001, back: comeback(s, Math.round(yf - Y0)) };
-  }
-
-  function draw(v, yf) {
-    const year = Math.round(yf);
-    v.scrub.value = year;
-    v.yearEl.textContent = String(year);
-    if (v.marked !== year) { v.marked = year; v.eraStrip.mark(year, year); }
-    if (v.mode === 'board') v.board.show(year, HUB.store.get().song);
-    else drawBubbles(v, yf);
-  }
-
-  function drawBubbles(v, yf) {
-    const g = v.g, P = v.ctx.palette, song = HUB.store.get().song;
-    g.clearRect(0, 0, v.W, v.H);
-    g.font = '11px "IBM Plex Mono", monospace'; g.fillStyle = P.textMuted; g.strokeStyle = P.rule;
-    for (const t of [1, 10, 100, 1000]) { const x = v.x(t); g.beginPath(); g.moveTo(x, 16); g.lineTo(x, v.H - 30); g.stroke(); g.textAlign = 'center'; g.fillText(fmt(t), x, v.H - 12); }
-    g.textAlign = 'left'; g.fillText('plays so far →', v.W - 120, v.H - 30 - 6); g.fillText('↑ plays this year', 52, 26);
-    g.font = '600 64px Unbounded, sans-serif'; g.fillStyle = P.rule; g.textAlign = 'right'; g.fillText(String(Math.round(yf)), v.W - 24, 82);
-    for (const tr of v.trails) {
-      const s = v.S[tr];
-      g.strokeStyle = P.now; g.globalAlpha = 0.6; g.lineWidth = 1.2; g.beginPath();
-      for (let y = Math.max(Y0, s.debut || Y0); y <= yf; y++) { const p = at(v, s, y); y === Math.max(Y0, s.debut || Y0) ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); }
-      g.stroke(); g.globalAlpha = 1;
+  function draw(v) {
+    const { run, at } = v;
+    if (v.said !== at) {
+      const { year, date, venue } = run.shows[at];
+      v.said = at;
+      v.scrub.value = year;
+      v.yearEl.textContent = String(year);
+      v.after.replaceChildren(`After show ${fmt(at + 1)} of ${fmt(run.shows.length)} · `, el('span', { class: 'rot-date', text: date }), ` · ${placeName(venue)}`);
+      v.eraStrip.mark(year, year);
     }
-    v.pos = v.S.map((s) => at(v, s, yf));
-    v.S.forEach((s, i) => {
-      const p = v.pos[i];
-      if (!p.live || p.r <= 1.6 && !s.per[Math.round(yf - Y0)]) return;
-      g.globalAlpha = 0.85; g.fillStyle = p.back ? P.returnFill : P.groundFill;
-      g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
-      if (s.song === song || v.trails.includes(i)) { g.globalAlpha = 1; g.strokeStyle = P.now; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, p.r + 3, 0, 7); g.stroke(); }
-    });
-    g.globalAlpha = 1;
+    v.board.show(at, HUB.store.get().song, v.player.playing() ? 1000 / v.player.speed() : 0);
   }
 
-  function hit(v, x, y) {
-    let best = -1, bd = 14;
-    (v.pos || []).forEach((p, i) => { if (!p.live) return; const d = Math.hypot(p.x - x, p.y - y) - p.r; if (d < bd) { bd = d; best = i; } });
-    return best;
+  // Stop any playback and stand after one show.
+  function standAt(v, at) {
+    v.player.stop();
+    v.at = at;
+    draw(v);
   }
 
   function mount(v, ctx) {
     const off = [];
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
-    let start = 0, from = Y0;
-    const setPlaying = (p) => {
-      v.playing = p;
-      v.play.replaceChildren(HUB.icon(p ? 'pause' : 'play', 14, true), p ? 'Pause' : 'Play the years');
-      if (p) { if (v.year >= Y1 - 1) { v.year = Y0; draw(v, v.year); } from = v.year; start = 0; HUB.clock.wake(); }
-    };
-    const stepYear = () => { v.year = Math.min(Y1, Math.floor(v.year) + 1); draw(v, v.year); if (v.year >= Y1) setPlaying(false); };
-    let rmTimer = 0;
     on(v.play, 'click', () => {
       HUB.hub.clearTry();
-      setPlaying(!v.playing);
-      if (HUB.env.reducedMotion && v.playing) { clearInterval(rmTimer); rmTimer = setInterval(() => { if (!v.playing) { clearInterval(rmTimer); return; } stepYear(); }, HUB.motion.T.bar); }
+      if (v.player.playing()) v.player.stop();
+      else v.player.play(v.at >= v.run.last ? 0 : v.at);
     });
-    on(v.scrub, 'input', () => { HUB.hub.clearTry(); setPlaying(false); v.year = +v.scrub.value; draw(v, v.year); });
-    v.modeBtns.forEach((b) => on(b, 'click', () => { HUB.hub.clearTry(); setMode(v, b.dataset.mode); }));
+    on(v.scrub, 'input', () => { HUB.hub.clearTry(); standAt(v, v.run.endOf(+v.scrub.value)); });
+    on(v.speed, 'change', () => v.player.setSpeed(+v.speed.value));
     on(v.board.root, 'click', (e) => {
       const b = e.target.closest('[data-song]');
       if (!b) return;
       HUB.hub.clearTry();
       ctx.store.set({ song: +b.dataset.song }, 'top-songs');
     });
-    const local = (e) => { const b = v.cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-    // Shared with the touch-pin pointerup handler, so hover and tap agree on what the tooltip says.
-    const showTipFor = (i, x, y, opts) => {
-      const s = v.S[i], yi = Math.round(v.year - Y0);
-      ctx.tip.show([[s.title, ''], ['', `${Math.round(v.year)}: ${s.per[yi]} plays`], ['', `${fmt(s.cum[yi])} so far · debut ${s.debut}`]], x, y, opts);
-    };
-    on(v.cv, 'pointermove', (e) => {
-      const i = hit(v, ...local(e));
-      if (i < 0) { ctx.tip.hide(); return; }
-      showTipFor(i, e.clientX, e.clientY);
-    });
-    on(v.cv, 'pointerleave', () => ctx.tip.hide());
-    // A tap has no hover: pin the tooltip on the tapped song's mark instead of letting it vanish unseen.
-    on(v.cv, 'pointerup', (e) => {
-      if (e.pointerType === 'mouse') return;
-      const i = hit(v, ...local(e));
-      if (i >= 0) showTipFor(i, e.clientX, e.clientY, { pin: true });
-    });
-    on(v.cv, 'click', (e) => {
-      const i = hit(v, ...local(e));
-      if (i < 0) return;
-      HUB.hub.clearTry();
-      v.trails = v.trails.includes(i) ? v.trails.filter((x) => x !== i) : [...v.trails, i].slice(-5);
-      ctx.store.set({ song: v.S[i].song }, 'top-songs');
-      draw(v, v.year);
-    });
-    const unsub = ctx.store.subscribe(['song'], () => { draw(v, v.year); showPicked(v); });
+    const unsub = ctx.store.subscribe(['song'], () => { draw(v); showPicked(v); });
     return {
       loop: true,
-      frame(t) {
-        if (!v.playing) return false;
-        if (!start) start = t;
-        v.year = Math.min(Y1, from + (t - start) / HUB.motion.T.bar);
-        draw(v, v.year);
-        if (v.year >= Y1) { setPlaying(false); return false; }
-        return true;
+      frame: (t) => v.player.frame(t),
+      still() { v.player.still(); fillSpeeds(v); },
+      // Motion turned on or off: playback stops where it is, and the speeds on offer change.
+      update(st, changed) {
+        if (!changed.includes('motion')) return;
+        v.player.stop();
+        fillSpeeds(v);
+        draw(v);
       },
-      update(st, changed) { if (changed.includes('motion')) draw(v, Math.round(v.year)); },
-      // The home screen's year door: open on that year.
-      showYear(y) { showYear(v, y); },
-      resize() { if (v.mode !== 'bubbles') return; size(v); draw(v, v.year); },
-      destroy() { off.forEach((f) => f()); unsub(); clearInterval(rmTimer); setPlaying(false); draw(v, Math.round(v.year)); },
-      // Only the bubbles answer a hover, so only they are demonstrated.
-      attract: (p) => { if (v.mode !== 'bubbles') return null; const live = (v.pos || []).map((q, i) => [q, i]).filter(([q]) => q.live).sort((a, b) => b[0].r - a[0].r); const q = (live[p % Math.max(1, live.length)] || [{ x: 0, y: 0 }])[0]; return { x: q.x, y: q.y, el: v.cv }; },
+      // The home screen's year door: open on the end of that year.
+      showYear(y) { standAt(v, v.run.endOf(y)); },
+      destroy() { off.forEach((f) => f()); unsub(); v.player.stop(); },
     };
   }
 
-  // Stop any playback and show one year.
-  function showYear(v, year) {
-    v.playing = false;
-    v.play.replaceChildren(HUB.icon('play', 14, true), 'Play the years');
-    v.year = year;
-    draw(v, year);
+  // Show a Try's song after a show.
+  function pick(v, ctx, at, song) {
+    standAt(v, at);
+    ctx.store.set({ song }, 'top-songs');
   }
-  const topOf = (v, year) => v.S.map((s, i) => [s, i]).reduce((a, b) => (b[0].per[year - Y0] > a[0].per[year - Y0] ? b : a));
-  const pickSong = (v, ctx, i) => {
-    if (v.mode === 'bubbles') v.trails = [i];
-    ctx.store.set({ song: v.S[i].song }, 'top-songs');
-    draw(v, v.year);
-  };
+  // Each unbroken stretch a song spent at the top of the board: { song, from, to }, both shows included.
+  function reigns(run) {
+    const out = [];
+    run.shows.forEach((s, i) => {
+      const song = run.leader(i), last = out.at(-1);
+      if (last && last.song === song) out[out.length - 1] = { ...last, to: i };
+      else out.push({ song, from: i, to: i });
+    });
+    return out;
+  }
 
   const tries = [
-    { label: 'The busiest year for one song', run(v, ctx) {
-      let best = null;
-      for (const s of v.S) s.per.forEach((n, yi) => { if (!best || n > best.n) best = { s, n, year: Y0 + yi }; });
-      showYear(v, best.year);
-      pickSong(v, ctx, v.S.indexOf(best.s));
-      return `${best.s.title} in ${best.year}: ${best.n} shows, the most any song has been played in one year.`;
+    { label: 'The longest time at the top', run(v, ctx) {
+      const { song, from, to } = reigns(v.run).reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a)), { shows, last } = v.run;
+      pick(v, ctx, to, song);
+      return `${ctx.data.songs[song].title}, for ${fmt(to - from + 1)} shows in a row, from ${shows[from].date} ${to === last ? 'on' : 'to ' + shows[to].date}.`;
     } },
-    { label: 'The top song of 1999', run(v, ctx) {
-      showYear(v, 1999);
-      const [s, i] = topOf(v, 1999);
-      pickSong(v, ctx, i);
-      return `${s.title}, played at ${s.per[1999 - Y0]} shows that year.`;
+    { label: 'The last time the top song changed', run(v, ctx) {
+      const all = reigns(v.run), now = all.at(-1), before = all.at(-2), title = (r) => ctx.data.songs[r.song].title;
+      pick(v, ctx, now.from, now.song);
+      if (!before) return `Never: ${title(now)} has led from the first show.`;
+      const { date, venue } = v.run.shows[now.from];
+      return `${title(now)} passed ${title(before)} on ${date} at ${placeName(venue)}.`;
     } },
-    { label: 'The top song last year', run(v, ctx) {
-      showYear(v, Y1 - 1);
-      const [s, i] = topOf(v, Y1 - 1);
-      pickSong(v, ctx, i);
-      return `${s.title}, played at ${s.per[Y1 - 1 - Y0]} shows in ${Y1 - 1}.`;
+    { label: 'The top song at the end of 1999', run(v, ctx) {
+      const at = v.run.endOf(1999), song = v.run.leader(at);
+      pick(v, ctx, at, song);
+      return `${ctx.data.songs[song].title}, with ${fmt(v.run.plays(song, at))} plays by then.`;
     } },
   ];
 
-  // The tile: the year the view opens on, its nine most-played songs as bubbles, higher and bigger for more plays.
+  // The tile: the first five rows of the board as it opens, a bar each.
   function art(ctx) {
-    const year = ctx.derived.range().Y1 - 1, plays = [];
-    for (const m of ctx.derived.songYearly().values()) if (m.get(year)) plays.push(m.get(year));
-    const top = plays.sort((a, b) => b - a).slice(0, 9);
-    if (!top.length) return HUB.tileArt([]);
-    const max = top[0], min = top[top.length - 1], fill = ['var(--return-fill)', 'var(--segue-fill)', 'var(--segue-fill)', 'var(--rating-3)', 'var(--rating-3)', 'var(--rating-3)'];
-    const radii = top.map((n) => 2.4 + (n / max) * 4.6), gap = 1.6;
-    const k = Math.min(1, 108 / (radii.reduce((a, r) => a + 2 * r, 0) + gap * (top.length - 1)));
-    let x = 8;
-    return HUB.tileArt([
-      ['line', { x1: 4, y1: 42, x2: 116, y2: 42, stroke: 'var(--rule)', 'stroke-width': 0.6 }],
-      ...top.map((n, i) => {
-        const r = radii[i] * k, cx = x + r;
-        x += 2 * r + gap * k;
-        return ['circle', { cx, cy: 38 - (max > min ? ((n - min) / (max - min)) * 22 : 11) - r * 0.2, r, fill: fill[i] || 'var(--ground-fill)' }];
-      }),
-    ]);
+    const run = HUB.songRun(ctx.derived), top = run.board(run.last).rows.slice(0, 5), fill = ['var(--return-fill)', 'var(--segue-fill)', 'var(--segue-fill)', 'var(--rating-3)', 'var(--rating-3)'];
+    return HUB.tileArt(top.flatMap(({ n }, i) => {
+      const y = 4 + i * 8;
+      return [['circle', { cx: 9, cy: y + 2.5, r: 1.6, fill: 'var(--text-muted)' }], ['rect', { x: 16, y, width: (98 * n) / top[0].n, height: 5, fill: fill[i] }]];
+    }));
   }
 
-  HUB.register({ id: 'top-songs', by: 'dommango', order: 10, group: 'songs', title: 'Top songs by year', does: 'Drag the year, watch the favourites change.',
-    art, tries, loop: true, reads: ['song'], poster, mount, explorable: true });
+  HUB.register({ id: 'top-songs', by: 'dommango', order: 10, group: 'songs', title: 'Top songs over the years', does: 'Play every show, watch the all-time favourites trade places.',
+    art, tries, loop: true, reads: ['song'], poster, mount });
 })();

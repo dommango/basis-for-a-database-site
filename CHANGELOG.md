@@ -11,6 +11,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-24
+- Top songs by year is now Top songs over the years: the all-time ranking, from the first show to the latest. Press Play every show and watch it change setlist by setlist, at the speed you like.
+- The bubbles view of the top songs is gone. The leaderboard tells the story on its own.
 - What's new is now called Release notes. On a phone it has an icon and a name instead of a bare dot, and the dot comes back for every new note, even a second one the same day.
 - Fixed: on a phone, Continue no longer spills over the arrows in the player bar. It now names the night it picks up, so you can tell it from the night on screen.
 - Play this night goes by the night the strip is on at the moment you press it.
