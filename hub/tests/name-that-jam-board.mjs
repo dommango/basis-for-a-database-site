@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam's daily and all-time boards: NB1 to NB21, on phones, against the real game server.
+// Acceptance checks for Name That Jam's daily and all-time boards: NB1 to NB26, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -261,13 +261,13 @@ await r.check('NB10', 'After a save, focus stays on the reader’s own row throu
   await page.context().close();
 });
 
-await r.check('NB11', 'The next day the name is filled in again, the reader’s row is found on the new board, and nothing on it matches yesterday’s', async () => {
+await r.check('NB11', 'The next day the game goes up by itself under the same name, the reader’s row is found on the new board, and nothing on it matches yesterday’s', async () => {
   clock.ahead = BASE_AHEAD + DAY_MS;
   const { page, log } = await open(sam, { seed: [[[4, 'RIGHT']], 'won'] });
-  const before = await board(page), name = await page.inputValue('.nj-board .sx-name');
-  assert(name === 'Tractorbeam' && before.form && !before.rows.length, JSON.stringify({ name, before }));
-  await page.click('.nj-add');
   await rowsShown(page, 1);
+  const by = await board(page);
+  assert(!by.form && by.status === 'Your score is up.' && log.posts.length === 1 && log.posts[0].body.name === 'Tractorbeam', JSON.stringify({ by, posts: log.posts }));
+  assert(!(await onOwnRow(page)), 'a score that went up by itself took the focus');
   await page.close();
   const again = await open(sam);
   const s = await board(again.page);
@@ -503,6 +503,108 @@ await r.check('NB21', 'Once the night is scored, its two steps are counted: got 
   const none = await play(async (page) => { await page.click('.nj-nskip'); await page.click('.nj-ncall'); });
   assert(none[1] === 'opened,heard,named,night,finished', none[1]);
   await play(callOne, { offline: true });
+  clock.ahead = BASE_AHEAD;
+});
+
+const box = (page) => page.evaluate(() => { const n = document.querySelector('.nj-auto'), i = n.querySelector('input'); return { shown: !!n.getClientRects().length, on: i.checked, tall: Math.round(n.getBoundingClientRect().height) }; });
+const nextDay = (n) => { clock.ahead = BASE_AHEAD + n * DAY_MS; };
+
+await r.check('NB22', 'The box beside the name is ticked, and unticked before the first save it keeps the board asking each day, with the name filled in', async () => {
+  const ctx = await phone();
+  let { page, log } = await open(ctx, { seed: [[[1, 'RIGHT']], 'won'] });
+  const first = await box(page);
+  assert(first.shown && first.on && first.tall >= 44, JSON.stringify(first));
+  await page.click('.nj-auto');
+  await put(page, 'One at a time');
+  assert((await box(page)).shown && !(await box(page)).on, 'the choice was lost with the save');
+  await page.close();
+  nextDay(1);
+  ({ page, log } = await open(ctx, { seed: [[[2, 'RIGHT']], 'won'] }));
+  await formShown(page);
+  assert(!log.posts.length && !(await box(page)).on && await page.inputValue('.nj-board .sx-name') === 'One at a time', JSON.stringify(log.posts));
+  // Ticked beside the form it sends nothing until the button is pressed, and a reload before that still asks.
+  await page.click('.nj-auto');
+  await page.reload({ waitUntil: 'load' });
+  await formShown(page);
+  assert(!log.posts.length, 'a tick alone sent the score');
+  await ctx.close();
+  clock.ahead = BASE_AHEAD;
+});
+
+await r.check('NB23', 'A game played through goes up by itself the day after, once; unticked before the next is played, that one waits to be asked', async () => {
+  const ctx = await phone();
+  let { page, log } = await open(ctx, { seed: [[[1, 'RIGHT']], 'won'] });
+  await put(page, 'Every day');
+  await page.close();
+  nextDay(1);
+  ({ page, log } = await open(ctx));
+  assert((await box(page)).shown && (await box(page)).on && !log.posts.length, 'the box is not there before the game');
+  await nameAt(page, 2, (await songsOf(page)).right);
+  await page.waitForFunction(() => document.querySelector('.nj-board .sx-you'), null, { timeout: 5000 });
+  assert(log.posts.length === 1 && !(await board(page)).form, JSON.stringify(log.posts));
+  await shot(page, '23-by-itself');
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelector('.nj-board .sx-you'), null, { timeout: 20000 });
+  assert(log.posts.length === 1, 'a reload sent it again');
+  await page.close();
+  nextDay(2);
+  ({ page, log } = await open(ctx));
+  await page.click('.nj-auto');
+  await nameAt(page, 1, (await songsOf(page)).right);
+  await formShown(page);
+  assert(!log.posts.length && !ours(log.errors).length, JSON.stringify(log));
+  await ctx.close();
+  clock.ahead = BASE_AHEAD;
+});
+
+await r.check('NB24', 'A name someone else took first that day is said in words and the form comes back, once, for another', async () => {
+  const ctx = await phone(), other = await phone();
+  let { page, log } = await open(ctx, { seed: [[[1, 'RIGHT']], 'won'] });
+  await put(page, 'Shared name');
+  await page.close();
+  nextDay(1);
+  ({ page } = await open(other, { seed: [[[1, 'RIGHT']], 'won'] }));
+  await put(page, 'Shared name');
+  await other.close();
+  ({ page, log } = await open(ctx, { seed: [[[1, 'RIGHT']], 'won'] }));
+  await formShown(page);
+  assert(/Someone else is on today’s board under that name/.test((await board(page)).status) && log.posts.length === 1, JSON.stringify(await board(page)));
+  await put(page, 'Another name');
+  await page.waitForFunction(() => document.querySelector('.nj-board .sx-you'), null, { timeout: 5000 });
+  assert(log.posts.length === 2 && (await box(page)).on, JSON.stringify(log.posts));
+  await ctx.close();
+  clock.ahead = BASE_AHEAD;
+});
+
+await r.check('NB25', 'A name kept from before scores went up by themselves is filled in and asked for once more, never sent unasked', async () => {
+  const ctx = await phone();
+  await ctx.addInitScript(() => { if (!localStorage.getItem('long-segue:jam-board')) localStorage.setItem('long-segue:jam-board', JSON.stringify({ name: 'Old hand', player: 'abc' })); });
+  const { page, log } = await open(ctx, { seed: [[[4, 'RIGHT']], 'won'] });
+  await formShown(page);
+  const b0 = await box(page);
+  assert(!log.posts.length && b0.shown && b0.on && await page.inputValue('.nj-board .sx-name') === 'Old hand', JSON.stringify({ b0, posts: log.posts }));
+  await page.click('.nj-add');
+  await page.waitForFunction(() => document.querySelector('.nj-board .sx-you'), null, { timeout: 5000 });
+  const kept = await page.evaluate(() => { const v = window.__hub.view('name-that-jam').p.day, k = JSON.parse(HUB.storage.get('jam-board')); return [k.name, k.auto, k.day === v].join(); });
+  assert(kept === 'Old hand,true,true' && !ours(log.errors).length, kept);
+  await ctx.close();
+});
+
+await r.check('NB26', 'With All time open, a game that goes up by itself is in the reader’s all-time row without switching tabs', async () => {
+  const ctx = await phone();
+  let { page, log } = await open(ctx, { seed: [[[1, 'RIGHT']], 'won'] });
+  await put(page, 'Always looking');
+  await page.close();
+  nextDay(1);
+  ({ page, log } = await open(ctx));
+  await turnTo(page, 'all');
+  const ownRow = async () => (await allBoard(page)).rows.find((x) => /\|you\|/.test(x)) || '';
+  assert(/\|Always looking\|you\|5 points · 1 day$/.test(await ownRow()), await ownRow());
+  await nameAt(page, 2, (await songsOf(page)).right);
+  await until('the all-time row never took in the new score', async () => /\|Always looking\|you\|9 points · 2 days$/.test(await ownRow()));
+  const s = await allBoard(page), saves = log.posts.filter((x) => x.url === '/api/game/jam');
+  assert(s.shown && !s.today && saves.length === 1 && !ours(log.errors).length, JSON.stringify({ s, posts: log.posts, errors: log.errors }));
+  await ctx.close();
   clock.ahead = BASE_AHEAD;
 });
 

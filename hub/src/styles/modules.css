@@ -224,8 +224,11 @@ html.rm .nj-wait-bar::before{animation:none}
 .nj-cadence{font-size:.875rem}
 .nj-board .switch{margin-bottom:10px}
 .nj-apart{margin-top:14px}
-.nj-own[hidden],.nj-join[hidden]{display:none}
-.nj-join{display:grid;justify-items:start;gap:10px;margin-bottom:10px}
+.nj-own[hidden],.nj-join[hidden],.nj-auto[hidden],.nj-add[hidden]{display:none}
+.nj-up{display:grid;justify-items:start;gap:10px;margin-bottom:10px}
+.nj-join{display:grid;justify-items:start;gap:10px;width:100%}
+.nj-auto{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.9375rem;cursor:pointer}
+.nj-auto input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--return)}
 .nj-join .sx-field{width:100%}
 .nj-join .sx-input{font-size:16px}
 .nj-join p,.nj-board .sx-status:empty{margin:0;min-height:0}

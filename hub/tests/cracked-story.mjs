@@ -132,8 +132,9 @@ export const rangeOf = (request) => {
   return m ? [+m[1], +m[2]] : null;
 };
 export async function mockTapes(page, o = {}) {
-  const read = () => page.evaluate(() => Object.fromEntries(window.__hub.ctx().data.shows.filter((s) => s.source)
-    .map((s) => [s.date, { source: s.source, tape: s.tracks.map((t) => t.tapeSecs || 0) }])));
+  // Each date's recordings, as relisten answers them: two where the band played twice that day.
+  const read = () => page.evaluate(() => window.__hub.ctx().data.shows.filter((s) => s.source)
+    .reduce((all, s) => ({ ...all, [s.date]: [...(all[s.date] || []), { source: s.source, tape: s.tracks.map((t) => t.tapeSecs || 0) }] }), {}));
   const ready = () => page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 20000 });
   let nights = page.url() === 'about:blank' ? null : await read();
   const lengths = new Map();
@@ -142,11 +143,14 @@ export async function mockTapes(page, o = {}) {
     try { if (!nights) { await ready(); nights = await read(); } } catch (e) { return route.abort().catch(() => {}); }
     const date = route.request().url().split('/').pop(), n = o.relisten === false ? null : nights[date];
     if (!n) return route.fulfill({ status: 404, headers: CORS, body: '' });
-    const tracks = [{ title: 'Crowd', duration: 41, mp3_url: `https://archive.org/download/${date}/filler.mp3` }];
-    n.tape.forEach((secs, k) => { if (secs) tracks.push({ title: `Track ${k}`, duration: secs, mp3_url: `https://archive.org/download/${date}/t${k}.mp3` }); });
-    for (const t of tracks) lengths.set(t.mp3_url, t.duration);
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: CORS,
-      body: JSON.stringify({ sources: [{ id: n.source, sets: [{ index: 1, tracks: tracks.map((x, i) => ({ ...x, track_position: i + 1 })) }] }] }) });
+    const sources = n.map(({ source, tape }, i) => {
+      const at = `https://archive.org/download/${date}${i ? `-${i + 1}` : ''}`;
+      const tracks = [{ title: 'Crowd', duration: 41, mp3_url: `${at}/filler.mp3` },
+        ...tape.flatMap((secs, k) => (secs ? [{ title: `Track ${k}`, duration: secs, mp3_url: `${at}/t${k}.mp3` }] : []))];
+      for (const t of tracks) lengths.set(t.mp3_url, t.duration);
+      return { id: source, sets: [{ index: 1, tracks: tracks.map((x, k) => ({ ...x, track_position: k + 1 })) }] };
+    });
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ sources }) });
   });
   const clip = silentAudio(120);
   // A slice the page has stopped waiting for (the sound turned off, the tape let go) is aborted: its answer goes nowhere.

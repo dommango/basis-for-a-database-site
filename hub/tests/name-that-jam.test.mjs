@@ -1,5 +1,5 @@
 // Name That Jam's rules (modules/name-that-jam-game.js): which take a day picks, where its clip starts, the hints a
-// wrong name earns, the lengths, the points, the share text and the saved games; its song finder
+// wrong name earns, the lengths, the points, the share text and the saved games; its home tile (modules/name-that-jam-tile.js); its song finder
 // (modules/name-that-jam-names.js); and the steps it tells the server (modules/name-that-jam-steps.js). Pinned on synthetic setlists so they hold whatever the archive does.
 // Usage: node --test tests/name-that-jam.test.mjs
 import { test } from 'node:test';
@@ -14,7 +14,7 @@ import { loadHub, fixture } from './derived-harness.mjs';
 const win = {};
 // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
 new Function('window', readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'util.js'), 'utf8'))(win);
-const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js', 'name-that-jam-level.js']);
+const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js', 'name-that-jam-level.js', 'name-that-jam-week.js', 'name-that-jam-tile.js']);
 HUB.hash01 = win.HUB.hash01;
 HUB.fmt = win.HUB.fmt;
 const G = HUB.jamGame;
@@ -33,6 +33,21 @@ const pools = (A) => G.pools(A.shows, A.songs, A.key, MARLON);
 const first = (A) => pools(A)[0], easier = (A) => pools(A)[G.RULES.length - 1];
 const EASY = G.EASIER_FROM;
 const many = (n, from = 2000) => Array.from({ length: n }, (_, i) => ({ date: `${from + (i % 20)}-0${1 + (i % 9)}-1${i % 10}`, songs: [[`Song ${i % 30}`], [`Tune ${i % 17}`]] }));
+
+test('the home tile: new to a stranger, up until the day is over, then its score and the time left', () => {
+  const at = (...t) => new Date(2026, 11, ...t), rec = (days) => G.readRecord(JSON.stringify({ days }));
+  const won = (secs, more = {}) => ({ h: secs, g: [[secs, 'Tune']], r: 'won', ...more }), lost = { h: 16, g: [[16, 'Tune']], r: 'lost' };
+  const says = (days, now) => HUB.jamTile.words(rec(days), now);
+  const night = { night: '2003-04-03', right: true };
+  assert.equal(says({}, at(26, 9)).badge, 'New game each day');
+  assert.equal(says({ 14: won(1), 13: won(2) }, at(26, 9)).badge, 'Today’s is up · streak 2');
+  assert.equal(says({ 14: lost }, at(26, 9)).badge, 'Today’s is up');
+  assert.equal(says({ 12: won(1) }, at(26, 9)).badge, 'Today’s is up');
+  assert.equal(says({ 15: won(1) }, at(26, 9)).badge, 'Today’s is up · streak 1', 'its night is still to play');
+  assert.deepEqual({ ...says({ 15: won(8, night) }, at(26, 18, 48)) }, { badge: 'Done · 7 of 10', does: 'Next jam in 5h 12min' });
+  assert.deepEqual({ ...says({ 11: won(2) }, at(22, 23, 59, 30)) }, { badge: 'Done · 4 of 5', does: 'Next jam in 1min' });
+  assert.equal(says({ 11: lost }, at(22, 23)).does, 'Next jam in 1h 0min');
+});
 
 test('the puzzle number is the reader’s own calendar day, #1 on 12 December 2026', () => {
   assert.equal(G.dayNumber(new Date(2026, 11, 12, 0, 1)), 1);
