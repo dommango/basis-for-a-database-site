@@ -12,6 +12,8 @@
   --segue-fill:#4f88a5; --return-fill:#ba782e; --now-fill:#958f7b; --ground-fill:#68625e;
   /* rating ramp: ash until a show gets good, then up through the rig to RETURN amber */
   --rating-1:#68625e; --rating-2:#796a8c; --rating-3:#976da9; --rating-4:#d97599; --rating-5:#f68b66; --rating-6:#f8ac3d;
+  /* segue ramp: how often a song ran straight into the next, pale to deep */
+  --segue-ramp-1:#d5e8f1; --segue-ramp-2:#81c9e9; --segue-ramp-3:#2f7fcf;
   /* PEAK: texture only, never a category */
   --peak-1:#e9a1e3; --peak-2:#ff9f9f; --peak-3:#ebb25f; --peak-4:#a4cd79; --peak-5:#47d6cf; --peak-6:#76c7ff; --peak-7:#bcb2ff;
   /* type */

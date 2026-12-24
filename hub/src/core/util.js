@@ -98,6 +98,7 @@ HUB.palette = function palette() {
   const p = {};
   for (const n of names) p[n.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = HUB.css('--' + n);
   p.rating = [1, 2, 3, 4, 5, 6].map((i) => HUB.css('--rating-' + i));
+  p.segueRamp = [1, 2, 3].map((i) => HUB.css('--segue-ramp-' + i));
   p.peak = [1, 2, 3, 4, 5, 6, 7].map((i) => HUB.css('--peak-' + i));
   return Object.freeze(p);
 };
