@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ37. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ38. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one. No check's own line names a
 // song or a night, since some play days still to come.
@@ -975,6 +975,44 @@ await r.check('NJ37', 'A night called before its song and outside the years the 
     assert(!log.errors.length, log.errors.slice(0, 3).join('; '));
     await ctx.close();
   }
+});
+
+await r.check('NJ38', 'A double press at the foot of the screen, on No night guess or on a night, only asks: the day stays open until a later press on the bar', async () => {
+  const BAR = '.nj-ncall', LAST = '.nj-night:last-child';
+  let under = 0;
+  for (const size of [PHONE, { ...PHONE, viewport: { width: 320, height: 568 } }, DESK]) {
+    for (const target of ['.nj-nskip', LAST]) {
+      const ctx = await b.newContext(size);
+      const { page, log } = await open(ctx, { at: nightNoon });
+      const t = await today(page), n = await nightsOf(page);
+      await listen(page, 1);
+      await name(page, { i: t.song, title: t.title });
+      await page.click(`.nj-nyear[data-year="${byYear(n.all).sort(([, x], [, y]) => y.length - x.length)[0][0]}"]`);
+      // The target's foot at the foot of the screen, then two presses on one point 250 ms apart.
+      const at = await page.evaluate((q) => {
+        const x = document.querySelector(q);
+        scrollBy({ top: x.getBoundingClientRect().bottom - innerHeight, behavior: 'instant' });
+        const { left, bottom } = x.getBoundingClientRect();
+        return { x: left + 40, y: Math.min(bottom, innerHeight) - 30 };
+      }, target);
+      const press = () => (size.hasTouch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
+      await press();
+      assert((await nightState(page)).bar, `${size.viewport.width} px, ${target}: the first press asked nothing`);
+      if (await page.evaluate(([p, q]) => !!document.elementFromPoint(p.x, p.y)?.closest(q), [at, BAR])) under++;
+      await sleep(250);
+      await press();
+      await sleep(50);
+      const g = await kept(page);
+      assert(!g.skip && !g.night && !(await state(page)).over, `${size.viewport.width} px, ${target}: a double press ended the day`);
+      if (!(await nightState(page)).bar) await page.click(target);
+      await page.click(BAR);
+      await sleep(50);
+      assert((await state(page)).over && !log.errors.length, `${size.viewport.width} px, ${target}: a later press did not settle it ${log.errors.slice(0, 2).join('; ')}`);
+      await ctx.close();
+    }
+  }
+  assert(under > 0, 'the commit button never opened under the press, so nothing was tried');
+  return `${under} of 6 opened under the press`;
 });
 
 await desk.close();

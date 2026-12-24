@@ -9,6 +9,7 @@
   const { el } = HUB;
   const MONTHS = Object.freeze(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
   const NONE = 'none';          // the bar is asking about giving no night
+  const HOLD_MS = 600;          // how long the bar's commit button takes no press after it asks: past a double tap
   const MONTH_DAYS = 30.44;
   const DAYS_TO = 45;           // a gap shorter than this is told in days
   const MONTHS_TO = 11.5;       // and one shorter than this in months
@@ -57,7 +58,7 @@
   // is asked for.
   function finder({ nights, keyOf, suffixOf, state, onPick, onReveal }) {
     const years = byYear(nights), byKey = new Map(nights.map((s) => [keyOf(s), s]));
-    let year = years.length === 1 ? years[0].head : '', call = '', drawn = null;
+    let year = years.length === 1 ? years[0].head : '', call = '', drawn = null, hold = 0;
     const heading = el('h2', { class: 'label nj-nh', tabindex: '-1', text: 'Which night?' });
     const says = el('p', { class: 'nj-nsay muted' });
     const pills = years.map((y) => el('button', { type: 'button', class: 'nj-nyear', 'data-year': y.head, 'aria-label': `${y.head}, ${plural(y.shows.length, 'night')}` },
@@ -108,8 +109,12 @@
       drawBar();
     }
 
+    // The bar can open right under the press that asked for it, so its commit button waits out a double tap.
     function select(key) {
       call = key;
+      yes.disabled = true;
+      clearTimeout(hold);
+      hold = setTimeout(() => { yes.disabled = false; }, HOLD_MS);
       drawBar();
     }
 
