@@ -65,6 +65,8 @@
     return ['Who’s playing', [
       ['drummer era', `The shows with one drummer in the band. Sammy → Allen is the stretch between two, with guests on drums. ${d.eras().map(era).join('; ')}.`],
       ...d.stretches().map((s) => [s.name, `The shows from ${HUB.eraDates(s)}, ${s.about}.`]),
+      ['first time with Marlon', 'On It’s Good to Have You in the Band, the first night the band played a song with Marlon Lewis on drums. A take with a guest credited on drums doesn’t count, and neither do jams.'],
+      ['still to come', 'A song the band played before Marlon and hasn’t played with him yet. It says nothing about what he has rehearsed, only what the setlists show.'],
       ['sit-in, guest', ['A musician from outside the band who joined in for a song or more.', ...notGuests].join(' ')],
     ]];
   }

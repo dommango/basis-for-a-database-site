@@ -141,7 +141,8 @@ hub/            The page itself
                  a picked one on Segue Network, from modules/connections-orbit.js; tree-rings.test.mjs:
                  where each night sits on the tree rings and where the drummer changes step across, from core/tree-rings.js; top-songs-run.test.mjs:
                  the plays, places, ties and moves after each show in Top songs over the years, from modules/top-songs-run.js, on that harness;
-                 top-songs-play.test.mjs: its playback, every show in turn at the speed picked and by a timer with motion off, from modules/top-songs-play.js; tape.test.mjs: Dissect a show's
+                 top-songs-play.test.mjs: its playback, every show in turn at the speed picked and by a timer with motion off, from modules/top-songs-play.js; in-the-band.test.mjs: first times with Marlon, bust-outs,
+                 debuts, guest drummers and the songs still to come, from modules/in-the-band-facts.js, on that harness; tape.test.mjs: Dissect a show's
                  setlist as tape from modules/one-show-tape.js; tape-cue.test.mjs: where a song starts on its tape and which song each tape track is, from core/player.js; every-show-solid.test.mjs: Every show's 3D mark, its even
                  places, the exact assignment and the clock from modules/every-show-solid.js; lengths.test.mjs: each track's length,
                  the source's own first and relisten's only in its place, from core/data.js; eras.test.mjs: the drummer-era bands
@@ -392,7 +393,7 @@ error, A7 holds, and Top songs over the years plays through every show,
 on whatever archive was built), the Playwright
 acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button; the top bar's Menu and search; the data dictionary; the player bar: walking
 every page while the tape plays, a reload that starts nothing and offers Continue, Continue reaching only the
-two tape hosts (A7-bar), and the bar never covering the data credit or the feedback button, at desk and phone width),
+two tape hosts (A7-bar), closing the bar forgetting the place, a track that will not load, the phone seek line's drag, and the bar never covering the data credit or the feedback button, at desk and phone width),
 the Follow the Tour map suite (`tests/follow-the-tour.mjs`: playing, stepping
 years, what the map keeps from earlier years, the camera, the totals and
 callouts, sharing a year, reduced motion, a picked tour stepped stop by stop, the
@@ -503,8 +504,8 @@ npm run test:fixture    # build:fixture, then every suite that needs no real arc
 ```
 
 `hub/tests/fixture-archive.json` is an archive in the real one's schema, made
-up from end to end: 24 invented venues in real cities, 28 invented songs and
-114 nights from 1999 to 2024, with two tours of eight shows or more,
+up from end to end: 24 invented venues in real cities, 29 invented songs and
+120 nights from 1999 to 2025, with two tours of eight shows or more,
 multi-night stands, New Year's runs, a song that sits out more than 100
 setlists before it comes back, an overdue song, covers, a mashup, songs left
 unfinished and finished on a later night, performance marks, sit-ins, teases,
