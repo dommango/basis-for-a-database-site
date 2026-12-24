@@ -2536,7 +2536,7 @@ const PAGES = () => [...VIEWS, 'about', 'dictionary', 'whats-new', 'home'];
     assert(href === 'https://relisten.net/disco-biscuits/' + show.date.replace(/-/g, '/'), 'link points at ' + href);
     const got = await bar(page);
     assert(got.state === 'failed' && !got.playing && got.src === null, 'the player went on with no tape behind it: ' + JSON.stringify(got));
-    assert(/^Audio unavailable/.test(got.note), 'the bar does not say so: ' + JSON.stringify(got.note));
+    assert(/^Could not get this tape/.test(got.note), 'the bar does not say so: ' + JSON.stringify(got.note));
     assert(await page.locator('#one-show .aud-start').isVisible(), 'Hear the tape is gone, so it cannot be retried');
     // The page still works: the arcs still step.
     await page.locator('#one-show .arc-svg circle.node[data-k="2"]').dispatchEvent('click');
@@ -2949,6 +2949,113 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     return `${PAGES().length} pages`;
   });
   await ctx.close();
+}
+
+{
+  const ab = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const { page, ctx, log } = await open('/', { browser: ab, viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  const kept = await keepPlace(page);
+  const place = () => page.evaluate(() => localStorage.getItem('long-segue:player'));
+  let answers = false, loads = true;
+  await page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answers ? tapeFixture(kept) : { sources: [] }) }));
+  await page.route(ARCHIVE, (route) => (loads ? route.fulfill({ status: 200, contentType: 'audio/wav', body: silentAudio(90) }) : route.fulfill({ status: 503, body: '' })));
+  await r.check('PB-close', 'Close on Continue takes the bar away, forgets the place for good and gives the page its room back, asking the tape hosts for nothing', async () => {
+    await page.locator('.pb-close').tap();
+    const got = await bar(page);
+    assert(!got.shown && got.state === 'idle' && (await place()) === '', 'the bar is still there: ' + JSON.stringify(got) + (await place()));
+    assert((await page.evaluate(() => document.documentElement.style.getPropertyValue('--player'))) === '0px', 'the page still keeps room for the bar');
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    assert(!(await bar(page)).shown, 'Continue came back after it was closed');
+    assert(!tapeAsked(log).length, 'closing asked for a tape');
+    return 'gone after a reload too';
+  });
+  await keepPlace(page);
+  await r.check('PB-failed', 'On a phone a tape that failed says so in one line beside a 44 px link to relisten.net, in a bar no taller than 100 px that can be closed', async () => {
+    await page.locator('.pb-toggle').tap();
+    await page.waitForFunction(() => window.HUB.player.state().state === 'failed', null, { timeout: 10000 });
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      const got = await page.evaluate(() => { const box = (q) => document.querySelector(q).getBoundingClientRect();
+        return { bar: box('.pb').height, said: box('.pb-said').height, sayEnd: box('.pb-said').right, link: box('.pb-away').height, from: box('.pb-away').left, to: box('.pb-away').right }; });
+      assert(got.bar <= 100 && got.said < 24 && got.link >= 44 && got.from >= got.sayEnd && got.to <= width, `${width}: ${JSON.stringify(got)}`);
+    }
+    assert((await page.locator('.pb-away').getAttribute('href')) === 'https://relisten.net/disco-biscuits/' + kept.date.replace(/-/g, '/'), 'the link goes elsewhere');
+    await page.locator('.pb-close').tap();
+    assert(!(await bar(page)).shown && (await place()) === '', 'the failed tape did not close');
+    return 'one line, closed';
+  });
+  await page.setViewportSize({ width: 360, height: 740 });
+  answers = true;
+  await keepPlace(page);
+  await r.check('PB-track-failed', 'On a phone a track that will not load keeps its place and leaves a bar no taller than 100 px, nothing overlapping, where Play tries it again, the arrows still move and Close forgets it', async () => {
+    loads = false;
+    const failed = () => page.locator('.pb-note').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('.pb-toggle').tap();
+    await failed();
+    await sleep(200);
+    const at = JSON.parse(await place());
+    assert(at.j === 5 && at.at === 40, 'the place kept is ' + JSON.stringify(at));
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      const got = await page.evaluate(() => { const box = (n) => n.getBoundingClientRect(), one = (q) => box(document.querySelector(q));
+        const buttons = [...document.querySelectorAll('.pb-tr .icon-btn')].map(box), row = [one('.pb-text'), ...buttons];
+        return { bar: one('.pb').height, buttons: buttons.filter((x) => x.width >= 40 && x.height >= 44).length, end: row.at(-1).right, text: row[0].width,
+          over: row.slice(1).filter((x, n) => x.left < row[n].right).length, said: one('.pb-said').height, sayEnd: one('.pb-said').right,
+          link: one('.pb-away .link').left, linkEnd: one('.pb-away .link').right, tall: one('.pb-away').height }; });
+      assert(got.bar <= 100 && got.buttons === 4 && got.end <= width && got.text >= 60 && !got.over && got.said < 24 && got.link >= got.sayEnd && got.linkEnd <= width && got.tall >= 44,
+        `${width}: ${JSON.stringify(got)}`);
+    }
+    assert((await bar(page)).toggle === 'Play', 'the button reads ' + (await bar(page)).toggle);
+    loads = true;
+    await page.locator('.pb-toggle').tap();
+    await page.waitForFunction(() => window.HUB.player.state().playing && window.HUB.player.state().at > 0 && document.querySelector('.pb-note').hidden, null, { timeout: 10000 });
+    const again = await bar(page);
+    assert(again.src === 'https://archive.org/download/test/t4.mp3#t=40.00', 'Play tried ' + again.src);
+    assert(!(await page.locator('.pb-close').isVisible()), 'a playing tape offers Close');
+    loads = false;
+    await page.locator('.pb button[aria-label="Next track"]').tap();
+    await failed();
+    assert((await bar(page)).j === 6, 'Next went to track ' + (await bar(page)).j);
+    await page.locator('.pb-close').tap();
+    await sleep(200);
+    const gone = await bar(page);
+    assert(!gone.shown && gone.state === 'idle' && gone.src === null && (await place()) === '', 'the bar did not close: ' + JSON.stringify(gone) + (await place()));
+    return 'tried again from 0:40, then closed';
+  });
+  loads = true;
+  await page.setViewportSize({ width: 360, height: 740 });
+  await keepPlace(page);
+  await r.check('PB-seek', 'On a phone the seek line is 44 px tall with a handle and the clock; a drag reads out the song and time under it, and only letting go moves the tape', async () => {
+    await page.locator('.pb-toggle').tap();
+    await page.waitForFunction(() => window.HUB.player.state().playing, null, { timeout: 10000 });
+    const box = (q) => page.locator(q).boundingBox();
+    const line = await box('.pb-segs'), head = await box('.pb-head'), seek = await box('.pb-seek'), clock = await box('.pb-clock');
+    assert(seek.height >= 44 && head.width >= 12 && head.height >= 12 && clock && clock.height > 0, JSON.stringify({ seek, head, clock }));
+    assert(!(await page.locator('.pb-close').isVisible()), 'a playing tape offers Close');
+    assert(await page.locator('.pb-where').evaluate((n) => /^\d{4}-\d\d-\d\d · /.test(n.innerText) && !/Set|Encore/.test(n.innerText)), 'the second line reads ' + (await page.locator('.pb-where').innerText()));
+    const read = () => page.evaluate(() => { const p = window.HUB.player.state(); return { j: p.j, song: document.querySelector('.pb-song').textContent, clock: document.querySelector('.pb-clock').textContent }; });
+    // The night's tape as tapeFixture lays it out, and the track two thirds of the way along it.
+    const tracks = tapeFixture(kept).sources[0].sets[0].tracks, total = tracks.reduce((n, t) => n + t.duration, 0);
+    let want = 0;
+    for (let at = tracks[0].duration; at < total * 2 / 3; at += tracks[want].duration) want++;
+    const name = await page.evaluate(([i, k]) => { const D = window.__hub.ctx().data; return D.songs[D.shows[i].tracks[k].song].title; }, [kept.i, want - 1]);
+    const cdp = await ctx.newCDPSession(page), x0 = head.x + head.width / 2, x1 = line.x + line.width * 2 / 3, y = seek.y + 10;
+    const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const before = await read();
+    await touch('touchStart', x0);
+    for (let n = 1; n <= 8; n++) await touch('touchMove', x0 + (x1 - x0) * n / 8);
+    const during = await read();
+    assert(during.j === before.j && before.j === 5, `the drag moved the tape: ${JSON.stringify([before, during])}`);
+    assert(during.song === name && during.clock !== before.clock, `the drag reads ${JSON.stringify(during)}, wanted ${name}`);
+    await touch('touchEnd');
+    await page.waitForFunction((j) => window.HUB.player.state().j === j, want, { timeout: 5000 });
+    const skipped = log.requests.filter((q) => ARCHIVE.test(q.url)).map((q) => +(/\/t(\d+)\.mp3/.exec(q.url) || [])[1]).filter((k) => k > 5 && k < want - 1);
+    assert(!skipped.length, 'songs passed over were loaded: ' + skipped.join(', '));
+    return `track ${before.j} to ${want}, ${name}`;
+  });
+  await ctx.close();
+  await ab.close();
 }
 
 // ---------- Record book: every board ranks, says what it ranks, and opens the night ----------
@@ -5090,8 +5197,9 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(second.shown && second.variant === 'ios', 'second visit: ' + JSON.stringify(second));
     const steps = await page.locator('.pwa-hint-steps').textContent();
     assert(/Share/.test(steps) && /Add to Home Screen/.test(steps), steps);
-    const why = await page.locator('.pwa-hint-why').textContent();
-    assert(!/Sixer Card/.test(why), 'an iPhone hint promised the card comes along: ' + why);
+    const hint = await page.locator('.pwa-hint').evaluate((n) => ({ text: n.textContent, h: n.offsetHeight }));
+    assert(!/Sixer Card/.test(hint.text), 'an iPhone hint promised the card comes along: ' + hint.text);
+    assert(hint.h <= 56, 'the hint is more than one line: ' + hint.h);
     assert(await waitForEvent(log, 'pwa/hint-shown'), 'pwa/hint-shown was not counted');
 
     await page.locator('.pwa-hint-close').click();
@@ -5130,8 +5238,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const state = await page.evaluate(() => window.HUB.pwa.state());
     assert(state.shown && state.variant === 'inapp', JSON.stringify(state));
     const steps = await page.locator('.pwa-hint-steps').textContent();
-    assert(/open this page in safari or chrome/i.test(steps), steps);
-    const why = await page.locator('.pwa-hint-why').textContent();
+    assert(/open in safari or chrome/i.test(steps), steps);
+    const why = await page.locator('.pwa-hint').textContent();
     assert(!/Sixer Card/.test(why), 'an in-app hint promised the card comes along: ' + why);
     await ctx.close();
   });
@@ -5150,7 +5258,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await ctx.close();
   });
 
-  await r.check('A7-pwa-android', 'Android/Chrome\'s real beforeinstallprompt is deferred to the hint\'s own Install button, which counts the install once accepted; the hint sits above the player bar', async () => {
+  await r.check('A7-pwa-android', 'Android/Chrome\'s real beforeinstallprompt is deferred to the hint\'s own Install button, which counts the install once accepted', async () => {
     const { ctx, page, log } = await openPwa();
     await sleep(200);
     // A fan who saves a card is engaged on the very first visit — the one case the brief
@@ -5165,13 +5273,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await sleep(200);
     const state = await page.evaluate(() => window.HUB.pwa.state());
     assert(state.shown && state.variant === 'android', JSON.stringify(state));
-    const why = await page.locator('.pwa-hint-why').textContent();
-    assert(/Sixer Card/.test(why), 'the Android hint dropped the Sixer Card reason: ' + why);
-    const gap = await page.evaluate(() => {
-      document.documentElement.style.setProperty('--player', '64px');
-      return innerHeight - document.querySelector('.pwa-hint').getBoundingClientRect().bottom;
-    });
-    assert(gap === 64, 'the hint does not clear the player bar: ' + gap);
+    const tall = await page.locator('.pwa-hint').evaluate((n) => n.offsetHeight);
+    assert(tall <= 56, 'the hint is more than one line: ' + tall);
     await page.locator('.pwa-hint-action').click();
     await sleep(200);
     assert(await page.evaluate(() => window.__prompted), 'Install did not call the deferred prompt');
@@ -5181,6 +5284,21 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await sleep(300);
     const installs = log.requests.filter((q) => EVENT('pwa/hint-installed').test(q.url)).length;
     assert(installs === 1, 'the install was counted ' + installs + ' times');
+    await ctx.close();
+  });
+
+  await r.check('A7-pwa-player-bar', 'The hint never shows with the player bar: not while Continue is offered, only once that is closed, and one on screen comes down when a tape goes on, without being dismissed for good', async () => {
+    const { ctx, page, log } = await openPwa({ userAgent: IOS_UA });
+    const kept = await keepPlace(page);
+    const seen = () => page.evaluate(() => ({ hint: !!document.querySelector('.pwa-hint'), bar: !document.querySelector('.pb').hidden, ...window.HUB.pwa.state() }));
+    const offered = await seen();
+    assert(offered.bar && !offered.hint && !log.requests.some((q) => EVENT('pwa/hint-shown').test(q.url)), 'with Continue: ' + JSON.stringify(offered));
+    await page.locator('.pb-close').tap();
+    const closed = await seen();
+    assert(!closed.bar && closed.hint, 'after Close: ' + JSON.stringify(closed));
+    await page.evaluate((i) => window.HUB.player.play(window.__hub.ctx().data.shows[i]), kept.i);
+    const playing = await seen();
+    assert(playing.bar && !playing.hint && !playing.dismissedForGood, 'with a tape on: ' + JSON.stringify(playing));
     await ctx.close();
   });
 

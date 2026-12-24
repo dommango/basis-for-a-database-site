@@ -391,7 +391,7 @@ error, A7 holds, and Top songs over the years plays through every show,
 on whatever archive was built), the Playwright
 acceptance suite (`tests/acceptance.mjs`: the home screen, every view, every Try button; the top bar's Menu and search; the data dictionary; the player bar: walking
 every page while the tape plays, a reload that starts nothing and offers Continue, Continue reaching only the
-two tape hosts (A7-bar), and the bar never covering the data credit or the feedback button, at desk and phone width),
+two tape hosts (A7-bar), closing the bar forgetting the place, a track that will not load, the phone seek line's drag, and the bar never covering the data credit or the feedback button, at desk and phone width),
 the Follow the Tour map suite (`tests/follow-the-tour.mjs`: playing, stepping
 years, what the map keeps from earlier years, the camera, the totals and
 callouts, sharing a year, reduced motion, a picked tour stepped stop by stop, the

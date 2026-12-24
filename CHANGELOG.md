@@ -12,6 +12,10 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-24
 - The Bust-outs page is gone. Old links to it open Song timelines, where a button finds the song gone longest. Bust-outs are still marked on each night and still score on the Sixer Card.
+- On a phone, the player bar has a seek line you can grab. Drag it to read the song and time under your thumb, then let go to jump there. The clock shows while a tape plays.
+- You can close the player bar when it offers Continue, or can’t get a tape or a song. Closing it forgets the place you stopped.
+- The player's skip buttons look like skip buttons, and Play stands out. On a phone, the line under the song keeps to the date and city.
+- The add-to-Home-Screen hint is one line now, and stays away while the player bar is up.
 - A song fingerprint's centre is now one blue all over: the deeper the blue, the more often the song segued into the next one. Grey means it never has.
 - Segue chains now leads with the song each one segues into most and how often. Every step of your chain shows its own count, and a link opens that song on the Segue Network.
 - Top songs by year is now Top songs over the years: the all-time ranking, from the first show to the latest. Press Play every show and watch it change setlist by setlist, at the speed you like.

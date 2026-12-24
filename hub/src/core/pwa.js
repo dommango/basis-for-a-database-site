@@ -11,12 +11,13 @@
 // install. Dismissing is for good (long-segue:pwa-hint-dismissed localStorage); never shown
 // already standalone. Until the last run of the games is over (RUN_OVER), never shown to a browser
 // holding a player key, and taken down the moment one is made (HUB.pwa.keyMinted), in this
-// tab or, through the storage event, any other tab of the same browser.
+// tab or, through the storage event, any other tab of the same browser. Never shown with the
+// player bar either: it waits for the player to say it holds nothing, comes down when a tape
+// goes on, and may come back once the bar is closed.
 (function () {
   const { el, svg } = HUB;
   if (!document.querySelector('meta[name="pwa"]')) { HUB.pwa = Object.freeze({ engaged() {}, keyMinted() {} }); return; }
 
-  const CROSS = 'M6 6 L18 18 M18 6 L6 18';
   // The iOS Share glyph: an open-top box under an arrow pointing out of it.
   const SHARE_BOX = 'M6 11 V19 A2 2 0 0 0 8 21 H16 A2 2 0 0 0 18 19 V11';
   const SHARE_ARROW = 'M12 15 V3 M7 8 L12 3 L17 8';
@@ -32,11 +33,6 @@
   // Home Screen.
   const IN_APP = /FBAN|FBAV|Instagram|Line\/|Twitter|TikTok|LinkedInApp|GSA\/|MicroMessenger|Snapchat|Pinterest/;
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  // A Sixer Card lives in this browser's localStorage. An iPhone gives a Home Screen app its own
-  // storage, apart from Safari's, and an in-app browser keeps its own too, so only elsewhere
-  // (Android/Chrome) does a saved card follow the fan into the installed copy — the one place
-  // the hint may promise the card comes along.
-  const CARD_CARRIES = !IOS && !IN_APP.test(navigator.userAgent);
   // The morning after Colorado's last night (9 January), Eastern. Until then a browser holding a player key
   // (HUB.sixerApi.deviceKey: a saved Sixer Card or Tonight's Five) is never offered the install,
   // on any platform, so no fan mid-run moves to a copy that may not carry their key.
@@ -60,6 +56,7 @@
   let node = null;
   let shown = false;
   let engagedThisVisit = false;
+  let barDown = false;   // the player has read back its saved place and holds nothing, so its bar is not up
 
   addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -80,15 +77,16 @@
 
   function eligible() {
     return !standalone() && !shown && HUB.storage.get('pwa-hint-dismissed') !== '1'
-      && variant() && (engagedThisVisit || RETURNING) && !playingThisRun();
+      && variant() && (engagedThisVisit || RETURNING) && !playingThisRun()
+      && barDown;
   }
 
   function maybeShow() {
     if (eligible()) show();
   }
 
-  // The page keeps the hint's height clear at its foot while it shows (--pwa-hint), stacked
-  // on the player bar's (--player), the same way core/player-bar.js keeps its own.
+  // The page keeps the hint's height clear at its foot while it shows (--pwa-hint), the
+  // same way core/player-bar.js keeps its own (--player).
   function sized() {
     document.documentElement.style.setProperty('--pwa-hint', (node ? node.offsetHeight : 0) + 'px');
   }
@@ -111,6 +109,13 @@
     if (shown && playingThisRun()) remove();
   }
 
+  HUB.player.subscribe((kind, s) => {
+    if (kind !== 'state') return;
+    barDown = s.state === 'idle';
+    if (shown && !barDown) remove();
+    maybeShow();
+  });
+
   function onDismiss() {
     HUB.visits.event('pwa/hint-dismissed');
     hide();
@@ -128,39 +133,32 @@
 
   function closeButton() {
     return el('button', { type: 'button', class: 'icon-btn pwa-hint-close', 'aria-label': 'Dismiss', onclick: onDismiss },
-      svg('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'aria-hidden': 'true' },
-        svg('path', { d: CROSS })));
+      HUB.icon('close'));
   }
 
-  function action() {
+  // One line, whatever the browser: what to do, and the Install button where there is one.
+  function line() {
     const v = variant();
     if (v === 'android') {
-      return el('button', { type: 'button', class: 'btn pwa-hint-action', onclick: onInstallClick, text: 'Install' });
+      return [el('p', { class: 'pwa-hint-say', text: 'Keep this on your Home Screen' }),
+        el('button', { type: 'button', class: 'btn pwa-hint-action', onclick: onInstallClick, text: 'Install' })];
     }
     if (v === 'ios') {
-      return el('p', { class: 'pwa-hint-steps' }, [
+      return [el('p', { class: 'pwa-hint-say pwa-hint-steps' }, [
         'Tap ',
         svg('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'pwa-hint-share' },
           [svg('path', { d: SHARE_BOX }), svg('path', { d: SHARE_ARROW })]),
-        ' Share, then “Add to Home Screen”.',
-      ]);
+        ' Share, then “Add to Home Screen”',
+      ])];
     }
-    return el('p', { class: 'pwa-hint-steps', text: 'Open this page in Safari or Chrome to add it to your Home Screen.' });
+    return [el('p', { class: 'pwa-hint-say pwa-hint-steps', text: 'Open in Safari or Chrome to install.' })];
   }
 
   function show() {
     shown = true;
     HUB.visits.event('pwa/hint-shown');
     node = el('div', { class: 'pwa-hint', role: 'status' }, [
-      el('div', { class: 'pwa-hint-body' }, [
-        el('p', { class: 'pwa-hint-head', text: 'Keep this on your Home Screen' }),
-        el('ul', { class: 'pwa-hint-why' }, [
-          'Full screen, no browser bars.',
-          'One tap to tonight’s countdown.',
-          ...(CARD_CARRIES ? ['Your Sixer Card stays right here — cards are saved per browser.'] : []),
-        ].map((x) => el('li', { text: x }))),
-        action(),
-      ]),
+      ...line(),
       closeButton(),
     ]);
     document.body.append(node);
@@ -179,7 +177,4 @@
     // Test hook, as the rest of the page exposes through window.__hub.
     state: () => ({ shown, variant: variant(), engaged: engagedThisVisit, dismissedForGood: HUB.storage.get('pwa-hint-dismissed') === '1' }),
   });
-
-  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', maybeShow);
-  else maybeShow();
 })();

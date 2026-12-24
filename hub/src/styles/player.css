@@ -25,25 +25,51 @@ html{scroll-padding-bottom:calc(var(--player) + var(--pwa-hint,0px))}
 .pb-where{font-size:.75rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pb-night:hover .pb-where{color:var(--segue)}
 .pb-clock{flex:none;font-size:.75rem;color:var(--text-muted);white-space:nowrap}
-.pb-tr{flex:none;display:flex;align-items:center}
+.pb-tr{flex:none;display:flex;align-items:center;gap:4px}
+.pb-tr .icon-btn[hidden]{display:none}
+.pb-tr .pb-toggle{border-radius:50%;background:var(--now);color:var(--surface)}
 .pb-tr .icon-btn:disabled{opacity:.4;cursor:default}
-.pb-tr .icon-btn:disabled:hover{color:var(--text)}
-.pb-tr .pb-go{width:auto;gap:6px;padding:0 14px 0 10px;border-radius:22px;background:var(--now);color:var(--surface);font-weight:600;font-size:.875rem}
+.pb-tr .icon-btn:disabled:not(.pb-toggle):hover{color:var(--text)}
+.pb-tr .pb-go{width:auto;gap:6px;padding:0 14px 0 10px;border-radius:22px;font-weight:600;font-size:.875rem}
 .pb-go-t{white-space:nowrap}
-.pb-tr .pb-go:hover{color:var(--surface)}
-.pb-note{max-width:var(--wide);margin:0 auto;padding:0 0 8px;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.8rem;color:var(--text-muted)}
+.pb-tr .pb-toggle:hover{color:var(--surface)}
+.pb-note{max-width:var(--wide);margin:0 auto;display:flex;align-items:center;gap:12px;font-size:.8rem;color:var(--text-muted)}
+.pb-said{flex:none}
+.pb-away{flex:1 1 auto;min-height:44px;display:flex;align-items:center;white-space:nowrap;text-decoration:none}
+.pb-away:hover .link{background-size:100% 1.5px}
 .pb-note[hidden]{display:none}
-/* Kept clear while the bar, or the add-to-Home-Screen hint above it (pwa.css), shows: the footer's last line (the
-   data credit) and the feedback button sit above both. */
+/* Kept clear while the bar, or the add-to-Home-Screen hint (pwa.css), shows: the footer's last line (the
+   data credit) and the feedback button sit above either. */
 body.has-player .site-foot,body.has-pwa-hint .site-foot{padding-bottom:calc(76px + var(--player) + var(--pwa-hint,0px))}
 body.has-player .fb-open,body.has-pwa-hint .fb-open{bottom:calc(16px + var(--player) + var(--pwa-hint,0px))}
 @media (max-width:640px){
   .pb-clock{display:none}
   .pb-in{gap:6px}
-  .pb-tr .icon-btn{width:40px}
-  /* A kept place: Continue over its night's date, and no arrows, which do nothing until the tape is in. */
+  .pb-night{gap:8px}
+  .pb-tr .icon-btn:not(.pb-toggle){width:40px}
+  .pb-tr{margin-right:-8px}   /* the last button's own blank edge, given to the words */
+  .pb-venue,.pb-set{display:none}
+  .pb-away{justify-content:flex-end}
+  /* With a tape in, the seek line is a row a thumb can hold: 44px tall, a round handle on the line, the song's clock
+     above it. The slider's own thumb is as big as a finger and rides under the handle, since an iPhone only drags a
+     slider by its thumb; the slider overhangs the line by half a thumb each side so the two stay together. */
+  .pb[data-state="ready"] .pb-tape{height:44px}
+  .pb[data-state="ready"] .pb-in{height:48px}
+  .pb[data-state="ready"] .pb-segs,.pb[data-state="ready"] .pb-done{top:28px}
+  .pb[data-state="ready"] .pb-head{top:23px;width:14px;height:14px;margin-left:-7px;border-radius:50%}
+  .pb[data-state="ready"] .pb-clock{display:block;position:absolute;top:4px;left:max(12px,env(safe-area-inset-left,0px));line-height:16px;pointer-events:none}
+  .pb[data-state="ready"] .pb-seek{left:-22px;right:-22px;width:auto;appearance:none;-webkit-appearance:none;touch-action:pan-y}
+  .pb[data-state="ready"] .pb-seek::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:44px}
+  .pb[data-state="ready"] .pb-seek::-moz-range-thumb{width:44px;height:44px;border:0}
+  .pb-drag .pb-clock{color:var(--now)}
+  .pb-drag .pb-head{box-shadow:0 0 0 5px color-mix(in srgb,var(--now) 30%,transparent)}
+  /* A kept place: Continue over its night's date, so the line beside it is the city alone. Neither it nor a tape that
+     failed has arrows, which do nothing until a tape is in. A track that failed looks like a tape that did
+     (player-bar.js), but keeps its arrows, which still move to another. */
   .pb-tr .pb-go{width:auto;padding:0 14px 0 10px}
   .pb-go-t{display:grid;line-height:1.15;text-align:left}
   .pb-go-date{font-size:.6875rem;font-weight:500}
-  .pb-tr:has(.pb-go) .icon-btn:disabled{display:none}
+  .pb[data-state="saved"] .pb-date{display:none}
+  .pb:is([data-state="saved"],[data-state="failed"]) .pb-tr .icon-btn:disabled{display:none}
+  .pb[data-state="failed"] .pb-tape{display:none}
 }

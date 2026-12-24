@@ -110,8 +110,8 @@
   const SAVE = 5000;     // ms between two writes of the place while the tape plays
   const KEY = 'player';  // long-segue:player
   const UNAVAILABLE = 'Audio unavailable: this page could not get this night’s recording from api.relisten.net.';
-  const NO_LOAD = 'That track would not load from archive.org.';
-  const NO_START = 'This browser would not start the audio. Press play again.';
+  const NO_LOAD = 'That track would not load.';
+  const NO_START = 'The audio would not start.';
 
   let ctx = null;
   let pair = null;                  // the two <audio> elements, made inside the first press
@@ -119,6 +119,7 @@
   let show = null, tape = null;     // the night on the player and its recording (null until it comes)
   let rows = [];                    // the setlist row of each tape track (HUB.tapeRows)
   let j = -1;                       // the tape track on the sounding element
+  let cued = 0;                     // the second the sounding element was asked to start at, its place until it loads
   let ahead = -1;                   // the tape track loaded on the other element, or -1
   let queue = [];                   // the nights to play after this one, in order
   let state = 'idle';               // idle, saved (a place to continue; nothing loaded), finding, ready or failed
@@ -132,15 +133,17 @@
 
   const sounding = () => (pair ? pair[on] : null);
   const last = () => (tape ? tape.tracks.length - 1 : -1);
+  const second = () => { const a = sounding(); return a.readyState ? a.currentTime : cued; };
+  const sounds = (a) => !a.paused && !a.ended && !a.error;
   const secsOf = (n) => (tape && tape.tracks[n] ? tape.tracks[n].secs : 0);
 
   // What the player holds now. secs is the tape track's length as the recording gives it, the same length the bar
   // draws the night's tape with, and at never runs past it.
   function snap() {
     const a = sounding(), secs = state === 'ready' ? secsOf(j) : 0;
-    const at = state === 'saved' ? place.at : a && state === 'ready' ? Math.min(a.currentTime || 0, secs) : 0;
+    const at = state === 'saved' ? place.at : a && state === 'ready' ? Math.min(second(), secs) : 0;
     return Object.freeze({ state, show, tape, j: state === 'saved' ? place.j : j, k: state === 'saved' ? place.k : j >= 0 ? rows[j] : -1,
-      at, secs, playing: state === 'ready' && !!a && !a.paused && !a.ended, note, queue: Object.freeze([...queue]) });
+      at, secs, playing: state === 'ready' && !!a && sounds(a), note, queue: Object.freeze([...queue]) });
   }
 
   function emit(kind = 'state') {
@@ -221,6 +224,7 @@
       if (ahead !== n + 1) { if (ahead >= 0) empty(pair[1 - on]); ahead = -1; }
     }
     j = n;
+    cued = at;
     note = '';
     start(sounding());
     emit();
@@ -310,11 +314,32 @@
     if (state === 'failed' && again) { take('bar', pause); again(); return; }
     if (state !== 'ready') return;
     const a = sounding();
-    if (!a.paused && !a.ended) { a.pause(); return; }
+    if (sounds(a)) { a.pause(); return; }
     take('bar', pause);
     if (a.ended && j === last()) seat(0);
-    else if (a.error) seat(j, a.currentTime);
+    else if (a.error) seat(j, second());
     else start(a);
+  }
+
+  // Close the bar on a place to continue, or on a tape or a track that failed: the player lets the night go and
+  // forgets its place.
+  function close() {
+    if (state !== 'saved' && !note) return;
+    gen++;
+    if (pair) { empty(pair[0]); empty(pair[1]); }
+    release('bar');
+    forget();
+    show = null;
+    tape = null;
+    rows = [];
+    j = -1;
+    ahead = -1;
+    place = null;
+    again = null;
+    queue = [];
+    note = '';
+    state = 'idle';
+    emit();
   }
 
   function step(dir) {
@@ -328,8 +353,13 @@
     if (state !== 'ready') return;
     let n = 0, at = Math.max(0, secs);
     while (n < last() && at >= tape.tracks[n].secs) { at -= tape.tracks[n].secs; n++; }
+    goTo(n, at);
+  }
+
+  // Move to second at of tape track n: along the track that is loaded, or by loading it.
+  function goTo(n, at) {
     const a = sounding();
-    if (n === j && Number.isFinite(a.duration)) { a.currentTime = Math.min(at, a.duration); return; }
+    if (n === j && Number.isFinite(a.duration) && !a.error) { a.currentTime = Math.min(at, a.duration); return; }
     seat(n, at);
   }
 
@@ -342,7 +372,7 @@
     const a = sounding();
     if (a.ended && j === last() && !queue.length) return;
     saved = t;
-    HUB.storage.set(KEY, JSON.stringify({ key: ctx.data.showKey[show.i], source: show.source, j, at: Math.floor(a.currentTime || 0),
+    HUB.storage.set(KEY, JSON.stringify({ key: ctx.data.showKey[show.i], source: show.source, j, at: Math.floor(second()),
       k: rows[j], queue: queue.map((s) => ctx.data.showKey[s.i]) }));
   }
   function forget() { HUB.storage.set(KEY, ''); }
@@ -395,7 +425,7 @@
     const ms = session();
     if (!ms) return;
     const act = { play: toggle, pause, previoustrack: () => step(-1), nexttrack: () => step(1),
-      seekto: (d) => { const a = sounding(); if (state === 'ready' && a && d.seekTime >= 0) a.currentTime = d.seekTime; } };
+      seekto: (d) => { if (state === 'ready' && d.seekTime >= 0) goTo(j, d.seekTime); } };
     for (const [name, f] of Object.entries(act)) {
       try { ms.setActionHandler(name, f); } catch (e) { /* this browser has no such lock-screen action */ }
     }
@@ -414,6 +444,7 @@
     play,
     toggle,
     pause,
+    close,
     next: () => step(1),
     prev: () => step(-1),
     seek,
