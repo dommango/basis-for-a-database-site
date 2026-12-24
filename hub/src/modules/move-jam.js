@@ -1,9 +1,9 @@
 // Move your games: the one screen that carries Call the Jam from one browser to another, with no account and
 // nothing asked of any server. The old device gives its player key and games as a code (name-that-jam-move.js), alone or in
-// a link, which the page never shows, only copies or hands to the share sheet; the new one opens the link, or has either
-// pasted in. The skeleton's script (hub/skeleton.mjs) has taken the code out of the address before this file runs, and
-// hands it over once. A browser may still list the opened link in its own saved history, which no page can change
-// (Chrome does), so the reader is told, and the code pasted in never passes through an address at all.
+// a link, which the page copies or hands to the share sheet, and shows only where the browser refuses to copy; the new one
+// opens the link, or has either pasted in. The skeleton's script (hub/skeleton.mjs) has taken the code out of the address
+// before this file runs, and hands it over once. A browser may still list the opened link in its own saved history, which
+// no page can change (Chrome does), so the reader is told, and the code pasted in never passes through an address at all.
 //
 // A device with no games of its own takes the moved ones as they come. One that has some is asked first: keep the best of
 // both, take the link's in place of its own, or stay as it is. It has no tile: Call the Jam's page leads here, and so does
@@ -145,7 +145,7 @@
     draw(v, el('section', { class: 'nj-mvpart' }, [head('This device already has games'),
       el('dl', { class: 'nj-mvtwo' }, [el('dt', { text: 'This device' }), el('dd', { text: sums(mine) }), el('dt', { text: 'The link' }), el('dd', { text: sums(theirs) })]),
       el('div', { class: 'nj-mvway' }, [el('p', { text: 'Keep every day from both. Where both have a day, the better score stays.' }), ...asks, button('Keep the best of both', both, true), said]),
-      el('div', { class: 'nj-mvway' }, [el('p', { text: `Use only the link’s games. ${gone ? `${plural(gone, 'game')} on this device ${gone === 1 ? 'is' : 'are'} lost for good.` : 'No game here is lost.'}${q.player ? ` You stop playing as ${mine.board.name} here.` : ''}` }), button('Replace this device’s games', instead)]),
+      el('div', { class: 'nj-mvway' }, [el('p', { text: `Use only the link’s games. ${gone ? `${plural(gone, 'game')} on this device ${gone === 1 ? 'is' : 'are'} lost for good.` : 'No game here is lost.'}${M.dropsPlayer(mine, theirs) ? ` You stop playing as ${mine.board.name} here.` : ''}` }), button('Replace this device’s games', instead)]),
       el('div', { class: 'nj-mvway' }, [el('p', { text: 'Change nothing here.' }), button('Leave this device as it is', () => { moved = null; start(v); })])]));
   }
 

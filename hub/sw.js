@@ -7,7 +7,7 @@
 // the one exception to the outside-load allowlist there.
 //
 // Bump CACHE to make every installed copy drop what it holds on the next visit.
-const CACHE = 'basis-for-a-database-v1';
+const CACHE = 'basis-for-a-database-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon-32.png', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png'];
 // The only addresses this worker touches. Everything else — the Sixer Card / Tonight's Five
 // game API (no-store, and stale the moment a pick locks), the private admin pages, /healthz —
@@ -39,10 +39,10 @@ self.addEventListener('fetch', (event) => {
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
-          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(url.pathname, copy)));
         }
         return res;
       })
-      .catch(() => caches.match(request).then((cached) => cached || Response.error())),
+      .catch(() => caches.match(url.pathname).then((cached) => cached || Response.error())),
   );
 });

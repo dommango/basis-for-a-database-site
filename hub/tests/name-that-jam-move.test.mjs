@@ -70,6 +70,16 @@ test('a key that has been on a board is never dropped unasked', () => {
   assert.equal(M.merge(A({ name: 'Pat', day: 9 }), A({ name: 'Patty', day: 12 })).board.name, 'Patty', 'one player: the name used last');
 });
 
+test('taking the moved games in place of its own drops a board player unless the link carries that same one', () => {
+  const pat = hold({ key: FAKE_A, name: 'Pat' });
+  assert.equal(M.dropsPlayer(pat, hold({ key: FAKE_B })), true, 'another key, never on a board');
+  assert.equal(M.dropsPlayer(pat, hold({ key: FAKE_B, name: 'Pat' })), true, 'another player of the same name');
+  assert.equal(M.dropsPlayer(pat, hold({ key: FAKE_A })), true, 'a link made before the name was given');
+  assert.equal(M.dropsPlayer(pat, hold({ key: FAKE_A, name: 'Patty' })), true, 'one player under another name');
+  assert.equal(M.dropsPlayer(pat, hold({ key: FAKE_A, name: 'Pat' })), false);
+  assert.equal(M.dropsPlayer(hold({ key: FAKE_A }), hold({ key: FAKE_B, name: 'Sam' })), false, 'no name here to lose');
+});
+
 test('a device with nothing of its own is told from one with a game or a name, and a move that adds nothing from one that does', () => {
   assert.equal(M.isEmpty(hold({ key: null })), true);
   assert.equal(M.isEmpty(hold({ past: { 4: won(1) } })), false);

@@ -103,5 +103,8 @@
   const lost = (mine, theirs) => STORES.reduce((n, store) => n + Object.entries(mine[store].days)
     .filter(([day, g]) => { const t = theirs[store].days[day]; return !t || better(g, t, Number(day)) !== t && !same(g, t); }).length, 0);
 
-  HUB.jamMove = Object.freeze({ MARK, pack, unpack, codeIn, games, isEmpty, better, playerSide, questions, merge, adds, lost });
+  // Whether this device would stop being the player it is on the boards if the moved hold took its place.
+  const dropsPlayer = (mine, theirs) => !!mine.board.name && (mine.key !== theirs.key || mine.board.name !== theirs.board.name);
+
+  HUB.jamMove = Object.freeze({ MARK, pack, unpack, codeIn, games, isEmpty, better, playerSide, questions, merge, adds, lost, dropsPlayer });
 })();

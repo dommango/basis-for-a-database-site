@@ -1175,7 +1175,7 @@ later mends nothing. Nothing is sent to the site's own server: no score, no step
 
 **Move your games** (`#move-jam`, `hub/src/modules/move-jam.js`) takes the game from one browser to another with no
 account and no server work. The old device copies a link or a code holding its player key, board name and both sets of games
-(`pack` in `name-that-jam-move.js`); neither is ever shown, and the page says that whoever has it can play as you. The link
+(`pack` in `name-that-jam-move.js`); either is shown only when the browser refuses to copy it, in a box to copy from by hand, and the page says that whoever has it can play as you. The link
 carries the code after `#`, which no browser sends to a server. A script in the page's head (`hub/skeleton.mjs`) takes it
 out of the address and its history entry before the error reporter or the router can read it. That is as far as a page can
 reach: Chrome still lists the link as opened in its own saved History, so the page says so, and the code, pasted in, never

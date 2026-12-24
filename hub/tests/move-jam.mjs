@@ -1,4 +1,4 @@
-// Acceptance checks for moving Call the Jam to another device: MJ1 to MJ6. Holds on any archive. Every key is a
+// Acceptance checks for moving Call the Jam to another device: MJ1 to MJ7. Holds on any archive. Every key is a
 // made-up placeholder, and no check's own line prints a link.
 // Usage: node tests/move-jam.mjs   (after a build)
 // On its own: npm --prefix hub run test:move-jam
@@ -16,7 +16,7 @@ const WARNING = 'Anyone who has this can play as you.';
 const NOON = Date.UTC(2026, 11, 24, 17);   // #13
 
 // A browser holding `kept` ({ key, name, live, past }), on `at`.
-async function open({ key, name, live, past } = {}, at = '#move-jam', opts = {}) {
+async function open({ key, name, live, past } = {}, at = '#move-jam', opts = {}, site = base) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, timezoneId: 'America/New_York', permissions: ['clipboard-read', 'clipboard-write'], ...opts });
   const kept = { 'jam-key': key, 'jam-board': name && JSON.stringify({ name, player: 'p1', day: 12, auto: true }), jam: live && JSON.stringify({ days: live }), 'jam-past': past && JSON.stringify({ days: past }) };
   // The Sentry stand-in notes every address the page has as it loads and after, the way the real one reports them.
@@ -28,10 +28,10 @@ async function open({ key, name, live, past } = {}, at = '#move-jam', opts = {})
   page.on('request', (q) => log.requests.push([q.url(), q.postData() || '', JSON.stringify(q.headers())].join(' ')));
   await stubTapeLookup(page);
   await page.clock.setFixedTime(NOON);
-  await page.goto(base + '/manifest.webmanifest');
+  await page.goto(site + '/manifest.webmanifest');
   await page.evaluate((all) => { for (const [k, v] of Object.entries(all)) if (v) localStorage.setItem('long-segue:' + k, v); }, kept);
   log.requests.length = 0;
-  await page.goto(`${base}/${at}`);
+  await page.goto(`${site}/${at}`);
   await ready(page);
   return { ctx, page, log };
 }
@@ -128,7 +128,7 @@ await r.check('MJ4', 'A device with its own games is asked first; keeping the be
   await ctx.close();
 });
 
-await r.check('MJ5', 'Replacing says how many games go, leaving changes nothing, and a second move of the same games asks nothing', async () => {
+await r.check('MJ5', 'Replacing says how many games go and whose name, even for a link with no name, leaving changes nothing, and a second move of the same games asks nothing', async () => {
   const mine = { key: NEW, name: 'Pat', live: { 8: won(1), 12: won(16) } };
   const stay = await open(mine, LINK);
   assert((await text(stay.page)).includes('1 game on this device is lost for good. You stop playing as Pat here.'), 'it does not say what is lost');
@@ -143,6 +143,13 @@ await r.check('MJ5', 'Replacing says how many games go, leaving changes nothing,
   await swap.page.evaluate((h) => { location.hash = h; }, LINK);
   await swap.page.waitForFunction(() => /already has them all/i.test(document.querySelector('#move-jam').innerText));
   await swap.ctx.close();
+  for (const [key, name, warned] of [[OLD, '', true], [NEW, '', true], [NEW, 'Pat', false]]) {
+    const link = await linkFrom({ key, name, live: { 8: won(1), 9: won(1), 12: won(16) } });
+    const { ctx, page } = await open(mine, link);
+    const said = await text(page);
+    assert(said.includes('No game here is lost.') && said.includes('You stop playing as Pat here.') === warned, `the name is ${warned ? 'dropped unsaid' : 'said to go when it stays'}`);
+    await ctx.close();
+  }
 });
 
 await r.check('MJ6', 'A link or a code can be pasted in instead; one cut short is refused in words, opened or pasted, and nothing is kept; the page fits a phone', async () => {
@@ -171,6 +178,26 @@ await r.check('MJ6', 'A link or a code can be pasted in instead; one cut short i
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert(wide <= 0, `the page runs ${wide}px past a phone’s edge`);
   await ctx.close();
+});
+
+await r.check('MJ7', 'On a device that keeps the page for offline, opening the link leaves none of the code in what is kept', async () => {
+  const pwa = await serve({ pwa: true });
+  const { ctx, page } = await open({}, '#move-jam', {}, pwa.base);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await page.evaluate(async () => { for (const name of await caches.keys()) await (await caches.open(name)).put('/', new Response('stale shell')); });
+  await page.goto(pwa.base + '/manifest.webmanifest');
+  await page.goto(`${pwa.base}/${LINK}`);
+  await ready(page);
+  assert((await kept(page)).key === OLD, 'the link was not taken');
+  await page.waitForFunction(async () => { const shell = await caches.match('/'); return !!shell && !(await shell.text()).includes('stale shell'); }, null, { timeout: 5000 });
+  const stored = await page.evaluate(async () => {
+    const urls = [];
+    for (const name of await caches.keys()) for (const req of await (await caches.open(name)).keys()) urls.push(req.url);
+    return urls;
+  });
+  assert(stored.length && !stored.some((url) => url.includes('#')), 'an address kept for offline has a part after #');
+  await ctx.close();
+  pwa.server.close();
 });
 
 const failed = r.summary();
