@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-24
+- New: It’s Good to Have You in the Band. See every song played with Marlon Lewis on drums, press play to light up each first time, and search the songs still to come.
 - The Bust-outs page is gone. Old links to it open Song timelines, where a button finds the song gone longest. Bust-outs are still marked on each night and still score on the Sixer Card.
 - A song fingerprint's centre is now one blue all over: the deeper the blue, the more often the song segued into the next one. Grey means it never has.
 - Segue chains now leads with the song each one segues into most and how often. Every step of your chain shows its own count, and a link opens that song on the Segue Network.
