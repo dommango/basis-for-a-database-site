@@ -31,6 +31,23 @@ test('a song counts only on a take with no guest credited on drums, and says who
   assert.deepEqual(f.all.map((r) => r.guest), [null, null, 'Sam Altman']);
 });
 
+test('a guest credited on drums with no songs named drummed the whole night', () => {
+  const f = facts([night('2025-01-01', ['Basis', 'Floes']), night('2025-10-31', ['Spy']),
+    night('2025-11-01', ['Basis', 'Floes'], { sitIns: [['Mike Greenfield', 'drums', []]] }), night('2025-11-02', ['Basis'])]);
+  assert.deepEqual(f.rows, [['Spy', '2025-10-31', 'debut'], ['Basis', '2025-11-02', 'first']]);
+  assert.deepEqual(f.sofar, [1, 1, 2]);
+  assert.deepEqual(f.left, ['Floes']);
+  assert.equal(f.all[1].guest, 'Mike Greenfield');
+});
+
+test('each song names the guest who drummed it that night, and never Marlon himself', () => {
+  const f = facts([night('2025-01-01', ['Basis', 'Floes', 'Spy']),
+    night('2025-10-31', ['Basis', 'Floes', 'Spy'], { sitIns: [['Marlon Lewis', 'drums', []], ['Sam Altman', 'drums', [0]], ['Mike Greenfield', 'drums', [1]]] }),
+    night('2025-11-01', ['Basis', 'Floes'])]);
+  assert.deepEqual(f.all.map((r, i) => [f.rows[i][0], r.show.date, r.guest]),
+    [['Spy', '2025-10-31', null], ['Basis', '2025-11-01', 'Sam Altman'], ['Floes', '2025-11-01', 'Mike Greenfield']]);
+});
+
 test('a night goes by its own lineup, and by its era where the lineup names no drummer', () => {
   const lineups = { '2025-11-01': [{ name: 'Allen Aucoin', plays: 'drums' }], '2025-11-02': [{ name: 'Marc Brownstein', plays: 'bass' }] };
   const f = facts([night('2025-10-31', ['Floes']), night('2025-11-01', ['Spy']), night('2025-11-02', ['Hymn'])], (s) => ({ ...s, lineup: lineups[s.date] }));

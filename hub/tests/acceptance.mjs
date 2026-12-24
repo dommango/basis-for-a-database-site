@@ -5765,7 +5765,7 @@ const bandCount = (page) => page.evaluate(() => {
   const nights = D.shows.filter((s) => s.tracks.length), his = nights.filter((s) => s.date >= '2025-10-31'), before = new Set(), first = new Map();
   for (const s of nights) {
     if (s.date < '2025-10-31') { s.tracks.forEach((t) => before.add(title(t))); continue; }
-    const guest = s.sitIns.filter((x) => /\bdrums\b/.test(x.plays)).flatMap((x) => x.ks);
+    const guest = s.sitIns.filter((x) => /\bdrums\b/.test(x.plays) && x.guest.name !== 'Marlon Lewis').flatMap((x) => (x.ks.length ? x.ks : s.tracks.map((t) => t.k)));
     for (const t of s.tracks) if (!guest.includes(t.k) && !JAM.test(title(t)) && !first.has(title(t))) first.set(title(t), s.date);
   }
   return { shows: his.length, first: [...first], debuts: [...first.keys()].filter((x) => !before.has(x) && !his.some((s) => s.date < first.get(x) && s.tracks.some((t) => title(t) === x))).length,
