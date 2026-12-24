@@ -14,7 +14,7 @@ import { loadHub, fixture } from './derived-harness.mjs';
 const win = {};
 // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
 new Function('window', readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'util.js'), 'utf8'))(win);
-const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js', 'name-that-jam-level.js', 'name-that-jam-week.js', 'name-that-jam-tile.js']);
+const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js', 'name-that-jam-level.js', 'name-that-jam-week.js', 'name-that-jam-tile.js', 'past-jams-calendar.js']);
 HUB.hash01 = win.HUB.hash01;
 HUB.fmt = win.HUB.fmt;
 const G = HUB.jamGame;
@@ -597,4 +597,37 @@ test('a list of steps told that can’t be read counts as none, and is written o
       assert.deepEqual(kept(), { [NIGHTS]: ['opened'] });
     });
   }
+});
+
+// Past jams: played later for fun, under a key of their own.
+test('the share text of a past jam says it was for fun, and never carries a streak', () => {
+  const g = G.game(G.readRecord(JSON.stringify({ days: { 3: { h: 2, g: [[2, 'x']], r: 'won' } } })), 3);
+  assert.equal(G.shareText(3, g, 'u', 0, true), 'Call the Jam #3 (past jam, for fun) · 4/5\n🎵 ⬜🟩⬛⬛⬛\nu');
+  assert.equal(G.shareText(3, g, 'u'), 'Call the Jam #3 · 4/5\n🎵 ⬜🟩⬛⬛⬛\nu');
+});
+
+const records = (live, fun) => ({ live: G.readRecord(JSON.stringify({ days: live })), fun: G.readRecord(JSON.stringify({ days: fun })) });
+const WON = { h: 1, g: [[1, 'x']], r: 'won' }, LOST = { h: 16, g: [[16, 'x']], r: 'lost' };
+
+test('Deal me one draws evenly from the days over everywhere that were never played, on the day or here', () => {
+  const at = G.closesAt(8), deal = (kept, x) => HUB.jamPast.deal(kept, at, () => x);   // the moment #8 opens
+  const kept = records({ 1: WON, 2: LOST, 9: WON }, { 3: WON, 4: { h: 2, g: [], r: '' } });
+  assert.deepEqual([0, 0.2, 0.4, 0.6, 0.8, 0.999].map((x) => deal(kept, x)), [4, 5, 6, 7, 8, 8]);
+  assert.equal(HUB.jamPast.deal(kept, at - 1, () => 0.999), 7, 'a day was dealt before it was over everywhere');
+  assert.equal(HUB.jamPast.deal(records({}, {}), G.closesAt(1) - 1), null);
+  assert.equal(deal(records(Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((d) => [d, WON])), {}), 0), null);
+});
+
+test('a cell tells a day played on the day from one played here, and is locked until the day is over everywhere', () => {
+  const kept = records({ 5: LOST, 7: WON }, { 5: WON, 6: WON, 4: { h: 2, g: [], r: '' } }), at = G.closesAt(7) - 1;
+  const cell = (day) => { const { kind, live, fun } = HUB.jamPast.cell(kept, day, 8, at); return [kind, live, fun].join('|'); };
+  assert.deepEqual([3, 4, 5, 6, 7, 8].map(cell), ['open||', 'open||', 'open|missed it|fun 5', 'open||fun 5', 'locked|1 s|', 'today||']);
+  assert.equal(HUB.jamPast.cell(kept, 7, 8, at + 1).kind, 'open');
+});
+
+test('a month of the calendar numbers only the days from the first jam to today', () => {
+  const dec = HUB.jamPast.month(HUB.jamPast.monthOf(1), 12), jan = HUB.jamPast.month(HUB.jamPast.monthOf(1) + 1, 22);
+  assert.deepEqual([dec.title, dec.blanks, dec.days.length], ['December 2026', 2, 31]);
+  assert.deepEqual(dec.days.filter((d) => d.day).map((d) => `${d.date}:${d.day}`), Array.from({ length: 12 }, (_, i) => `${i + 12}:${i + 1}`));
+  assert.deepEqual([jan.title, jan.blanks, jan.days[0].day, jan.days[1].day, jan.days[2].day], ['January 2027', 5, 21, 22, null]);
 });

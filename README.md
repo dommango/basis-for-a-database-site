@@ -123,7 +123,7 @@ hub/            The page itself
                  copies into hub/dist/
   tests/        Playwright acceptance tests (acceptance.mjs, follow-the-tour.mjs,
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
-                 biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, name-that-jam-wait.mjs, name-that-jam-board.mjs, feedback.mjs, which check the real
+                 biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, name-that-jam-wait.mjs, name-that-jam-board.mjs, past-jams.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
                  smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs and home-banner.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
@@ -433,7 +433,7 @@ first-letter hints on a day of the easier rules, and, on a day that scores the n
 the song is settled, its years and months, the year on request, a night scored without the song, a tap that only selects and the bar that settles it, games kept from before,
 two shows on one date told apart, giving no night asked about first, long venue names inside their own rows, the result card with how close the call was, its streak and countdown, the board's
 scores clear of the feedback button, yesterday's answer held until its day is over everywhere, a tape that never starts said plainly, a lost slice streamed only on a press, the play button and strip through a miss and a jump, the ring filling over the clip's length, the tape playing on once the song is settled, the returning reader's streak card, and the play button on a small phone's first screen; with both tape hosts stubbed), the Call the Jam slow-tape suite (`tests/name-that-jam-wait.mjs`: archive.org answering after 1, 9 and 20 s, never answering, failing as the page opens and refusing
-slices, the item's own server bringing the clip while the usual address is slow and the usual address bringing it when that server can't, retried and streamed as ever while that server hangs, the clip had with no metadata request where the page's own server says where the tape is and with one where it can't or is wrong, with no slow request dropped, the wait shown on screen throughout, archive.org named only while it is being asked, the bar still for reduced motion, a press using the page's own fetch, the track streamed only once no other request to the usual address is out, and another player taking the speakers ending a press at once), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
+slices, the item's own server bringing the clip while the usual address is slow and the usual address bringing it when that server can't, retried and streamed as ever while that server hangs, the clip had with no metadata request where the page's own server says where the tape is and with one where it can't or is wrong, with no slow request dropped, the wait shown on screen throughout, archive.org named only while it is being asked, the bar still for reduced motion, a press using the page's own fetch, the track streamed only once no other request to the usual address is out, and another player taking the speakers ending a press at once), the Past jams suite (`tests/past-jams.mjs`: the calendar's cells, a day locked until it is over everywhere, a past game all blue and kept out of the streak, the tile and every board, each day's own rules, Deal me one, and the calendar at three widths), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game put on the day's board only when first asked, by itself on later days until the box is unticked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
 reader's row after a save, the next day's board taking the reader's game under their name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, a link straight to it, and a board that is empty or can't be reached), the
@@ -459,7 +459,7 @@ boards, step counts and tape location from the page's own server (`/api/game/six
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
 the tape" or the home screen's "Play this night", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
 or presses Continue, or Play on a tape that failed, on the player bar)
-`api.relisten.net` and `archive.org`. Call the Jam alone asks those two as it opens, for its day's clip, and plays
+`api.relisten.net` and `archive.org`. Call the Jam and a past jam alone ask those two as they open, for the day's clip, and play
 nothing until play or a length is pressed.
 When `SENTRY_LOADER_KEY` is set, the Sentry loader script
 (`js.sentry-cdn.com`) and its report host are also allowed; the test
@@ -520,7 +520,7 @@ smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs and hom
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
-`biscuits-cracked-play.mjs`, `biscuits-cracked-slice.mjs`, `biscuits-cracked-film.mjs`, `name-that-jam.mjs`, `name-that-jam-wait.mjs`, `name-that-jam-board.mjs`, `feedback.mjs`), need the
+`biscuits-cracked-play.mjs`, `biscuits-cracked-slice.mjs`, `biscuits-cracked-film.mjs`, `name-that-jam.mjs`, `name-that-jam-wait.mjs`, `name-that-jam-board.mjs`, `past-jams.mjs`, `feedback.mjs`), need the
 real archive and run under `npm test`.
 
 A view the archive is too thin to draw (no tour of eight shows, no bust-out, no
@@ -1153,6 +1153,15 @@ row, and nothing is saved. The adding up is done on the server by the stored key
 and the same in SQL in `store-pg.js`), under the name a player used last, so two players who share a name stay two
 rows. A row carries no id and no list of days. Names are public, though, so a player who keeps one name can be
 followed from board to board by it, and one who changes it carries the whole total to the new name.
+
+**Past jams** (`#past-jams`, `hub/src/modules/past-jams.js`) plays any earlier day for fun. It is a view with no tile: Call
+the Jam's page links to it and the Menu lists it. Its calendar (`past-jams-calendar.js`) gives each day a cell with its
+jam's number and how it went, played on its day (orange) or here (blue), and never a song or a night. A day opens once it
+is over everywhere on Earth (`closedEverywhere`, noon UTC the day after); until then its cell is locked and says when it
+opens. Today's cell opens the real game, and Deal me one a random day never played. The game is Call the Jam's own page
+(`HUB.jamPage`) in blue under a ribbon, by the rules that day had, with no streak, countdown or board. Past games are kept
+under `long-segue:jam-past`; the streak, points, badges and home tile read `long-segue:jam` alone, so a missed day played
+later mends nothing. Nothing is sent to the site's own server: no score, no step, and no question of where the tape is.
 
 What the server can't check is how many seconds someone really heard, or whether they looked the song up:
 `data.json` is public and the pick is worked out in the page. The night is in the same position — the page asks

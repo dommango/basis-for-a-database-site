@@ -197,9 +197,10 @@ returned from `poster`.
 `npm test` finds your view the same way the build does, with no list to edit
 in the tests. `hub/tests/acceptance.mjs` then checks, for every view:
 
-- R1: the file registers its view, with a title, a `does` line, `by`, `art`,
-  `poster` and `mount`, `key: true` or a `group` the home screen has a heading
-  for, and every Try has a label and a `run`.
+- R1: the file registers its view, with a title, a `does` line, `by`, `art`
+  (unless it is `retired`, with no tile), `poster` and `mount`, `key: true` or
+  a `group` the home screen has a heading for, and every Try has a label and a
+  `run`.
 - A3: it opens with its title, one line of 28 words or fewer (`how`, or `does`
   when the view has no `how`), and a body at least 120 px tall that is the only
   view on the page.

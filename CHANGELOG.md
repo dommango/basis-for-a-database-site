@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-24
+- New: Past jams. Play any earlier day of Call the Jam from a calendar, or press Deal me one. It’s just for fun: your streak, points, badges and the boards never see it.
 - New: Call the Jam's tile on the home screen tells you today's jam is up and the streak you're on, or your score and how long until the next one.
 - Put your name on the Call the Jam board once and your score goes up by itself each day after. Untick the box above the scores to stop it.
 - Call the Jam ends on a new result card: your score, the song and its night. From there you can play the whole jam, share your squares or open the night.

@@ -19,7 +19,7 @@
 //   top     optional () => Node laid over the top of the tile's picture (Tonight's Five's countdown)
 //   key     true for the views the home screen features: larger tiles under Explore, right after the live games
 //   group   for every other view, the heading its tile sits under: 'games', 'shows', 'songs' or 'segues' (HUB.GROUPS)
-//   art     (ctx) => Node, the tile's picture
+//   art     (ctx) => Node, the tile's picture; left out only by a view that never has a tile (`retired` always true)
 //   tries   optional [{ label, run(view, ctx) }]; run moves the chart and may return a one-line answer.
 //           The first three show and the rest wait behind "Show all", so lead with the three that best show off the view.
 //           The row stands above what poster draws, or in the place of an element of class try-slot where poster draws one
