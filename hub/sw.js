@@ -39,6 +39,7 @@ self.addEventListener('fetch', (event) => {
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
+          // Kept by path, not by the request, whose URL can hold a move link's code after # (skeleton.mjs, MOVE_SCRIPT).
           event.waitUntil(caches.open(CACHE).then((cache) => cache.put(url.pathname, copy)));
         }
         return res;

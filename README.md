@@ -162,6 +162,7 @@ hub/            The page itself
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
                  name-that-jam.test.mjs: Call the Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, a song's nights by year and month, how close a wrong call came, lengths and how each went, the last seven days, what the home screen's tile says, points out of ten, badges, share text,
                  saved games, the replay of a sent game, the days a board is open, when a day is over everywhere, the week a day is in and the board's order, from modules/name-that-jam-game.js, each step told once a day whatever other tabs are open, from modules/name-that-jam-steps.js, and each clip's loudness, from modules/name-that-jam-level.js, on derived-harness.mjs;
+                 name-that-jam-move.test.mjs: the code a move carries, two devices' games brought together and what is asked first, from modules/name-that-jam-move.js;
                  tile-art-bounds.test.mjs: the Unfinished, Dissect a show and Segue Network home tiles' art stays inside
                  its 120x46 canvas, from modules/unfinished.js, modules/one-show.js and modules/connections.js, on that harness;
                  contrast.test.mjs: text colours in src/styles/tokens.css
@@ -445,7 +446,9 @@ a name held by another device, a save after the night starts refused, fives scor
 result above the entry, a player's own row marked and linked to on every board, a row opening its picks by tap or key, the
 Sixer Card's late-fan link and its scored board, and a copy with no game server), and the home banner suite
 (`tests/home-banner.mjs`: the home screen's announcements turning by themselves, held still under the pointer, the focus
-and reduced motion, closed for good, taken down once out of date, each opening what it announces, and at phone and desk width). `node
+and reduced motion, closed for good, taken down once out of date, each opening what it announces, and at phone and desk width), and the Move your games suite (`tests/move-jam.mjs`: a link
+or a pasted code carrying the key, name and games, the link cleared from the address before the error reporter sees it and kept
+out of the offline copy, and a device with its own games asked before any are merged or replaced). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes, data dictionary and What's new pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
@@ -516,7 +519,7 @@ under `archive/`. `test:fixture` runs the Python tests for the fixture, the
 gazetteer and the tape facts, the `node:test` suites that run on synthetic
 data (the build checks, the changelog, the derived views, the tape, the white
 whale, the eras, the Record book and the colour contrast) and the Playwright
-smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs and home banner suites on the fixture-built page. `npm run test:server:fixture` runs the
+smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs, home banner and Move your games suites on the fixture-built page. `npm run test:server:fixture` runs the
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
@@ -1140,7 +1143,7 @@ was asked for is stored but not sent back. Privacy, rate limits, the honeypot an
 the Sixer Card's, counted per day, and the device key is this game's own, so a player here is not tied to their cards.
 The short player id beside each name is a hash of the day and the key hash (`server/game/player.js`): the reader's browser
 finds their own row by it, and since it is a new one each day it ties no day's game to another's.
-One game per device per day, the first standing, and a name is one device's for that day. A day is the
+One game per device key per day, the first standing, and a name is one key's for that day (Move your games, below, can put one key on two devices). A day is the
 player's own calendar date, so its board takes games while that date is today anywhere on Earth.
 
 The boards are a screen of their own (`#jam-boards`, `hub/src/modules/jam-boards.js`), a view with no tile: Today, This week and
