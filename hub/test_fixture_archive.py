@@ -55,11 +55,11 @@ class FixtureArchiveTest(unittest.TestCase):
 
     def test_the_export_builds_from_it(self):
         check = self.data["check"]
-        self.assertEqual(check["shows"], 114)
-        self.assertEqual(check["songs"], 28)
+        self.assertEqual(check["shows"], 120)
+        self.assertEqual(check["songs"], 29)
         self.assertEqual(check["completions"], 10)
         self.assertEqual(check["teases"], 8)
-        self.assertEqual(self.data["counts"], {"rows": 114, "cancelled": 1, "other": 0})
+        self.assertEqual(self.data["counts"], {"rows": 120, "cancelled": 1, "other": 0})
 
     def test_every_show_is_at_an_invented_venue(self):
         venues = {v[0] for v in self.data["venues"]}
@@ -75,9 +75,9 @@ class FixtureArchiveTest(unittest.TestCase):
             ["2099-12-30", "Fixture Hall", "Philadelphia", "PA"],
             ["2099-12-31", "Fixture Hall", "Philadelphia", "PA"]])
 
-    def test_it_spans_1999_to_2024(self):
+    def test_it_spans_1999_to_2025(self):
         years = {s[0][:4] for s in self.data["shows"]}
-        self.assertTrue({"1999", "2024"} <= years and len(years) >= 8, sorted(years))
+        self.assertTrue({"1999", "2025"} <= years and len(years) >= 8, sorted(years))
 
     def test_it_holds_none_of_the_text_the_real_archive_strips(self):
         con = sqlite3.connect(self.db)
