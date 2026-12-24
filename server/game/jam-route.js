@@ -1,4 +1,4 @@
-// Call the Jam's boards, the day's and the all-time one, on the page's own server (no outside host, so acceptance check A7 sees it
+// Call the Jam's boards, the day's, the week's and the all-time one, on the page's own server (no outside host, so acceptance check A7 sees it
 // as part of the page):
 //   GET  /api/game/jam?day=N  everyone on day N's board: a public name, a short player id for that
 //                             day, the length the jam was named at (0 when it was not), whether the
@@ -7,6 +7,8 @@
 //   POST /api/game/jam/all    the all-time board: every day's points added up by player, the first 20 (a place, a
 //                             name, the points and the days played) and, for a device that sends its key, its own
 //                             row. A POST only so the key stays out of addresses and logs; it saves nothing
+//   POST /api/game/jam/week   the board of the week day N is in, Monday to Sunday: { day } and, like the all-time one, the
+//                             key; answered the same way, each row with the points of each of its seven days as well
 //   POST /api/game/jam/step   add one to a day's count of a step of the game reached: the day and the step
 //   GET  /api/game/jam/tape?day=N  where archive.org keeps day N's tape, { server, dir }, as jam-tape.js last found it; never
 //                             any audio. An empty 204 for a day that is not open, or that nothing is known of: the two are
@@ -20,7 +22,8 @@
 // Privacy is the Sixer Card's: no accounts, a public name plus a random key the device keeps, stored only as
 // its SHA-256 hash. The device's key for this game is its own, so nothing here ties a player to their cards,
 // and their public id is a new one each day (player.js), so it ties no day's game to another's. The all-time board
-// adds a device's days up by that stored hash and sends no id at all, nor which days they were (jam-totals.js).
+// adds a device's days up by that stored hash and sends no id at all, nor which days they were; the week's says
+// what each of its days scored, which is all it shows of them (jam-totals.js).
 // A step is counted and nothing more: no key, name or address is asked for, stored or logged with it, and a body that
 // carries anything besides the day and the step is refused. The page sends each step once a day (name-that-jam-steps.js);
 // the server, which knows no player here, can't tell a second time from a second player. The limit on it, like every
@@ -35,6 +38,7 @@ import { BODY_LIMIT, HONEYPOT, MAX_PLAYERS_PER_IP, bodyErrors, bodyOf, firstIssu
 
 export const JAM_PATH = '/api/game/jam';
 export const JAM_ALL_PATH = `${JAM_PATH}/all`;
+export const JAM_WEEK_PATH = `${JAM_PATH}/week`;
 export const JAM_STEP_PATH = `${JAM_PATH}/step`;
 export const JAM_TAPE_PATH = `${JAM_PATH}/tape`;
 export const JAM_RATE_LIMITS = Object.freeze({
@@ -61,6 +65,7 @@ export const jamSchema = z.object({
   revealed: z.boolean().optional(),
 });
 const allSchema = z.object({ key: keyField.optional() });
+const weekSchema = allSchema.extend({ day: z.number().int().min(1) });
 const stepSchema = z.strictObject({ day: z.number().int(), step: z.string().max(20) });
 const dayParam = z.string().regex(/^\d{1,6}$/, 'not a day').transform(Number);
 
@@ -70,7 +75,7 @@ export function createJamRouter({ store, takeOf = null, tapeAt = () => null, log
   const router = express.Router();
   const limits = { ...JAM_RATE_LIMITS, ...rateLimits };
   const limiter = (name) => slidingWindowLimiter({ ...limits[name], now });
-  const boards = limiter('board'); // both boards are read under the one limit
+  const boards = limiter('board'); // every board is read under the one limit
 
   // One address's players are counted per day, and a day's count is dropped once its board closes: this game
   // has no last night, so the counts would otherwise only grow.
@@ -131,6 +136,16 @@ export function createJamRouter({ store, takeOf = null, tapeAt = () => null, log
     if (!store || !takeOf) return refuse(res, 503, OFF);
     const { key } = parsed.data;
     return res.json({ success: true, data: await store.allTime(key ? hashKey(key) : null) });
+  });
+
+  router.post(JAM_WEEK_PATH, boards, express.json({ limit: BODY_LIMIT }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const parsed = weekSchema.safeParse(bodyOf(req));
+    if (!parsed.success) return refuse(res, 400, firstIssue(parsed.error));
+    const { key, day } = parsed.data;
+    if (day > jamGame.openDays(now()).to) return refuse(res, 425, 'day: that jam is not up yet');
+    if (!store || !takeOf) return refuse(res, 503, OFF);
+    return res.json({ success: true, data: await store.weekTotals(jamGame.weekOf(day), key ? hashKey(key) : null) });
   });
 
   router.post(JAM_STEP_PATH, limiter('step'), express.json({ limit: BODY_LIMIT }), async (req, res) => {

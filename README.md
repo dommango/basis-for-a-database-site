@@ -161,7 +161,7 @@ hub/            The page itself
                  cards and each one's soundtrack for the five invented fans in sample-fans.json, on the real archive; build-changelog.test.mjs: the build refuses a
                  malformed CHANGELOG.md, and no item runs past 200 characters; build-version.test.mjs: the footer's build stamp; build-views.test.mjs: every view in src/modules/ is found and each helper loads before what reads it;
                  name-that-jam.test.mjs: Call the Jam's day's take under each day's rules, the pool walked once through, clip start, hints and the year on request, the song finder, a song's nights by year and month, how close a wrong call came, lengths and how each went, the last seven days, what the home screen's tile says, points out of ten, badges, share text,
-                 saved games, the replay of a sent game, the days a board is open, when a day is over everywhere and the board's order, from modules/name-that-jam-game.js, each step told once a day whatever other tabs are open, from modules/name-that-jam-steps.js, and each clip's loudness, from modules/name-that-jam-level.js, on derived-harness.mjs;
+                 saved games, the replay of a sent game, the days a board is open, when a day is over everywhere, the week a day is in and the board's order, from modules/name-that-jam-game.js, each step told once a day whatever other tabs are open, from modules/name-that-jam-steps.js, and each clip's loudness, from modules/name-that-jam-level.js, on derived-harness.mjs;
                  tile-art-bounds.test.mjs: the Unfinished, Dissect a show and Segue Network home tiles' art stays inside
                  its 120x46 canvas, from modules/unfinished.js, modules/one-show.js and modules/connections.js, on that harness;
                  contrast.test.mjs: text colours in src/styles/tokens.css
@@ -190,7 +190,7 @@ server/         Express app: serves hub/dist/
   feedback/     POST /api/feedback (reader notes) and /admin/feedback (the private triage page)
   game/         the Sixer Card's and Tonight's Five's /api/game/sixer routes, the run and its locks, the stores,
                  the setlist reader, /admin/game (where each night's setlist is confirmed) and its
-                 discobiscuits.net pre-fill (source.js); and Call the Jam's daily and all-time boards and step counts at /api/game/jam
+                 discobiscuits.net pre-fill (source.js); and Call the Jam's daily, weekly and all-time boards and step counts at /api/game/jam
                  (jam-route.js), its answers worked out by the page's own rules (jam.js), its totals in jam-totals.js,
                  where the open days' tapes are kept (jam-tape.js)
                  and its boards looked after at /admin/game/jams (jam-admin.js, jam-moderation*.js)
@@ -436,7 +436,7 @@ scores clear of the feedback button, yesterday's answer held until its day is ov
 slices, the item's own server bringing the clip while the usual address is slow and the usual address bringing it when that server can't, retried and streamed as ever while that server hangs, the clip had with no metadata request where the page's own server says where the tape is and with one where it can't or is wrong, with no slow request dropped, the wait shown on screen throughout, archive.org named only while it is being asked, the bar still for reduced motion, a press using the page's own fetch, the track streamed only once no other request to the usual address is out, and another player taking the speakers ending a press at once), the Past jams suite (`tests/past-jams.mjs`: the calendar's cells, a day locked until it is over everywhere, a past game all blue and kept out of the streak, the tile and every board, each day's own rules, Deal me one, and the calendar at three widths), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
 server, a game put on the day's board only when first asked, by itself on later days until the box is unticked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
-reader's row after a save, the next day's board taking the reader's game under their name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, a link straight to it, and a board that is empty or can't be reached), the
+reader's line after a save, the next day's board taking the reader's game under their name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, a link straight to it, and a board that is empty or can't be reached; and the week's: seven bars and a total out of 70, a new one each Monday, and a removed score gone from it), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
@@ -1126,11 +1126,11 @@ line. Beside it are the streak, the last seven days and a countdown to midnight 
 `name-that-jam-week.js`). The share text (`shareText`) gives the score and badge, a row for the song, a row for the night
 and the streak once it has passed one, and names no song, night, year or venue.
 
-Under the game is the day's board (`hub/src/modules/name-that-jam-board.js`): a place, a name, the
-seconds, whether the night was found and the points, most points first and equal points sharing a place. A
-reader's first finished game goes on it only when they give a name and press Put me on the board. Unless they untick Put my
+The day's board is the first tab of the boards' own screen (`hub/src/modules/jam-boards.js`, below): a place, a name, the
+seconds, whether the night was found and the points, most points first and equal points sharing a place. The way onto it
+is part of the day's result (`hub/src/modules/name-that-jam-board.js`). A reader's first finished game goes on it only when they give a name and press Put me on the board. Unless they untick Put my
 score up each day from now on, each later one goes up by itself under that name (the choice is kept in
-`long-segue:jam-board`, and the box stays under the board's heading to turn it off); if it is refused, the form comes back. `POST /api/game/jam`
+`long-segue:jam-board`, and from then on the box stays on the game's page, before the game is over too, to turn it off); if it is refused, the form comes back. `POST /api/game/jam`
 takes the names they gave, the length each was given at, the show key they picked for the night and whether they
 asked for the year, never a score: the server (`server/game/jam-route.js`) works out the day's song and the night
 it came from and plays the game through the page's own rules (`server/game/jam.js` runs those files, so the two
@@ -1143,8 +1143,12 @@ finds their own row by it, and since it is a new one each day it ties no day's g
 One game per device per day, the first standing, and a name is one device's for that day. A day is the
 player's own calendar date, so its board takes games while that date is today anywhere on Earth.
 
-A switch beside the day's board, which is shown first unless a link opened the all-time one (`#call-the-jam-all-time`), turns to that one
-(`hub/src/modules/name-that-jam-alltime.js`): every day stored since #1 added up by player, as a place, a name, the
+The boards are a screen of their own (`#jam-boards`, `hub/src/modules/jam-boards.js`), a view with no tile: Today, This week and
+All time behind three tabs. Nothing of them stands under the game before it is played. The day's result has one line of
+the board, where the reader stands or their score would (`name-that-jam-board.js`), with the form that puts it up and a link to the screen; the
+Menu lists it too, and `#call-the-jam-all-time` opens it on All time.
+
+The all-time board (`hub/src/modules/name-that-jam-totals.js`) is every day stored since #1 added up by player, as a place, a name, the
 points and the days played. Equal points go to fewer days played, then to whoever reached the total first. It shows
 the first 20, and the reader's own row under them when they stand further down. Days before `NIGHTS_FROM` were
 worth up to 5 points and later ones up to 10, which the board says. `POST /api/game/jam/all` gives it, under the
@@ -1153,6 +1157,12 @@ row, and nothing is saved. The adding up is done on the server by the stored key
 and the same in SQL in `store-pg.js`), under the name a player used last, so two players who share a name stay two
 rows. A row carries no id and no list of days. Names are public, though, so a player who keeps one name can be
 followed from board to board by it, and one who changes it carries the whole total to the new name.
+
+This week's board is the same sum, order and first 20 over one week's days, Monday to Sunday (`weekOf` in `name-that-jam-game.js`), so it
+starts over each Monday. `POST /api/game/jam/week` takes a day and gives the board of the week it is in, under the same limit
+and with the same optional key. Its rows also carry the points of each of the seven days, drawn as bars that are brighter for more
+points and hollow for a day not played, beside a total out of 70. It sends no id either, though a day's points and name can be read across to that day's board.
+A score an admin removed is in neither sum.
 
 **Past jams** (`#past-jams`, `hub/src/modules/past-jams.js`) plays any earlier day for fun. It is a view with no tile: Call
 the Jam's page links to it and the Menu lists it. Its calendar (`past-jams-calendar.js`) gives each day a cell with its
@@ -1169,14 +1179,14 @@ What the server can't check is how many seconds someone really heard, or whether
 browser's own network tab whether or not the reader asked for the year. The server does make sure that the name
 is right, that the night is one in the archive and whether it was the right one, that the lengths go
 up, and that a device scores once a day. So a made-up perfect score, sent from a private window by someone who
-looked the answers up, stands on the day's board and counts on the all-time one until it is taken off by hand.
+looked the answers up, stands on the day's board and counts on the week's and the all-time one until it is taken off by hand.
 
 `/admin/game/jams`, linked from `/admin/game` and under the same sign-in, is where that is done
 (`server/game/jam-admin.js`). It lists every day with its numbers: players, how many named the song, the best and
 average length they needed, nights found, and points; and, under those, how many browsers reached each step of the
 day's game. A day opens to its players, in the order they came in.
-**Remove score** takes one off the day's board and the all-time one, and the same device can't send that day again;
-**Restore score** puts it back as it was. **Hide name** shows a player as "Name hidden" on every day and the
+**Remove score** takes one off the day's board, its week's and the all-time one, and the same device can't send that day again;
+**Restore score** puts it back as it was. **Hide name** shows a player as "Name hidden" on every day, every week and the
 all-time board, their games and points untouched. A day can also carry a flag and a note, which no public page is
 sent. Nothing is deleted, and every change is logged with who, when and the score or note as it stood
 (`game_jam_admin_log`); there is one admin token, so who is always `admin`.

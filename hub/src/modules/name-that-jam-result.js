@@ -45,11 +45,11 @@
     const whole = el('button', { type: 'button', class: 'btn nj-whole', text: WHOLE });
     const said = el('span', { class: 'nj-said', role: 'status' });
     const copy = el('pre', { class: 'nj-copy', hidden: true });
-    const deckAt = el('div', { class: 'nj-deck-at' });
+    const deckAt = el('div', { class: 'nj-deck-at' }), postAt = el('div', { class: 'nj-post-at' });
     const box = el('div', { class: 'nj-end', hidden: true }, [
       el('div', { class: 'nj-main' }, [card, el('div', { class: 'nj-go' }, [whole,
         el('button', { type: 'button', class: 'btn nj-share', text: 'Share your squares' }),
-        el('button', { type: 'button', class: 'link nj-open', text: 'Open the night' }), said]), deckAt, copy]),
+        el('button', { type: 'button', class: 'link nj-open', text: 'Open the night' }), said]), deckAt, copy, postAt]),
       next && next.el]);
     let timer = 0;
 
@@ -72,13 +72,14 @@
     }
 
     // Draws the day's result the first time it is asked, and takes in the page's `deck`, which goes on saying what the
-    // tape is doing. The result then stands: nothing about a finished day changes.
-    function show(record, deck) {
+    // tape is doing, and its way onto the day's board (`post`, name-that-jam-board.js; none on a past jam). The result then stands: nothing about a finished day changes.
+    function show(record, deck, post) {
       if (!box.hidden) return;
       const g = G.game(record, day);
       draw(g);
       copy.textContent = G.shareText(day, g, url, past ? 0 : G.stats(record, day).streak, past);
       deckAt.append(deck);
+      if (post) postAt.append(post);
       if (next) next.show(record, day);
       box.hidden = false;
     }

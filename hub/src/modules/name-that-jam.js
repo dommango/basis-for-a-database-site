@@ -3,7 +3,8 @@
 // name-that-jam-game.js, the strip and the play button in name-that-jam-deck.js, the streak cards in
 // name-that-jam-week.js, the song finder in name-that-jam-names.js, the night step in name-that-jam-nights.js, the
 // result in name-that-jam-result.js, the sound in name-that-jam-sound.js, the wait for its tape in
-// name-that-jam-fetch.js and name-that-jam-wait.js, the shared boards in name-that-jam-board.js, and the count of how
+// name-that-jam-fetch.js and name-that-jam-wait.js, the way onto the day's board in name-that-jam-board.js (the boards are a screen of
+// their own, jam-boards.js), and the count of how
 // far games get in name-that-jam-steps.js; this file is the page. Games are kept in this browser (long-segue:jam), so
 // the streak is the reader's own; a score reaches the board only once they have put one there, and by itself after that
 // unless they turn that off. The home screen's tile is worded in name-that-jam-tile.js. The day's clip is fetched from
@@ -41,14 +42,14 @@
 
   const readGames = (store) => HUB.jamGame.readRecord(HUB.storage.get(store));
 
-  const poster = (root, ctx, at) => build(root, ctx, { day: HUB.jamGame.dayNumber(new Date()), step: at.step });
+  const poster = (root, ctx) => build(root, ctx, { day: HUB.jamGame.dayNumber(new Date()) });
 
   // The page for one day: today's, or a `past` one.
-  function build(root, ctx, { day, step = null, past = false }) {
+  function build(root, ctx, { day, past = false }) {
     const G = HUB.jamGame, p = puzzle(ctx, day), store = past ? PAST_STORE : STORE;
     if (!p) return HUB.tooThin(root, 'No take on record is on tape and long enough to play, so there is no jam to name.');
     const songs = HUB.jamNames.index(ctx.data.songs.filter((s) => !/^unknown$/.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed));
-    const v = { ctx, p, songs, only: null, now: null, listens: 0, step, past, store, record: readGames(store), status: '' };
+    const v = { ctx, p, songs, only: null, now: null, listens: 0, past, store, record: readGames(store), status: '' };
     const on = new Date(G.dateOf(p.day)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: past ? 'numeric' : undefined, timeZone: 'UTC' });
     v.title = el('p', { class: 'label nj-title', text: `${past ? 'Past jam' : 'Today'} · #${p.day} · ${on}` });
     v.wait = HUB.jamWait();
@@ -68,10 +69,10 @@
     v.board = past ? null : HUB.jamBoard({ day: p.day, game: () => game(v) });
     root.classList.toggle('nj-past', past);
     root.append(...[past ? ribbon() : null, el('div', { class: 'nj-song' }, [v.title, v.banner, v.deck.strip, v.tried, v.deck.el, v.clues, v.year, v.ask]),
-      past ? null : v.week.el, v.nights.el, v.result.el,
+      past ? null : v.week.el, v.nights.el, v.result.el, past ? null : v.board.el,
       past ? el('button', { type: 'button', class: 'link nj-allpast', text: '← All past jams', onclick: () => HUB.hub.reopen(`from-${p.day}`) }) : null,
       el('div', { class: 'try-slot' }),
-      ...(past ? [] : [el('a', { class: 'link nj-topast', href: '#past-jams', text: 'Play a past jam, just for fun', onclick: HUB.hub.go('past-jams') }), v.board.el])].filter(Boolean));
+      ...(past ? [] : [el('a', { class: 'link nj-topast', href: '#past-jams', text: 'Play a past jam, just for fun', onclick: HUB.hub.go('past-jams') })])].filter(Boolean));
     render(v);
     return v;
   }
@@ -143,7 +144,7 @@
     v.tried.replaceChildren(...g.g.map(([secs, t]) => el('li', { class: 'nj-miss' }, [el('span', { class: 'mono muted', text: `${secs} s` }), el('s', { text: t })])));
     banner(v, g);
     v.nights.render();
-    if (done(v)) v.result.show(v.record, v.deck.el);
+    if (done(v)) v.result.show(v.record, v.deck.el, v.board?.el);
     v.board?.render();
   }
 
@@ -311,7 +312,6 @@
       v.board.load();
       HUB.jamSteps.count(v.p.day, 'opened');
     }
-    if (v.step === 'all-time') v.board.landOnAll();
     // The ring and the strip's part, filled by how much of the clip has sounded.
     function frame() {
       if (!v.now || v.now.phase !== 'play') return false;
