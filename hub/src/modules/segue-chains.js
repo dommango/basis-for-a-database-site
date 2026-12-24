@@ -217,18 +217,18 @@
     { label: 'Follow the most common chain from this opener', run(v, ctx) {
       v.path = commonChain(ctx, v.path[0], 3);
       render(v, true);
-      if (v.path.length < 2) return `${ctx.data.songs[v.path[0]].title} never segued into another song, so the chain stops where it starts.`;
+      if (v.path.length < 2) return `${ctx.data.songs[v.path[0]].title} has 0 segues out of it, so the chain stops where it starts.`;
       const [a, b] = v.path.map((s) => ctx.data.songs[s].title);
-      if (v.path.length === 2) return `${a} segued into ${b} ${times(ctx.derived.pairs().count(...v.path))}, and never on into a third song.`;
+      if (v.path.length === 2) return `${a} segued into ${b} ${times(ctx.derived.pairs().count(...v.path))}, so the chain stops at 2 songs.`;
       return `${names(ctx, v.path)}. ${v.run.textContent}`;
     } },
     { label: 'The rarest segue out of here', run(v, ctx) {
-      const cur = v.path[v.path.length - 1], { list } = movesOut(ctx, cur);
-      if (!list.length) return `${ctx.data.songs[cur].title} has never segued into another song.`;
+      const cur = v.path[v.path.length - 1], { list, total } = movesOut(ctx, cur);
+      if (!list.length) return `${ctx.data.songs[cur].title} has 0 segues out of it.`;
       const rare = list[list.length - 1];
       v.path = [...v.path, rare.b];
       render(v, true);
-      return `${ctx.data.songs[cur].title} segued into ${ctx.data.songs[rare.b].title} ${times(rare.c)}.`;
+      return `${ctx.data.songs[cur].title} segued into ${ctx.data.songs[rare.b].title} ${times(rare.c)}, out of its ${fmt(total)} segue${total === 1 ? '' : 's'} into other songs.`;
     } },
   ];
 
