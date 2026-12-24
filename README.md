@@ -138,7 +138,8 @@ hub/            The page itself
                  and the songs guests join most from core/guests.js, on it once more; teases.test.mjs: the songs
                  teased most and the songs that carry them from core/teases.js, on it as well; fingerprints.test.mjs:
                  each night's fingerprint and the look-alike families from core/fingerprints.js, on it too; song-disc.test.mjs:
-                 each song disc's bars, baseline breaks, segue share and blue from core/song-disc.js, on it again; tree-rings.test.mjs:
+                 each song disc's bars, baseline breaks, segue share and blue from core/song-disc.js, on it again; web-orbit.test.mjs: how far out each song rides round
+                 a picked one on Segue Network, from modules/connections-orbit.js; tree-rings.test.mjs:
                  where each night sits on the tree rings and where the drummer changes step across, from core/tree-rings.js; top-songs-run.test.mjs:
                  the plays, places, ties and moves after each show in Top songs over the years, from modules/top-songs-run.js, on that harness;
                  top-songs-play.test.mjs: its playback, every show in turn at the speed picked and by a timer with motion off, from modules/top-songs-play.js; tape.test.mjs: Dissect a show's
