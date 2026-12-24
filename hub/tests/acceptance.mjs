@@ -1488,10 +1488,10 @@ const STEPS = 30; // the night the checks aim for: this many nights after the on
     const byThen = await page.locator('.year-door[data-id="top-songs"]').textContent();
     await page.locator('.year-door[data-id="top-songs"]').click();
     await sleep(500);
-    const first = await page.evaluate(() => ['.lb-name', '.lb-n'].map((c) => document.querySelector(c).textContent));
-    assert(byThen.includes(`${first[0]}, ${first[1]} play`), `the door says ${byThen}, the board ${first.join(', ')}`);
-    const top = await page.evaluate(() => [window.__hub.active(), window.__hub.view('top-songs')?.year]);
-    assert(top[0] === 'top-songs' && Math.round(top[1]) === at.year, 'Top songs over the years opened on ' + JSON.stringify(top));
+    const leader = await page.evaluate(() => ['.lb-name', '.lb-n'].map((c) => document.querySelector(c).textContent));
+    assert(byThen.includes(`${leader[0]}, ${leader[1]} play`), `the door says ${byThen}, the board ${leader.join(', ')}`);
+    const top = await page.evaluate(() => [window.__hub.active(), +document.querySelector('.rot-year')?.textContent]);
+    assert(top[0] === 'top-songs' && top[1] === at.year, 'Top songs over the years opened on ' + JSON.stringify(top));
     await go(page, 'home');
     const segued = await page.evaluate((y) => {
       const row = window.__hub.ctx().derived.yearly().find((d) => d.y === y);
@@ -3295,14 +3295,14 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const bad = [];
     for (const id of PAGES().filter((p) => p !== 'whats-new')) {
       await go(page, id);
-      for (const width of [701, 820, 821, 861, 900, 960, 961, 1000, 1100, 1101, 1160, 1200, 1240, 1241, 1280, 1440]) {
+      for (const width of [701, 820, 821, 861, 900, 960, 961, 1000, 1100, 1101, 1160, 1200, 1280, 1290, 1291, 1440]) {
         await page.setViewportSize({ width, height: 800 });
         const at = await page.evaluate(() => {
           const shows = (s) => document.querySelector(s).getClientRects().length > 0, here = document.querySelector('.deck-here');
           return { dot: shows('.deck-whats-new .dot'), bar: shows('.deck-dictionary'), foot: shows('.dictionary-link'),
             whole: here.clientWidth > 0 && here.scrollWidth <= here.clientWidth, wide: document.documentElement.scrollWidth > innerWidth };
         });
-        const ok = at.dot && at.foot && !at.wide && at.bar === (id === 'home' || width > 1240) && (id === 'home' || !at.bar || at.whole);
+        const ok = at.dot && at.foot && !at.wide && at.bar === (id === 'home' || width > 1290) && (id === 'home' || !at.bar || at.whole);
         if (!ok) bad.push(`${id} at ${width}: ${JSON.stringify(at)}`);
       }
     }

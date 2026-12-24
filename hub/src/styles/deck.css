@@ -34,10 +34,10 @@
 @media (max-width:860px){.deck-left{gap:10px}}
 @media (max-width:520px),(min-width:701px) and (max-width:860px){.deck-here{display:none}}
 @media (max-width:760px){body[data-page]:not([data-page="home"]) .about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-/* Off the home screen the Dictionary link would cut the view's name short on any bar up to 1230px wide (the longest name,
+/* Off the home screen the Dictionary link would cut the view's name short on any bar up to 1283px wide (the longest name,
    the Release notes dot showing, Motion off and a 15px scrollbar), so it stays out until past that: there the footer's link
    to it does the job. The home screen keeps it at every width, the narrowest phones by shortening About. */
-@media (max-width:1240px){body[data-page]:not([data-page="home"]) .deck-dictionary{display:none}}
+@media (max-width:1290px){body[data-page]:not([data-page="home"]) .deck-dictionary{display:none}}
 @media (max-width:380px){.about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:520px){.motion-btn{padding:0 2px;font-size:11px;letter-spacing:0}}
 @media (max-width:374px){.deck-back .back-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
