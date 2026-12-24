@@ -261,21 +261,22 @@ await r.check('WR14', 'On a phone the count and a Save follow the reader down th
     const ctx = await b.newContext({ viewport: { width, height: 740 }, isMobile: true, hasTouch: true }), page = await open(ctx);
     const save = page.locator('#tonights-five .sx-bar-save'), said = page.locator('#tonights-five .sx-bar-said');
     const song = page.locator('#tonights-five .sx-song'), count = async () => (await page.locator('#tonights-five .sx-bar-n').textContent());
-    const down = async () => { await song.nth(20).evaluate((n) => n.scrollIntoView({ block: 'center' })); };
+    const down = async () => { await song.nth(10).evaluate((n) => n.scrollIntoView({ block: 'center' })); };
     await down();
     assert(await count() === '0 of 5 songs not saved yet', `${width}: ${await count()}`);
-    for (let k = 18; k < 23; k++) await song.nth(k).tap();
+    for (let k = 8; k < 13; k++) await song.nth(k).tap();
     assert(await count() === '5 of 5 songs not saved yet', `${width}: ${await count()}`);
+    await down();
     const at = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect(), bar = box('#tonights-five .sx-bar'), s = box('#tonights-five .sx-bar-save'), f = box('.fb-open');
       return { foot: Math.round(innerHeight - bar.bottom), clear: f.left - s.right, tall: s.height };
     });
     assert(at.foot === 0 && at.clear >= 0 && at.tall >= 44, `${width}: ${JSON.stringify(at)}`);
-    await song.nth(17).tap();
+    await song.nth(7).tap();
     assert(await said.textContent() === 'Your five is full. Take a song off to make room.' && await said.isVisible(), `${width}: ${await said.textContent()}`);
-    await song.nth(18).tap();
+    await song.nth(8).tap();
     assert(await said.textContent() === '' && /^4 of 5/.test(await count()), `${width}: ${await said.textContent()}, ${await count()}`);
-    await song.nth(18).tap();
+    await song.nth(8).tap();
     await save.tap();
     const name = page.locator('#tonights-five .sx-name');
     assert(await name.evaluate((n) => { const q = n.getBoundingClientRect(); return document.activeElement === n && q.top > 48 && q.bottom < innerHeight; }), `${width}: the name field is not on screen with the focus`);
