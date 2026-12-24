@@ -526,8 +526,8 @@ Playwright suites that check its real figures (`acceptance.mjs`,
 `biscuits-cracked-play.mjs`, `biscuits-cracked-slice.mjs`, `biscuits-cracked-film.mjs`, `name-that-jam.mjs`, `name-that-jam-wait.mjs`, `name-that-jam-board.mjs`, `past-jams.mjs`, `feedback.mjs`), need the
 real archive and run under `npm test`.
 
-A view the archive is too thin to draw (no tour of eight shows, no bust-out, no
-2024 setlist to chart) says so in one line instead of drawing: it returns
+A view the archive is too thin to draw (too few rated setlists to chart, no jam
+on tape) says so in one line instead of drawing: it returns
 `HUB.tooThin(root, why)` from its poster (`hub/src/core/hub.js`). A new view
 that needs data the fixture lacks adds invented rows to the fixture in the
 same pull request. The smoke suite fails a view that shows that line; set
