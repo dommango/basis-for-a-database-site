@@ -120,7 +120,7 @@ Pull requests are welcome. Before opening one:
 ## Add a view
 
 A view is one tile on the home screen and the page it opens (Song
-timelines, Teases, Segue chains). Adding one is a single file; nothing else
+timelines, Unfinished, Segue chains). Adding one is a single file; nothing else
 needs a list edited.
 
 1. Create `hub/src/modules/<your-view>.js`, kebab-case. The build
