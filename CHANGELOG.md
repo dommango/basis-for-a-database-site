@@ -11,6 +11,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-24
+- Segue Network draws every song as its own fingerprint, with far more of them named. Pick one and it takes the middle, the songs it segues into in orbit round it: the nearer, the more often.
+- On a phone, a finger on the Segue Network's picture scrolls the page instead of getting stuck.
 - A song fingerprint's centre is now one blue all over: the deeper the blue, the more often the song segued into the next one. Grey means it never has.
 - Segue chains now leads with the song each one segues into most and how often. Every step of your chain shows its own count, and a link opens that song on the Segue Network.
 - Top songs by year is now Top songs over the years: the all-time ranking, from the first show to the latest. Press Play every show and watch it change setlist by setlist, at the speed you like.
