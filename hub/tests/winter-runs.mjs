@@ -286,13 +286,16 @@ await r.check('WR14', 'On a phone the count and a Save follow the reader down th
     await save.tap();
     const name = page.locator('#tonights-five .sx-name');
     assert(await name.evaluate((n) => { const q = n.getBoundingClientRect(); return document.activeElement === n && q.top > 48 && q.bottom < innerHeight; }), `${width}: the name field is not on screen with the focus`);
+    assert(await said.textContent() === 'Give a name of 2 to 24 characters for the board.', `${width}: ${await said.textContent()}`);
     await name.fill(`Phone Fan ${width}`);
+    assert(await said.textContent() === '', `${width}: with a name typed the bar still says ${await said.textContent()}`);
     await down();
     await save.tap();
     await page.waitForFunction(() => /^Saved/.test(document.querySelector('#tonights-five .sx-bar-said').textContent), null, { timeout: 5000 });
     assert(await count() === '5 of 5 songs saved', `${width}: ${await count()}`);
     assert(await cream() === 'false,false', `${width}: Save still stands out once saved`);
-    await page.locator('#tonights-five .sx-tag').first().tap();
+    await page.locator('#tonights-five .sx-tag[data-tag="opener"]').first().tap();
+    assert(await said.textContent() === '' && await count() === '5 of 5 songs changes not saved', `${width}: with a tag pressed the bar still says ${await said.textContent()}, ${await count()}`);
     assert(await cream() === 'true,true', `${width}: Save does not stand out with changes not saved`);
     await ctx.close();
   }

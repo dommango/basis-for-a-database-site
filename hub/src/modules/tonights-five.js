@@ -250,18 +250,15 @@
     v.five = five;
     v.kept = { ...v.kept, [five.night]: five };
     HUB.sixerApi.writeFiveDraft({ name: v.name, nights: v.kept });
+    say(v, '', '');
     renderEntry(v);
   }
 
   function toggle(v, title) {
     if (!v.five || v.nights[v.i].five !== 'open') return undefined;
     const f = v.five;
-    if (f.picks.includes(title)) {
-      say(v, '', '');
-      return changed(v, { ...f, picks: f.picks.filter((t) => t !== title), opener: f.opener === title ? '' : f.opener, encore: f.encore === title ? '' : f.encore });
-    }
+    if (f.picks.includes(title)) return changed(v, { ...f, picks: f.picks.filter((t) => t !== title), opener: f.opener === title ? '' : f.opener, encore: f.encore === title ? '' : f.encore });
     if (f.picks.length >= HUB.sixer.FIVE) return say(v, `Your five is full. Take a song off to make room.`, 'error');
-    say(v, '', '');
     return changed(v, { ...f, picks: [...f.picks, title] });
   }
 
