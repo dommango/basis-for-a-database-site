@@ -71,7 +71,8 @@
       past ? null : v.week.el, v.nights.el, v.result.el,
       past ? el('button', { type: 'button', class: 'link nj-allpast', text: '← All past jams', onclick: () => HUB.hub.reopen(`from-${p.day}`) }) : null,
       el('div', { class: 'try-slot' }),
-      ...(past ? [] : [el('a', { class: 'link nj-topast', href: '#past-jams', text: 'Play a past jam, just for fun', onclick: HUB.hub.go('past-jams') }), v.board.el])].filter(Boolean));
+      ...(past ? [] : [el('a', { class: 'link nj-topast', href: '#past-jams', text: 'Play a past jam, just for fun', onclick: HUB.hub.go('past-jams') }),
+        el('a', { class: 'link nj-topast', href: '#move-jam', text: 'Move to another device', onclick: HUB.hub.go('move-jam') }), v.board.el])].filter(Boolean));
     render(v);
     return v;
   }

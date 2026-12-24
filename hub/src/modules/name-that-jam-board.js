@@ -23,13 +23,15 @@
     return key;
   }
 
-  function readKept() {
+  function readBoard(kept) {
     let k = null;
-    try { k = JSON.parse(HUB.storage.get(KEPT) || 'null'); } catch (e) { k = null; }
+    try { k = JSON.parse(kept || 'null'); } catch (e) { k = null; }
     const text = (x) => (typeof x === 'string' ? x : '');
     // auto: true or false as the reader last chose, null where they have never been asked.
     return Object.freeze({ name: text(k && k.name), player: text(k && k.player), day: k && Number.isInteger(k.day) ? k.day : null, auto: k && typeof k.auto === 'boolean' ? k.auto : null });
   }
+
+  const readKept = () => readBoard(HUB.storage.get(KEPT));
 
   const scoreWords = (e) => [e.secs ? `${e.secs} s` : 'not named', e.night ? 'and the night' : null, HUB.fiveBoard.pointsWords(e.points)]
     .filter(Boolean).join(' · ');
@@ -201,4 +203,6 @@
   }
 
   HUB.jamBoard = jamBoard;
+  // What this device keeps for the boards, for moving it to another (move-jam.js).
+  HUB.jamDevice = Object.freeze({ KEY, KEPT, deviceKey, readBoard });
 })();

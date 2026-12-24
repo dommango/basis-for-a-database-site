@@ -125,7 +125,7 @@ hub/            The page itself
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
                  biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, name-that-jam-wait.mjs, name-that-jam-board.mjs, past-jams.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
-                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs and home-banner.mjs, which hold on any archive; jam-fixture.mjs
+                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs, home-banner.mjs and move-jam.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
                  beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, loaded by
@@ -1162,6 +1162,17 @@ opens. Today's cell opens the real game, and Deal me one a random day never play
 (`HUB.jamPage`) in blue under a ribbon, by the rules that day had, with no streak, countdown or board. Past games are kept
 under `long-segue:jam-past`; the streak, points, badges and home tile read `long-segue:jam` alone, so a missed day played
 later mends nothing. Nothing is sent to the site's own server: no score, no step, and no question of where the tape is.
+
+**Move your games** (`#move-jam`, `hub/src/modules/move-jam.js`) takes the game from one browser to another with no
+account and no server work. The old device copies a link or a code holding its player key, board name and both sets of games
+(`pack` in `name-that-jam-move.js`); neither is ever shown, and the page says that whoever has it can play as you. The link
+carries the code after `#`, which no browser sends to a server. A script in the page's head (`hub/skeleton.mjs`) takes it
+out of the address and its history entry before the error reporter or the router can read it. That is as far as a page can
+reach: Chrome still lists the link as opened in its own saved History, so the page says so, and the code, pasted in, never
+passes through an address. A device with no games takes the moved ones at once. One with games is asked: keep the best of
+both, replace its own, or stay as it is. The best of both keeps every day either has and the better score of a day both
+have; a day where neither is plainly better, and which of two board names to go on under, are the player's to pick. The
+boards know a player by the key, so scores already up follow it.
 
 What the server can't check is how many seconds someone really heard, or whether they looked the song up:
 `data.json` is public and the pick is worked out in the page. The night is in the same position — the page asks

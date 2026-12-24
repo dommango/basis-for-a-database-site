@@ -17,7 +17,9 @@
   const MOVED = Object.freeze({ 'your-shows': Object.freeze({ id: 'biscuits-cracked', step: 'shows' }),
     'tour-map': Object.freeze({ id: 'follow-the-tour', step: 'states' }) });
   // Addresses that open a view on one of its steps: a link to them lands there, and the bar then shows the view's own address.
-  const STEPS = Object.freeze({ 'call-the-jam-all-time': Object.freeze({ id: 'name-that-jam', step: 'all-time' }) });
+  const STEPS = Object.freeze({ 'call-the-jam-all-time': Object.freeze({ id: 'name-that-jam', step: 'all-time' }),
+    // Where the skeleton's script leaves the address once it has taken a moved game out of it (hub/skeleton.mjs).
+    'move-jam-open': Object.freeze({ id: 'move-jam', step: 'open' }) });
   const HOME = Object.freeze({ page: 'home' });
   let ctx = null;
   let counted = null;
