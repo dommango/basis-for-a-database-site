@@ -102,11 +102,14 @@
     };
     const draw = HUB.arcDraw(parts.stage, ctx);
     let show = null, width = 0;
+    // The strip hands its night down a moment after it moves; a press before then must not act on the night it left.
+    const settle = () => { if (opts.settle) opts.settle(); };
 
     const openSong = (song) => plain(() => { HUB.store.set({ song }, 'home'); HUB.hub.open('connections', { focus: true }); });
     const play = el('button', { type: 'button', class: 'pill night-play' }, [HUB.icon('play', 14, true), 'Play this night']);
     const again = el('button', { type: 'button', class: 'btn night-deal', text: 'Deal another night' });
     play.addEventListener('click', () => {
+      settle();
       const { state, playing, note } = HUB.player.state(), held = HUB.player.holds(show);
       if (held && (state === 'finding' || (playing && !note))) return;
       HUB.visits.event('tape/play');
@@ -114,7 +117,7 @@
       if (held && playing) HUB.player.toggle();
       if (held) HUB.player.toggle(); else HUB.player.play(show);
     });
-    parts.date.addEventListener('click', plain(() => HUB.hub.openShow(show.i)));
+    parts.date.addEventListener('click', plain(() => { settle(); HUB.hub.openShow(show.i); }));
     again.addEventListener('click', () => {
       put(deal(ctx, show), 'Dealt from the archive', true);
       parts.said.textContent = `Dealt ${show.date}, ${where(show)}.`;

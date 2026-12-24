@@ -187,7 +187,7 @@ HUB.tooThin = function tooThin(root, why) {
     if (open) return `${open.def.title} · ${NAME}`;
     if (where.page === 'about') return `About the data · ${NAME}`;
     if (where.page === 'dictionary') return `Data dictionary · ${NAME}`;
-    if (where.page === 'whats-new') return `What's new · ${NAME}`;
+    if (where.page === 'whats-new') return `Release notes · ${NAME}`;
     if (where.page === 'sixer-card-rules') return `Sixer Card rules · ${NAME}`;
     return NAME;
   }

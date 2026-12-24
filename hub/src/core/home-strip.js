@@ -24,10 +24,12 @@
     // Hand the night under the disc to the drawing below, at most once a tick, outside the frame.
     function tell() {
       if (tellTimer || told === cur) return;
-      tellTimer = setTimeout(() => {
-        tellTimer = 0; toldAt = performance.now();
-        if (told !== cur) { told = cur; opts.onNight(mod.nights[cur]); }
-      }, Math.max(0, toldAt + HUB.motion.T.tick - performance.now()));
+      tellTimer = setTimeout(settle, Math.max(0, toldAt + HUB.motion.T.tick - performance.now()));
+    }
+    function settle() {
+      clearTimeout(tellTimer);
+      tellTimer = 0; toldAt = performance.now();
+      if (told !== cur) { told = cur; opts.onNight(mod.nights[cur]); }
     }
 
     function select(i, sx, glide = true) {
@@ -129,6 +131,8 @@
       night: () => mod.nights[cur].i,
       // Move the disc to a night chosen elsewhere (Deal another night), without handing it back.
       go(i) { const at = index.get(i); if (at == null) return; told = at; select(at); },
+      // Hand the night over now, not at the next tick: a press on the drawn night means the one the disc is on.
+      settle,
       resize,
       // The entrance: the strip draws in from 1995 over three beats, then the disc lands and the night draws.
       enter() {

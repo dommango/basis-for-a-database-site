@@ -26,9 +26,11 @@ export function loadDerived() {
 }
 
 // The same core with helper files from src/modules/ loaded after it, for a helper that reads the
-// lineup or the marks off HUB as well as the selectors: the whole HUB comes back.
-export function loadHub(modules) {
-  return run({}, [...CORE.map((f) => join('core', f)), ...modules.map((f) => join('modules', f))]);
+// lineup or the marks off HUB as well as the selectors: the whole HUB comes back. A view that draws takes a
+// HUB already dressed with what it draws by.
+export function loadHub(modules, dressed = null) {
+  const own = modules.map((f) => join('modules', f));
+  return dressed ? run(dressed, own) : run({}, [...CORE.map((f) => join('core', f)), ...own]);
 }
 
 // A decoded archive, shaped the way core/data.js hands one to makeDerived. Shows are given as

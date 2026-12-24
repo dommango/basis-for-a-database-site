@@ -137,6 +137,7 @@ HUB.icons = {
   volume: 'M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z M15.5 9 A4.5 4.5 0 0 1 15.5 15',
   muted: 'M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z M16 9.5 L21 14.5 M21 9.5 L16 14.5',
   full: 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15',
+  notes: 'M6 4 H18 V20 H6 Z M9 9 H15 M9 12.5 H15 M9 16 H12.5',
   share: 'M12 15 V4 M8 8 L12 4 L16 8 M5 12 V19 H19 V12',
 };
 HUB.icon = function icon(name, size = 18, filled = false) {

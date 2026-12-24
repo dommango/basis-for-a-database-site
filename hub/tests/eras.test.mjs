@@ -98,9 +98,9 @@ test('a Triscuits night takes its drums from its own entry, never the era’s dr
     assert.match(l.bass, /Sammy/, date);
     assert.doesNotMatch(HUB.lineupLine(date), /Sam Altman/, date);
   }
-  for (const date of ['2000-05-13', '2000-06-22', '2000-06-27', '2000-07-12']) assert.ok(HUB.lineupLine(date).startsWith('Drums: Sammy · Sammy era · Triscuits'), date);
+  for (const date of ['2000-05-13', '2000-06-22', '2000-06-27', '2000-07-12']) assert.ok(HUB.lineupLine(date).startsWith('Drums: Sammy · Triscuits'), date);
   assert.equal(HUB.lineupOn('2000-04-01').drums, 'not specified for this Triscuits night');
-  assert.equal(HUB.lineupLine('2000-04-22'), `Drums: ${machine} · Sammy era · Triscuits · Bass: Sammy`);
+  assert.equal(HUB.lineupLine('2000-04-22'), `Drums: ${machine} · Triscuits · Bass: Sammy`);
   assert.equal(HUB.lineupOn('2000-02-01').drums, 'Sam Altman');
   assert.equal(HUB.lineupOn('2000-07-13').drums, 'Sam Altman');
 });
@@ -109,7 +109,7 @@ test('a night’s drums come from the source’s lineup, then the lineup table, 
   const m = (name, plays) => ({ name, plays });
   const band = [m('Jon Gutwillig', 'guitar, vocals'), m('Aron Magner', 'keyboards, vocals'), m('Marc Brownstein', 'bass, vocals')];
   const sat = (name, plays) => ({ guest: { name }, plays });
-  assert.equal(HUB.lineupLine('2012-04-20', { lineup: [...band, m('Marlon Lewis', 'drums')] }), 'Drums: Marlon Lewis · Allen era');
+  assert.equal(HUB.lineupLine('2012-04-20', { lineup: [...band, m('Marlon Lewis', 'drums')] }), 'Drums: Marlon Lewis');
   assert.equal(HUB.lineupOn('2004-01-15', { lineup: [...band, m('Mike Greenfield', 'drums'), m('Sam Altman', 'drums')] }).drums, 'Mike Greenfield, Sam Altman');
   assert.equal(HUB.lineupOn('2005-11-19', { lineup: band, sitIns: [sat('Allen Aucoin', 'drums')] }).drums, 'Mike Greenfield, Jim Riordan, Allen Aucoin');
   const night = { lineup: band, sitIns: [sat('Johnny Rabb', 'drums'), sat('Johnny Rabb', 'drums'), sat('Sam Altman', 'drums'), sat('Ana', 'vocals')] };
@@ -122,12 +122,12 @@ test('the lineup line names who else played and which of the three was missing, 
   const m = (name, plays) => ({ name, plays });
   const spring = [m('Tom Hamilton', 'guitar'), m('Chris Michetti', 'guitar'), m('Jon Gutwillig', 'midi, vocals'), m('Aron Magner', 'keyboards'), m('Allen Aucoin', 'drums')];
   assert.equal(HUB.lineupLine('2012-04-21', { lineup: spring }),
-    'Drums: Allen Aucoin · Allen era · With: Tom Hamilton (guitar), Chris Michetti (guitar), Jon Gutwillig (midi, vocals) · Without: Marc Brownstein');
+    'Drums: Allen Aucoin · With: Tom Hamilton (guitar), Chris Michetti (guitar), Jon Gutwillig (midi, vocals) · Without: Marc Brownstein');
   const plain = [m('Jon Gutwillig', 'guitar'), m('Aron Magner', 'keyboards'), m('Marc Brownstein', 'bass'), m('Allen Aucoin', 'drums')];
-  assert.equal(HUB.lineupLine('2012-04-20', { lineup: plain }), 'Drums: Allen Aucoin · Allen era');
+  assert.equal(HUB.lineupLine('2012-04-20', { lineup: plain }), 'Drums: Allen Aucoin');
   const tri = [m('Jon Gutwillig', 'guitar, vocals'), m('Aron Magner', 'keyboards, vocals'), m('Sam Altman', 'drums')];
   assert.equal(HUB.lineupLine('2000-04-22', { lineup: tri }),
-    'Drums: Sammy, and DJ Mauricio on a Roland MC-505 drum machine when Sammy plays bass · Sammy era · Triscuits · Bass: Sammy');
+    'Drums: Sammy, and DJ Mauricio on a Roland MC-505 drum machine when Sammy plays bass · Triscuits · Bass: Sammy');
 });
 
 test('the Mega-Biscuits are a stretch over the Allen era, each night naming who played guitar, and Michetti and Hamilton are its fill-ins', () => {
@@ -138,10 +138,10 @@ test('the Mega-Biscuits are a stretch over the Allen era, each night naming who 
   const april = [m('Jon Gutwillig', 'midi, vocals'), m('Aron Magner', 'keyboards, vocals'), m('Marc Brownstein', 'bass, vocals'),
     m('Allen Aucoin', 'drums'), m('Tom Hamilton', 'guitar'), m('Chris Michetti', 'guitar')];
   assert.equal(HUB.lineupLine('2010-04-16', { lineup: april }),
-    'Drums: Allen Aucoin · Allen era · Mega-Biscuits · Guitar: Chris Michetti, Tom Hamilton · With: Jon Gutwillig (midi, vocals)');
+    'Drums: Allen Aucoin · Mega-Biscuits · Guitar: Chris Michetti, Tom Hamilton · With: Jon Gutwillig (midi, vocals)');
   const boston = [m('Aron Magner', 'keyboards, vocals'), m('Marc Brownstein', 'bass, vocals'), m('Allen Aucoin', 'drums'), m('Chris Michetti', 'guitar')];
   assert.equal(HUB.lineupLine('2010-03-19', { lineup: boston }),
-    'Drums: Allen Aucoin · Allen era · Mega-Biscuits · Guitar: Chris Michetti, Joe Zarick · Without: Jon Gutwillig');
+    'Drums: Allen Aucoin · Mega-Biscuits · Guitar: Chris Michetti, Joe Zarick · Without: Jon Gutwillig');
   assert.match(HUB.lineupOn('2010-03-19').note, /^Jon out/);
   assert.match(HUB.lineupOn('2010-04-14').note, /MIDI keyboard and vocals/);
   assert.match(HUB.lineupOn('2010-05-07').note, /back on guitar/);
@@ -173,4 +173,15 @@ test('1999-12-07 is a Magner & Barber duo set, not a band show missing Brownstei
   const line = HUB.lineupLine('1999-12-07', { lineup: duo });
   assert.equal(line, 'Duo set: Aron Magner (piano), Jon Gutwillig (electric guitar) · no drums or bass');
   assert.doesNotMatch(line, /Without/);
+});
+
+test('one show’s lineup line never names an era, while the charts and filters keep every one', () => {
+  const names = HUB.lineup.eras.map((e) => e.name);
+  for (const date of ['1999-10-31', '2000-04-22', '2005-11-19', '2012-04-20', '2025-10-31', '2026-12-20']) {
+    const line = HUB.lineupLine(date);
+    for (const name of names) assert.ok(!line.includes(name), `${date}: ${line}`);
+    assert.match(line, /^Drums: ./);
+  }
+  assert.equal(HUB.lineupLine('2026-12-20'), 'Drums: Marlon Lewis');
+  assert.deepEqual(derived(1995, 2026).eras().map((e) => e.name), names);
 });

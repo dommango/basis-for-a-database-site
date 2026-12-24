@@ -11,6 +11,11 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-24
+- What's new is now called Release notes. On a phone it has an icon and a name instead of a bare dot, and the dot comes back for every new note, even a second one the same day.
+- Fixed: on a phone, Continue no longer spills over the arrows in the player bar. It now names the night it picks up, so you can tell it from the night on screen.
+- Fixed: press Play this night right after picking a night and you get that night, not the one drawn before it.
+- A single show's lineup names the drummer without the era. Eras stay in the charts, filters and your own stats.
+- Fixed: Unfinished counts the wait for an ending in days, not nights.
 - New: a weekly board for Call the Jam. It adds up your points Monday to Sunday, shows each day as a bar, and starts fresh every Monday, so anyone can lead it.
 - Call the Jam's boards have a page of their own, with today, this week and all time side by side. Your result says where you stand and leads there.
 - New: Past jams. Play any earlier day of Call the Jam from a calendar, or press Deal me one. It’s just for fun: your streak, points, badges and the boards never see it.

@@ -31,7 +31,7 @@ const BASEMAP = '/*@BASEMAP*/null';
 // The jam Follow the Tour runs on, measured once by analyse_jam.py and committed, is inlined
 // here so the page ships its beat grid instead of asking anyone for it.
 const JAM = '/*@JAM*/null';
-// The hand-written CHANGELOG.md, in fans' words, inlined here so the "What's new" page ships
+// The hand-written CHANGELOG.md, in fans' words, inlined here so the "Release notes" page ships
 // with the page instead of asking anyone for it.
 const CHANGELOG = '/*@CHANGELOG*/[]';
 // Every show's Eras of look-alikes, worked out once by make-constellation.mjs and committed, is inlined

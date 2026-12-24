@@ -171,7 +171,7 @@ const RUN_STATES = [{ name: 'a night on', at: '2026-12-16T02:00:00Z', tonight: t
     return `${everyPage.length} pages`;
   });
   await r.check('A1-deck', 'At 375 px every top-bar control takes its own tap: none is covered by another', async () => {
-    // A first visit, with the What's new dot showing (A1 above already opened What's new and cleared it).
+    // A first visit, with the Release notes dot showing (A1 above already opened Release notes and cleared it).
     await page.evaluate(() => localStorage.removeItem('long-segue:seen'));
     for (const id of ['home', 'every-show', 'about', 'dictionary', 'whats-new']) {
       await go(page, id);
@@ -1130,10 +1130,10 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
   await ctx.close();
 }
 
-// ---------- CN: What's new ----------
+// ---------- CN: Release notes ----------
 {
   const { page, ctx } = await open('/');
-  await r.check('CN1', "What's new renders the newest changelog entry, above the one before it", async () => {
+  await r.check('CN1', "Release notes renders the newest changelog entry, above the one before it", async () => {
     await go(page, 'whats-new');
     await sleep(200);
     const whatsNew = await page.evaluate(() => ({
@@ -1143,18 +1143,43 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
         items: [...g.querySelectorAll('li')].map((li) => li.textContent),
       })),
     }));
-    assert(whatsNew.h1 === "What's new", 'heading reads ' + whatsNew.h1);
+    assert(whatsNew.h1 === 'Release notes', 'heading reads ' + whatsNew.h1);
     assert(whatsNew.groups.length >= 2, 'expected more than one dated section: ' + whatsNew.groups.length);
     assert(/^\d{4}-\d{2}-\d{2}$/.test(whatsNew.groups[0].date), 'first section is not a date: ' + whatsNew.groups[0].date);
     assert(whatsNew.groups[0].date > whatsNew.groups[1].date, 'sections are not newest-first: ' + whatsNew.groups[0].date + ' then ' + whatsNew.groups[1].date);
     assert(whatsNew.groups[0].items.length && whatsNew.groups[0].items.every((x) => x.length > 0), 'the newest section has an empty item');
+    const named = await page.evaluate(() => ({ title: document.title, hash: location.hash, here: document.querySelector('.deck-here').textContent,
+      links: [...document.querySelectorAll('.deck-whats-new .wn-label, .whats-new-link')].map((n) => n.textContent) }));
+    assert(named.title.startsWith('Release notes · ') && named.hash === '#whats-new' && named.here === 'Release notes'
+      && named.links.length === 2 && named.links.every((t) => t === 'Release notes'), JSON.stringify(named));
     return whatsNew.groups[0].date;
   });
   await ctx.close();
 }
 {
+  const { page, ctx } = await open('/#whats-new', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await r.check('CN3', 'An old #whats-new link opens Release notes, and on a phone its link keeps an icon and a word, with or without the unread dot', async () => {
+    assert(await page.evaluate(() => window.__hub.page() === 'whats-new' && !document.getElementById('whats-new').hidden), 'the old link did not open the page');
+    const link = () => page.evaluate(() => {
+      const box = (s) => { const n = document.querySelector('.deck-whats-new ' + s), b = n.getBoundingClientRect(); return n.getClientRects().length ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; };
+      const a = document.querySelector('.deck-whats-new').getBoundingClientRect();
+      return { icon: box('svg'), word: box('.wn-short'), dot: box('.dot'), name: document.querySelector('.wn-label').textContent, w: a.width, h: a.height, left: a.left, right: a.right };
+    });
+    const read = await link();
+    await page.evaluate(() => localStorage.removeItem('long-segue:seen'));
+    await go(page, 'home');
+    const unread = await link();
+    for (const at of [read, unread]) {
+      assert(at.icon && at.word && at.name === 'Release notes' && at.h >= 44, 'the link has no readable name: ' + JSON.stringify(at));
+      assert(at.word[0] >= at.left - 1 && at.word[2] <= at.right + 1, 'the word spills out of its link: ' + JSON.stringify(at));
+    }
+    assert(!read.dot && unread.dot, `the dot: ${JSON.stringify(read.dot)} once read, ${JSON.stringify(unread.dot)} unread`);
+  });
+  await ctx.close();
+}
+{
   const { page, ctx } = await open('/');
-  await r.check('CN2', 'A dot marks What’s new for a fresh visitor, and visiting the page clears it for a return visit', async () => {
+  await r.check('CN2', 'A dot marks Release notes for a fresh visitor, visiting the page clears it for a return visit, and a later note the same day lights it again', async () => {
     const fresh = await page.evaluate(() => document.querySelector('.deck-whats-new .dot').hidden);
     assert(fresh === false, 'the dot is missing for a fresh visitor');
     await go(page, 'whats-new');
@@ -1168,6 +1193,13 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     await sleep(200);
     const returning = await page.evaluate(() => document.querySelector('.deck-whats-new .dot').hidden);
     assert(returning === true, 'the dot came back for a visitor who already saw the news');
+    // The same day, read when it held one note fewer.
+    await go(page, 'home');
+    await page.evaluate((s) => { const [date, n] = s.split(' '); localStorage.setItem('long-segue:seen', `${date} ${n - 1}`); }, seen);
+    await page.reload();
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    await sleep(200);
+    assert(await page.evaluate(() => document.querySelector('.deck-whats-new .dot').hidden === false), 'a second note on the same day did not light the dot');
   });
   await ctx.close();
 }
@@ -1662,21 +1694,22 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     const lines = { '2005-08-27': await at('2005-08-27'), '2005-11-19': await at('2005-11-19'), '2005-12-28': await at('2005-12-28'),
       '2000-04-22': await at('2000-04-22'), '2025-10-31': await at('2025-10-31'),
       '2010-12-28': await at('2010-12-28'), '2010-04-16': await at('2010-04-16') };
-    assert(lines['2005-08-27'][0].startsWith('Drums: Sam Altman · Sammy era') && lines['2005-08-27'][1].startsWith('https://discobiscuits.net/'), JSON.stringify(lines['2005-08-27']));
-    assert(lines['2005-11-19'][0].startsWith('Drums: Mike Greenfield, Jim Riordan, Allen Aucoin · Sammy → Allen'), JSON.stringify(lines['2005-11-19']));
-    assert(lines['2005-12-28'][0].startsWith('Drums: Allen Aucoin · Allen era'), JSON.stringify(lines['2005-12-28']));
-    assert(lines['2000-04-22'][0].startsWith('Drums: Sammy, and DJ Mauricio on a Roland MC-505 drum machine when Sammy plays bass · Sammy era · Triscuits · Bass: Sammy'), JSON.stringify(lines['2000-04-22']));
-    assert(lines['2025-10-31'][0].startsWith('Drums: Marlon Lewis · Marlon era'), JSON.stringify(lines['2025-10-31']));
+    assert(lines['2005-08-27'][0].startsWith('Drums: Sam Altman') && lines['2005-08-27'][1].startsWith('https://discobiscuits.net/'), JSON.stringify(lines['2005-08-27']));
+    assert(lines['2005-11-19'][0].startsWith('Drums: Mike Greenfield, Jim Riordan, Allen Aucoin'), JSON.stringify(lines['2005-11-19']));
+    assert(lines['2005-12-28'][0].startsWith('Drums: Allen Aucoin'), JSON.stringify(lines['2005-12-28']));
+    assert(lines['2000-04-22'][0].startsWith('Drums: Sammy, and DJ Mauricio on a Roland MC-505 drum machine when Sammy plays bass · Triscuits · Bass: Sammy'), JSON.stringify(lines['2000-04-22']));
+    assert(lines['2025-10-31'][0].startsWith('Drums: Marlon Lewis'), JSON.stringify(lines['2025-10-31']));
     const reykjavik = await page.evaluate(() => window.__hub.view('one-show').ctx.data.shows.some((x) => x.date === '2023-10-13'));
+    for (const [date, [line]] of Object.entries(lines)) assert(!/ era\b|→/.test(line), `${date} names an era: ${line}`);
     assert(!reykjavik, 'the unconfirmed 2023-10-13 Harpa date is still on the page');
-    assert(lines['2010-12-28'][0].startsWith('Drums: Adam Deitch, Darren Shearer · Allen era — Allen out: asthma attack') && lines['2010-12-28'][1].startsWith('https://discobiscuits.net/'),
+    assert(lines['2010-12-28'][0].startsWith('Drums: Adam Deitch, Darren Shearer — Allen out: asthma attack') && lines['2010-12-28'][1].startsWith('https://discobiscuits.net/'),
       'the New Year’s Run names who drummed: ' + JSON.stringify(lines['2010-12-28']));
-    assert(lines['2010-04-16'][0].startsWith('Drums: Allen Aucoin · Allen era · Mega-Biscuits · Guitar: Chris Michetti, Tom Hamilton · With: Jon Gutwillig (midi, vocals) — Jon on MIDI keyboard'),
+    assert(lines['2010-04-16'][0].startsWith('Drums: Allen Aucoin · Mega-Biscuits · Guitar: Chris Michetti, Tom Hamilton · With: Jon Gutwillig (midi, vocals) — Jon on MIDI keyboard'),
       JSON.stringify(lines['2010-04-16']));
     const duo = await at('1999-12-07');
     assert(duo[0].startsWith('Duo set: Aron Magner (piano), Jon Gutwillig (electric guitar) · no drums or bass') && !/Without/.test(duo[0]), JSON.stringify(duo));
     const plain = await page.evaluate(() => window.HUB.lineupLine('2012-04-20'));
-    assert(plain === 'Drums: Allen Aucoin · Allen era', plain);
+    assert(plain === 'Drums: Allen Aucoin', plain);
     return lines['2005-11-19'][0];
   });
   await r.check('P2-lens', 'The lens shows counts that match the tooltip', async () => {
@@ -2322,7 +2355,7 @@ async function putNight(page, i) {
   }, i);
   await page.waitForFunction((ix) => document.querySelector('.night-date').textContent === window.__hub.ctx().data.shows[ix].date, i, { timeout: 10000 });
 }
-// The pages a reader can walk to: every view, the notes on the data, What's new and the home screen.
+// The pages a reader can walk to: every view, the notes on the data, Release notes and the home screen.
 const PAGES = () => [...VIEWS, 'about', 'dictionary', 'whats-new', 'home'];
 {
   const ab = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -2824,7 +2857,7 @@ async function keepPlace(page) {
     const got = await bar(page);
     assert(got.shown && got.state === 'saved' && !got.playing, 'the kept place is not offered as it should be: ' + JSON.stringify(got));
     assert(got.song === kept.song && got.clock === '0:40 in', `the bar reads ${JSON.stringify(got.song)} ${JSON.stringify(got.clock)}`);
-    assert((await page.locator('.pb-toggle').innerText()).trim() === 'Continue' && got.toggle.startsWith('Continue'), 'the button is not Continue: ' + got.toggle);
+    assert((await page.locator('.pb-toggle').innerText()).trim() === `Continue ${kept.date}` && got.toggle.startsWith(`Continue ${kept.date}, the show you were playing`), 'the button does not name the kept night: ' + got.toggle);
     for (const id of PAGES()) { await go(page, id); await sleep(150); }
     const early = tapeAsked(log);
     assert(!early.length, 'the tape was asked for before Continue: ' + early.map((q) => q.url).join(', '));
@@ -2883,6 +2916,53 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       if (got.fb && got.fb.bottom > got.bar.top + 0.5) covered.push(`${id}: feedback button to ${Math.round(got.fb.bottom)}, bar from ${Math.round(got.bar.top)}`);
     }
     assert(!covered.length, covered.slice(0, 4).join('; '));
+    return `${PAGES().length} pages`;
+  });
+  await ctx.close();
+}
+
+{
+  const { page, ctx } = await open('/');
+  await r.check('HN-first-press', 'With the opening night kept in the bar, Play this night pressed the moment the strip moves plays the night picked, on the first press', async () => {
+    await page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"sources":[]}' }));
+    const kept = await page.evaluate(() => {
+      const D = window.__hub.ctx().data, s = D.shows.find((x) => x.date === document.querySelector('.night-date').textContent);
+      localStorage.setItem('long-segue:player', JSON.stringify({ key: D.showKey[s.i], source: s.source, j: 1, at: 40, k: 1, queue: [] }));
+      return { i: s.i, source: s.source };
+    });
+    assert(kept.source, 'the opening night has no tape to keep');
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 15000 });
+    const got = await page.evaluate(() => {
+      const nights = window.__hub.ctx().derived.countable(), at = nights.findLastIndex((s) => s.source && s.tracks.length), range = document.querySelector('.strip-range');
+      const before = window.HUB.player.state();
+      range.value = at;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('.night-play').click();   // before the strip's next tick
+      return { before: [before.state, before.show.i], want: nights[at].i, holds: window.HUB.player.state().show.i, drawn: document.querySelector('.night-date').textContent, date: nights[at].date };
+    });
+    assert(got.before[0] === 'saved' && got.before[1] === kept.i && got.want !== kept.i, 'the kept show was not in the bar: ' + JSON.stringify(got));
+    assert(got.holds === got.want && got.drawn === got.date, 'the press went to another night: ' + JSON.stringify(got));
+    return `${got.date}, not the kept night`;
+  });
+  await ctx.close();
+}
+{
+  const { page, ctx } = await open('/', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const kept = await keepPlace(page);
+  await r.check('PB-phone', 'On a phone Continue and its night’s date sit inside their button, clear of everything else in the bar, on every page and from 320 px', async () => {
+    const bad = [];
+    const look = () => page.evaluate(() => {
+      const box = (n) => n.getBoundingClientRect(), b = box(document.querySelector('.pb-toggle')), t = document.querySelector('.pb-go-t');
+      const text = document.createRange(); text.selectNodeContents(t);
+      const w = box(text), others = [...document.querySelectorAll('.pb-tr .icon-btn:not(.pb-toggle), .pb-text')].filter((n) => n.getClientRects().length).map(box);
+      return { says: t.textContent, inside: w.left >= b.left && w.right <= b.right && w.top >= b.top && w.bottom <= b.bottom, tall: b.height, on: b.right <= innerWidth,
+        over: others.filter((o) => o.left < b.right && o.right > b.left).length, song: box(document.querySelector('.pb-song')).width, wide: document.documentElement.scrollWidth > innerWidth };
+    });
+    const judge = (where, at) => { if (at.says !== `Continue ${kept.date}` || !at.inside || at.tall < 44 || !at.on || at.over || at.song < 60 || at.wide) bad.push(`${where}: ${JSON.stringify(at)}`); };
+    for (const id of PAGES()) { await go(page, id); judge(id, await look()); }
+    for (const width of [320, 360, 430, 640, 641]) { await page.setViewportSize({ width, height: 844 }); judge(width, await look()); }
+    assert(!bad.length, bad.slice(0, 3).join('; '));
     return `${PAGES().length} pages`;
   });
   await ctx.close();
@@ -3175,28 +3255,28 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await ctx.close();
 }
 {
-  // The bar at its fullest: the What's new dot showing and "Motion: off", the longer of that button's two words.
+  // The bar at its fullest: the Release notes dot showing and "Motion: off", the longer of that button's two words.
   const { page, ctx } = await open('/', { reducedMotion: 'reduce' });
   await page.evaluate(() => localStorage.removeItem('long-segue:seen'));
   await r.check('DD3', 'Off the home screen the top bar’s Dictionary link shows only where the page’s name is whole; home and the footer keep theirs at every width', async () => {
     const bad = [];
     for (const id of PAGES().filter((p) => p !== 'whats-new')) {
       await go(page, id);
-      for (const width of [701, 820, 821, 861, 900, 960, 961, 1000, 1100, 1101, 1160, 1200, 1220, 1221, 1280, 1440]) {
+      for (const width of [701, 820, 821, 861, 900, 960, 961, 1000, 1100, 1101, 1160, 1200, 1240, 1241, 1280, 1440]) {
         await page.setViewportSize({ width, height: 800 });
         const at = await page.evaluate(() => {
           const shows = (s) => document.querySelector(s).getClientRects().length > 0, here = document.querySelector('.deck-here');
           return { dot: shows('.deck-whats-new .dot'), bar: shows('.deck-dictionary'), foot: shows('.dictionary-link'),
             whole: here.clientWidth > 0 && here.scrollWidth <= here.clientWidth, wide: document.documentElement.scrollWidth > innerWidth };
         });
-        const ok = at.dot && at.foot && !at.wide && at.bar === (id === 'home' || width > 1220) && (id === 'home' || !at.bar || at.whole);
+        const ok = at.dot && at.foot && !at.wide && at.bar === (id === 'home' || width > 1240) && (id === 'home' || !at.bar || at.whole);
         if (!ok) bad.push(`${id} at ${width}: ${JSON.stringify(at)}`);
       }
     }
     assert(!bad.length, bad.join('; '));
     return `${PAGES().length - 1} pages`;
   });
-  await r.check('DD4', 'On a phone’s home screen About and Dictionary read as two links with the What’s new dot showing, and the fullest bar still fits from 320 px', async () => {
+  await r.check('DD4', 'On a phone’s home screen About and Dictionary read as two links with the Release notes dot showing, and the fullest bar still fits from 320 px', async () => {
     await go(page, 'home');
     const bad = [], gaps = [];
     for (const width of [320, 340, 341, 360, 374, 375, 380, 381, 390, 412, 430, 520, 521, 600, 700, 701]) {
@@ -3215,6 +3295,20 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     }
     assert(!bad.length, bad.join('; '));
     return `${Math.min(...gaps).toFixed(1)}px apart at the least`;
+  });
+  await r.check('DD4-view', 'In a view on a phone nothing in the fullest top bar overlaps, from 320 px', async () => {
+    await go(page, 'every-show');
+    const bad = [];
+    for (const width of [320, 340, 341, 360, 374, 375, 389, 390, 412, 430, 520, 521, 600, 601, 700]) {
+      await page.setViewportSize({ width, height: 812 });
+      const over = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('.deck a, .deck button, .deck-jump')].filter((n) => n.getClientRects().length)
+          .map((n) => ({ name: n.className, rc: n.getBoundingClientRect() })).sort((a, b) => a.rc.left - b.rc.left);
+        return all.slice(1).filter((x, i) => x.rc.left < all[i].rc.right - 0.5).map((x) => x.name);
+      });
+      if (over.length) bad.push(`${width}: ${over}`);
+    }
+    assert(!bad.length, bad.join('; '));
   });
   await r.check('DD5', 'On a phone, and just above one, the open search box and its results sit wholly on the screen, on the home screen and in a view, however full the bar is', async () => {
     const bad = [];
@@ -4913,7 +5007,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await page.evaluate(() => { location.hash = 'whats-new'; });
     await page.waitForFunction(() => window.__hub.page() === 'whats-new', null, { timeout: 10000 });
     await sleep(300);
-    assert(hits().length === 4, `opening What's new from home: ${hits().length} counts, wanted 4`);
+    assert(hits().length === 4, `opening Release notes from home: ${hits().length} counts, wanted 4`);
     assert(/[?&]p=%2Fwhats-new(&|$)/.test(hits()[3].url), 'whats-new path: ' + hits()[3].url);
 
     const other = log.requests.filter((q) => !q.url.startsWith(baseV) && !FONTS.test(q.url) && q.url !== D3

@@ -10,6 +10,7 @@
 .mark{display:block;color:var(--text);flex:none}
 .deck-back,.deck-about,.deck-dictionary,.deck-whats-new{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;color:var(--segue);text-decoration:none;white-space:nowrap;flex:none}
 .deck-back:hover,.deck-about:hover,.deck-dictionary:hover,.deck-whats-new:hover{color:var(--text)}
+.deck-whats-new svg,.wn-short{display:none}
 .deck-whats-new .dot{width:6px;height:6px;border-radius:50%;background:var(--return);flex:none}
 .deck-here{font:13px var(--mono);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* The Menu: the word and a chevron, with the native dropdown laid over them unseen, so it is as wide as its word
@@ -33,24 +34,29 @@
 @media (max-width:860px){.deck-left{gap:10px}}
 @media (max-width:520px),(min-width:701px) and (max-width:860px){.deck-here{display:none}}
 @media (max-width:760px){body[data-page]:not([data-page="home"]) .about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-/* Off the home screen the Dictionary link would cut the view's name short on any bar up to 1211px wide (the longest name,
-   the What's new dot showing, Motion off and a 15px scrollbar), so it stays out until past that: there the footer's link
+/* Off the home screen the Dictionary link would cut the view's name short on any bar up to 1230px wide (the longest name,
+   the Release notes dot showing, Motion off and a 15px scrollbar), so it stays out until past that: there the footer's link
    to it does the job. The home screen keeps it at every width, the narrowest phones by shortening About. */
-@media (max-width:1220px){body[data-page]:not([data-page="home"]) .deck-dictionary{display:none}}
+@media (max-width:1240px){body[data-page]:not([data-page="home"]) .deck-dictionary{display:none}}
 @media (max-width:380px){.about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:520px){.motion-btn{padding:0 2px;font-size:11px;letter-spacing:0}}
 @media (max-width:374px){.deck-back .back-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:340px){.deck .deck-back{display:none}}
-/* At 700px and narrower What's new keeps only its unread dot (its words stay for screen readers), and leaves
-   the bar when there is nothing new; the footer link still reaches it. Otherwise it covers "← Home". */
+/* The narrow bar has no room for the words "Release notes", so there the link is an icon over the word Notes, the
+   unread dot on the icon's corner; its whole name is still read out. The right-hand group closes up to make room. */
 @media (max-width:700px){
-  .deck-whats-new .wn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .deck-whats-new{min-width:24px;justify-content:center}
-  .deck-whats-new:has(.dot[hidden]){display:none}
-  /* While the dot shows, the right-hand group closes up so it fits in the room the bar had without it. */
-  .deck-right:has(.deck-whats-new .dot:not([hidden])){gap:4px}
-  .deck-right:has(.deck-whats-new .dot:not([hidden])) .deck-dictionary{margin-left:6px}
+  .deck-right{gap:4px}
+  .deck-right .deck-dictionary{margin-left:6px}
 }
+@media (max-width:600px){
+  .deck-whats-new .wn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .deck-whats-new{position:relative;flex-direction:column;justify-content:center;gap:1px;min-width:30px;margin-right:2px}
+  .deck-whats-new svg{display:block}
+  .wn-short{display:block;font-size:11px;line-height:1}
+  .deck-whats-new .dot{position:absolute;top:6px;right:3px;width:8px;height:8px;box-shadow:0 0 0 2px var(--surface)}
+}
+@media (max-width:389px){.deck-left{gap:6px}.search-toggle{min-width:36px}}
+@media (max-width:340px){.deck-right{gap:2px}.deck-right .deck-dictionary{margin-left:8px}}
 
 /* Search: one field in the top bar, on every page. At 700px and narrower it collapses to an icon button
    that expands the field over the bar, so the bar itself never widens past the screen. */

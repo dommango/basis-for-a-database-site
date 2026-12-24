@@ -211,7 +211,7 @@ archive/upcoming.json       (the band's announced dates; read, never fetched liv
                                             hub/src/basemap.json (Natural Earth outlines, inlined)
                                             hub/src/jam.json     (the jam and its beats, inlined)
                                             hub/src/constellation.json (Every show's eras layout, inlined)
-                                            CHANGELOG.md         (the What's new page, inlined)
+                                            CHANGELOG.md         (the Release notes page, inlined)
 ```
 
 `export.py` never touches the network — it only reads the sqlite archive,
@@ -450,7 +450,7 @@ and reduced motion, closed for good, taken down once out of date, each opening w
 or a pasted code carrying the key, name and games, the link cleared from the address before the error reporter sees it and kept
 out of the offline copy, and a device with its own games asked before any are merged or replaced). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
-the notes, data dictionary and What's new pages at desktop and 390 px phone width, lays the phone
+the notes, data dictionary and Release notes pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
 contact sheets (every card of the five sample fans, and five frames of every
 hand-off, one picture per width); add `cracked` after the folder for the sheets alone,

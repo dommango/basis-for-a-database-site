@@ -28,8 +28,9 @@ html{scroll-padding-bottom:calc(var(--player) + var(--pwa-hint,0px))}
 .pb-tr{flex:none;display:flex;align-items:center}
 .pb-tr .icon-btn:disabled{opacity:.4;cursor:default}
 .pb-tr .icon-btn:disabled:hover{color:var(--text)}
-.pb-go{width:auto;gap:6px;padding:0 14px 0 10px;border-radius:22px;background:var(--now);color:var(--surface);font-weight:600;font-size:.875rem}
-.pb-go:hover{color:var(--surface)}
+.pb-tr .pb-go{width:auto;gap:6px;padding:0 14px 0 10px;border-radius:22px;background:var(--now);color:var(--surface);font-weight:600;font-size:.875rem}
+.pb-go-t{white-space:nowrap}
+.pb-tr .pb-go:hover{color:var(--surface)}
 .pb-note{max-width:var(--wide);margin:0 auto;padding:0 0 8px;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.8rem;color:var(--text-muted)}
 .pb-note[hidden]{display:none}
 /* Kept clear while the bar, or the add-to-Home-Screen hint above it (pwa.css), shows: the footer's last line (the
@@ -40,5 +41,9 @@ body.has-player .fb-open,body.has-pwa-hint .fb-open{bottom:calc(16px + var(--pla
   .pb-clock{display:none}
   .pb-in{gap:6px}
   .pb-tr .icon-btn{width:40px}
-  .pb-go{padding:0 12px 0 8px}
+  /* A kept place: Continue over its night's date, and no arrows, which do nothing until the tape is in. */
+  .pb-tr .pb-go{width:auto;padding:0 14px 0 10px}
+  .pb-go-t{display:grid;line-height:1.15;text-align:left}
+  .pb-go-date{font-size:.6875rem;font-weight:500}
+  .pb-tr:has(.pb-go) .icon-btn:disabled{display:none}
 }

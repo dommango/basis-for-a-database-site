@@ -103,12 +103,13 @@
       note: night ? night.note : '', source: night ? night.source : null });
   };
 
-  // That lineup as one line: "Drums: Sam Altman · Sammy era", plus a marked stretch and its bass or
-  // guitar, and anyone else in the night's lineup or missing from it. A duo night says so instead.
+  // That lineup as one line: "Drums: Sam Altman", plus a marked stretch and its bass or guitar, and
+  // anyone else in the night's lineup or missing from it. The era goes unnamed: that is for charts, filters and
+  // personal stats, not one show. A duo night says so instead.
   HUB.lineupLine = function lineupLine(date, show = null) {
     const l = HUB.lineupOn(date, show);
     if (l.duo) return `Duo set: ${l.duo} · no drums or bass`;
-    return [`Drums: ${l.drums}`, l.era, l.stretch, l.bass ? `Bass: ${l.bass}` : null, l.guitar ? `Guitar: ${l.guitar}` : null,
+    return [`Drums: ${l.drums}`, l.stretch, l.bass ? `Bass: ${l.bass}` : null, l.guitar ? `Guitar: ${l.guitar}` : null,
       l.with.length ? `With: ${l.with.join(', ')}` : null, l.without.length ? `Without: ${l.without.join(', ')}` : null].filter(Boolean).join(' · ');
   };
 
