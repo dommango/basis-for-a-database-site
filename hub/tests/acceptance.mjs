@@ -246,11 +246,12 @@ const RUN_STATES = [{ name: 'a night on', at: '2026-12-16T02:00:00Z', tonight: t
       }
       const labels = await options();
       assert(labels.join('|') === want.join('|'), `${id}: dropdown ${labels.join('|')} vs buttons ${want.join('|')}`);
-      await pick.selectOption('1');
+      const k = Math.min(1, want.length - 1); // the second, or the only one
+      await pick.selectOption(String(k));
       await sleep(250);
       const said = await page.locator(`#${id} .try-answer`).textContent();
-      assert(said.length > 20 && !/undefined|NaN|null/.test(said), `${id} · ${labels[1]}: ${JSON.stringify(said)}`);
-      assert((await page.locator(`#${id} .try`).nth(1).getAttribute('aria-pressed')) === 'true', `${id}: the picked Try is not marked as pressed`);
+      assert(said.length > 20 && !/undefined|NaN|null/.test(said), `${id} · ${labels[k]}: ${JSON.stringify(said)}`);
+      assert((await page.locator(`#${id} .try`).nth(k).getAttribute('aria-pressed')) === 'true', `${id}: the picked Try is not marked as pressed`);
       picked++;
     }
     assert(picked >= 10, `only ${picked} views have a Try dropdown`);
@@ -849,9 +850,9 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     const early = tapeAsked(log);
     assert(!early.length, 'the tape loaded before Play: ' + early.map((q) => q.url).join(', '));
     // The page's own server: the page, its data, the Sixer Card's game state (server/game/route.js) and Name
-    // That Jam's board and its step counts (server/game/jam-route.js).
+    // That Jam's boards and its step counts (server/game/jam-route.js).
     const local = log.requests.filter((q) => q.url.startsWith(base)).map((q) => q.url.slice(base.length));
-    assert(local.every((u) => u === '/' || u === '/data.json' || /^\/api\/game\/sixer(\?run=sixer-2026)?$/.test(u) || /^\/api\/game\/jam(\?day=\d+|\/step)$/.test(u)), 'local: ' + local.join(', '));
+    assert(local.every((u) => u === '/' || u === '/data.json' || /^\/api\/game\/sixer(\?run=sixer-2026)?$/.test(u) || /^\/api\/game\/jam(\?day=\d+|\/step|\/week|\/all)$/.test(u)), 'local: ' + local.join(', '));
   });
   await r.check('A13', 'Frame time under 20 ms on a 4x CPU throttle (busiest loop: Song connections)', async () => {
     const cdp = await ctx.newCDPSession(page);

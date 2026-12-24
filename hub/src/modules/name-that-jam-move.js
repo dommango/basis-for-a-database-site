@@ -2,7 +2,7 @@
 // browser holds as the code a link carries, that code read back, and two devices' games brought together.
 //
 // A `hold` is all this game keeps that is worth moving: { key, board, live, past }, the player key the boards know the
-// reader by, the name and choices beside it (name-that-jam-board.js), the games that count and the past jams played for
+// reader by, the name and choices beside it (name-that-jam-rows.js), the games that count and the past jams played for
 // fun. The code is that as JSON in base64url. It stands after MARK in the address, the part a browser never sends to a
 // server; hub/skeleton.mjs takes it out of the address before anything else on the page runs.
 //
@@ -36,7 +36,7 @@
     }
     if (!raw || raw.v !== 1 || !KEY.test(raw.key)) return null;
     const record = (days) => HUB.jamGame.readRecord(JSON.stringify({ days }));
-    const board = HUB.jamDevice.readBoard(JSON.stringify(raw.board || null));
+    const board = HUB.jamRows.readKept(JSON.stringify(raw.board || null));
     return Object.freeze({ key: raw.key, board: Object.freeze({ ...board, name: board.name.slice(0, NAME_MAX) }), live: record(raw.live), past: record(raw.past) });
   }
 

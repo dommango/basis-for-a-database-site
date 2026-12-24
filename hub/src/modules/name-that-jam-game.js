@@ -388,11 +388,17 @@
     return Object.freeze({ day, r: game(record, day).r, started: !!record.days[day] });
   });
 
+  // The week a day is in, Monday to Sunday, as its first and last days' numbers. #1 was a Saturday.
+  const weekOf = (day) => {
+    const from = day - ((new Date(dateOf(day)).getUTCDay() + 6) % 7);
+    return Object.freeze({ from, to: from + 6 });
+  };
+
   // Whether the reader has finished a song on any day before `today`.
   const playedBefore = (record, today) => Object.entries(record.days).some(([day, g]) => +day < today && !!g.r);
 
   HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS,
     rulesFor, stepsFor, dateOf, dayNumber, openDays, closesAt, closedEverywhere, pools, archivePools, pick, nights, startAt, hints,
     readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
-    replay, withNight, namedAt, board, points, score, maxScore, badge, states, next, week, playedBefore, squares, nightSquare, shareText, stats });
+    replay, withNight, namedAt, board, points, score, maxScore, badge, states, next, week, weekOf, playedBefore, squares, nightSquare, shareText, stats });
 })();

@@ -55,6 +55,15 @@ test('the puzzle number is the reader’s own calendar day, #1 on 12 December 20
   assert.equal(G.dayNumber(new Date(2026, 11, 16, 9)), 5);
 });
 
+test('a week runs Monday to Sunday, #1 being a Saturday, and moves on whole at each Monday', () => {
+  const week = (day) => { const { from, to } = G.weekOf(day); return [from, to].join(); };
+  assert.deepEqual([1, 2, 3, 9, 10].map(week), ['-4,2', '-4,2', '3,9', '3,9', '10,16']);
+  for (let day = 1; day < 800; day++) {
+    const { from, to } = G.weekOf(day);
+    assert.ok(from <= day && day <= to && to - from === 6 && new Date(G.dateOf(from)).getUTCDay() === 1, `#${day}`);
+  }
+});
+
 test('the days open anywhere on Earth run from the last place still in one to the first place in the next', () => {
   const at = (h, m = 0) => ({ ...G.openDays(Date.UTC(2026, 11, 16, h, m)) });
   assert.deepEqual(at(9), { from: 4, to: 5 });

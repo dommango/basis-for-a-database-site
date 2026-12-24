@@ -17,16 +17,16 @@
   const stores = () => ({ live: HUB.jamPage.STORE, past: HUB.jamPage.PAST_STORE });
 
   function readHold() {
-    const { KEY, KEPT, readBoard } = HUB.jamDevice, { live, past } = stores();
-    return Object.freeze({ key: HUB.storage.get(KEY), board: readBoard(HUB.storage.get(KEPT)), live: HUB.jamPage.readGames(live), past: HUB.jamPage.readGames(past) });
+    const { live, past } = stores();
+    return Object.freeze({ key: HUB.jamRows.key(), board: HUB.jamRows.kept(), live: HUB.jamPage.readGames(live), past: HUB.jamPage.readGames(past) });
   }
 
   function writeHold(hold) {
-    const { KEY, KEPT } = HUB.jamDevice, { live, past } = stores();
+    const { live, past } = stores();
     HUB.storage.set(live, JSON.stringify(hold.live));
     HUB.storage.set(past, JSON.stringify(hold.past));
-    HUB.storage.set(KEPT, JSON.stringify(hold.board));
-    HUB.storage.set(KEY, hold.key);
+    HUB.jamRows.keep(hold.board);
+    HUB.jamRows.setKey(hold.key);
   }
 
   // "11 games · 42 points · streak 4 · 2 past jams · on the board as Sam"
@@ -43,7 +43,7 @@
     return `${score}, song ${g.r === 'won' ? 'named' : 'missed'}${G.rulesFor(day).nights ? `, night ${g.right ? 'found' : 'missed'}` : ''}`;
   }
 
-  const code = () => HUB.jamMove.pack({ ...readHold(), key: HUB.jamDevice.deviceKey() });
+  const code = () => HUB.jamMove.pack({ ...readHold(), key: HUB.jamRows.makeKey() });
   const link = () => location.origin + location.pathname + HUB.jamMove.MARK + code();
 
   const head = (text) => el('h2', { class: 'label sx-h', tabindex: '-1', text });
@@ -157,7 +157,7 @@
     return v;
   }
 
-  HUB.register({ id: 'move-jam', by: 'dommango', order: 6.6, group: 'games', title: 'Move your games', retired: () => true,
+  HUB.register({ id: 'move-jam', by: 'dommango', order: 6.7, group: 'games', title: 'Move your games', retired: () => true,
     does: 'Take your Call the Jam games to another device.', how: 'Take your Call the Jam games, streak and board name to another device.',
     poster, mount: () => ({}) });
 })();

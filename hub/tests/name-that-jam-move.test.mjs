@@ -6,14 +6,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadHub } from './derived-harness.mjs';
 
-const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-board.js', 'name-that-jam-move.js']);
+const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-rows.js', 'name-that-jam-move.js']);
 const M = HUB.jamMove, G = HUB.jamGame;
 const FAKE_A = 'FAKE-KEY-A'.padEnd(43, '0'), FAKE_B = 'FAKE-KEY-B'.padEnd(43, '0');
 const NIGHT = '2003-04-03';
 const won = (secs, more = {}) => ({ h: secs, g: [[secs, 'A song']], r: 'won', ...more });
 const lost = (more = {}) => ({ h: 16, g: [[16, 'Another song']], r: 'lost', ...more });
 const record = (days = {}) => G.readRecord(JSON.stringify({ days }));
-const hold = ({ key = FAKE_A, name = '', day = null, live, past } = {}) => ({ key, board: HUB.jamDevice.readBoard(JSON.stringify({ name, day, player: name && 'p1', auto: name ? true : null })), live: record(live), past: record(past) });
+const hold = ({ key = FAKE_A, name = '', day = null, live, past } = {}) => ({ key, board: HUB.jamRows.readKept(JSON.stringify({ name, day, player: name && 'p1', auto: name ? true : null })), live: record(live), past: record(past) });
 
 test('the code carries the key, the board name and both sets of games, and reads back as they were', () => {
   const from = hold({ name: 'Zoë 🎵', day: 12, live: { 3: won(2), 4: lost(), 15: won(4, { night: NIGHT, right: true, shown: true }), 16: { h: 0, g: [], r: '', shown: true } }, past: { 5: won(1), 17: won(1, { skip: true }) } });

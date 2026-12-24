@@ -117,7 +117,7 @@ await r.check('HB5', 'The Portland picks come down as the last night locks, on a
   await alone.context.close();
 });
 
-await r.check('HB6', 'Each item opens what it announces, and Back returns: Tonight’s Five, and Call the Jam on its all-time board', async () => {
+await r.check('HB6', 'Each item opens what it announces, and Back returns: Tonight’s Five, and Call the Jam’s boards on all time', async () => {
   const { context, page, log } = await open(PHONE);
   await page.tap('.banner-item.on');
   await page.waitForFunction(() => window.__hub.active() === 'tonights-five');
@@ -125,23 +125,17 @@ await r.check('HB6', 'Each item opens what it announces, and Back returns: Tonig
   await page.waitForFunction(() => window.__hub.page() === 'home');
   await page.tap('.banner-next');
   await page.tap('.banner-item.on');
-  await page.waitForFunction(() => window.__hub.active() === 'name-that-jam');
-  assert(await page.evaluate(() => location.hash) === '#name-that-jam', 'the address bar');
-  // An archive with no take on tape has no jam and so no board.
-  const thin = await page.evaluate(() => !!window.__hub.view('name-that-jam').thin);
-  if (!thin) {
-    await page.waitForFunction(() => /1 player/.test(document.querySelector('.nj-all').textContent));
-    await page.clock.runFor(100);
-    const s = await page.evaluate(() => {
-      const h = document.querySelector('.nj-all .sx-h'), top = h.getBoundingClientRect().top;
-      return { focus: document.activeElement === h, seen: top >= document.querySelector('.deck').getBoundingClientRect().bottom && top < innerHeight,
-        pressed: document.querySelector('.nj-board [aria-pressed="true"]').textContent, today: document.querySelector('.nj-today').hidden };
-    });
-    assert(s.focus && s.seen && s.pressed === 'All time' && s.today, JSON.stringify(s));
-  }
+  await page.waitForFunction(() => window.__hub.active() === 'jam-boards');
+  assert(await page.evaluate(() => location.hash) === '#jam-boards', 'the address bar');
+  await page.waitForFunction(() => /1 player/.test(document.querySelector('.nj-all').textContent));
+  const s = await page.evaluate(() => {
+    const top = document.querySelector('.nj-all .sx-h').getBoundingClientRect().top;
+    return { seen: top >= document.querySelector('.deck').getBoundingClientRect().bottom && top < innerHeight,
+      pressed: document.querySelector('.nj-board [aria-pressed="true"]').textContent, today: document.querySelector('.nj-today').hidden };
+  });
+  assert(s.seen && s.pressed === 'All time' && s.today, JSON.stringify(s));
   assert(!log.errors.length, log.errors.join('; '));
   await context.close();
-  return thin ? 'no jam on this archive' : '';
 });
 
 await r.check('HB7', 'At 320, 390 and 1280 px it fits, its controls are 44 px or more, and nothing below it moves as it turns', async () => {

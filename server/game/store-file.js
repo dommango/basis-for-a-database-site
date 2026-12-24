@@ -183,6 +183,11 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
       return addUp(await boardJams(), keyHash);
     },
 
+    // The same over one week's days, { from, to }, each row with the points of each day.
+    async weekTotals(week, keyHash = null) {
+      return addUp(await boardJams(), keyHash, week);
+    },
+
     // One more browser at a step of a day's game.
     countJamStep(day, step) {
       return serial(() => append('step', { day, step }));

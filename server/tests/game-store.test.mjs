@@ -153,6 +153,49 @@ async function allTimeContract(store) {
   for (const hidden of [...ids, hash('a')]) assert.ok(!text.includes(hidden), hidden);
 }
 
+// The week's board, on a store with no games in it yet: only its own seven days, each day's points in its place, and
+// the all-time board's own order, ties, first 20, asker's row, removals and hidden names.
+async function weekContract(store) {
+  const WEEK = { from: 101, to: 107 }, NEXT = { from: 108, to: 114 }, _ = null;
+  assert.deepEqual(await store.weekTotals(WEEK, hash('a')), { players: 0, entries: [], mine: null });
+  const play = async (who, name, day, points) => { const saved = await store.saveJam(jam({ keyHash: hash(who), name, day, points })); await tick(); return saved.player; };
+  const rows = async (week) => (await store.weekTotals(week)).entries.map((e) => [e.rank, e.name, e.points, e.days].join('|'));
+  // The Sunday before and the Monday after are other weeks'.
+  await play('a', 'Before', 100, 10);
+  await play('a', 'Sam', 101, 4);
+  const sunday = await play('a', 'Sam', 107, 9);
+  await play('a', 'After', 108, 7);
+  assert.deepEqual(await store.weekTotals(WEEK, hash('a')), { players: 1, entries: [{ rank: 1, name: 'Sam', points: 13, days: 2, each: [4, _, _, _, _, _, 9] }],
+    mine: { rank: 1, name: 'Sam', points: 13, days: 2, each: [4, _, _, _, _, _, 9] } });
+  assert.deepEqual((await store.weekTotals(NEXT)).entries, [{ rank: 1, name: 'After', points: 7, days: 1, each: [7, _, _, _, _, _, _] }]);
+  // On equal points: fewer days, then whoever got there first, a day worth nothing told from one not played.
+  await play('c', 'Three days', 101, 10);
+  await play('c', 'Three days', 102, 3);
+  await play('c', 'Three days', 103, 0);
+  await play('b', 'Later', 102, 6);
+  await play('b', 'Later', 103, 7);
+  assert.deepEqual(await rows(WEEK), ['1|Sam|13|2', '2|Later|13|2', '3|Three days|13|3']);
+  assert.deepEqual((await store.weekTotals(WEEK, hash('c'))).mine.each, [10, 3, 0, _, _, _, _]);
+  // The same games in the same order on the all-time board, once no other week adds to them.
+  const moderate = (action) => store.moderateJam({ day: 107, player: sunday, action });
+  for (const day of [100, 108]) await store.moderateJam({ day, player: (await store.jams(day))[0].player, action: 'remove-score' });
+  assert.deepEqual((await store.allTime()).entries.map((e) => [e.rank, e.name, e.points, e.days].join('|')), await rows(WEEK));
+  assert.deepEqual(await rows(NEXT), []);
+  // A score an admin removed leaves its week, and comes back.
+  await moderate('remove-score');
+  assert.deepEqual(await rows(WEEK), ['1|Later|13|2', '2|Three days|13|3', '3|Sam|4|1']);
+  assert.deepEqual((await store.weekTotals(WEEK, hash('a'))).mine.each, [4, _, _, _, _, _, _]);
+  await moderate('restore-score');
+  await moderate('hide-name');
+  assert.deepEqual(await rows(WEEK), ['1|Name hidden|13|2', '2|Later|13|2', '3|Three days|13|3']);
+  // The first 20 only, the asker's row wherever it stands, and no id on any row.
+  for (let i = 0; i < 20; i++) await store.saveJam(jam({ keyHash: i.toString(16).padStart(64, '0'), name: `Fan ${i}`, day: 105, points: 20 + i }));
+  const last = await store.weekTotals(WEEK, hash('c')), text = JSON.stringify(last);
+  assert.deepEqual([last.players, last.entries.length, last.mine.rank, (await store.weekTotals(WEEK, hash('e'))).mine], [23, 20, 23, null]);
+  for (const row of [...last.entries, last.mine]) assert.deepEqual(Object.keys(row), ['rank', 'name', 'points', 'days', 'each']);
+  for (const hidden of [...(await store.jams(105)).map((e) => e.player), sunday, hash('c')]) assert.ok(!text.includes(hidden), hidden);
+}
+
 // What an admin does to the boards, on a store with no games in it yet: a removed score leaves every board and number
 // and comes back as it was, a hidden name hides on every day with its points kept, a day keeps a flag and a note,
 // and each change that changed something is logged once.
@@ -260,6 +303,15 @@ test('the file store lets an admin look after Name That Jam’s boards, and keep
 test('the file store adds up Name That Jam’s all-time board', async () => {
   await withDir((dir) => allTimeContract(createFileGameStore({ dir })));
 });
+
+test('the file store adds up Call the Jam’s week', async () => {
+  await withDir((dir) => weekContract(createFileGameStore({ dir })));
+});
+
+test('on a real Postgres a week of Call the Jam adds up the same', { skip: !process.env.TEST_DATABASE_URL }, () => withSchema('game_week_test', async (db) => {
+  await migrate(db);
+  await weekContract(createPgGameStore(db));
+}));
 
 test('the Postgres store asks for the all-time board with the key hash as a parameter, and sends back no hash', async () => {
   const calls = [], row = (rank, c) => ({ rank, players: 40, name: `Fan ${c}`, points: 9, days: 2, keyHash: hash(c) });

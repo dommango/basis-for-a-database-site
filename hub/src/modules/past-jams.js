@@ -1,7 +1,7 @@
 // Past jams: any day of Call the Jam that is over everywhere on Earth, played for fun. The calendar
 // (past-jams-calendar.js) finds a day, and the game is Call the Jam's own page (jamPage, name-that-jam.js) in blue, by
 // the rules that day had. Nothing here counts: a past game is kept under a key of its own and never sent anywhere, so
-// the streak, the points, the badges and both boards can't see it. It has no tile: Call the Jam's page leads here, and
+// the streak, the points, the badges and the boards can't see it. It has no tile: Call the Jam's page leads here, and
 // so does the Menu.
 (function () {
   const play = (day) => HUB.hub.reopen(`day-${day}`);
