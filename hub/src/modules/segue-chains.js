@@ -4,8 +4,6 @@
   const { el, fmt } = HUB;
   const OPENERS_SHOWN = 10; // the openers list starts this long, with the rest a click away
   const MOVES_SHOWN = 8;    // the segues out of one song, most common first
-  const NIGHTS_NAMED = 3;   // a whole chain names its nights up to this many times, and only counts past it
-  const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
   // A song is played, a segue goes out of one song and into the next, and both are counted in times:
   // every appearance in a setlist, so a song that came back the same night counts again. Only openers count shows.
@@ -29,10 +27,10 @@
     return { list, total: list.reduce((a, p) => a + p.c, 0) };
   }
 
-  // Every night the band segued through these songs in this order inside one set, once for each time it did.
-  function chainNights(ctx, seq) {
-    return ctx.derived.setlists().flatMap((s) => s.tracks.flatMap((_, k) => (
-      seq.every((song, j) => s.tracks[k + j]?.song === song && (j === seq.length - 1 || ctx.derived.segueAt(s, k + j))) ? [s.date] : [])));
+  // How many times the band segued through these songs in this order inside one set.
+  function chainCount(ctx, seq) {
+    return ctx.derived.setlists().reduce((n, s) => n + s.tracks.filter((_, k) => (
+      seq.every((song, j) => s.tracks[k + j]?.song === song && (j === seq.length - 1 || ctx.derived.segueAt(s, k + j))))).length, 0);
   }
 
   // A chain the band has really segued through from this song: each step takes the segue that keeps the
@@ -41,7 +39,7 @@
     let path = [start];
     for (let k = 0; k < steps; k++) {
       const best = movesOut(ctx, path[path.length - 1]).list.reduce((a, p) => {
-        const n = chainNights(ctx, [...path, p.b]).length;
+        const n = chainCount(ctx, [...path, p.b]);
         return n > a.n ? { b: p.b, n } : a;
       }, { b: null, n: 0 });
       if (!best.n) break;
@@ -56,14 +54,13 @@
     v.map = el('ol', { class: 'call-map', 'aria-label': 'The chain so far' });
     v.run = el('p', { class: 'muted call-run' });
     v.q = el('h2', { class: 'call-q' });
-    v.lead = el('p', { class: 'call-lead', 'aria-live': 'polite' });
+    v.lead = el('p', { class: 'call-lead' });
     v.sum = el('p', { class: 'muted call-sum' });
     v.cols = el('div', { class: 'label call-cols' }, [el('span', { class: 'cm', text: 'Segues into' }),
       el('span', { class: 'cn', text: 'Times' }), el('span', { class: 'cs', text: 'Share' })]);
     v.moves = el('ol', { class: 'call-moves' });
     v.back = el('button', { type: 'button', class: 'link', text: 'Back one song' });
     v.again = el('button', { type: 'button', class: 'btn', text: 'Back to the opener' });
-    v.door = el('a', { class: 'link call-door', href: '#connections' });
     v.listEl = el('ol', { class: 'call-openers' });
     v.more = el('button', { type: 'button', class: 'link call-more' });
     root.append(
@@ -71,7 +68,8 @@
         ' different songs. Pick one, then follow the segues out of it.']),
       el('div', { class: 'call-card' }, [
         el('div', { class: 'call-trail' }, [el('div', { class: 'label', text: 'The chain so far' }), v.map, v.run]),
-        v.q, v.lead, v.sum, el('div', {}, [v.cols, v.moves]), el('div', { class: 'call-nav' }, [v.back, v.again, v.door])]),
+        el('div', { class: 'call-now', 'aria-live': 'polite' }, [v.q, v.lead]), v.sum,
+        el('div', {}, [v.cols, v.moves]), el('div', { class: 'call-nav' }, [v.back, v.again])]),
       el('h2', { class: 'label call-h', text: 'Every song the band has opened with · click one to start a chain' }),
       v.listEl, v.more);
     renderList(v, OPENERS_SHOWN);
@@ -92,20 +90,18 @@
     v.more.textContent = `Show all ${fmt(v.ops.length)} openers`;
   }
 
-  // One song of the chain: its dot, bluer the more of its plays segued, its name, and the segue on to the next
-  // song with that segue's own count. Each segue is picked from the ones the band made, so no count is zero.
+  // One song of the chain: its name, and the segue on to the next song with that segue's own count.
+  // Each segue is picked from the ones the band made, so no count is zero.
   function stop(v, song, i) {
     const { songs } = v.ctx.data, next = v.path[i + 1], cur = next === undefined;
     const c = cur ? 0 : v.ctx.derived.pairs().count(song, next);
-    const step = Math.min(4, Math.floor(HUB.songDisc.seguedShare(v.ctx, song) * 5));
     return el('li', { class: 'call-stop' }, [
       el('span', { class: 'call-song' + (cur ? ' cur' : '') }, [
-        el('i', { class: 'call-dot', 'data-step': step, 'aria-hidden': 'true' }),
         el('span', { class: 'cq', text: songs[song].title }),
         i ? '' : el('span', { class: 'call-under', text: `opened ${shows(v.openedShows.get(song))}` }),
       ]),
       cur ? '' : el('span', { class: 'call-hop', title: `${songs[song].title} segued into ${songs[next].title} ${times(c)}` }, [
-        el('i', { class: 'call-arrow', 'aria-hidden': 'true', style: `--w:${Math.min(5, 1.5 + c / 5)}px` }),
+        el('i', { class: 'call-arrow', 'aria-hidden': 'true' }),
         el('span', { class: 'call-under num', text: times(c) }),
       ]),
     ]);
@@ -115,10 +111,9 @@
   function runLine(v) {
     const n = v.path.length;
     if (n < 3) return [];
-    const nights = chainNights(v.ctx, v.path);
-    if (!nights.length) return [];
-    const named = nights.length <= NIGHTS_NAMED ? `: ${[...new Set(nights)].join(', ')}.` : '.';
-    return [`The band has segued through all ${WORDS[n] || fmt(n)} in a row `, el('b', { text: times(nights.length) }), named];
+    const c = chainCount(v.ctx, v.path);
+    if (!c) return [];
+    return [`The band has segued through all ${fmt(n)} songs in a row `, el('b', { text: times(c) }), '.'];
   }
 
   // The lead: the song this one segues into most, and how many of its segues out that is.
@@ -171,7 +166,6 @@
     v.lead.replaceChildren(...leadLine(v, list, total));
     v.lead.hidden = !list.length;
     v.sum.textContent = summary(v, list, total);
-    v.door.textContent = `See ${D.songs[cur].title} on the Segue Network →`;
     renderMoves(v, list, total, grow);
   }
 
@@ -182,7 +176,7 @@
     render(v, true);
   }
 
-  function mount(v, ctx) {
+  function mount(v) {
     const off = [];
     const on = (n, e, f) => { n.addEventListener(e, f); off.push(() => n.removeEventListener(e, f)); };
     on(v.moves, 'click', (e) => {
@@ -194,8 +188,6 @@
     });
     on(v.back, 'click', () => { HUB.hub.clearTry(); v.path = v.path.slice(0, -1); render(v, true); });
     on(v.again, 'click', () => { HUB.hub.clearTry(); v.path = [v.path[0]]; render(v, true); });
-    // The Segue Network opens on the song the readers share, so the door picks the chain's last song first.
-    on(v.door, 'click', (e) => { ctx.store.set({ song: v.path[v.path.length - 1] }, 'segue-chains'); HUB.hub.go('connections')(e); });
     on(v.listEl, 'click', (e) => {
       const b = e.target.closest('.call-open');
       if (!b) return;
