@@ -434,9 +434,9 @@ the song is settled, its years and months, the year on request, a night scored w
 two shows on one date told apart, giving no night asked about first, long venue names inside their own rows, the result card with how close the call was, its streak and countdown, the board's
 scores clear of the feedback button, yesterday's answer held until its day is over everywhere, a tape that never starts said plainly, a lost slice streamed only on a press, the play button and strip through a miss and a jump, the ring filling over the clip's length, the tape playing on once the song is settled, the returning reader's streak card, and the play button on a small phone's first screen; with both tape hosts stubbed), the Call the Jam slow-tape suite (`tests/name-that-jam-wait.mjs`: archive.org answering after 1, 9 and 20 s, never answering, failing as the page opens and refusing
 slices, the item's own server bringing the clip while the usual address is slow and the usual address bringing it when that server can't, retried and streamed as ever while that server hangs, the clip had with no metadata request where the page's own server says where the tape is and with one where it can't or is wrong, with no slow request dropped, the wait shown on screen throughout, archive.org named only while it is being asked, the bar still for reduced motion, a press using the page's own fetch, the track streamed only once no other request to the usual address is out, and another player taking the speakers ending a press at once), the Call the Jam board suite (`tests/name-that-jam-board.mjs`: on phones, against the real game
-server, a game played and put on the day's board only when asked, the row found again on reload, a name already taken,
+server, a game put on the day's board only when first asked, by itself on later days until the box is unticked, the row found again on reload, a name already taken,
 ties, an edited win refused, a day that is over, long names at 320 px, a copy with no game server, a board that failed to load asked for again, focus kept on the
-reader's row after a save, the next day's board knowing the reader's name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, a link straight to it, and a board that is empty or can't be reached), the
+reader's row after a save, the next day's board taking the reader's game under their name but not yesterday's player id, a night sent with its game and scored out of ten, and the all-time board: totals over days, the reader's own row under the first 20, no key made just to look, a link straight to it, and a board that is empty or can't be reached), the
 feedback-widget and footer-link suite (`tests/feedback.mjs`), and the Sixer Card suite (`tests/sixer-card.mjs`: a card filled,
 saved, changed and read back against the real game server, its share picture, a name already taken, a save after
 the lock refused and every card public once locked, the home screen's tiles, countdown and phone line following the run and asking for it again on each return, and a copy of the page with no game server) and the Tonight's
@@ -1057,7 +1057,9 @@ length again. A wrong name moves it to the next one. The strip keeps score, a pa
 miss, until the song is settled and it goes, and any part can be pressed to jump to its length. The button's ring and the strip's part fill over
 the clip's own length, by the sound's clock (`progress` in `name-that-jam-sound.js`). Someone who has finished a day
 before, or started yesterday's, sees their streak, the last seven days and how yesterday went until they play
-(`name-that-jam-week.js`).
+(`name-that-jam-week.js`). The home screen's tile (`name-that-jam-tile.js`) is worded from the same kept games and asks no
+server: New game each day before a first game, Today's is up with the streak until the day is over, then the score and
+the time to the next jam.
 
 Once the song is named or lost the tape plays on from where the clip began, until Stop or the end of the track
 (`playOn` in `name-that-jam-sound.js`; Play the tape starts it again while the night is being looked for): the clip already fetched first, then the rest of the track streamed from
@@ -1126,7 +1128,9 @@ and the streak once it has passed one, and names no song, night, year or venue.
 
 Under the game is the day's board (`hub/src/modules/name-that-jam-board.js`): a place, a name, the
 seconds, whether the night was found and the points, most points first and equal points sharing a place. A
-finished game goes on it only when the reader gives a name and presses Put me on the board. `POST /api/game/jam`
+reader's first finished game goes on it only when they give a name and press Put me on the board. Unless they untick Put my
+score up each day from now on, each later one goes up by itself under that name (the choice is kept in
+`long-segue:jam-board`, and the box stays under the board's heading to turn it off); if it is refused, the form comes back. `POST /api/game/jam`
 takes the names they gave, the length each was given at, the show key they picked for the night and whether they
 asked for the year, never a score: the server (`server/game/jam-route.js`) works out the day's song and the night
 it came from and plays the game through the page's own rules (`server/game/jam.js` runs those files, so the two

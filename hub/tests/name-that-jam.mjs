@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam: NJ1 to NJ38. The tape hosts are answered in the page (cracked-story.mjs's
+// Acceptance checks for Name That Jam: NJ1 to NJ39. The tape hosts are answered in the page (cracked-story.mjs's
 // mockTapes), and today's take and the wrong names are read off the page's own data and rules. Needs an archive
 // with tapes: the invented fixture archive has none, so this suite runs with the real one. No check's own line names a
 // song or a night, since some play days still to come.
@@ -1013,6 +1013,38 @@ await r.check('NJ38', 'A double press at the foot of the screen, on No night gue
   }
   assert(under > 0, 'the commit button never opened under the press, so nothing was tried');
   return `${under} of 6 opened under the press`;
+});
+
+await r.check('NJ39', 'The home tile says a new game to a stranger, today’s waiting with its streak, then the score and the time to the next, from this browser alone, and moves on at midnight', async () => {
+  const won = (secs, more = {}) => ({ h: secs, g: [[secs, 'A song']], r: 'won', ...more });
+  const tile = (page) => page.evaluate(() => [...document.querySelectorAll('a.tile[data-id="name-that-jam"] :is(.tile-badge,.tile-does)')].map((n) => n.textContent).join(' | '));
+  const at = Date.UTC(2026, 11, 26, 23, 48), DOES = 'Name the song from seconds of tape, daily.';   // 18:48 at home
+  const before = { 11: won(1), 12: won(2), 13: won(4), 14: won(1) };
+  const seen = [];
+  for (const [days, want] of [[null, `New game each day | ${DOES}`], [before, `Today’s is up · streak 4 | ${DOES}`],
+    [{ ...before, 15: won(8, { night: '2003-04-03', right: true }) }, 'Done · 7 of 10 | Next jam in 5h 12min']]) {
+    for (const size of [PHONE, DESK]) {
+      const ctx = await b.newContext({ ...size, timezoneId: 'America/New_York' });
+      if (days) await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify({ days })]);
+      const { page, log } = await open(ctx, { home: true, at });
+      const got = await tile(page);
+      assert(got === want, `${got}, not ${want}`);
+      const wide = await page.evaluate(() => { const t = document.querySelector('a.tile[data-id="name-that-jam"]'); return [document.documentElement.scrollWidth - innerWidth, t.scrollWidth - t.clientWidth]; });
+      assert(wide.every((x) => x <= 0), 'spills over: ' + wide);
+      assert(!log.requests.some((u) => /game\/jam/.test(u)) && !log.errors.length, 'the home screen asked for the jam');
+      if (days && days[15]) {
+        await page.clock.setFixedTime(at + 6 * 3600_000);
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        assert(await tile(page) === `Today’s is up · streak 5 | ${DOES}`, 'after midnight: ' + await tile(page));
+        await page.click('a.tile[data-id="name-that-jam"]');
+        await page.waitForFunction(() => window.__hub.active() === 'name-that-jam');
+        assert((await page.textContent('.mod-head .how')) === DOES, 'the page’s own line took the tile’s');
+      }
+      seen.push(got);
+      await ctx.close();
+    }
+  }
+  return seen.filter((_, i) => i % 2 === 0).join('; ');
 });
 
 await desk.close();

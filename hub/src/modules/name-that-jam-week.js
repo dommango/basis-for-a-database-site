@@ -96,4 +96,5 @@
 
   HUB.jamWeek = jamWeek;
   HUB.jamNext = jamNext;
+  HUB.jamDayEnd = endOf;
 })();

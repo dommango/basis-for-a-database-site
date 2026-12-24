@@ -1,5 +1,6 @@
 // The run on now (modules/five-runs.js) on the home screen, told from one reading of where the run stands: Tonight's
-// Five's tile with its countdown, the Sixer Card's tile, and on a phone one line under the title that leads to the
+// Five's tile with its countdown, the Sixer Card's tile, Call the Jam's (worded in modules/name-that-jam-tile.js from
+// this browser's own games, run or no run), and on a phone one line under the title that leads to the
 // Live games shelf. The clock says which night has started; the page's own server (server/game/nights.js) says which
 // setlists are in, which night is open and how many have entered. It is asked on the way in and again on each
 // return, to this screen or to its tab, never on a timer, so before it answers, or on a copy with no game
@@ -136,6 +137,9 @@
     put(part('tonights-five', '.tile-does'), w.five);
     put(part('sixer-card', '.tile-badge'), w.cardBadge);
     put(part('sixer-card', '.tile-does'), w.card);
+    const jam = HUB.jamTile.now();
+    put(part('name-that-jam', '.tile-badge'), jam.badge);
+    put(part('name-that-jam', '.tile-does'), jam.does);
     placeCard(home.querySelector('a.tile[data-id="sixer-card"]'));
     put(home.querySelector('.home-tonight'), w.tonight);
   }

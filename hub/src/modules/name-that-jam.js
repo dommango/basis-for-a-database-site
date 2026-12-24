@@ -5,7 +5,8 @@
 // result in name-that-jam-result.js, the sound in name-that-jam-sound.js, the wait for its tape in
 // name-that-jam-fetch.js and name-that-jam-wait.js, the shared boards in name-that-jam-board.js, and the count of how
 // far games get in name-that-jam-steps.js; this file is the page. Games are kept in this browser (long-segue:jam), so
-// the streak is the reader's own; a score reaches the board only when they put it there. The day's clip is fetched from
+// the streak is the reader's own; a score reaches the board only once they have put one there, and by itself after that
+// unless they turn that off. The home screen's tile is worded in name-that-jam-tile.js. The day's clip is fetched from
 // the tape hosts as this page opens, so it is ready by the first press; nothing plays until that press, and the home
 // screen's tile fetches nothing.
 //
@@ -343,7 +344,7 @@
     ]);
   }
 
-  HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'games', title: 'Call the Jam', badge: 'New game each day', badgeTone: 'accent',
-    does: 'Name the song from seconds of tape, daily.',
+  HUB.register({ id: 'name-that-jam', by: 'dommango', order: 6, group: 'games', title: 'Call the Jam', badge: () => HUB.jamTile.now().badge, badgeTone: 'accent',
+    does: () => HUB.jamTile.now().does, how: HUB.jamTile.DOES,
     art, tries, poster, mount });
 })();
