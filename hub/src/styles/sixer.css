@@ -23,18 +23,33 @@
 .sx-input::placeholder{color:var(--text-muted)}
 .sx-input:disabled,.sx-field select:disabled{opacity:.6;cursor:not-allowed}
 .sx-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.sx-save:disabled{opacity:.6;cursor:progress}
+.sx-save:disabled,.sx-bar-save:disabled{opacity:.6;cursor:progress}
 .sx-status{min-height:1.5em;font-size:.875rem;line-height:1.5}
 .sx-status[data-state="sent"]{color:var(--text)}
 .sx-status[data-state="error"]{color:var(--now)}
 .sx-tiers{margin:8px 0 4px}
-.sx-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.sx-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
 .sx-song{width:100%;min-height:44px;display:flex;align-items:center;gap:10px;padding:0 10px;text-align:left;box-shadow:inset 0 -1px 0 var(--rule)}
 .sx-song:hover{background:var(--surface-raised)}
 .sx-song[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--now),inset 0 -1px 0 var(--rule);background:var(--surface-raised)}
 .sx-why{flex:none;font-size:.75rem}
 .sx-none{padding:10px 0}
 .sx-more{margin-top:10px;min-height:44px}
+/* Tonight's Five on a phone: the count and Save, stuck to the foot of the window while the list is on screen.
+   Its right end keeps clear of the page's feedback button. */
+.sx-bar{display:none}
+@media (max-width:760px){
+  .sx-bar{position:sticky;bottom:calc(var(--player,0px) + var(--pwa-hint,0px));z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;
+    margin-top:14px;padding:12px 60px calc(16px + env(safe-area-inset-bottom,0px)) 0;background:var(--surface);box-shadow:0 -1px 0 var(--rule)}
+  .sx-bar p{margin:0}
+  .sx-bar-n{font:.8125rem/1.4 var(--mono);color:var(--text-muted)}
+  .sx-bar-n :is(b,span){display:block;font-weight:400}
+  .sx-bar-n b{color:var(--text)}
+  .sx-bar-said{grid-column:1/-1;font-size:.875rem;line-height:1.4}
+  .sx-bar-said:empty{display:none}
+  .sx-bar-said[data-state="error"]{color:var(--now)}
+  .sx-song{scroll-margin-bottom:120px}
+}
 .sx-cards{margin-top:28px;scroll-margin-top:calc(var(--deck-h) + 12px)}
 .sx-board{list-style:none;margin:0;padding:0;display:grid}
 .sx-entry{box-shadow:inset 0 -1px 0 var(--rule);min-width:0}

@@ -1,4 +1,4 @@
-// Acceptance checks for the Follow the Tour map: T1 to T18.
+// Acceptance checks for the Follow the Tour map: T1 to T19.
 // Usage: node tests/follow-the-tour.mjs   (after python3 -I export.py && node build.mjs)
 //
 // This suite is the map: drawing a year, stepping years, what the map keeps from earlier years,
@@ -30,7 +30,7 @@ const outside = (log, allow = []) => log.requests.filter((q) => !q.url.startsWit
 const b = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
 
 async function open(opts = {}) {
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: opts.reducedMotion || 'no-preference' });
+  const ctx = await b.newContext({ viewport: opts.viewport || { width: 1280, height: 900 }, reducedMotion: opts.reducedMotion || 'no-preference' });
   const page = await ctx.newPage();
   const log = { errors: [], requests: [] };
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
@@ -548,6 +548,21 @@ const jump = (page, year) => page.evaluate((y) => {
     assert(!log.requests.some((q) => TAPE.some((re) => re.test(q.url))), 'the States lens reached the tape hosts');
     assert(!log.errors.length, log.errors.slice(0, 2).join(' | '));
     return `${all.places} places shaded; ${all.count}`;
+  });
+  await ctx.close();
+}
+
+// ---------- T19: the stage on a phone ----------
+for (const width of [320, 360, 390]) {
+  const { ctx, page } = await open({ viewport: { width, height: 740 } });
+  await r.check(`T19-${width}`, `At ${width} px the callout, the totals and the controls stand one above another, never over each other`, async () => {
+    const at = await page.evaluate(() => {
+      const box = (s) => { const q = document.querySelector(`#follow-the-tour ${s}`).getBoundingClientRect(); return { top: q.top, bottom: q.bottom }; };
+      window.__hub.view('follow-the-tour').hud.call({ title: 'First night abroad', sub: 'Tokyo, Japan' });
+      return { card: box('.ftt-card'), call: box('.ftt-callout'), tally: box('.ftt-tally'), bar: box('.ftt-bar'), stage: box('.ftt-stage') };
+    });
+    assert(at.card.bottom <= at.call.top && at.call.bottom <= at.tally.top && at.tally.bottom <= at.bar.top && at.bar.bottom <= at.stage.bottom + 1, JSON.stringify(at));
+    return `${Math.round(at.bar.top - at.tally.bottom)}px between the totals and the controls`;
   });
   await ctx.close();
 }
