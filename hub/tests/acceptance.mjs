@@ -3829,9 +3829,19 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await go(page, 'unfinished');
     await sleep(400);
     const rows = await pairs();
-    const source = await page.evaluate(() => ({ completions: window.__hub.ctx().data.completions.length,
-      hanging: window.__hub.ctx().derived.leftHanging().length }));
-    assert(rows.length === source.completions && rows.length > 400, `${rows.length} pairs for the source's ${source.completions} completions`);
+    const source = await page.evaluate(() => {
+      const { data, derived } = window.__hub.ctx(), M = window.HUB.MARKS;
+      const both = data.completions.filter((c) => data.shows[c.open].tracks[c.openK].marks & M.unfinished && data.shows[c.show].tracks[c.k].marks & M.endingOnly);
+      const marked = derived.setlists().reduce((a, s) => a + s.tracks.filter((t) => t.marks & M.unfinished).length, 0);
+      return { both: both.length, marked, hanging: derived.leftHanging().length };
+    });
+    assert(rows.length === source.both && rows.length > 0, `${rows.length} pairs for the source's ${source.both} links with both marks`);
+    assert(rows.length + source.hanging === source.marked, `${rows.length} pairs and ${source.hanging} left hanging for ${source.marked} plays marked unfinished`);
+    const has = (song, from, to) => rows.some((x) => x.song === song && x.from === from && (!to || x.to === to));
+    assert(has('Hot Air Balloon', '2017-06-03', '2017-09-23'), 'the 2017 Hot Air Balloon pair, marked on both nights, is missing');
+    for (const [song, from] of [['Svenghali', '2002-12-31'], ['Shelby Rose', '2002-12-31'], ['Helicopters', '2013-01-26'], ['Svenghali', '2024-02-11'], ['Hot Air Balloon', '2017-09-23']]) {
+      assert(!has(song, from), `${song} ${from} is listed without both marks`);
+    }
     assert(rows.every((x) => x.len >= 0 && x.to >= x.from), 'a pair is finished before it was left open');
     assert(rows.every((x, i) => i === 0 || x.days <= rows[i - 1].days), 'the pairs are not ordered by how long the wait was');
     const at = await page.evaluate(() => ({ arcs: document.querySelectorAll('#unfinished .unf-arc').length,
@@ -3904,36 +3914,21 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     return at.said;
   });
 
-  await r.check('U5', 'Try · The song they leave hanging most names the song with the most pairs', async () => {
+  await r.check('U5', 'Try · The song they come back to finish most names the song with the most pairs', async () => {
     await go(page, 'unfinished');
     await sleep(300);
     const rows = await pairs();
     const count = new Map();
     for (const row of rows) count.set(row.song, (count.get(row.song) || 0) + 1);
     const [song, n] = [...count].sort((a, b) => b[1] - a[1])[0];
-    await page.locator('#unfinished .try', { hasText: 'The song they leave hanging most' }).click();
+    await page.locator('#unfinished .try', { hasText: 'The song they come back to finish most' }).click();
     await sleep(300);
     const at = await card();
     assert(at.song === song, `it landed on ${at.song}, not ${song}`);
     assert(at.said.startsWith(song), 'the answer reads ' + at.said);
-    assert(at.said.includes(String(n)), `the answer does not say ${n} nights: ` + at.said);
+    assert(at.said.includes(String(n)), `the answer does not say ${n} times: ` + at.said);
     const earliest = rows.filter((x) => x.song === song).map((x) => x.from).sort()[0];
     assert(at.when[0] === earliest, `it opened on ${at.when[0]}, not that song's first night ${earliest}`);
-    return at.said;
-  });
-
-  await r.check('U6', 'Try · A New Year’s cliffhanger lands on a song left open on 12-31', async () => {
-    await go(page, 'unfinished');
-    await sleep(300);
-    const rows = await pairs();
-    const nye = rows.filter((x) => x.from.slice(5) === '12-31');
-    assert(nye.length, 'no pair was left open on New Year’s Eve');
-    await page.locator('#unfinished .try', { hasText: 'A New Year' }).click();
-    await sleep(300);
-    const at = await card();
-    assert(at.when[0].slice(5) === '12-31', `it landed on ${at.when[0]}, which is not New Year’s Eve`);
-    assert(at.song === nye[0].song, `it landed on ${at.song}, not ${nye[0].song}`);
-    assert(at.said.includes(String(nye.length)) && at.said.includes(at.when[0]), 'the answer reads ' + at.said);
     return at.said;
   });
 

@@ -190,7 +190,7 @@
 
   function versions(k, c, F, you) {
     const x = c.versions, open = x.leftOpen[0];
-    const cols = [[x.inverted, 'inverted', { flipY: true }], [x.dyslexic, 'dyslexic', { flipX: true }], [x.leftOpen.length, 'left open', { open: 1 }]];
+    const cols = [[x.inverted, 'inverted', { flipY: true }], [x.dyslexic, 'dyslexic', { flipX: true }], [x.unfinished, 'unfinished', { open: 1 }]];
     return {
       figure: h('div', 'ck-figure', stats(cols.map(([n, lab]) => [n, lab]), 'three')),
       art(w, hh, px) {
@@ -203,7 +203,7 @@
       build: 1500,
       lines: [open ? line(num(k.T(open.song)), `: you heard it opened on ${open.from.date}. It was finished ${plural(open.days, 'day')} later, on a night you missed.`) : null,
         x.closed ? line(`${plural(x.closed, 'song')} you heard opened and finished.`) : null,
-        fine('The archive marks each play. Upside down is inverted, mirrored is dyslexic, the missing piece is a song left open.')],
+        fine('The archive marks each play. Upside down is inverted, mirrored is dyslexic, the missing piece is a song left unfinished.')],
     };
   }
 

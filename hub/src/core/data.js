@@ -131,7 +131,8 @@
     // Second show on a double date gets a -2 suffix for deep links.
     const seen = new Map();
     const key = shows.map((s) => { const n = (seen.get(s.date) || 0) + 1; seen.set(s.date, n); return n === 1 ? s.date : s.date + '-' + n; });
-    // The source's completions: each play that finishes a song left open on an earlier night.
+    // The source's completions: each play it links back to an earlier night's. A link alone is no proof that
+    // either play was unfinished or finished; core/derived.js reads the marks on both.
     const completions = Object.freeze((raw.completions || []).map(([showIdx, k, openIdx, openK]) =>
       Object.freeze({ show: showIdx, k, open: openIdx, openK })));
     // The band's announced dates the archive has no show for yet, from its official tour page:

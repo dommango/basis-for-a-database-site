@@ -1,5 +1,5 @@
-// Unfinished: songs the band left open one night and finished on a later night, as discobiscuits.net
-// links them, and how many more plays it marks unfinished with no finish named.
+// Unfinished: songs the band left open one night and finished on a later night, where discobiscuits.net
+// marks both plays, and how many more plays it marks unfinished with no finish noted.
 (function () {
   const { el, fmt, mmss } = HUB;
   const SHOWN = 10;   // rows in the list before the reader asks for the rest
@@ -50,10 +50,10 @@
     const sameRun = rows.filter((r) => r.sameRun).length;
     const songs = new Set(rows.map((r) => r.song)).size;
     v.head = el('p', { class: 'lede' }, [el('b', { text: fmt(rows.length) }),
-      ' times the band left a song unfinished and finished it on a later night — ',
+      ' times a song was left unfinished and its ending is marked on a later night — ',
       el('b', { text: fmt(songs) }), ' different songs, ',
       el('b', { text: fmt(sameRun) }), ' of them finished on a later night of the same ', HUB.term('run'), '. Another ',
-      el('b', { text: fmt(ctx.derived.leftHanging().length) }), ' plays are marked unfinished with no finish named.']);
+      el('b', { text: fmt(ctx.derived.leftHanging().length) }), ' plays were left unfinished, with no finish noted.']);
     v.stage = el('div', { class: 'stage unf-stage' });
     v.strip = HUB.unfinishedStrip(v.stage, ctx);
     v.card = el('div', { class: 'unf-card', 'aria-live': 'polite' });
@@ -163,18 +163,14 @@
 
   const tries = [
     { label: 'The longest wait for an ending', run(v) { return said(v, pick(v, v.rows[0])); } },
-    { label: 'The song they leave hanging most', run(v) {
+    { label: 'The song they come back to finish most', run(v) {
       const count = new Map();
       for (const row of v.rows) count.set(row.song, (count.get(row.song) || 0) + 1);
       const song = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
       const first = v.rows.filter((r) => r.song === song).reduce((a, b) => (b.from.date < a.from.date ? b : a));
       const row = pick(v, first);
-      return `${title(v.ctx, row)} is the one they leave hanging most: ${count.get(song)} nights left open and finished later. `
-        + `The first was ${row.from.date}, ${waited(row)}.`;
-    } },
-    { label: 'A New Year’s cliffhanger', run(v) {
-      const nye = v.rows.filter((r) => r.from.date.slice(5) === '12-31');
-      return `${fmt(nye.length)} songs were left open on New Year’s Eve. ${said(v, pick(v, nye[0]))}`;
+      return `${title(v.ctx, row)} is the one they come back to finish most: ${fmt(count.get(song))} time${count.get(song) === 1 ? '' : 's'}. `
+        + `The first was left open ${row.from.date}, ${waited(row)}.`;
     } },
   ];
 

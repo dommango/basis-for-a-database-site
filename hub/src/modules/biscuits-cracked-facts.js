@@ -240,16 +240,17 @@
     return busts.length ? { count: busts.length, busts, biggest: busts[0] } : null;
   }
 
-  // The source's own marks on each play, and songs left open: ones the reader heard opened and
-  // finished on a later night they missed, and ones they saw both halves of.
+  // The source's own marks on each play, and the songs left unfinished: every play it marks so whose finish the
+  // reader didn't hear, the ones with a finish noted on a later night they missed, and ones they saw both halves of.
   function versionsCard(F, d) {
     const M = HUB.MARKS, marked = new Set(F.att.map((s) => s.i));
-    let inverted = 0, dyslexic = 0;
-    for (const s of F.att) for (const t of s.tracks) { if (t.marks & M.inverted) inverted++; if (t.marks & M.dyslexic) dyslexic++; }
+    const count = (bit) => F.att.reduce((a, s) => a + s.tracks.filter((t) => t.marks & bit).length, 0);
+    const inverted = count(M.inverted), dyslexic = count(M.dyslexic);
     const leftOpen = d.unfinished().filter((r) => marked.has(r.from.i) && !marked.has(r.to.i) && r.days >= 1);
     const closed = d.unfinished().filter((r) => marked.has(r.from.i) && marked.has(r.to.i)).length;
-    if (!(inverted + dyslexic + leftOpen.length + closed)) return null;
-    return { inverted, dyslexic, leftOpen, closed };
+    const unfinished = count(M.unfinished) - closed;
+    if (!(inverted + dyslexic + unfinished + closed)) return null;
+    return { inverted, dyslexic, unfinished, leftOpen, closed };
   }
 
   // The drummer eras the reader's nights fall in, and their nights in the marked stretches.

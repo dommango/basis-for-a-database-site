@@ -310,11 +310,15 @@ HUB.makeDerived = function makeDerived(D) {
     return Object.freeze({ shows, tracks, secs, relisten, songs: takes().size });
   });
 
-  // Songs left open one night and finished on a later one, as the source links them: each of its
-  // completions joins the play that finishes a song to the play it was left open in. Longest wait first.
+  // The source's completions that count as a finish: the earlier play is marked unfinished and the later
+  // one ending only. A link with either mark missing proves neither, so nothing else reads D.completions.
+  const finishes = once('finishes', () => D.completions.filter((c) =>
+    D.shows[c.open].tracks[c.openK].marks & HUB.MARKS.unfinished && D.shows[c.show].tracks[c.k].marks & HUB.MARKS.endingOnly));
+
+  // Songs left unfinished one night with their finish marked on a later one. Longest wait first.
   const unfinished = once('unfinished', () => {
     const at = new Map(setlists().map((s, pos) => [s.i, pos]));
-    const out = D.completions.map((c) => {
+    const out = finishes().map((c) => {
       const from = D.shows[c.open], to = D.shows[c.show], a = runOf(from), b = runOf(to);
       return Object.freeze({ song: from.tracks[c.openK].song, from, to, open: from.tracks[c.openK], ending: to.tracks[c.k],
         len: at.get(to.i) - at.get(from.i) - 1, days: dayNumber(to) - dayNumber(from), sameRun: !!(a && b && a.run === b.run) });
@@ -323,9 +327,9 @@ HUB.makeDerived = function makeDerived(D) {
     return Object.freeze(out);
   });
 
-  // Plays the source marks unfinished that no later play is linked as finishing.
+  // Plays the source marks unfinished with no finish noted: no later play both links back and is marked ending only.
   const leftHanging = once('leftHanging', () => {
-    const finished = new Set(D.completions.map((c) => c.open * 64 + c.openK));
+    const finished = new Set(finishes().map((c) => c.open * 64 + c.openK));
     const out = [];
     for (const s of setlists()) {
       for (const t of s.tracks) if (t.marks & HUB.MARKS.unfinished && !finished.has(s.i * 64 + t.k)) out.push(Object.freeze({ show: s, track: t }));
