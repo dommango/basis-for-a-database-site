@@ -110,8 +110,8 @@
   const SAVE = 5000;     // ms between two writes of the place while the tape plays
   const KEY = 'player';  // long-segue:player
   const UNAVAILABLE = 'Audio unavailable: this page could not get this night’s recording from api.relisten.net.';
-  const NO_LOAD = 'That track would not load from archive.org.';
-  const NO_START = 'This browser would not start the audio. Press play again.';
+  const NO_LOAD = 'That track would not load.';
+  const NO_START = 'The audio would not start.';
 
   let ctx = null;
   let pair = null;                  // the two <audio> elements, made inside the first press
@@ -119,6 +119,7 @@
   let show = null, tape = null;     // the night on the player and its recording (null until it comes)
   let rows = [];                    // the setlist row of each tape track (HUB.tapeRows)
   let j = -1;                       // the tape track on the sounding element
+  let cued = 0;                     // the second the sounding element was asked to start at, its place until it loads
   let ahead = -1;                   // the tape track loaded on the other element, or -1
   let queue = [];                   // the nights to play after this one, in order
   let state = 'idle';               // idle, saved (a place to continue; nothing loaded), finding, ready or failed
@@ -138,7 +139,7 @@
   // draws the night's tape with, and at never runs past it.
   function snap() {
     const a = sounding(), secs = state === 'ready' ? secsOf(j) : 0;
-    const at = state === 'saved' ? place.at : a && state === 'ready' ? Math.min(a.currentTime || 0, secs) : 0;
+    const at = state === 'saved' ? place.at : a && state === 'ready' ? Math.min(a.readyState ? a.currentTime : cued, secs) : 0;
     return Object.freeze({ state, show, tape, j: state === 'saved' ? place.j : j, k: state === 'saved' ? place.k : j >= 0 ? rows[j] : -1,
       at, secs, playing: state === 'ready' && !!a && !a.paused && !a.ended, note, queue: Object.freeze([...queue]) });
   }
@@ -221,6 +222,7 @@
       if (ahead !== n + 1) { if (ahead >= 0) empty(pair[1 - on]); ahead = -1; }
     }
     j = n;
+    cued = at;
     note = '';
     start(sounding());
     emit();
@@ -315,6 +317,21 @@
     if (a.ended && j === last()) seat(0);
     else if (a.error) seat(j, a.currentTime);
     else start(a);
+  }
+
+  // Close the bar on a place to continue or a tape that failed: the player lets the night go and forgets its place.
+  function close() {
+    if (state !== 'saved' && state !== 'failed') return;
+    gen++;
+    release('bar');
+    forget();
+    show = null;
+    place = null;
+    again = null;
+    queue = [];
+    note = '';
+    state = 'idle';
+    emit();
   }
 
   function step(dir) {
@@ -414,6 +431,7 @@
     play,
     toggle,
     pause,
+    close,
     next: () => step(1),
     prev: () => step(-1),
     seek,
