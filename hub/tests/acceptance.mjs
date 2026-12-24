@@ -1771,7 +1771,7 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     await sleep(700);
     const road = await page.evaluate(() => ({ run: document.querySelector('#segue-chains .call-run').textContent,
       said: document.querySelector('#segue-chains .try-answer').textContent }));
-    assert(/^The band has segued through all \d+ songs in a row (?:(?:once|[23] times): \d{4}-\d\d-\d\d(?:, \d{4}-\d\d-\d\d)*|[\d,]+ times)\.$/.test(road.run), 'the Try lands on a chain the band never made: ' + JSON.stringify(road.said));
+    assert(/^The band has segued through all \d+ songs in a row (?:once: \d{4}-\d\d-\d\d|[\d,]+ times)\.$/.test(road.run), 'the Try lands on a chain the band never made: ' + JSON.stringify(road.said));
     assert(road.said.endsWith(' ' + road.run), `the Try answer ${JSON.stringify(road.said)} disagrees with the chain line ${JSON.stringify(road.run)}`);
     // A chain the band never made whole says nothing: walk the first row until the count runs out.
     const whole = () => page.evaluate(() => {

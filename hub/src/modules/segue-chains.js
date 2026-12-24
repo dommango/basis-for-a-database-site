@@ -4,7 +4,6 @@
   const { el, fmt } = HUB;
   const OPENERS_SHOWN = 10; // the openers list starts this long, with the rest a click away
   const MOVES_SHOWN = 8;    // the segues out of one song, most common first
-  const NIGHTS_NAMED = 3;   // a whole chain names its nights up to this many times, and only counts past it
 
   // A song is played, a segue goes out of one song and into the next, and both are counted in times:
   // every appearance in a setlist, so a song that came back the same night counts again. Only openers count shows.
@@ -99,6 +98,7 @@
     const c = cur ? 0 : v.ctx.derived.pairs().count(song, next);
     return el('li', { class: 'call-stop' }, [
       el('span', { class: 'call-song' + (cur ? ' cur' : '') }, [
+        el('i', { class: 'call-dot', 'aria-hidden': 'true' }),
         el('span', { class: 'cq', text: songs[song].title }),
         i ? '' : el('span', { class: 'call-under', text: `opened ${shows(v.openedShows.get(song))}` }),
       ]),
@@ -115,8 +115,7 @@
     if (n < 3) return [];
     const nights = chainNights(v.ctx, v.path);
     if (!nights.length) return [];
-    const named = nights.length <= NIGHTS_NAMED ? `: ${[...new Set(nights)].join(', ')}.` : '.';
-    return [`The band has segued through all ${fmt(n)} songs in a row `, el('b', { text: times(nights.length) }), named];
+    return [`The band has segued through all ${fmt(n)} songs in a row `, el('b', { text: times(nights.length) }), nights.length === 1 ? `: ${nights[0]}.` : '.'];
   }
 
   // The lead: the song this one segues into most, and how many of its segues out that is.
