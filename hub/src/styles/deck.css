@@ -55,7 +55,7 @@
   .wn-short{display:block;font-size:11px;line-height:1}
   .deck-whats-new .dot{position:absolute;top:6px;right:3px;width:8px;height:8px;box-shadow:0 0 0 2px var(--surface)}
 }
-@media (max-width:389px){.deck-left{gap:6px}.search-toggle{min-width:36px}}
+@media (max-width:389px){.deck-left{gap:6px}}
 @media (max-width:340px){.deck-right{gap:2px}.deck-right .deck-dictionary{margin-left:8px}}
 
 /* Search: one field in the top bar, on every page. At 700px and narrower it collapses to an icon button

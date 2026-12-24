@@ -110,6 +110,7 @@
     const again = el('button', { type: 'button', class: 'btn night-deal', text: 'Deal another night' });
     play.addEventListener('click', () => {
       settle();
+      if (play.hidden) return;
       const { state, playing, note } = HUB.player.state(), held = HUB.player.holds(show);
       if (held && (state === 'finding' || (playing && !note))) return;
       HUB.visits.event('tape/play');

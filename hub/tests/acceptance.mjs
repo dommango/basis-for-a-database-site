@@ -2948,6 +2948,35 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await ctx.close();
 }
 {
+  const { page, ctx, log } = await open('/');
+  const kept = await keepPlace(page);
+  await r.check('HN-no-tape', 'Play this night pressed the moment the strip moves to a night with no tape leaves the kept show in the bar and asks for nothing', async () => {
+    const taped = await page.evaluate(() => {
+      const nights = window.__hub.ctx().derived.countable(), at = nights.findLastIndex((s) => s.source && s.tracks.length), range = document.querySelector('.strip-range');
+      range.value = at;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      return nights[at].date;
+    });
+    await page.waitForFunction((date) => document.querySelector('.night-date').textContent === date, taped);
+    const got = await page.evaluate(() => {
+      const nights = window.__hub.ctx().derived.countable(), at = nights.findLastIndex((s) => !s.source), range = document.querySelector('.strip-range'), play = document.querySelector('.night-play');
+      const look = () => { const { state, show } = window.HUB.player.state(); return { state, show: show && show.i, place: localStorage.getItem('long-segue:player') }; };
+      const offered = !play.hidden, before = look();
+      range.value = at;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      play.click();
+      return { at, offered, before, after: look(), drawn: document.querySelector('.night-date').textContent, date: nights[at]?.date };
+    });
+    assert(got.at >= 0 && got.offered && got.before.state === 'saved' && got.before.show === kept.i, 'not set up: ' + JSON.stringify(got));
+    assert(got.drawn === got.date, 'the strip’s night was not drawn: ' + JSON.stringify(got));
+    await sleep(300);
+    assert(JSON.stringify(got.after) === JSON.stringify(got.before), 'the kept show was disturbed: ' + JSON.stringify(got));
+    assert(!tapeAsked(log).length, 'asked for a tape: ' + tapeAsked(log).map((q) => q.url).join(', '));
+    return `${got.date} has no tape; ${kept.date} still kept`;
+  });
+  await ctx.close();
+}
+{
   const { page, ctx } = await open('/', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const kept = await keepPlace(page);
   await r.check('PB-phone', 'On a phone Continue and its night’s date sit inside their button, clear of everything else in the bar, on every page and from 320 px', async () => {
