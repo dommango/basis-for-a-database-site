@@ -1,4 +1,4 @@
-// Acceptance checks for Name That Jam's daily and all-time boards: NB1 to NB25, on phones, against the real game server.
+// Acceptance checks for Name That Jam's daily and all-time boards: NB1 to NB26, on phones, against the real game server.
 // The page is served by the site's own express app (server/app.js) with the file store in a throwaway directory
 // and a clock this suite can move; the tape hosts are answered in the page (cracked-story.mjs's mockTapes). Needs an
 // archive with tapes: the invented fixture archive has none, so this suite runs with the real one.
@@ -588,6 +588,24 @@ await r.check('NB25', 'A name kept from before scores went up by themselves is f
   const kept = await page.evaluate(() => { const v = window.__hub.view('name-that-jam').p.day, k = JSON.parse(HUB.storage.get('jam-board')); return [k.name, k.auto, k.day === v].join(); });
   assert(kept === 'Old hand,true,true' && !ours(log.errors).length, kept);
   await ctx.close();
+});
+
+await r.check('NB26', 'With All time open, a game that goes up by itself is in the reader’s all-time row without switching tabs', async () => {
+  const ctx = await phone();
+  let { page, log } = await open(ctx, { seed: [[[1, 'RIGHT']], 'won'] });
+  await put(page, 'Always looking');
+  await page.close();
+  nextDay(1);
+  ({ page, log } = await open(ctx));
+  await turnTo(page, 'all');
+  const ownRow = async () => (await allBoard(page)).rows.find((x) => /\|you\|/.test(x)) || '';
+  assert(/\|Always looking\|you\|5 points · 1 day$/.test(await ownRow()), await ownRow());
+  await nameAt(page, 2, (await songsOf(page)).right);
+  await until('the all-time row never took in the new score', async () => /\|Always looking\|you\|9 points · 2 days$/.test(await ownRow()));
+  const s = await allBoard(page), saves = log.posts.filter((x) => x.url === '/api/game/jam');
+  assert(s.shown && !s.today && saves.length === 1 && !ours(log.errors).length, JSON.stringify({ s, posts: log.posts, errors: log.errors }));
+  await ctx.close();
+  clock.ahead = BASE_AHEAD;
 });
 
 const failed = r.summary();

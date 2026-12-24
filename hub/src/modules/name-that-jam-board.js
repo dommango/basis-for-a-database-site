@@ -162,6 +162,7 @@
       show([...(entries || []).filter((e) => e.player !== kept.player), saved]);
       if (!alone) focusMine();
       load();
+      if (!all.el.hidden) all.load();
     }
 
     // The all-time board is asked for afresh each time it is turned to, so a score just added is in it.
