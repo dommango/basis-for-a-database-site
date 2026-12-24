@@ -34,7 +34,7 @@ async function open({ at = noon(12), live = {}, fun = {}, view = 'past-jams', si
 const api = (log) => log.requests.filter((u) => u.startsWith(base + '/api/'));
 const tape = (log) => log.requests.filter((u) => RELISTEN.test(u) || ARCHIVE.test(u));
 const cells = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('button.nj-day')].map((x) =>
-  [x.dataset.day, { tone: x.className.replace('nj-day', '').trim(), says: [...x.children].slice(1).map((y) => y.textContent).join(' | '), label: x.getAttribute('aria-label') }])));
+  [x.dataset.day, { tone: x.className.replace('nj-day', '').trim(), says: [...x.children].slice(1).map((y) => y.textContent.replaceAll('\u00ad', '')).join(' | '), label: x.getAttribute('aria-label') }])));
 const stored = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)).days, key);
 const day = (page, n) => page.click(`button.nj-day[data-day="${n}"]`);
 const playing = (page) => page.evaluate(() => { const v = window.__hub.view('past-jams'); return v && v.p ? v.p.day : null; });
@@ -59,7 +59,7 @@ await r.check('PJ1', 'The calendar shows a month: a day played on its day says h
   const { ctx, page, log } = await open(MIXED);
   const c = await cells(page);
   assert(await page.textContent('.nj-calhead h2') === 'December 2026' && Object.keys(c).join() === '1,2,3,4,5,6,7,8,9,10,11,12', JSON.stringify(c));
-  const want = { 1: ['', '#1'], 3: ['live', '#3 | 2 s'], 4: ['live', '#4 | missed it | fun 2'], 5: ['fun', '#5 | fun 5'], 6: ['begun', '#6 | begun'], 10: ['', '#10'], 11: ['live', '#11 | 4 s'], 12: ['today', '#12 | today'] };
+  const want = { 1: ['', '#1'], 3: ['live', '#3 | 2 s'], 4: ['live', '#4 | missed it | fun 2'], 5: ['fun', '#5 | fun 5'], 6: ['', '#6'], 10: ['', '#10'], 11: ['live', '#11 | 4 s'], 12: ['today', '#12 | today'] };
   for (const [d, [tone, says]] of Object.entries(want)) assert(c[d].tone === tone && c[d].says === says, `#${d}: ${JSON.stringify(c[d])}`);
   assert(c[1].label === 'Jam 1, Saturday, December 12: not played', c[1].label);
   const leaks = await page.evaluate(() => { const D = window.__hub.ctx().data, G = HUB.jamGame, pools = G.archivePools(D), html = document.querySelector('.nj-cal').outerHTML;
@@ -68,6 +68,9 @@ await r.check('PJ1', 'The calendar shows a month: a day played on its day says h
   assert(!api(log).length && !tape(log).length && !log.errors.length, [...api(log), ...tape(log), ...log.errors].join('; '));
   const tones = await page.evaluate(() => { const at = (q) => getComputedStyle(document.querySelector(`button[data-day="${q}"]`)); return { live: at(3).boxShadow, fun: at(5).boxShadow, today: at(12).backgroundColor }; });
   assert(/248, 172, 61/.test(tones.live) && /129, 201, 233/.test(tones.fun) && tones.today === 'rgb(251, 242, 208)', JSON.stringify(tones));
+  // A day begun here and left looks unplayed, but opens where it was left.
+  await day(page, 6);
+  assert(await page.textContent('.nj-status') === 'Heard 2 s.', await page.textContent('.nj-status'));
   await ctx.close();
 });
 
@@ -89,6 +92,11 @@ await r.check('PJ2', 'A day is locked until it is over everywhere: its cell says
   const far = await open({ at: Date.UTC(2026, 11, 23, 10, 30), timezoneId: 'Pacific/Kiritimati' });
   c = await cells(far.page);
   assert(c[13].tone === 'today' && c[12].tone === 'locked' && c[11].tone === 'locked' && c[10].tone === '', JSON.stringify([c[10], c[11], c[12], c[13]]));
+  for (const [n, cellSays, saidAt] of [[11, 'opens 2 AM', '2:00 AM'], [12, 'opens 2 AM tomorrow', '2:00 AM tomorrow']]) {
+    await day(far.page, n);
+    const said = await far.page.textContent('.nj-calsaid');
+    assert(c[n].says === `#${n} | ${cellSays}` && c[n].label.endsWith(`: opens at ${saidAt}`) && said.endsWith(` opens here at ${saidAt}, your time.`), JSON.stringify([c[n], said]));
+  }
   await far.ctx.close();
 });
 
@@ -195,12 +203,13 @@ await r.check('PJ7', 'Today’s cell opens the real game, whose page leads back 
 
 await r.check('PJ8', 'At every width, light or dark, the calendar’s words stay inside their cells, every cell is big enough to tap and nothing scrolls sideways', async () => {
   const seen = [];
-  for (const size of [{ ...PHONE, viewport: { width: 320, height: 640 } }, PHONE, DESK]) for (const colorScheme of ['light', 'dark']) {
-    const { ctx, page } = await open({ ...MIXED, at: Date.UTC(2026, 11, 23, 11), timezoneId: 'Asia/Kolkata', live: { ...MIXED.live, 11: lost }, fun: { ...MIXED.fun, 3: { h: 2, g: [], r: '' } }, size, colorScheme });
+  // In the Chatham Islands a day opens after midnight, so its cell has the most to say: "opens 1:45 AM tomorrow".
+  for (const size of [{ ...PHONE, viewport: { width: 320, height: 640 } }, PHONE, DESK]) for (const colorScheme of ['light', 'dark']) for (const timezoneId of ['Asia/Kolkata', 'Pacific/Chatham']) {
+    const { ctx, page } = await open({ ...MIXED, at: Date.UTC(2026, 11, 23, 11), timezoneId, live: { ...MIXED.live, 11: lost, 12: lost }, size, colorScheme });
     const at = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, surface: getComputedStyle(document.body).backgroundColor,
       bad: [...document.querySelectorAll('button.nj-day')].filter((x) => x.scrollWidth > x.clientWidth || x.scrollHeight > x.clientHeight || x.offsetHeight < 44 || x.offsetWidth < 36
         || [...x.children].some((y) => { const q = document.createRange(); q.selectNodeContents(y); const a = q.getBoundingClientRect(), c = x.getBoundingClientRect(); return a.left < c.left || a.right > c.right; })).map((x) => x.dataset.day) }));
-    assert(at.wide <= 0 && !at.bad.length, `${size.viewport.width} px: ${JSON.stringify(at)}`);
+    assert(at.wide <= 0 && !at.bad.length, `${size.viewport.width} px, ${timezoneId}: ${JSON.stringify(at)}`);
     seen.push(at.surface);
     await ctx.close();
   }

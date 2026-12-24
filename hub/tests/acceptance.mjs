@@ -113,14 +113,14 @@ async function go(page, id) {
 }
 
 // ---------- R1: the views the build found are the views the page registered ----------
-await r.check('R1', 'Every view file the build found registers its view, with a name, a tile line, a how line, who made it, a picture, a page and its wiring', async () => {
+await r.check('R1', 'Every view file the build found registers its view, with a name, a tile line, a how line, who made it, a page and its wiring, and a picture if it has a tile', async () => {
   const found = FOUND.map((v) => v.id).sort(), registered = [...VIEWS].sort();
   assert(JSON.stringify(found) === JSON.stringify(registered), `found ${found.join(', ')}; registered ${registered.join(', ')}`);
   const bad = REGISTRY.flatMap((m) => [
     ...(!m.title || !m.does || !m.how ? [`${m.id}: a title, a does line and a how line`] : []),
     ...(!m.by.length || m.by.some((n) => !n) ? [`${m.id}: by, who made it`] : []),
     ...(!m.heading ? [`${m.id}: key: true or a group with a heading on the home screen`] : []),
-    ...(m.parts.length !== 3 ? [`${m.id}: art, poster and mount, has ${m.parts.join(', ')}`] : []),
+    ...(m.retired ? ['poster', 'mount'] : ['art', 'poster', 'mount']).filter((k) => !m.parts.includes(k)).map((k) => `${m.id}: ${k}`),
     ...m.tries.filter((t) => !t.label || !t.run).map((t) => `${m.id}: a Try without a label or a run (${t.label})`),
   ]);
   assert(!bad.length, 'missing ' + bad.join('; '));

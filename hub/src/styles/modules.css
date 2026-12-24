@@ -256,7 +256,6 @@ html.rm .nj-wait-bar::before{animation:none}
 .nj-day.off{background:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rule) 45%,transparent)}
 .nj-day.locked{background:none;color:var(--text-muted)}
 .nj-day.fun{box-shadow:inset 0 0 0 2px var(--segue)}
-.nj-day.begun{box-shadow:inset 0 0 0 1px var(--segue)}
 .nj-day.live{box-shadow:inset 0 0 0 2px var(--return)}
 .nj-day .fun{color:var(--segue)}
 .nj-day .live{color:var(--return)}

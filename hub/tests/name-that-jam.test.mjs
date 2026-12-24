@@ -620,8 +620,8 @@ test('Deal me one draws evenly from the days over everywhere that were never pla
 
 test('a cell tells a day played on the day from one played here, and is locked until the day is over everywhere', () => {
   const kept = records({ 5: LOST, 7: WON }, { 5: WON, 6: WON, 4: { h: 2, g: [], r: '' } }), at = G.closesAt(7) - 1;
-  const cell = (day) => { const { kind, live, fun, begun } = HUB.jamPast.cell(kept, day, 8, at); return [kind, live, fun, begun].join('|'); };
-  assert.deepEqual([3, 4, 5, 6, 7, 8].map(cell), ['open|||false', 'open|||true', 'open|missed it|fun 5|false', 'open||fun 5|false', 'locked|1 s||false', 'today|||false']);
+  const cell = (day) => { const { kind, live, fun } = HUB.jamPast.cell(kept, day, 8, at); return [kind, live, fun].join('|'); };
+  assert.deepEqual([3, 4, 5, 6, 7, 8].map(cell), ['open||', 'open||', 'open|missed it|fun 5', 'open||fun 5', 'locked|1 s|', 'today||']);
   assert.equal(HUB.jamPast.cell(kept, 7, 8, at + 1).kind, 'open');
 });
 

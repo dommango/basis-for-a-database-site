@@ -29,18 +29,9 @@
       play(day);
       return `Dealt: jam #${day}, first played on ${new Date(HUB.jamGame.dateOf(day)).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })}.`;
     } },
-    { label: 'What counts here?', run: () => 'Nothing. A past jam adds 0 to your streak, your points and your badges, and goes on neither board. It is kept apart, in this browser only.' },
-    { label: 'When does a day open?', run() {
-      const time = new Date(HUB.jamGame.closesAt(HUB.jamGame.dayNumber(new Date()))).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-      return `Once it is over everywhere on Earth, so nobody’s jam is given away while they can still play it. That comes at ${time}, your time.`;
-    } },
   ];
 
-  // The picture: a month of days, the last of them today's.
-  const art = () => HUB.tileArt(Array.from({ length: 21 }, (_, i) => ['rect', { x: 8 + (i % 7) * 15, y: 4 + Math.floor(i / 7) * 13, width: 12, height: 10,
-    fill: i === 20 ? 'var(--now)' : i % 4 === 1 ? 'var(--segue)' : 'var(--rule)' }]));
-
   HUB.register({ id: 'past-jams', by: 'dommango', order: 6.5, group: 'games', title: 'Past jams', retired: () => true,
-    does: 'Play any past day of Call the Jam, just for fun.', how: 'Pick a day you missed, or play one again. None of it counts.',
-    art, tries, poster, mount });
+    does: 'Play any past day of Call the Jam, just for fun.', how: 'Pick a day you missed. None of it counts.',
+    tries, poster, mount });
 })();

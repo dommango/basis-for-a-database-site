@@ -23,12 +23,11 @@
   }
 
   // What a day's cell shows: `kind` 'today', 'locked' or 'open'; `live` how it went on its own day and `fun` how it
-  // went here, each '' where it was not played; `begun` where it was started here and left.
+  // went here, each '' where it was not played through.
   function cell(kept, day, today, at) {
-    const G = HUB.jamGame, live = G.game(kept.live, day), fun = G.game(kept.fun, day), over = G.over(fun, day);
+    const G = HUB.jamGame, live = G.game(kept.live, day), fun = G.game(kept.fun, day);
     return Object.freeze({ day, kind: day === today ? 'today' : G.closedEverywhere(day, at) ? 'open' : 'locked',
-      live: live.r === 'won' ? `${G.namedAt(live)} s` : live.r ? 'missed it' : '', fun: over ? `fun ${G.score(fun, day)}` : '',
-      begun: !over && !!kept.fun.days[day] });
+      live: live.r === 'won' ? `${G.namedAt(live)} s` : live.r ? 'missed it' : '', fun: G.over(fun, day) ? `fun ${G.score(fun, day)}` : '' });
   }
 
   // A month as one number, so the next is one more; and the one a day falls in.
@@ -43,21 +42,21 @@
       days: Array.from({ length: n }, (_, i) => ({ date: i + 1, day: one + i >= 1 && one + i <= today ? one + i : null })) });
   }
 
-  // When a locked day opens, short enough for its cell: "7 AM".
-  const opensAt = (day) => new Date(HUB.jamGame.closesAt(day)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+  // When a locked day opens, short enough for its cell: "7 AM", or "2 AM tomorrow", which a narrow cell may break in two.
+  const opensAt = (day, now) => HUB.jamOutAt(day, now).replace(':00', '').replace('tomorrow', 'tomor\u00adrow');
 
   const lockedWords = (day, now) => `Jam #${day} is still being played somewhere in the world. It opens here at ${HUB.jamOutAt(day, now)}, your time.`;
 
   function button(c, date, now) {
     const on = new Date(HUB.jamGame.dateOf(c.day)).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
     const said = [c.live && (c.live === 'missed it' ? 'missed on the day' : `named in ${c.live} on the day`), c.fun && `${c.fun.slice(4)} here, for fun`,
-      c.begun && 'begun here, for fun', c.kind === 'locked' && `opens at ${HUB.jamOutAt(c.day, now)}`, c.kind === 'today' && 'today, the one that counts'].filter(Boolean);
-    const tone = c.kind === 'today' ? 'today' : [c.kind === 'locked' && 'locked', c.live ? 'live' : c.fun ? 'fun' : c.begun && 'begun'].filter(Boolean).join(' ');
+      c.kind === 'locked' && `opens at ${HUB.jamOutAt(c.day, now)}`, c.kind === 'today' && 'today, the one that counts'].filter(Boolean);
+    const tone = c.kind === 'today' ? 'today' : [c.kind === 'locked' && 'locked', c.live ? 'live' : c.fun ? 'fun' : ''].filter(Boolean).join(' ');
     return el('button', { type: 'button', class: `nj-day ${tone}`.trim(), 'data-day': c.day, 'aria-label': `Jam ${c.day}, ${on}: ${said.join(', ') || 'not played'}` }, [
       el('small', { text: String(date) }), el('b', { text: `#${c.day}` }),
       ...(c.kind === 'today' ? [el('i', { text: 'today' })] : [
-        c.live && el('i', { class: 'live', text: c.live }), c.fun && el('i', { class: 'fun', text: c.fun }), c.begun && el('i', { class: 'fun', text: 'begun' }),
-        c.kind === 'locked' && el('i', { text: `opens ${opensAt(c.day)}` })].filter(Boolean))]);
+        c.live && el('i', { class: 'live', text: c.live }), c.fun && el('i', { class: 'fun', text: c.fun }),
+        c.kind === 'locked' && el('i', { text: `opens ${opensAt(c.day, now)}` })].filter(Boolean))]);
   }
 
   // The calendar, opened on the month of `day`, or on today's. onOpen(day) is called with a day that may be played.
