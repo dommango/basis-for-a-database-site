@@ -7,18 +7,18 @@
 
   const plural = (n, one, many = one + 's') => `${fmt(n)} ${n === 1 ? one : many}`;
   const venue = (s) => [s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(', ');
-  const titles = (ctx, f, key) => f.plays.map((p, k) => (p[key] ? ctx.data.songs[f.show.tracks[k].song].title : null)).filter(Boolean);
+  const titles = (ctx, f, key) => f.plays.map((p, k) => (p[key] ? ctx.data.songs[ctx.derived.songsOf(f.show)[k].song].title : null)).filter(Boolean);
   const gapLine = (x) => `songs had gone ${x.avg.toFixed(1)} setlists unplayed, on average`;
   // The night's all-timers, discobiscuits.net's own jam chart, named when there is room.
   const allTimerLine = (ctx, s, names) => {
-    const n = s.allTimers, head = `${n} all-timer${n === 1 ? '' : 's'}`;
-    return names ? `${head}: ${s.tracks.filter((t) => t.allTimer).map((t) => ctx.data.songs[t.song].title).join(', ')}` : head;
+    const n = ctx.derived.allTimersIn(s), head = `${n} all-timer${n === 1 ? '' : 's'}`;
+    return names ? `${head}: ${ctx.derived.songsOf(s).filter((t) => t.allTimer).map((t) => ctx.data.songs[t.song].title).join(', ')}` : head;
   };
 
   // One set as a line of titles, with > wherever the band did not stop.
   function setLine(ctx, s, set) {
     return s.tracks.map((t, k) => ({ t, k })).filter((x) => x.t.set === set)
-      .map(({ t, k }) => ctx.data.songs[t.song].title + (ctx.derived.segueAt(s, k) ? ' >' : '')).join(' ');
+      .map(({ t, k }) => HUB.drumJam.lineTitle(ctx.data.songs[t.song]) + (ctx.derived.segueAt(s, k) ? ' >' : '')).join(' ');
   }
 
   function bigDisc(ctx, f, by) {
@@ -45,7 +45,7 @@
         stand ? ` · night ${stand.night} of ${stand.run.nights}` : '']),
       el('p', { class: 'es-fp muted', text: `${plural(f.songs, 'song')}, ${fmt(f.segues)} segued into the next` }),
       rare ? el('p', { class: 'es-rare muted', text: gapLine(rare) }) : null,
-      s.allTimers ? el('p', { class: 'es-at muted', text: allTimerLine(ctx, s, true) }) : null,
+      ctx.derived.allTimersIn(s) ? el('p', { class: 'es-at muted', text: allTimerLine(ctx, s, true) }) : null,
       f.open ? el('p', { class: 'es-open muted', text: `Left unfinished: ${titles(ctx, f, 'open').join(', ')}` }) : null,
       s.tapes ? el('p', { class: 'es-tapes muted', text: HUB.tapeLine(s) }) : null,
       HUB.lineupNode(s.date, 'p', 'es-lineup muted', s),

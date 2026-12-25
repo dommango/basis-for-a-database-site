@@ -149,3 +149,11 @@ test('a marked play whose song comes back the same night marked ending only was 
   assert.equal(derived(night(ENDING_ONLY, UNFINISHED)).leftHanging().length, 1, 'an ending before it is not its finish');
   assert.equal(derived(night(UNFINISHED | ENDING_ONLY, 0)).leftHanging().length, 1, 'a play is not its own finish');
 });
+
+test('the drum jam is no song left unfinished, with a finish noted or without', () => {
+  const d = derived([openNight({ songs: [['Voices Insane'], ['Drumz', 0, 0, 0, false, UNFINISHED]] }),
+    endNight({ songs: [['M.E.M.P.H.I.S.'], ['Drumz', 0, 0, 0, false, ENDING_ONLY]] }),
+    { date: '2002-01-03', venue: 'Third room', songs: [['Drumz', 0, 0, 0, false, UNFINISHED], [SONG, 0, 0, 900, false, UNFINISHED]] }]);
+  assert.equal(d.unfinished().length, 0);
+  assert.deepEqual(d.leftHanging().map((x) => [x.show.date, x.track.k]), [['2002-01-03', 1]]);
+});

@@ -35,7 +35,7 @@
     if (name === 'sixer-card-rules') return { page: 'sixer-card-rules', notice: null };
     const picked = SONG_VIEW.exec(name);
     if (picked) {
-      const song = ctx.data.songs.findIndex((s) => slugOf(s) === picked[1]);
+      const song = ctx.data.songs.findIndex((s) => HUB.drumJam.isSong(s) && slugOf(s) === picked[1]);
       return { page: 'view', id: 'connections', show: null, year: null, song: song < 0 ? null : song,
         notice: song < 0 ? `No song at "#${name}" in the archive.` : null };
     }

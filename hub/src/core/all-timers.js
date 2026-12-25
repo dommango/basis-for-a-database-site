@@ -13,16 +13,16 @@
   const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const weekday = (s) => new Date(s.date + 'T00:00:00Z').getUTCDay();
 
-  // setlists: every show with a setlist, in date order.
-  HUB.makeAllTimers = function makeAllTimers(setlists) {
-    const at = setlists.reduce((last, s, pos) => (s.allTimers ? pos : last), -1);
+  // setlists: every show with a setlist, in date order. countIn(show): its all-timers.
+  HUB.makeAllTimers = function makeAllTimers(setlists, countIn) {
+    const at = setlists.reduce((last, s, pos) => (countIn(s) ? pos : last), -1);
     const frontier = at < 0 ? null : setlists[at];
     const counted = Object.freeze(setlists.slice(0, at + 1).filter((s) => s.countable));
-    const nights = Object.freeze(setlists.filter((s) => s.allTimers));
-    const jams = counted.reduce((a, s) => a + s.allTimers, 0);
+    const nights = Object.freeze(setlists.filter((s) => countIn(s)));
+    const jams = counted.reduce((a, s) => a + countIn(s), 0);
 
     // The night a room or a weekday is best known by: the most all-timers, the earliest of a tie.
-    const best = (shows) => shows.reduce((a, s) => (s.allTimers > a.allTimers ? s : a), shows[0]);
+    const best = (shows) => shows.reduce((a, s) => (countIn(s) > countIn(a) ? s : a), shows[0]);
     const groups = (keyOf) => {
       const m = new Map();
       for (const s of counted) {
@@ -32,8 +32,8 @@
       }
       return m;
     };
-    const tally = (shows) => ({ shows: shows.length, marked: shows.filter((s) => s.allTimers).length,
-      jams: shows.reduce((a, s) => a + s.allTimers, 0), best: best(shows) });
+    const tally = (shows) => ({ shows: shows.length, marked: shows.filter((s) => countIn(s)).length,
+      jams: shows.reduce((a, s) => a + countIn(s), 0), best: best(shows) });
 
     const rooms = Object.freeze([...groups((s) => s.venue)]
       .filter(([, shows]) => shows.length >= ROOM_MIN)

@@ -45,7 +45,7 @@
       },
       lines: f.songs
         ? [stats([[f.songs, word(f.songs, 'song')], [f.segues, word(f.segues, 'segue')], [f.allTimers, word(f.allTimers, 'all-timer')]]),
-          line('It opened with ', num(k.T(s.tracks[0].song)), '.'),
+          line('It opened with ', num(k.T(k.d.songsOf(s)[0].song)), '.'),
           fine('The ring is the setlist, clockwise. It breaks where the band stopped and runs unbroken through a segue.')]
         : [fine('No setlist in the archive for this night.')],
     };
@@ -143,7 +143,7 @@
   }
 
   function segues(k, c, F, you) {
-    const x = c.segues, run = x.chain.show.tracks.slice(x.chain.k0, x.chain.k0 + x.chain.len);
+    const x = c.segues, run = x.chain.run;
     return {
       figure: figure('num', fmt(x.segues), word(x.segues, 'segue')),
       build: 2000,

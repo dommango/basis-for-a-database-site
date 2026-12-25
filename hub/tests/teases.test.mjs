@@ -69,3 +69,11 @@ test('an archive with no teases charts nothing', () => {
   assert.deepEqual([t.all.length, t.nights, t.teased.length, t.lyrics.length, t.quoted.length, t.hosts.length, t.inside.length],
     [0, 0, 0, 0, 0, 0, 0]);
 });
+
+test('the drum jam carries no tease and is no song quoted', () => {
+  const t = teases([{ date: day(0), songs: [['Crickets'], ['Drumz']],
+    teases: [[0, 'tease', 'Dark Star', 'Grateful Dead'], [1, 'tease', 'Dark Star', 'Grateful Dead'], [1, 'jam', 'Crickets'], [0, 'jam', 'Drumz']] }]);
+  assert.deepEqual(t.hosts.map((r) => [r.key, r.count]), [[0, 1]]);
+  assert.deepEqual(t.quoted.map((r) => [titleOf(r), r.count, r.others]), [['Dark Star', 1, 1]]);
+  assert.equal(t.inside.length, 0);
+});

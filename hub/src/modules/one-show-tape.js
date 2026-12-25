@@ -58,7 +58,7 @@
     let show = null;
 
     function cellNode(c, y) {
-      const t = show.tracks[c.k], title = ctx.data.songs[t.song].title;
+      const t = show.tracks[c.k], title = HUB.drumJam.lineTitle(ctx.data.songs[t.song]);
       const g = svg('g', { class: 'tape-cell' + (c.timed ? '' : ' untimed'), 'data-k': c.k });
       g.append(svg('rect', { x: c.x, y, width: c.w, height: BAR, 'data-k': c.k }));
       const fits = Math.floor((c.w - 8) / 6.6);
@@ -76,8 +76,8 @@
       host.hidden = !G;
       if (!G) return null;
       root.setAttribute('width', G.W); root.setAttribute('height', G.H); root.setAttribute('viewBox', `0 0 ${G.W} ${G.H}`);
-      const whole = s.timed === s.tracks.length;
-      root.setAttribute('aria-label', `Setlist of ${s.date} as tape, each song as long as it ran${whole ? '' : `; ${s.tracks.length - s.timed} songs have no length on tape`}`);
+      const untimed = ctx.derived.songsOf(s).length - ctx.derived.timedSongs(s);
+      root.setAttribute('aria-label', `Setlist of ${s.date} as tape, each song as long as it ran${untimed ? `; ${untimed} songs have no length on tape` : ''}`);
       for (const row of G.rows) {
         const y = row.y + 2;
         root.append(svg('text', { class: 'tape-set', x: 0, y: y + 10, text: ctx.data.setNames[row.set].toUpperCase() }));

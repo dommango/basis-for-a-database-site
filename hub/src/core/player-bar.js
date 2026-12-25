@@ -68,7 +68,7 @@
     HUB.hub.openShow(s.show.i, s.k);
   }
 
-  const title = (s) => ctx.data.songs[s.show.tracks[s.k].song].title;
+  const title = (s) => HUB.drumJam.lineTitle(ctx.data.songs[s.show.tracks[s.k].song]);
   function songOf(s) {
     if (s.state === 'finding') return 'Finding the tape…';
     if (s.state === 'failed') return 'No tape to play';

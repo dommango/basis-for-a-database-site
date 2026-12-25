@@ -43,7 +43,7 @@
         const n = ctx.derived.records.longestTakes(opt).length;
         if (opt === 2) {
           const a = ctx.derived.allTimers();
-          return `The ${fmt(n)} timed takes discobiscuits.net marks as all-timers, longest first, out of ${fmt(a.nights.reduce((x, s) => x + s.allTimers, 0))} all-timers in all: a marked take with no length on tape cannot be ranked.`;
+          return `The ${fmt(n)} timed takes discobiscuits.net marks as all-timers, longest first, out of ${fmt(a.nights.reduce((x, s) => x + ctx.derived.allTimersIn(s), 0))} all-timers in all: a marked take with no length on tape cannot be ranked.`;
         }
         return opt
           ? `${fmt(n)} timed performances, longest first, with the open jams and the rock-opera scores taken out: these are songs. ${SOURCE}`
@@ -67,14 +67,14 @@
       label: 'Most songs in a night',
       note: (ctx) => `The nights with the most songs in them, counted across every set and encore, out of the ${fmt(ctx.derived.records.counts().nights)} shows the archive has a setlist for.`,
       rows: (ctx) => ctx.derived.records.mostSongs(),
-      row: (s) => night(s, songs(s.tracks.length)),
+      row: (s, ctx) => night(s, songs(ctx.derived.songsOf(s).length)),
     },
     {
       id: 'fewest',
       label: 'Fewest songs in a night',
       note: (ctx) => `The shortest complete setlists, fewest first. A setlist counts as complete when it holds two sets or more, so the ${fmt(ctx.derived.records.counts().complete)} nights here leave out the one- and two-song rows, which are partial setlists and not short shows.`,
       rows: (ctx) => ctx.derived.records.fewestSongs(),
-      row: (s) => night(s, songs(s.tracks.length)),
+      row: (s, ctx) => night(s, songs(ctx.derived.songsOf(s).length)),
     },
     {
       id: 'rarity',
@@ -95,8 +95,8 @@
         return `The rooms where the most nights hold an all-timer, by share of the counted nights with a setlist played there. Only the ${fmt(a.rooms.length)} rooms with ${fmt(ctx.derived.ROOM_MIN)} such nights or more are ranked, and only up to ${a.frontier ? a.frontier.date : 'the newest marked night'}, the newest night with an all-timer marked: later nights have not been charted yet.`;
       },
       rows: (ctx) => ctx.derived.allTimers().rooms,
-      row: (x) => ({ lead: x.venue.name, sub: `${x.venue.city} · ${fmt(x.marked)} of ${fmt(x.shows)} nights${x.marked ? ` · most on ${x.best.date}` : ''}`,
-        value: `${Math.round(100 * x.share)}%`, show: x.best, k: x.best.allTimers ? x.best.tracks.find((t) => t.allTimer).k : -1 }),
+      row: (x, ctx) => ({ lead: x.venue.name, sub: `${x.venue.city} · ${fmt(x.marked)} of ${fmt(x.shows)} nights${x.marked ? ` · most on ${x.best.date}` : ''}`,
+        value: `${Math.round(100 * x.share)}%`, show: x.best, k: ctx.derived.allTimersIn(x.best) ? ctx.derived.songsOf(x.best).find((t) => t.allTimer).k : -1 }),
     },
     {
       id: 'runs',

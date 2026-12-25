@@ -9,12 +9,13 @@
   const segueTerm = (a, b) => a + '>' + b;
 
   // A setlist's terms and how often each appears. A segue joins two songs in the same set.
-  function terms(show) {
+  // songs: the show's tracks that are songs (derived.songsOf), so a drum jam is no term and no half of a pair.
+  function terms(songs) {
     const tf = new Map(), add = (t) => tf.set(t, (tf.get(t) || 0) + 1);
-    show.tracks.forEach((t, k) => {
+    songs.forEach((t, j) => {
       add(songTerm(t.song));
-      const n = show.tracks[k + 1];
-      if (t.segue && n && n.set === t.set) add(segueTerm(t.song, n.song));
+      const n = songs[j + 1];
+      if (t.segue && n && n.k === t.k + 1 && n.set === t.set) add(segueTerm(t.song, n.song));
     });
     return tf;
   }
@@ -26,9 +27,9 @@
     return { w, norm: Math.sqrt(sq) };
   }
 
-  function buildIndex(shows) {
+  function buildIndex(shows, songsOf) {
     const pool = shows.filter((s) => s.countable && s.tracks.length);
-    const bags = new Map(pool.map((s) => [s.i, terms(s)]));
+    const bags = new Map(pool.map((s) => [s.i, terms(songsOf(s))]));
     const df = new Map();
     for (const tf of bags.values()) for (const t of tf.keys()) df.set(t, (df.get(t) || 0) + 1);
     const idf = new Map([...df].map(([t, n]) => [t, Math.log(pool.length / n)]));
@@ -36,7 +37,7 @@
     for (const s of pool) {
       const v = weigh(bags.get(s.i), idf);
       vecs.set(s.i, v);
-      if (new Set(s.tracks.map((t) => t.song)).size < CANDIDATE_MIN) continue;
+      if (new Set(songsOf(s).map((t) => t.song)).size < CANDIDATE_MIN) continue;
       for (const [t, x] of v.w) if (x > 0) {
         if (!postings.has(t)) postings.set(t, []);
         postings.get(t).push([s, x]);
@@ -45,16 +46,16 @@
     return { idf, vecs, postings };
   }
 
-  HUB.makeSimilar = function makeSimilar(D) {
+  HUB.makeSimilar = function makeSimilar(D, songsOf) {
     let index = null;
-    const built = () => index || (index = buildIndex(D.shows));
+    const built = () => index || (index = buildIndex(D.shows, songsOf));
 
     // The n counted nights closest to this one, best first, skipping thin setlists, each with how many distinct songs and
     // segue pairs it shares. A show with no setlist matches nothing.
     function closest(show, n = 3) {
       if (!show.tracks.length) return Object.freeze([]);
       const { idf, vecs, postings } = built();
-      const mine = vecs.get(show.i) || weigh(terms(show), idf);
+      const mine = vecs.get(show.i) || weigh(terms(songsOf(show)), idf);
       if (!mine.norm) return Object.freeze([]);
       const acc = new Map();
       for (const [t, x] of mine.w) {

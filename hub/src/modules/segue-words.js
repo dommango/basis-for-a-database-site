@@ -7,12 +7,11 @@
   const COUNTED = 'counting every appearance, not shows (a reprise counts again)';
   const times = (n) => (n === 1 ? 'once' : `${fmt(n)} times`);
 
-  // Drumz has a line in seven setlists but is neither a song nor a jam: it stays on those nights' own setlists, and no
-  // segue is counted into or out of it.
-  const isSong = (ctx, id) => ctx.data.songs[id].title !== 'Drumz';
+  // Drumz is a drum jam, not a song (core/drum-jam.js): no segue is counted into or out of it (derived.pairs).
+  const isSong = (ctx, id) => HUB.drumJam.isSong(ctx.data.songs[id]);
 
   // Every segue from one song into another one, most common first.
-  const segues = (ctx) => ctx.derived.pairs().list.filter((p) => p.a !== p.b && isSong(ctx, p.a) && isSong(ctx, p.b));
+  const segues = (ctx) => ctx.derived.pairs().list.filter((p) => p.a !== p.b);
 
   // The segues out of this song.
   function movesOut(ctx, song) {

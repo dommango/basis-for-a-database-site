@@ -33,7 +33,7 @@ async function load() {
     throw new Error(`dist/data.json could not be read (run npm run build first): ${err.message}`);
   }
   run('core/data.js', { fetch: async () => ({ ok: true, json: async () => raw }) });
-  for (const f of ['marks.js', 'records.js', 'lineup.js', 'eras.js', 'similar.js', 'set-stats.js', 'rarity.js',
+  for (const f of ['marks.js', 'drum-jam.js', 'records.js', 'lineup.js', 'eras.js', 'similar.js', 'set-stats.js', 'rarity.js',
     'all-timers.js', 'guests.js', 'teases.js', 'fingerprints.js', 'derived.js']) run('core/' + f);
   run('modules/every-show-solid.js');
   const D = await HUB.data.load('data.json');

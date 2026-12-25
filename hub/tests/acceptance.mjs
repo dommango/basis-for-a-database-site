@@ -13,9 +13,11 @@ import { discoverViews } from '../build-views.mjs';
 
 // What the built page has to add up to. test_export.py holds data.json itself to the archive.
 const TOTAL = (() => {
-  const { shows, check, counts } = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'data.json'), 'utf8'));
+  const { shows, songs, allTimers, check, counts } = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'data.json'), 'utf8'));
   const counted = shows.filter((row) => !(row[5] & 1));
-  return { ...counts, shows: check.shows, counted: counted.length, allTimers: check.allTimers, bare: counted.filter((row) => !row[6].length).length,
+  // An all-timer mark on Drumz is on no song, so the page's all-timers leave it out.
+  const drumJams = allTimers.flatMap(([i, ...ks]) => ks.filter((k) => songs[shows[i][6][k] >> 4][0] === 'Drumz')).length;
+  return { ...counts, shows: check.shows, counted: counted.length, allTimers: check.allTimers - drumJams, bare: counted.filter((row) => !row[6].length).length,
     nye: counted.filter((row) => row[0].endsWith('-12-31')).length };
 })();
 const commas = (n) => n.toLocaleString('en-US');
@@ -23,8 +25,9 @@ const commas = (n) => n.toLocaleString('en-US');
 // after the song's last one, with songs that left and came back together sharing a row.
 const recountBustOuts = (page, line = 100) => page.evaluate((line) => {
   const played = new Map();
-  window.__hub.ctx().data.shows.filter((s) => s.tracks.length).forEach((s, at) => {
-    for (const song of new Set(s.tracks.map((t) => t.song))) played.set(song, [...(played.get(song) || []), at]);
+  const { shows, songs } = window.__hub.ctx().data;
+  shows.filter((s) => s.tracks.length).forEach((s, at) => {
+    for (const song of new Set(s.tracks.map((t) => t.song).filter((song) => songs[song].title !== 'Drumz'))) played.set(song, [...(played.get(song) || []), at]);
   });
   const waits = [...played.values()].flatMap((ats) => ats.slice(1).map((to, k) => ({ from: ats[k], to, len: to - ats[k] - 1 })));
   const long = waits.filter((w) => w.len >= line);
@@ -517,7 +520,7 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     // Recounted off the decoded tracks, not through derived.allTimers().
     const want = await page.evaluate(() => {
       const D = window.__hub.view('record-book').ctx.data, list = D.shows.filter((s) => s.tracks.length);
-      const marked = (s) => s.tracks.filter((t) => t.allTimer).length;
+      const marked = (s) => s.tracks.filter((t) => t.allTimer && D.songs[t.song].title !== 'Drumz').length;
       let at = -1;
       list.forEach((s, pos) => { if (marked(s)) at = pos; });
       const counted = list.slice(0, at + 1).filter((s) => s.countable), rooms = new Map(), days = Array.from({ length: 7 }, () => [0, 0]);
@@ -531,11 +534,11 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
       const mean = days.reduce((a, d) => a + d[1], 0) / counted.length;
       const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
       const hot = days.map((d, k) => ({ k, idx: d[0] >= 30 ? d[1] / d[0] / mean : -1 })).reduce((a, b) => (b.idx > a.idx ? b : a));
-      const takes = D.shows.flatMap((s) => s.tracks.filter((t) => t.allTimer && t.secs).map((t) => t.secs)).sort((a, b) => b - a);
+      const takes = D.shows.flatMap((s) => s.tracks.filter((t) => t.allTimer && t.secs && D.songs[t.song].title !== 'Drumz').map((t) => t.secs)).sort((a, b) => b - a);
       return { frontier: list[at].date, newest: list[list.length - 1].date, room: deep[0].name, share: `${Math.round((100 * deep[1][1]) / deep[1][0])}%`,
         day: names[hot.k], idx: hot.idx.toFixed(2), mean: mean.toFixed(2), takes: takes.length, longest: takes[0],
         nights: D.shows.filter((s) => marked(s)).length, total: D.shows.reduce((a, s) => a + marked(s), 0),
-        rows: D.shows.flatMap((s) => s.tracks.filter((t) => t.allTimer && t.secs).map((t) => `${s.date} ${window.HUB.mmss(t.secs)}${t.relisten ? ' relisten' : ''}`)) };
+        rows: D.shows.flatMap((s) => s.tracks.filter((t) => t.allTimer && t.secs && D.songs[t.song].title !== 'Drumz').map((t) => `${s.date} ${window.HUB.mmss(t.secs)}${t.relisten ? ' relisten' : ''}`)) };
     });
     const { rows: markedRows, ...totals } = want, known = new Set(markedRows);
     assert(want.total === TOTAL.allTimers && want.frontier <= want.newest, JSON.stringify(totals));
@@ -1325,7 +1328,7 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     const at = await page.evaluate(() => {
       const c = window.__hub.ctx(), key = document.querySelector('.night-date').getAttribute('href').slice('#one-show-'.length);
       const s = c.data.shows[c.derived.showByKey().get(key)];
-      return { titles: s.tracks.map((t) => c.data.songs[t.song].title),
+      return { titles: c.derived.songsOf(s).map((t) => c.data.songs[t.song].title),
         links: [...document.querySelectorAll('#home-night .night-setlist a')].map((a) => a.textContent),
         dashed: [...document.querySelectorAll('#home-night path.arc')].filter((p) => p.style.strokeDasharray).length,
         deal: document.querySelector('.night-deal').tagName, loops: window.__hub.loops(),
@@ -1853,6 +1856,48 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     const tip = await page.evaluate(() => document.getElementById('tip').innerText);
     assert(tip.includes('dyslexic, ending only'), 'the tooltip reads ' + JSON.stringify(tip));
     return 'Nughuffer (dyslexic) (ending only)';
+  });
+  await ctx.close();
+}
+{
+  // 1999-01-19 lists Drumz on a line of its own: a drum jam, not a song (core/drum-jam.js).
+  const { page, ctx } = await open('/#one-show-1999-01-19');
+  await r.check('DJ1', 'Drumz prints on its own night as a drum jam, uncounted, and is in no search, song page or list', async () => {
+    await sleep(600);
+    const at = await page.evaluate(() => {
+      const c = window.__hub.ctx(), s = window.__hub.view('one-show').show;
+      return { text: document.querySelector('#one-show .inv-setlist').textContent, info: document.querySelector('#one-show .inv-info').textContent,
+        lines: s.tracks.length, nights: c.derived.setlists().filter((x) => x.tracks.some((t) => !c.derived.isSong(t.song))).map((x) => x.date) };
+    });
+    assert(at.text.includes('Trooper McCue > Drumz (drum jam) > Bernstein and Chasnoff'), 'the setlist reads ' + JSON.stringify(at.text));
+    assert(at.info.includes(`${at.lines - 1} songs`), 'the drum jam is counted as a song: ' + JSON.stringify(at.info));
+    assert(at.nights.join() === '1998-01-28,1998-06-04,1999-01-19,1999-01-28,2000-08-25,2014-02-21,2014-02-22', 'the nights that list it: ' + at.nights.join());
+    await page.locator('#search-input').fill('drumz');
+    await sleep(200);
+    assert(await page.locator('.search-option').count() === 0, 'search offers Drumz');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { location.hash = '#connections/drumz'; });
+    await sleep(600);
+    const song = await page.evaluate(() => HUB.store.get().song);
+    assert(song === null, 'Drumz still has a song page');
+    // Dealt on the home screen, the night's drawing names the drum jam, and clicking it opens nothing.
+    await go(page, 'home');
+    await page.evaluate(() => {
+      const from = document.querySelector('.night-date').textContent, real = Math.random;
+      const pool = window.__hub.ctx().derived.setlists().filter((s) => s.countable && s.tracks.length >= 8 && s.date !== from);
+      Math.random = () => (pool.findIndex((s) => s.date === '1999-01-19') + 0.5) / pool.length;
+      if (from !== '1999-01-19') document.querySelector('.night-deal').click();
+      Math.random = real;
+    });
+    await sleep(1200);
+    assert(await page.locator('.night-date').textContent() === '1999-01-19', 'the home screen did not deal 1999-01-19');
+    const label = page.locator('#home-night .arc-svg text.song', { hasText: 'Drumz (drum jam)' }), k = await label.getAttribute('data-k');
+    await label.click();
+    await page.locator(`#home-night .arc-svg circle.node[data-k="${k}"]`).click();
+    await sleep(400);
+    const home = await page.evaluate(() => ({ page: window.__hub.page(), song: window.__hub.state().song }));
+    assert(home.page === 'home' && home.song === null, 'the drum jam in the drawing opened ' + JSON.stringify(home));
+    return at.nights.length + ' nights list it';
   });
   await ctx.close();
 }
@@ -3742,9 +3787,10 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await r.check('SN5', 'Drumz is no song: the Segue Network and Segue chains neither pick it nor count a segue into it or out of it', async () => {
     const got = await page.evaluate(() => {
       const c = window.__hub.ctx(), id = c.data.songs.findIndex((s) => s.title === 'Drumz'), W = window.HUB.segueWords;
-      const near = c.derived.pairs().list.filter((p) => p.b === id).map((p) => p.a);
-      return { id, near: near.length, nights: c.data.shows.filter((s) => s.tracks.some((t) => t.song === id)).length, in: W.segues(c).filter((p) => p.a === id || p.b === id).length,
-        short: near.every((a) => W.movesOut(c, a).list.length === c.derived.pairs().list.filter((p) => p.a === a && p.b !== a).length - 1) };
+      // The songs that ran straight into it, read off the setlists; the pairs must hold none of these segues.
+      const near = [...new Set(c.data.shows.flatMap((s) => s.tracks.filter((t, k) => c.derived.segueAt(s, k) && s.tracks[k + 1].song === id).map((t) => t.song)))];
+      return { id, near: near.length, nights: c.data.shows.filter((s) => s.tracks.some((t) => t.song === id)).length, in: [...c.derived.pairs().list, ...W.segues(c)].filter((p) => p.a === id || p.b === id).length,
+        short: near.every((a) => { const m = W.movesOut(c, a).list; return m.length > 0 && m.every((p) => p.b !== id); }) };
     });
     assert(got.id >= 0 && got.near > 0 && got.nights === 7, 'Drumz left the setlists: ' + JSON.stringify(got));
     assert(got.in === 0 && got.short, 'a segue still ends at Drumz: ' + JSON.stringify(got));
@@ -4066,10 +4112,10 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await sleep(400);
     const rows = await pairs();
     const source = await page.evaluate(() => {
-      const { data, derived } = window.__hub.ctx(), M = window.HUB.MARKS;
-      const both = data.completions.filter((c) => data.shows[c.open].tracks[c.openK].marks & M.unfinished && data.shows[c.show].tracks[c.k].marks & M.endingOnly);
-      const marked = derived.setlists().reduce((a, s) => a + s.tracks.filter((t) => t.marks & M.unfinished).length, 0);
-      const sameNight = derived.setlists().flatMap((s) => s.tracks.filter((t) => t.marks & M.unfinished
+      const { data, derived } = window.__hub.ctx(), M = window.HUB.MARKS, isSong = (t) => data.songs[t.song].title !== 'Drumz';
+      const both = data.completions.filter((c) => isSong(data.shows[c.open].tracks[c.openK]) && data.shows[c.open].tracks[c.openK].marks & M.unfinished && data.shows[c.show].tracks[c.k].marks & M.endingOnly);
+      const marked = derived.setlists().reduce((a, s) => a + s.tracks.filter((t) => isSong(t) && t.marks & M.unfinished).length, 0);
+      const sameNight = derived.setlists().flatMap((s) => s.tracks.filter((t) => isSong(t) && t.marks & M.unfinished
         && s.tracks.slice(t.k + 1).some((x) => x.song === t.song && x.marks & M.endingOnly)).map((t) => `${s.date} ${data.songs[t.song].title}`));
       return { both: both.length, marked, sameNight, hanging: derived.leftHanging().length };
     });

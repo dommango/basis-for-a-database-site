@@ -7,7 +7,7 @@
   const plural = (n, one, many = one + 's') => `${fmt(n)} ${n === 1 ? one : many}`;
   const span = (p) => (p.first.year === p.last.year ? String(p.first.year) : `${p.first.year}–${p.last.year}`);
   const tally = (p) => `${plural(p.nights.length, 'night')} · ${plural(p.credits, 'song')}`;
-  const songsOf = (ctx, n) => n.ks.map((k) => ctx.data.songs[n.show.tracks[k].song].title);
+  const songsOf = (ctx, n) => n.ks.map((k) => HUB.drumJam.lineTitle(ctx.data.songs[n.show.tracks[k].song]));
 
   function poster(root, ctx) {
     const g = ctx.derived.guests();
@@ -145,7 +145,7 @@
     { label: 'The newest sit-in', run(v) {
       const s = v.g.nights[v.g.nights.length - 1], names = namesOn(v, s);
       reveal(v, leadOf(v, s));
-      const songs = new Set(v.g.sitIns(s).flatMap((x) => x.ks)).size;
+      const songs = new Set(v.g.sitIns(s).flatMap((x) => x.ks).filter((k) => v.ctx.derived.isSong(s.tracks[k].song))).size;
       return `${s.date} at ${place(s)}: ${names.join(', ')} sat in${songs ? `, on ${plural(songs, 'song')}` : ''}.`;
     } },
   ];

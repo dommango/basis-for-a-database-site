@@ -1,4 +1,4 @@
-// Load core/derived.js (with the marks.js, records.js, similar.js, set-stats.js, rarity.js, all-timers.js, guests.js, teases.js and fingerprints.js it composes in), so the selectors can be unit tested in node without a browser.
+// Load core/derived.js (with the marks.js, drum-jam.js, records.js, similar.js, set-stats.js, rarity.js, all-timers.js, guests.js, teases.js and fingerprints.js it composes in), so the selectors can be unit tested in node without a browser.
 // The files are browser source: they hang their factories off a global HUB and touch nothing else, so
 // wrapping each in a function with its own HUB is enough. It runs in this realm on purpose — a
 // vm context would hand back arrays whose prototype no assertion here would recognise.
@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
-const CORE = ['marks.js', 'records.js', 'lineup.js', 'eras.js', 'similar.js', 'set-stats.js', 'rarity.js', 'all-timers.js', 'guests.js', 'teases.js', 'fingerprints.js', 'derived.js'];
+const CORE = ['marks.js', 'drum-jam.js', 'records.js', 'lineup.js', 'eras.js', 'similar.js', 'set-stats.js', 'rarity.js', 'all-timers.js', 'guests.js', 'teases.js', 'fingerprints.js', 'derived.js'];
 
 // Each file runs against the one HUB, in the order given.
 function run(HUB, files) {

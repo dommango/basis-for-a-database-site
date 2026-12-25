@@ -5,7 +5,7 @@
   const OPENERS_SHOWN = 10; // the openers list starts this long, with the rest a click away
   const MOVES_SHOWN = 8;    // the segues out of one song, most common first
 
-  const { times, isSong, movesOut, leadLine, segued } = HUB.segueWords;
+  const { times, movesOut, leadLine, segued } = HUB.segueWords;
   const shows = (n) => `${fmt(n)} show${n === 1 ? '' : 's'}`;
 
   // Songs the band has opened a countable show with, most often first. The archive files an unnamed
@@ -13,8 +13,8 @@
   function openers(ctx) {
     const m = new Map();
     for (const s of ctx.derived.countable()) {
-      const t = s.tracks[0];
-      if (t && isSong(ctx, t.song) && !/^jam$/i.test(ctx.data.songs[t.song].title)) m.set(t.song, (m.get(t.song) || 0) + 1);
+      const t = ctx.derived.songsOf(s)[0];
+      if (t && !/^jam$/i.test(ctx.data.songs[t.song].title)) m.set(t.song, (m.get(t.song) || 0) + 1);
     }
     return [...m].map(([song, n]) => ({ song, n })).sort((a, b) => b.n - a.n || a.song - b.song);
   }
@@ -217,7 +217,7 @@
     for (const s of d.setlists()) {
       let run = [];
       s.tracks.forEach((t, k) => {
-        run.push(t.song);
+        if (d.isSong(t.song)) run.push(t.song);
         if (!d.segueAt(s, k)) { if (run.length > best.length) best = run; run = []; }
       });
     }

@@ -51,9 +51,9 @@
     const tag = ctx.derived.showSuffix(s), rare = ctx.derived.rarity().of(s);
     ctx.tip.show([[tag ? `${s.date} · ${tag}` : s.date, ''], ['', [s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(', ')],
       ['', !s.countable ? NOT_COUNTED[s.reason] || 'cancelled or not a concert' : s.votes ? `${s.avg.toFixed(2)} from ${s.votes} vote${s.votes === 1 ? '' : 's'}` : 'no votes yet'],
-      ['', s.tracks.length ? `${s.tracks.length} songs${s.opera ? ' · ' + s.opera : ''}` : 'no setlist in the archive'],
+      ['', s.tracks.length ? `${ctx.derived.songsOf(s).length} songs${s.opera ? ' · ' + s.opera : ''}` : 'no setlist in the archive'],
       rare ? ['', gapLine(rare)] : null,
-      s.allTimers ? ['', allTimerLine(ctx, s, false)] : null,
+      ctx.derived.allTimersIn(s) ? ['', allTimerLine(ctx, s, false)] : null,
       s.tapes ? ['', HUB.tapeLine(s)] : null].filter(Boolean), x, y, opts);
   }
 
@@ -223,7 +223,7 @@
     for (const s of D.shows) {
       const p = pos(v, s.i, t, rm);
       if (!p) continue;
-      const off = (v.opera && !s.opera) || (v.jams && !s.allTimers) || (v.lit && !v.lit.has(s.i));
+      const off = (v.opera && !s.opera) || (v.jams && !v.ctx.derived.allTimersIn(s)) || (v.lit && !v.lit.has(s.i));
       g.globalAlpha = p[2] * (off ? 0.16 : 1) * (s.i === v.best ? 1 : dimOthers);
       drawNight(g, P, s, v.prints[s.i], p[0], p[1], R, by, sheet);
     }

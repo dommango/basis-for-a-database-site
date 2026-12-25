@@ -9,7 +9,7 @@
     const yearly = derived.yearly().map((d) => ({ ...d, chain: d.setlists >= 4 ? d.chain : null }));
     const rated = derived.setlists().filter((s) => s.countable && s.votes >= 10);
     const groups = new Map(['0', '1', '2', '3', '4+'].map((k) => [k, []]));
-    const share = (s) => { let n = 0; for (let k = 0; k < s.tracks.length - 1; k++) if (derived.segueAt(s, k)) n++; return n / s.tracks.length; };
+    const share = (s) => derived.seguedSongs(s) / derived.songsOf(s).length;
     const xs = [], ys = [];
     for (const s of rated) {
       const r = derived.returns(s).length;
@@ -17,7 +17,7 @@
       xs.push(share(s)); ys.push(s.avg);
     }
     const returns = [...groups].map(([k, v]) => ({ k, n: v.length, avg: v.reduce((a, b) => a + b, 0) / v.length }));
-    const y2024 = derived.setlists().filter((s) => s.year === 2024 && s.countable && s.tracks.length >= 12);
+    const y2024 = derived.setlists().filter((s) => s.year === 2024 && s.countable && derived.songsOf(s).length >= 12);
     if (!y2024.length || returns.some((g) => !g.n) || !yearly.some((d) => d.share >= 0.5) || !yearly.some((d) => d.votes >= 100)) return null;
     const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length;
     const mx = mean(xs), my = mean(ys);

@@ -46,7 +46,7 @@ test('fan A, the regular: the figures the plan quotes', () => {
   assert.deepEqual(c.songs.top.slice(0, 3).map((x) => [T(x.song), x.n]), [['Above the Waves', 17], ['Cyclone', 15], ['Story of the World', 13]]);
   assert.deepEqual([T(c.songs.follows.song), c.songs.follows.n], ['Sweating Bullets', 7]);
   close(c.songs.follows.expected, 2.5, 0.05);
-  assert.equal(c.segues.segues, 506);
+  assert.equal(c.segues.segues, 505);
   close(c.segues.share.mine, 0.59, 0.005);
   assert.deepEqual([c.segues.chain.show.date, c.segues.chain.len], ['2007-05-21', 8]);
   assert.deepEqual(c.segues.chain.songs.map(T), ['Jam', 'Svenghali', 'Jigsaw Earth', 'Orch Theme', 'Jigsaw Earth', 'Magellan', 'Lunar Pursuit', 'Magellan']);

@@ -105,7 +105,7 @@
 
   // ---- A picked song and its orbits ----
 
-  // The song the store holds, where it is one: Drumz, which a setlist can link here, is not.
+  // The song the store holds, where it is one: Drumz is not.
   function picked(ctx) {
     const { song } = ctx.store.get();
     return song != null && HUB.segueWords.isSong(ctx, song) ? song : null;
@@ -174,13 +174,13 @@
     g.globalAlpha = 1;
   }
 
-  // The loaded show's path, up to the arcs playhead. Songs the web lacks at this threshold become ghost nodes.
+  // The loaded show's path, up to the arcs playhead. Songs the web lacks at this threshold, and a drum jam, become ghost nodes.
   function route(v) {
     const st = HUB.store.get(), s = v.ctx.data.shows[st.show];
     if (!s || !v.routeOn) return null;
     const upto = Math.min(st.cursor, s.tracks.length - 1);
     return s.tracks.slice(0, upto + 1).map((t, k) => v.byId.get(t.song) || {
-      ghost: true, id: t.song, name: v.ctx.data.songs[t.song].title,
+      ghost: true, id: t.song, name: HUB.drumJam.lineTitle(v.ctx.data.songs[t.song]),
       x: v.W * (0.08 + 0.84 * HUB.hash01(t.song, 11)), y: v.H * (0.1 + 0.8 * HUB.hash01(t.song, 12)), k });
   }
 
@@ -461,7 +461,7 @@
     { label: 'Trace one night through the web', run(v, ctx) {
       ctx.store.set({ song: null }, 'connections');
       const s = trace(v, ctx);
-      return `${s.date} at ${s.venue.name}, song by song. Dashed rings are songs this web leaves out.`;
+      return `${s.date} at ${s.venue.name}, in setlist order. Dashed rings are songs and other setlist entries this web leaves out.`;
     } },
     { label: 'The song that segues into the most others', run(v, ctx) {
       stopTrace(v);

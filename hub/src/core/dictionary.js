@@ -26,7 +26,8 @@
       ['unfinished', 'The band left the song without its ending that night, and discobiscuits.net marks that play unfinished. Unfinished joins it to a later night only if the play there is linked back to it and marked ending only. A song can also get its ending later the same night. Every other one is left unfinished, with no finish noted.'],
       ['beginning, middle or ending only', 'The band played just that part of the song.'],
       ['tease', 'A bit of one song played inside another. Teases also counts samples, jams on another song, intros, fake-outs (the band makes as if to start a song, then doesn’t) and lyric quotes (a line sung from another song).'],
-      ['jam, Drumz', 'Open playing that the setlist lists by itself, not as part of a song. It counts as one of the night’s songs, but never as a debut or a one-off.'],
+      ['jam', 'Open playing that the setlist lists by itself, not as part of a song. It counts as one of the night’s songs, but never as a debut or a one-off.'],
+      ['Drumz', 'A drum jam that a few setlists list by itself. It’s not a song: it isn’t counted with the night’s songs, and you’ll only find it on those nights’ own setlists.'],
       ['rock opera nights', 'Nights that discobiscuits.net marks as holding one of the band’s rock operas. The button on Every show goes by that mark, not by the songs on the setlist, and dims every other night.'],
     ]];
   }

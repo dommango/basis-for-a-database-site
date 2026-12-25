@@ -1,5 +1,5 @@
 // Show fingerprints: each counted night read as the handful of things a glyph draws. How many
-// songs, where the band stopped and where it segued, which plays the source marks as all-timers,
+// songs (a drum jam is none), where the band stopped and where it segued, which plays the source marks as all-timers,
 // how rare the setlist was and whose drums it was; plus the plays left unfinished, which the glyph
 // doesn't draw but its hover names.
 // Look-alikes: the same nights grouped by setlist alone. Each night is joined to the one whose setlist
@@ -13,8 +13,8 @@
     const rarity = derived.rarity(), M = HUB.MARKS;
 
     function print(show) {
-      const plays = Object.freeze(show.tracks.map((t) => Object.freeze({
-        stop: !derived.segueAt(show, t.k), allTimer: t.allTimer, open: !!(t.marks & M.unfinished) })));
+      const plays = Object.freeze(derived.songsOf(show).map((t) => Object.freeze({
+        stop: !derived.songSegueAt(show, t.k), allTimer: t.allTimer, open: !!(t.marks & M.unfinished) })));
       const count = (key) => plays.reduce((a, p) => a + (p[key] ? 1 : 0), 0);
       const era = HUB.eraOf(eras, show.date);
       return Object.freeze({ show, plays, songs: plays.length, segues: plays.length - count('stop'),

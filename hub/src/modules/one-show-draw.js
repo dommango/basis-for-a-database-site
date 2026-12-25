@@ -36,7 +36,7 @@
       G = HUB.arcLayout(s, width, ctx.derived);
       root.replaceChildren();
       root.setAttribute('width', G.W); root.setAttribute('height', G.H); root.setAttribute('viewBox', `0 0 ${G.W} ${G.H}`);
-      root.setAttribute('aria-label', `Setlist of ${s.date}: ${s.tracks.length} songs, ${G.arcs.length} reprises`);
+      root.setAttribute('aria-label', `Setlist of ${s.date}: ${ctx.derived.songsOf(s).length} songs, ${G.arcs.length} reprises`);
       const L = (layers = { pool: svg('g'), arcs: svg('g'), moire: svg('g'), base: svg('g'), peak: svg('g'), nodes: svg('g'), busts: svg('g'), film: svg('g'), labels: svg('g'), head: svg('g') });
       Object.values(L).forEach((g) => root.append(g));
       L.pool.append(svg('circle', { class: 'pool', r: 120, cx: -200, cy: -200, fill: 'url(#arcpool)' }));
@@ -73,7 +73,7 @@
       // nodes, labels
       s.tracks.forEach((t, k) => {
         const [x, y] = G.pt(G.pos[k], 0);
-        const title = ctx.data.songs[t.song].title;
+        const title = HUB.drumJam.lineTitle(ctx.data.songs[t.song]);
         L.nodes.append(svg('circle', { class: 'node', cx: x, cy: y, r: 5, 'data-k': k }));
         const short = title.length > 28 ? title.slice(0, 27) + '…' : title;
         const lbl = G.vertical
