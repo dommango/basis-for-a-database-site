@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked playing itself: BP1 to BP11, on the five invented sample fans.
+// Acceptance checks for Bisco Cracked playing itself: BP1 to BP13, on the five invented sample fans.
 // Usage: node tests/biscuits-cracked-play.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:biscuits-cracked-play
 //
@@ -381,6 +381,15 @@ await r.check('BP12', 'Halfway through the drums card’s build the leading drum
   assert(rest.big === rest.label && num(mid.big) < num(rest.big), `at rest the figure says ${rest.big}, ${who}'s label ${rest.label} (halfway ${mid.big})`);
   await ctx.close();
   return `${who} ${mid.big} halfway, ${rest.big} at rest`;
+});
+
+await r.check('BP13', 'The Photograph finishes arriving when the story plays on to it: its chips and buttons are in full view, not left faded out', async () => {
+  const { ctx, page, log } = await openStory(b, base, fan('c'), PLAY);
+  const { ids } = await story(page);
+  await go(page, ids.length - 1);
+  await page.waitForFunction(() => [...document.querySelectorAll('.ck-stage .ck-card:last-child .ck-lines > *')].every((n) => n.style.opacity === '1'), null, { timeout: 8000 });
+  assert((await clockState(page)).ended && !log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
 });
 
 await b.close();

@@ -182,11 +182,38 @@
 .was-there[aria-pressed="true"]{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--now)}
 .was-there[aria-pressed="true"]::before{content:"✓"}
 
-/* Bisco Cracked's shows step: the paste box on top, Phantasy Tour's three steps, one search, and Crack it (with
-   sound, and beside it without) held at the foot of the screen. The how line is about the story, so it waits for
-   it. 16 px text in the boxes keeps a phone from zooming in on them. */
+/* Bisco Cracked's shows step: the list by year, the paste box with Phantasy Tour's three steps and one search, and the
+   one big Play, held at the foot of a phone's screen and beside the list on a wide one. The how line is about the
+   story, so it waits for it. 16 px text in the boxes keeps a phone from zooming in on them. */
 #biscuits-cracked.ck-ramp-on .how{display:none}
-.ck-ramp{display:grid;gap:10px;max-width:560px}
+.ck-ramp{max-width:600px}
+.ck-ramp-main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+.ck-ramp [hidden]{display:none}
+.ck-sum{margin:-6px 0 0;font:500 .85rem/1.4 var(--mono);color:var(--text-muted)}
+.ck-tools,.ck-ask div{display:flex;flex-wrap:wrap;gap:8px}
+.ck-ask,.ck-cleared{display:grid;gap:10px;padding:16px;background:var(--surface-raised);box-shadow:inset 3px 0 0 var(--return)}
+.ck-ask h3{margin:0;font:700 1.05rem/1.2 var(--display)}
+.ck-ask p,.ck-cleared p{margin:0;font-size:.95rem;max-width:52ch}
+.ck-ask .ck-clear-yes{background:var(--text);color:var(--surface);font-weight:700;box-shadow:none}
+.ck-cleared{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.ck-cleared .ck-clear-undo{background:var(--return);color:var(--surface);font-weight:700;box-shadow:none}
+.ck-add{display:grid;gap:10px;padding:14px 0;box-shadow:inset 0 1px 0 var(--rule),inset 0 -1px 0 var(--rule)}
+.ck-ramp-main.fresh .ck-add{padding-top:0;box-shadow:none}
+.ck-list{display:grid;gap:18px}
+.ck-year h3{display:flex;justify-content:space-between;align-items:baseline;margin:0;padding-bottom:6px;box-shadow:inset 0 -1px 0 var(--rule);font:600 1rem/1.2 var(--display)}
+.ck-year h3 span{font:500 .75rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.ck-year ul{list-style:none;margin:0;padding:0}
+.ck-night{display:flex;gap:10px;align-items:center;min-height:56px;box-shadow:inset 0 -1px 0 var(--rule);font-size:.95rem}
+.ck-night .num{flex:0 0 10.5ch;font-family:var(--mono);font-size:.82rem;color:var(--text-muted)}
+.ck-room{flex:1 1 0;min-width:0;display:grid;gap:1px}
+.ck-room b{font-weight:500}
+.ck-room small{font-size:.8rem;color:var(--text-muted)}
+.ck-room b,.ck-room small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ck-x{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--text-muted)}
+.ck-x:hover{color:var(--text)}
+.ck-night.off .num,.ck-night.off .ck-room *{text-decoration:line-through;color:var(--text-muted)}
+.ck-off{flex:none;font:500 .72rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.ck-undo{flex:none;min-width:44px;min-height:44px;color:var(--return);font-weight:600;text-decoration:underline;text-underline-offset:.2em}
 .ck-ramp-h{margin:0;font:700 var(--fs-display-m)/1.1 var(--display)}
 .ck-paste,.ck-find-box{font-size:16px}
 .ck-paste{min-height:9.5em}
@@ -205,7 +232,7 @@
 .ck-find{display:grid;gap:8px;margin-top:14px;padding-top:14px;box-shadow:inset 0 1px 0 var(--rule)}
 .ck-find-said{margin:0;font-size:.8rem}
 .ck-find-said:empty{display:none}
-.ck-hits,.ck-chips{list-style:none;margin:0;padding:0}
+.ck-hits{list-style:none;margin:0;padding:0}
 .ck-hits{display:grid}
 .ck-hits:empty{display:none}
 .ck-hit{width:100%;min-height:44px;display:grid;grid-template-columns:11ch minmax(0,1fr) 2ch;gap:10px;align-items:center;text-align:left;
@@ -214,27 +241,29 @@
 .ck-hit[aria-pressed="true"]::after{content:"✓";color:var(--return)}
 .ck-hit .num{color:var(--text-muted)}
 .ck-hit[aria-pressed="true"] .num{color:var(--return)}
-.ck-chips{display:flex;flex-wrap:wrap;gap:6px}
-.ck-chips[hidden]{display:none}
-.ck-chip-x{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 10px;background:var(--surface-raised);
-  box-shadow:inset 0 0 0 1px var(--rule);font-size:.8rem;color:var(--text)}
-.ck-chip-x:hover{box-shadow:inset 0 0 0 1px var(--text-muted)}
-.ck-chip-x span:last-child{color:var(--text-muted)}
-.ck-chips-more{min-height:44px;font-size:.8rem}
-.ck-go{position:sticky;bottom:calc(var(--player,0px) + var(--pwa-hint,0px));z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;
-  padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);box-shadow:0 -1px 0 var(--rule)}
-.ck-count{margin:0;font-family:var(--mono);font-size:.85rem;color:var(--text-muted)}
-.ck-crack{background:var(--return);color:var(--surface);font-weight:700;box-shadow:none;padding:0 28px}
+/* Play. On a phone the row under it is as tall as the page's feedback button and stands level with it, 16 px up, so the
+   button covers neither Play nor Play without sound. */
+.ck-go{position:sticky;bottom:calc(var(--player,0px) + var(--pwa-hint,0px));z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;margin-top:14px;
+  padding:12px 0 calc(16px + env(safe-area-inset-bottom,0px));background:var(--surface);box-shadow:0 -1px 0 var(--rule)}
+.ck-count{grid-area:2/1;align-self:center;margin:0;font-family:var(--mono);font-size:.85rem;color:var(--text-muted)}
+.ck-crack{grid-area:1/1/2/3;min-height:64px;justify-content:space-between;gap:12px;padding:0 20px 0 18px;background:var(--return);color:var(--surface);box-shadow:none}
+.ck-crack b,.ck-crack span{display:inline-flex;align-items:center;gap:10px}
+.ck-crack b{font:800 1.5rem/1 var(--display);letter-spacing:-.01em}
+.ck-crack span{gap:6px;font:600 .95rem/1 var(--body)}
 .ck-crack:hover{box-shadow:inset 0 0 0 2px var(--now)}
 .ck-crack[disabled]{background:var(--surface-raised);color:var(--text-muted);box-shadow:inset 0 0 0 1px var(--rule);cursor:default}
-.ck-cracks{display:flex;gap:8px}
-.ck-quiet[disabled]{color:var(--text-muted);box-shadow:inset 0 0 0 1px var(--rule);cursor:default}
-/* On a phone the two presses take the bar's whole width, above the count, which keeps clear of the page's feedback button */
-@media (max-width:560px){
-  .ck-go{flex-direction:column-reverse;align-items:stretch;gap:8px}
-  .ck-count{min-height:44px;display:flex;align-items:center;padding-right:60px}
-  .ck-crack{flex:1 1 auto;justify-content:center;padding:0 16px}
-  .ck-quiet{justify-content:center;padding:0 14px}}
+.ck-quiet{grid-area:2/2;min-height:44px;margin-right:60px;color:var(--text);text-decoration:underline;text-underline-offset:.2em;font-size:.95rem}
+.ck-quiet[disabled]{color:var(--text-muted);cursor:default}
+.ck-go-note{display:none;margin:0;font-size:.85rem;color:var(--text-muted)}
+@media (min-width:900px){
+  .ck-ramp{max-width:none;display:grid;grid-template-columns:minmax(0,600px) 340px;gap:64px;align-items:start}
+  .ck-go{top:calc(var(--deck-h) + 24px);bottom:auto;grid-template-columns:minmax(0,1fr);gap:10px;margin:0;padding:20px;background:var(--surface-raised);box-shadow:none}
+  .ck-go>*{grid-area:auto}
+  .ck-count{color:var(--text)}
+  .ck-crack[disabled]{background:var(--surface)}
+  .ck-go-note{display:block}
+  .ck-quiet{justify-self:start;margin:0}
+}
 
 /* Bisco Cracked: the story. Every size on a card is in u, one 390th of the card's width (--u, set per card). */
 
@@ -246,12 +275,15 @@ body:has(#biscuits-cracked:not([hidden])) .pwa-hint{display:none}
 #biscuits-cracked.ck-on{padding-top:0;gap:0}
 #biscuits-cracked.ck-on .mod-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #biscuits-cracked.ck-on .how{display:none}
+.ck-stand{position:relative;flex:none}
+.ck-play.cooking .ck-step{visibility:hidden}
 .ck-play{display:flex;align-items:center;justify-content:center;gap:16px;padding-top:24px}
 .ck-step{flex:none;border-radius:22px;box-shadow:inset 0 0 0 1px var(--rule)}
 .ck-step:hover{box-shadow:inset 0 0 0 1px var(--text-muted)}
 .ck-step[disabled]{visibility:hidden}
 .ck-after{margin:0;padding-top:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px}
 .ck-clock,.ck-edit{display:inline-block;padding:10px 4px;color:var(--text-muted);font:inherit}
+.ck-edit{color:var(--text);text-decoration:underline;text-underline-offset:.2em}
 .ck-clock:hover,.ck-edit:hover{color:var(--text)}
 @media (max-width:760px){
   .ck-play{display:block;padding-top:0;margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px))) calc(-1 * max(16px,env(safe-area-inset-right,0px)))}
@@ -296,6 +328,14 @@ body:has(#biscuits-cracked:not([hidden])) .pwa-hint{display:none}
 /* the card on the stage: its segment fills as its dwell runs (--p, 0 to 1; whole at rest and under reduced motion) */
 .ck-strip i.now{background:linear-gradient(to right,var(--now) calc(var(--p,1)*100%),var(--rule) 0)}
 .ck-ctl{flex:none;display:flex;align-items:center}
+/* a bordered pill in row 1's own type (Your shows, and Skip while the story cooks); its press reaches 44u */
+.ck-pill{position:relative;flex:none;display:inline-flex;align-items:center;gap:calc(var(--u)*6);height:calc(var(--u)*28);margin:calc(var(--u)*-8) 0;padding:0 calc(var(--u)*10);border:0;
+  border-radius:calc(var(--u)*14);background:none;box-shadow:inset 0 0 0 1px var(--ground);color:var(--text);font:500 calc(var(--u)*11)/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:pointer}
+.ck-pill::after{content:"";position:absolute;inset:calc(var(--u)*-8) 0}
+.ck-pill svg{width:calc(var(--u)*13);height:calc(var(--u)*13)}
+.ck-pill:hover{box-shadow:inset 0 0 0 1px var(--text)}
+.ck-pill:focus-visible{outline:2px solid var(--segue);outline-offset:2px}
+.ck-yours{margin-right:calc(var(--u)*2)}
 .ck-pp{flex:none;display:grid;place-items:center;width:calc(var(--u)*44);height:calc(var(--u)*44);margin:calc(var(--u)*-16) 0;padding:0;border:0;background:none;color:var(--text-muted);cursor:pointer}
 .ck-pp svg{width:calc(var(--u)*16);height:calc(var(--u)*16)}
 .ck-pp:hover{color:var(--text)}
@@ -362,12 +402,52 @@ body:has(#biscuits-cracked:not([hidden])) .pwa-hint{display:none}
 .ck-chip{min-height:calc(var(--u)*32);padding:0 calc(var(--u)*12);border:0;border-radius:calc(var(--u)*16);background:none;color:var(--text-muted);
   box-shadow:inset 0 0 0 1px var(--rule);font:500 calc(var(--u)*11)/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .ck-chip[aria-pressed="true"]{color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
-.ck-btns{display:flex;gap:calc(var(--u)*8)}
+.ck-btns{display:flex;flex-wrap:wrap;gap:calc(var(--u)*8)}
 .ck-btn{min-height:calc(var(--u)*44);padding:0 calc(var(--u)*16);display:inline-flex;align-items:center;border:0;border-radius:0;background:var(--surface-raised);color:var(--text);
   box-shadow:inset 0 0 0 1px var(--rule);font:500 calc(var(--u)*14)/1 var(--body);cursor:pointer}
 .ck-btn.ck-save{background:var(--now);color:var(--surface);box-shadow:none;border-radius:calc(var(--u)*22);font-weight:600}
 .ck-said{min-height:calc(var(--u)*12.5);font:400 calc(var(--u)*12.5)/1 var(--body);color:var(--text)}
 .ck-flash{position:absolute;inset:0;background:var(--now);pointer-events:none}
+
+/* The logo that fills as the work is done (biscuits-cracked-cook.js), and Make the video's words beside it */
+.ck-mark-base{fill:var(--rule)}
+.ck-mark-fill{fill:var(--you)}
+.ck-mark-fill.whole{fill:var(--text)}
+.ck-mark-glow{fill:var(--you);opacity:0}
+.ck-vid{flex:1 0 100%;display:grid;grid-template-columns:calc(var(--u)*44) minmax(0,1fr);gap:calc(var(--u)*16);align-items:center;min-height:calc(var(--u)*44);padding-left:calc(var(--u)*4)}
+.ck-vid .ck-mark{width:calc(var(--u)*44);height:calc(var(--u)*44)}
+.ck-vid.made .ck-mark-base{fill:none}
+.ck-vid b{display:block;font:600 calc(var(--u)*15)/1.25 var(--body)}
+.ck-vid span{display:block;font:400 calc(var(--u)*12.5)/1.35 var(--body);color:var(--text-muted)}
+
+/* Cooking: over the stage, its logo where card one's drawing of it stands. The parting itself is run by the script. */
+.ck-cook{position:absolute;inset:0;z-index:6;overflow:hidden;color:var(--text);text-align:left}
+.ck-cook-back,.ck-cook-words{position:absolute;inset:0}
+.ck-cook-back{background:var(--surface)}
+.ck-cook-words{padding:0 calc(var(--u)*24)}
+.ck-cook .ck-chrome{height:calc(var(--u)*56)}
+.ck-cook .ck-name h2,.ck-cook .ck-name p{margin:0}
+.ck-cook .ck-name p{margin-top:calc(var(--u)*7)}
+.ck-cook .ck-mark{position:absolute;pointer-events:none}
+.ck-steps{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--u)*7)}
+.ck-steps li{display:grid;grid-template-columns:calc(var(--u)*18) minmax(0,1fr) auto;gap:calc(var(--u)*8);align-items:baseline;font:500 calc(var(--u)*15)/1.3 var(--body);color:var(--text-muted)}
+.ck-steps i{font:600 calc(var(--u)*13)/1 var(--mono);color:var(--text-muted)}
+.ck-steps em{font:500 calc(var(--u)*12)/1 var(--mono);color:var(--text-muted)}
+.ck-steps .done,.ck-steps .now,.ck-steps .done i{color:var(--text)}
+.ck-steps .now i{color:var(--you)}
+.ck-steps small{display:block;font:400 calc(var(--u)*12.5)/1.35 var(--body);color:var(--text-muted)}
+.ck-dots{position:absolute;left:calc(var(--u)*24);right:calc(var(--u)*24);display:flex;flex-wrap:wrap;gap:calc(var(--u)*5) calc(var(--u)*12);font:500 calc(var(--u)*10.5)/1 var(--mono);color:var(--text-muted)}
+.ck-dots span{display:inline-flex;align-items:center;gap:calc(var(--u)*5)}
+.ck-dots i{display:inline-flex;flex-wrap:wrap;gap:calc(var(--u)*2)}
+.ck-dots b{width:calc(var(--u)*5);height:calc(var(--u)*5);border-radius:50%;background:var(--now)}
+.ck-dots.many{gap:calc(var(--u)*4) calc(var(--u)*8);font-size:calc(var(--u)*9)}
+.ck-dots.many i{gap:calc(var(--u)*1)}
+.ck-dots.many b{width:calc(var(--u)*3);height:calc(var(--u)*3)}
+.ck-cook-calm{position:absolute;left:calc(var(--u)*24);right:calc(var(--u)*24);bottom:calc(var(--u)*14);margin:0;font:400 calc(var(--u)*12)/1.35 var(--body);color:var(--text-muted)}
+@media (prefers-reduced-motion:no-preference){
+  :root:not(.rm) .ck-mark-fill{transition:transform 250ms cubic-bezier(.2,.8,.2,1)}
+  :root:not(.rm) .ck-vid .ck-mark-piece{transition:transform 700ms cubic-bezier(.2,.8,.2,1)}
+}
 
 /* A segue: the name, the figure and one piece of the drawing carry over and change shape in one beat;
    the rest of the old card leaves in the first half-beat and the rest of the new one arrives in the second. */

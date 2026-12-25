@@ -2048,17 +2048,17 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     assert(JSON.stringify(got) === JSON.stringify(['1999-12-31', '2002-12-31', '2009-12-28', '1999-04-09', '2016-01-01']), 'saved ' + JSON.stringify(got));
     return found;
   });
-  await r.check('P4-find', 'Bisco Cracked\'s search finds a night by its date or year, marks it, and its chip takes it off again, in the same saved list', async () => {
+  await r.check('P4-find', 'Bisco Cracked\'s search finds a night by its date or year, marks it, and the list takes it off again, in the same saved list', async () => {
     await page.fill('#ck-find', '12/31/99');
     assert((await page.locator('#biscuits-cracked .ck-hit[data-key="1999-12-31"]').getAttribute('aria-pressed')) === 'true', '1999-12-31 does not read as marked');
     await page.fill('#ck-find', '2001');
     const key = await page.locator('#biscuits-cracked .ck-hit[aria-pressed="false"]').first().getAttribute('data-key');
     await page.locator(`#biscuits-cracked .ck-hit[data-key="${key}"]`).click();
     assert((await saved()).includes(key), key + ' was not saved');
-    const chip = page.locator(`#biscuits-cracked .ck-chip-x[data-key="${key}"]`);
-    assert((await chip.count()) === 1, 'no chip for ' + key);
-    await chip.click();
-    assert(!(await saved()).includes(key), key + ' stayed saved after its chip came off');
+    const row = page.locator(`#biscuits-cracked .ck-x[data-key="${key}"]`);
+    assert((await row.count()) === 1, 'no row for ' + key);
+    await row.click();
+    assert(!(await saved()).includes(key), key + ' stayed saved after it was taken off');
     return key;
   });
   await r.check('P4-was-there', 'I was there marks a night from Every show\'s panel and from Inside one show', async () => {
@@ -2092,16 +2092,16 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     assert(!log.errors.length, log.errors.join(' | '));
     return next;
   });
-  await r.check('P4-shared', 'A night marked in Inside one show is a chip in Bisco Cracked\'s shows step, which the old #your-shows address opens', async () => {
+  await r.check('P4-shared', 'A night marked in Inside one show is in Bisco Cracked\'s list of shows, which the old #your-shows address opens', async () => {
     const keys = await saved();
     await page.evaluate(() => { location.hash = 'your-shows'; });
     await sleep(600);
     const at = await page.evaluate(() => ({ hash: location.hash, active: window.__hub.active(),
-      chips: [...document.querySelectorAll('#biscuits-cracked .ck-chip-x')].map((b) => b.dataset.key) }));
+      rows: [...document.querySelectorAll('#biscuits-cracked .ck-x')].map((b) => b.dataset.key) }));
     assert(at.hash === '#biscuits-cracked' && at.active === 'biscuits-cracked', JSON.stringify({ hash: at.hash, active: at.active }));
-    assert(JSON.stringify([...at.chips].sort()) === JSON.stringify([...keys].sort()), `chips ${at.chips.join(', ')}; saved ${keys.join(', ')}`);
+    assert(JSON.stringify([...at.rows].sort()) === JSON.stringify([...keys].sort()), `listed ${at.rows.join(', ')}; saved ${keys.join(', ')}`);
     assert(!log.errors.length, log.errors.join(' | '));
-    return `${at.chips.length} chips`;
+    return `${at.rows.length} listed`;
   });
   await ctx.close();
 }

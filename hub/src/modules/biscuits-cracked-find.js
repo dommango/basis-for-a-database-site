@@ -1,10 +1,9 @@
 // Bisco Cracked's show search, on its shows step: one field that finds a night by its date, venue, city or year,
-// the few nights that match to tap on and off, and the reader's marked nights as small chips, each one press from
-// coming off again. It keeps no list of its own: has(key) and the keys handed to render() are the step's.
+// the few nights that match to tap on and off, and the reader's whole list by year (date, room, town), each night one
+// press from coming off again. Neither keeps a list of its own: the keys handed to render() are the step's.
 (function () {
   const { el, fmt } = HUB;
   const MAX = 8;      // nights listed for one search
-  const CHIPS = 12;   // chips shown before the rest fold away
   const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
   const place = (s) => [s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(', ');
@@ -35,10 +34,9 @@
       enterkeyhint: 'search', placeholder: 'Red Rocks, 2019, 12/31/99 …' });
     const hits = el('ul', { class: 'ck-hits', 'aria-label': 'Shows that match' });
     const said = el('p', { class: 'muted ck-find-said', 'aria-live': 'polite' });
-    const chips = el('ul', { class: 'ck-chips', 'aria-label': 'Your marked shows' });
     const root = el('section', { class: 'ck-find' }, [
-      el('label', { class: 'label', for: 'ck-find', text: 'Or find a show: a date, venue, city or year' }), box, said, hits, chips]);
-    let marked = new Set(), unfolded = false;
+      el('label', { class: 'label', for: 'ck-find', text: 'Or find a show: a date, venue, city or year' }), box, said, hits]);
+    let marked = new Set();
 
     function hit(r) {
       const tag = ctx.derived.showSuffix(r.s);
@@ -54,40 +52,60 @@
         : more > 0 ? `${MAX} of ${fmt(found.length)} shows. Keep typing to narrow it.` : `${found.length} show${found.length === 1 ? '' : 's'}.`;
     }
 
-    function chip(key) {
-      const s = ctx.data.shows[byKey.get(key)];
-      return el('li', {}, el('button', { type: 'button', class: 'ck-chip-x', 'data-key': key, 'aria-label': `Take off ${s.date}, ${place(s)}` }, [
-        el('span', { class: 'num', text: key }), el('span', { 'aria-hidden': 'true', text: '×' })]));
-    }
-
-    // keys: the reader's marked nights, in the order they were marked. Chips go oldest night first.
+    // keys: the reader's marked nights.
     function render(keys) {
       marked = new Set(keys);
-      const shown = keys.filter((k) => byKey.has(k)).sort((a, b) => byKey.get(a) - byKey.get(b));
-      const folded = !unfolded && shown.length > CHIPS;
-      const rest = el('li', {}, el('button', { type: 'button', class: 'link ck-chips-more', text: `+${fmt(shown.length - CHIPS)} more` }));
-      chips.replaceChildren(...(folded ? [...shown.slice(0, CHIPS).map(chip), rest] : shown.map(chip)));
-      chips.hidden = !shown.length;
       for (const b of hits.querySelectorAll('[data-key]')) b.setAttribute('aria-pressed', String(marked.has(b.dataset.key)));
     }
 
-    // o: { toggle(key) for a night in the list, remove(key, keyboard) for a chip, keyboard when it was pressed from the
-    // keyboard }. Returns the way to stop listening.
-    function wire(o) {
-      const onHit = (e) => { const b = e.target.closest('[data-key]'); if (b) o.toggle(b.dataset.key); };
-      const onChip = (e) => {
-        if (e.target.closest('.ck-chips-more')) { unfolded = true; render([...marked]); return; }
-        const b = e.target.closest('[data-key]');
-        if (b) o.remove(b.dataset.key, b.matches(':focus-visible'));
-      };
+    // toggle(key) for a night pressed in the hits. Returns the way to stop listening.
+    function wire(toggle) {
+      const onHit = (e) => { const b = e.target.closest('[data-key]'); if (b) toggle(b.dataset.key); };
       box.addEventListener('input', search);
       hits.addEventListener('click', onHit);
-      chips.addEventListener('click', onChip);
-      return () => { box.removeEventListener('input', search); hits.removeEventListener('click', onHit); chips.removeEventListener('click', onChip); };
+      return () => { box.removeEventListener('input', search); hits.removeEventListener('click', onHit); };
     }
 
     return { root, box, render, wire };
   }
 
-  HUB.crackedFind = Object.freeze({ build, find, index });
+  // The reader's nights under their years, oldest first. A night taken off keeps its place, struck through, with Undo.
+  function list(ctx) {
+    const byKey = ctx.derived.showByKey(), root = el('div', { class: 'ck-list', role: 'group', 'aria-label': 'Your marked shows' });
+
+    function night(key, off) {
+      const s = ctx.data.shows[byKey.get(key)], tag = ctx.derived.showSuffix(s), town = [s.venue.city, s.venue.state].filter(Boolean).join(', ');
+      const btn = off
+        ? el('button', { type: 'button', class: 'ck-undo', 'data-key': key, 'aria-label': `Undo: put back ${s.date}, ${place(s)}`, text: 'Undo' })
+        : el('button', { type: 'button', class: 'ck-x', 'data-key': key, 'aria-label': `Take off ${s.date}, ${place(s)}` }, [HUB.icon('close', 16)]);
+      return el('li', { class: off ? 'ck-night off' : 'ck-night' }, [el('span', { class: 'num', text: s.date }),
+        el('span', { class: 'ck-room' }, [el('b', { text: s.venue.name }), el('small', { text: [town, tag].filter(Boolean).join(' · ') })]),
+        off ? el('span', { class: 'ck-off', text: 'Taken off' }) : null, btn]);
+    }
+
+    // keys: the marked nights; off: the ones taken off since the step opened (a Set).
+    function render(keys, off) {
+      const on = new Set(keys), all = [...new Set([...keys, ...off])].filter((k) => byKey.has(k)).sort((a, b) => byKey.get(a) - byKey.get(b));
+      const held = root.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+      root.replaceChildren(...[...new Set(all.map((k) => k.slice(0, 4)))].map((y) => {
+        const mine = all.filter((k) => k.startsWith(y)), n = mine.filter((k) => on.has(k)).length;
+        return el('section', { class: 'ck-year' }, [el('h3', {}, [y, el('span', { text: `${fmt(n)} show${n === 1 ? '' : 's'}` })]), el('ul', {}, mine.map((k) => night(k, !on.has(k))))]);
+      }));
+      root.hidden = !all.length;
+      // The button just pressed was drawn again: focus goes on to the one now in its place.
+      const again = held && root.querySelector(`[data-key="${held}"]`);
+      if (again) again.focus({ preventScroll: true });
+    }
+
+    // o: { remove(key), add(key) }. Returns the way to stop listening.
+    function wire(o) {
+      const onClick = (e) => { const b = e.target.closest('button[data-key]'); if (b) (b.matches('.ck-undo') ? o.add : o.remove)(b.dataset.key); };
+      root.addEventListener('click', onClick);
+      return () => root.removeEventListener('click', onClick);
+    }
+
+    return { root, render, wire };
+  }
+
+  HUB.crackedFind = Object.freeze({ build, list, find, index });
 })();

@@ -60,7 +60,7 @@ instead. Every test is offline — no live network.
   (`server/config.js`), and — only after a reader presses "Hear the tape"
   or the home screen's "Play this night",
   plays Follow the Tour, presses Bisco Cracked's sound button or its
-  "Crack it, with sound", makes its video, opens Call the
+  "Play", with sound, makes its video, opens Call the
   Jam or a past jam (which fetches its clip but plays nothing until play or a length is pressed), or presses Continue (or Play on
   a tape that failed) on the player bar — exactly
   `api.relisten.net` and `archive.org`.

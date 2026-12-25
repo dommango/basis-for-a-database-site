@@ -6,7 +6,8 @@
 // time; nothing is uploaded. The film carries a tape: from the first card, up to 15 s of the reader's top night
 // (HUB.crackedClip), with its credit under the data's while it sounds. That is the one time Make the video asks a
 // host for anything: api.relisten.net and archive.org, once pressed. A browser that will not record sound, or a
-// tape that will not come, gives the silent film, and the card says so. AUDIO is the one switch.
+// tape that will not come, gives the silent film, and the card says so. While it is made, the logo beside the
+// words fills with the recording's own fraction, and it parts once the video is ready. AUDIO is the one switch.
 (function () {
   const { el, clamp } = HUB;
   const { paint, boxOf, span } = HUB.crackedDraw;
@@ -338,6 +339,8 @@
     const chip = el('button', { type: 'button', class: 'ck-chip ck-chip-film', 'data-shape': 'video', 'aria-pressed': 'false', text: 'Video' });
     chips.prepend(chip);
     const pictures = [...btns.children];
+    const logo = HUB.crackedCook.mark(), head = el('b'), sub = el('span'), status = el('div', { class: 'ck-vid', 'aria-hidden': 'true' }, [logo.root, el('div', {}, [head, sub])]);
+    const top = v.F.tape ? `${v.k.T(v.F.tape.show.tracks[v.F.tape.k].song)}, ${v.F.tape.show.date}` : '';
     let f = null, cg = null, cover = null;
     // Under reduced motion the preview does not move: the ticket is held over the canvas being recorded.
     const calm = () => HUB.env.reducedMotion || HUB.clock.level() >= 3;
@@ -345,9 +348,32 @@
       if (!cover) { cover = canvas(); f.draw(cover.g, 0); cover.c.classList.add('ck-film-still'); }
       return cover.c;
     }
+    const readyWords = () => (st.made.sound || !v.F.tape ? SAID.ready : SAID.silent);
     const make = el('button', { type: 'button', class: 'ck-btn ck-save ck-film-make', text: 'Make the video' });
     const send = el('button', { type: 'button', class: 'ck-btn ck-save ck-film-share', text: 'Share the video' });
     const keep = el('button', { type: 'button', class: 'ck-btn ck-film-save', text: 'Save the video' });
+
+    // The line under the buttons. What the logo's words already show is kept there for a screen reader only.
+    function say(text, shown = false) { said.textContent = text; said.classList.toggle('sr-only', shown); }
+
+    // The logo and its words: the tape being fetched (st.part null), the recording (0 to 1), or the video made.
+    function stage() {
+      if (!f) return;
+      const secs = Math.round(f.total / 1000), part = st.busy ? st.part || 0 : 1;
+      for (let i = 0; i < 3; i++) logo.set(i, part);
+      logo.part(st.busy ? 0 : 0.45);
+      status.classList.toggle('made', !st.busy);
+      if (!st.busy) {
+        head.textContent = 'Your video is ready';
+        sub.textContent = st.made.sound ? `${secs} seconds, with sound: ${top}` : `${secs} seconds, silent${top ? ': the tape of your top night could not be added here' : ''}`;
+      } else if (st.part == null) {
+        head.textContent = 'Getting the tape for your video';
+        sub.textContent = `${top} · recording starts when it is in`;
+      } else {
+        head.textContent = `Recording your video · ${Math.round((part * f.total) / 1000)} of ${secs} seconds`;
+        sub.textContent = 'It records as it plays. Keep this page open.';
+      }
+    }
 
     function show() {
       chip.setAttribute('aria-pressed', String(st.on));
@@ -358,38 +384,43 @@
       // At rest the box shows the film's first frame, the ticket; once the video is made, its last.
       if (!st.busy) f.draw(cg.g, st.made ? f.total : 0);
       if (box()) box().replaceChildren(...(st.busy && calm() ? [cg.c, still()] : [cg.c]));
-      btns.replaceChildren(...(st.made ? [send, keep] : [make]));
-      make.disabled = st.busy;
+      if (st.busy || st.made) stage();
+      btns.replaceChildren(...(st.busy ? [status] : st.made ? [status, send, keep] : [make]));
     }
+
+    // A card drawn again while its video is being made takes over saying how far it has got.
+    st.at = { show, stage, say };
 
     chips.addEventListener('click', (e) => {
       const hit = e.target.closest('.ck-chip');
       if (!hit || st.busy) { if (st.busy) e.stopPropagation(); return; }
       st.on = hit === chip;
-      if (st.on) said.textContent = st.made ? SAID.ready : '';
+      if (st.on) say(st.made ? readyWords() : '', true); else said.classList.remove('sr-only');
       show();
       // The preview is drawn again once the film's fonts are in.
       if (st.on) fonts().then(() => { if (st.on && !st.busy) show(); });
     }, true);
     make.addEventListener('click', async () => {
-      st.busy = true; said.textContent = SAID.making;
+      st.busy = true; say(SAID.making, true);
       // The tape's player is made inside the press, so iOS lets it play; it is asked for while the fonts load.
       const tape = AUDIO && v.F.tape ? HUB.crackedClip.open() : null;
+      st.part = tape ? null : 0;
       show();
       const [, clip] = await Promise.all([fonts(), tape ? tape.load(v.F.tape, f.room).catch(() => null) : null]);
+      st.part = 0;
       show();
       try {
-        st.made = await record(f, cg.c, cg.g, { clip, told: (part) => { make.textContent = `Making the video… ${Math.round(part * 100)}%`; } });
-        said.textContent = st.made.sound || !tape ? SAID.ready : SAID.silent;
+        st.made = await record(f, cg.c, cg.g, { clip, told: (part) => { st.part = part; st.at.stage(); } });
+        st.at.say(readyWords(), true);
       } catch (e) {
-        said.textContent = e.message === 'hidden' ? SAID.hidden : SAID.failed;
+        st.at.say(e.message === 'hidden' ? SAID.hidden : SAID.failed);
       }
       if (tape) tape.close();
-      st.busy = false; make.textContent = 'Make the video';
-      show();
+      st.busy = false;
+      st.at.show();
     });
-    send.addEventListener('click', async () => { said.textContent = SAID[await share(st.made.blob, st.made.type)]; });
-    keep.addEventListener('click', () => { said.textContent = SAID[save(st.made.blob, st.made.type)]; });
+    send.addEventListener('click', async () => { say(SAID[await share(st.made.blob, st.made.type)]); });
+    keep.addEventListener('click', () => { say(SAID[save(st.made.blob, st.made.type)]); });
     // A card drawn again (the window changed size) comes back in the mode it was left in, once its drawing is in.
     if (st.on) setTimeout(show, 0);
   }

@@ -21,7 +21,7 @@
     let card = null, held = null, ct = 0, dwell = Infinity, armed = false, last = 0;
     let stand = Infinity, waited = 0;   // where the card stands for its tape, and how long it has stood there
     let paused = !CALM_AUTOPLAY && calm(), timer = 0, since = 0, alive = true;
-    const why = new Set();   // what else holds the clock: 'press' (a finger kept on the card), 'hidden' (the tab is away)
+    const why = new Set();   // what else holds the clock: 'press' (a finger kept on the card), 'hidden' (the tab is away), 'cook' (the cooking screen is up)
     const running = () => alive && !paused && !why.size && card != null;
     const allowed = () => (o.wait ? o.wait() : 0);
     // The card's clock ms after c, having stood w ms already: [clock, stood]. At `stand` it stands while the sound
@@ -98,7 +98,8 @@
         move(dt);
         paint();
         due();
-        return dwell !== Infinity;
+        // The last card never moves on, but its drawing and its lines still have to arrive.
+        return dwell !== Infinity || ct < card.parts(held).landed;
       },
       // The motion setting changed, or the hub stopped drawing frames: carry on in the other way.
       still() { paint(); sync(); },

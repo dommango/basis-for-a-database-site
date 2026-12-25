@@ -3,8 +3,9 @@
 // sibling biscuits-cracked-*.js files. A reader with no marked shows, or one who asks to edit them, gets the shows
 // step first (biscuits-cracked-shows.js); the story itself reads the marked shows from this browser and stores
 // nothing. Its address is #biscuits-cracked and nothing more. It asks no host for anything until the reader
-// presses its sound button, or Crack it, with sound on the shows step; then, like Hear the tape, only
-// api.relisten.net and archive.org.
+// presses its sound button, or Play, with sound, on the shows step; then, like Hear the tape, only
+// api.relisten.net and archive.org. Play puts the cooking screen (biscuits-cracked-cook.js) over the story, which
+// stands held on its first card until that is done.
 (function () {
   const { el } = HUB;
   const CARD_W = 390;
@@ -40,9 +41,11 @@
     v.said = el('p', { class: 'sr-only', 'aria-live': 'polite' });
     v.clock = el('a', { href: '#every-show', class: 'ck-clock', text: 'See your nights in Every show' });
     v.clock.hidden = true;
-    v.edit = el('button', { type: 'button', class: 'ck-edit', text: 'Edit my shows' });
+    v.edit = el('button', { type: 'button', class: 'ck-edit', text: `Your shows (${HUB.fmt(nights.length)})` });
     v.after = el('p', { class: 'ck-after' }, [v.edit, v.clock]);
-    root.append(el('div', { class: 'ck-play' }, [v.prev, v.stage, v.next]), v.after, v.said);
+    v.stand = el('div', { class: 'ck-stand' }, v.stage);
+    v.ahead = new Map();   // cards the cooking screen drew ahead, by place in the story, each used once
+    root.append(el('div', { class: 'ck-play' }, [v.prev, v.stand, v.next]), v.after, v.said);
     root.closest('.mod')?.classList.add('ck-on');
     v.stage.style.setProperty('--you', you);
     fit(v);
@@ -55,12 +58,37 @@
 
   function fit(v) {
     v.size = sizeOf();
+    v.ahead.clear();
     v.stage.style.setProperty('--u', v.size.u + 'px');
     v.stage.style.width = v.size.width + 'px';
     v.stage.style.height = v.size.height + 'px';
   }
 
   function make(v, i) {
+    const ready = v.ahead.get(i);
+    if (!ready) return built(v, i);
+    v.ahead.delete(i);
+    v.sound.dress(ready.root, i);
+    dress(v, ready.root);
+    return ready;
+  }
+
+  // Draw the next card not drawn yet, out of sight, for the story to put up as it is. False when none is left.
+  function drawAhead(v) {
+    const i = v.ids.findIndex((_, x) => x > 0 && !v.ahead.has(x));
+    if (i < 0) return false;
+    const card = built(v, i);
+    let whole = true;
+    card.root.style.visibility = 'hidden';
+    v.stage.append(card.root);
+    card.draw();
+    card.root.remove();
+    card.root.style.visibility = '';
+    v.ahead.set(i, { ...card, draw() { if (!whole) card.draw(); whole = false; } });
+    return true;
+  }
+
+  function built(v, i) {
     const card = HUB.crackedCards.build(v.k, v.F, v.ids[i], { u: v.size.u, height: v.size.height, you: v.you, ids: v.ids });
     v.sound.dress(card.root, i);
     dress(v, card.root);
@@ -68,7 +96,7 @@
     return card;
   }
 
-  // The pause button in row 1, left of the sound button. On the last card, where the story has stopped, it plays it again.
+  // Your shows and the pause button in row 1, left of the sound button. On the last card, where the story has stopped, it plays it again.
   function dress(v, root) {
     const where = root.querySelector('.ck-where');
     let ctl = where.querySelector('.ck-ctl'), btn = where.querySelector('.ck-pp');
@@ -79,7 +107,9 @@
         if (!v.run) return;
         if (v.run.state().ended) { v.run.resume(); v.player.go(0); } else v.run.toggle();
       });
-      ctl = el('span', { class: 'ck-ctl' }, [btn]);
+      const yours = el('button', { type: 'button', class: 'ck-pill ck-yours', 'aria-label': `Your shows: ${HUB.fmt(v.nights.length)} marked. See, add or take off.` }, [HUB.icon('notes', 14), 'Your shows']);
+      yours.addEventListener('click', (e) => { e.stopPropagation(); HUB.hub.reopen('shows'); });
+      ctl = el('span', { class: 'ck-ctl' }, [yours, btn]);
       where.append(ctl);
       const snd = where.querySelector('.ck-snd');
       if (snd) ctl.append(snd);
@@ -120,8 +150,9 @@
 
   function mount(v, ctx) {
     if (v.ramp) return HUB.crackedShows.mount(v, ctx);
-    let alive = true, p = null;
-    const told = (s) => { for (const c of v.stage.querySelectorAll('.ck-card')) dress(v, c); v.sound.played(s); };
+    let alive = true, p = null, screen = null, cooking = false;
+    // While the story is held under the cooking screen its tape comes in all the same, unless the tab is away.
+    const told = (s) => { for (const c of v.stage.querySelectorAll('.ck-card')) dress(v, c); v.sound.played(cooking ? { ...s, playing: !document.hidden } : s); };
     const clock = HUB.crackedPlay.play({ go: (j) => p.go(j), at: () => p.at(), busy: () => p.busy(), told, wait: () => (p ? v.sound.wait(p.at()) : 0) });
     v.run = clock;
     p = HUB.crackedPlayer.player(v.stage, { ids: v.ids, first: v.first, make: (i) => make(v, i), plate: (id) => plateOf(v, id), changed: (at) => changed(v, at),
@@ -140,7 +171,7 @@
     v.clock.addEventListener('click', (e) => toClock(v, e));
     v.edit.addEventListener('click', () => HUB.hub.reopen('shows'));
     // A drawing with words in it waits for the page's fonts.
-    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (alive) p.redraw(); });
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (alive) { p.redraw(); if (screen) screen.place(); } });
     return {
       player: p,
       clock,
@@ -148,10 +179,18 @@
       // The hub has stopped drawing frames: the story carries on without animation.
       still() { clock.still(); },
       update(_state, what) { if (what.includes('motion')) clock.still(); },
-      resize() { fit(v); p.redraw(); },
+      resize() { fit(v); p.redraw(); if (screen) screen.place(); },
       sound: v.sound,
+      // Play was pressed: the cooking screen goes up over the first card, which starts from its beginning after it.
+      cook(loud) {
+        screen = HUB.crackedCook.cook({ v, stand: v.stand, loud, draw: () => drawAhead(v), done: () => { cooking = false; clock.hold('cook', false); } });
+        cooking = true;
+        clock.hold('cook', true);
+        v.sound.follow(screen.tape);
+      },
       destroy() {
         alive = false;
+        if (screen) screen.destroy();
         v.stage.removeEventListener('focusin', onFocus);
         document.removeEventListener('visibilitychange', onHidden);
         clock.destroy(); p.destroy(); v.sound.destroy();

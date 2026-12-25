@@ -12,6 +12,11 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-25
 - Drumz is a drum jam, not a song. It’s gone from search, the song lists, the counts and the records, and shows only on the setlists that list it, marked as a drum jam.
+- Fixed: when Bisco Cracked plays through to its last card, the buttons to save, share or make a video show up again.
+- Bisco Cracked: every card now has a Your shows button. It opens your whole list by year, with the room and town, and you can take a show off or put it back.
+- Bisco Cracked: one big Play starts the story with sound, and the logo cracks open when your first tape is ready. Play without sound is under it.
+- Bisco Cracked: Clear all empties your list so you can start over. It asks first, and Undo brings every show back.
+- Bisco Cracked: Make the video shows how far along it is, and on a phone the feedback button no longer covers the button that starts your story.
 - Unfinished keeps to what discobiscuits.net marks: a song left unfinished, and a later play marked as its ending. That leaves 15 pairs. A play with no finish noted says so.
 - From 1 January, every Call the Jam comes from the versions fans name as favorites. No version repeats until all have been played, and the same song won’t turn up twice in a week.
 

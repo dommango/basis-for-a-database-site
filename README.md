@@ -428,9 +428,9 @@ a range is refused, and a slice aborted or freed with its tape; with both tape h
 top night's tape and its credit, the step-down from an MP4 that is not H.264, the silent video where a
 browser will not record sound, sharing and saving it), the Bisco Cracked shows-step suite
 (`tests/biscuits-cracked-shows.mjs`: on a phone, a reader with no shows landing on the step, a
-copied Phantasy Tour list and a search each taking three taps into the story, Crack it, with sound turning
-the story's sound on inside the same press and asking only the two tape hosts, Crack it, without asking none, chips, a returning fan's
-Edit my shows, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
+copied Phantasy Tour list and a search each taking three taps into the story, Play, with sound, turning
+the story's sound on inside the same press and asking only the two tape hosts, Play without sound asking none, the list by year with Undo,
+Clear all asking first and undone, the feedback button clear of Play, Your shows on every card, the cooking screen's steps, slow tape, failed tape, stalled fonts, Skip and reduced motion, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
 Call the Jam suite (`tests/name-that-jam.mjs`: the clip fetched as the page opens and never from the home screen, nothing played before a press, a 1 s press
 playing what was fetched and asking for a name, a lost fetch asked for again, each clip's loudness evened out, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
 names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, the year and
@@ -464,7 +464,7 @@ makes zero network requests outside an allowlist — one script (d3 from
 cdnjs), Google Fonts, `data.json`, the game state (Sixer Card and Tonight's Five) and Call the Jam's
 boards, step counts and tape location from the page's own server (`/api/game/sixer`, `/api/game/jam`), the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
-the tape" or the home screen's "Play this night", plays Follow the Tour, presses Bisco Cracked's sound button or its "Crack it, with sound", makes its video,
+the tape" or the home screen's "Play this night", plays Follow the Tour, presses Bisco Cracked's sound button or its "Play", with sound, makes its video,
 or presses Continue, or Play on a tape that failed, on the player bar)
 `api.relisten.net` and `archive.org`. Call the Jam and a past jam alone ask those two as they open, for the day's clip, and play
 nothing until play or a length is pressed.

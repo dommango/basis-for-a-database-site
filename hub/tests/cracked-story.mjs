@@ -45,6 +45,9 @@ export async function openStory(b, base, fan, opts = {}) {
   return { ctx, page, log };
 }
 
+// The cooking screen over the story has gone, so the story is playing under nothing.
+export const cooked = (page) => page.waitForFunction(() => document.querySelector('.ck-card') && !document.querySelector('.ck-cook'), null, { timeout: 15000 });
+
 export const story = (page) => page.evaluate((id) => {
   const inst = window.HUB.hub.instance(id), v = window.__hub.view(id);
   return inst && inst.player ? { at: inst.player.at(), ids: v.ids, busy: inst.player.busy() } : null;
@@ -91,7 +94,7 @@ export const measure = (page) => page.evaluate(() => {
   const strip = [...card.querySelectorAll('.ck-strip i')].map((i) => i.className);
   return { id, bad, u, name: card.querySelector('.ck-name h2').textContent, song: card.querySelector('.ck-name p').textContent, colour: getComputedStyle(card.querySelector('.ck-name h2')).color,
     you: card.style.getPropertyValue('--you'), strip, done: strip.includes('done') ? getComputedStyle(card.querySelector('.ck-strip i.done')).backgroundColor : null,
-    counter: card.querySelector('.ck-where').textContent, art: ar.height / u };
+    counter: card.querySelector('.ck-where > span').textContent, art: ar.height / u };
 });
 
 // Hold the running segue at t ms: every animation on the page paused at that time.
