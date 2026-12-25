@@ -37,8 +37,9 @@
   // 2. The first of their own songs to lead and its rival, to the last time it took the top back before the king came.
   function founders(k) {
     const { firstOwn, founder, rival } = k.cast, { title, reigns } = k;
-    const end = reigns.filter((r) => r.song === founder && r.from < k.at.share).at(-1).from;
-    const duel = reigns.filter((r) => r.from >= firstOwn.from && r.from <= end), took = duel.filter((r) => r.song === rival), first = took[0].from;
+    const end = k.need(reigns.filter((r) => r.song === founder && r.from < k.at.share).at(-1), 'the first of their own songs did not lead before the song that led longest').from;
+    const duel = reigns.filter((r) => r.from >= firstOwn.from && r.from <= end), took = duel.filter((r) => r.song === rival);
+    const first = k.need(took[0], 'its rival did not lead in between').from;
     return { id: 'founders', title: `${title(founder)} and ${title(rival)}`, dur: 13, from: firstOwn.from, to: end, shot: { kind: 'rows', top: 1, rows: 6 },
       lit: [founder, rival], steps: hold(hold(even(k, firstOwn.from, end), firstOwn.from, 14), first, 10),
       lines: [said(`${title(founder)}: the first of their own songs to lead.`),

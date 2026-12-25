@@ -86,6 +86,9 @@ test('a song that stood outside the story may lead, and a new long stretch on to
   const long = told(TAPED, later(...many('Now', 90), ...many('Filler 1', 120)));
   assert.equal(long.title(long.run.leader(long.run.last)), 'Filler 1');
   assert.equal(long.story.cuts.full.parts.length, 10);
+  const old = told(TAPED, later(...many('Founder', 60), ...many('Filler 1', 120)));
+  assert.equal(old.title(old.run.leader(old.run.last)), 'Filler 1');
+  assert.deepEqual([old.title(old.story.cast.king), old.title(old.story.cast.now), old.story.cuts.full.parts.length], ['King', 'Now', 10], 'a stretch with no story round it gives way to the next');
 });
 
 test('a song that drops out of the top ten and comes back is not counted as a new song twice', () => {
