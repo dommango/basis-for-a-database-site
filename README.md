@@ -1079,12 +1079,14 @@ reach: the rules run in the browser, so someone who runs this code for a later d
 A day listed in `STARTS` starts its clip that many seconds into its take instead. The table holds day numbers and
 seconds only, and moves nothing but the start: not the take, not the score. A listed start that would leave the
 day's take too short for the longest clip is passed over for the rules' share of the way in, never for a measured
-spot. A day open anywhere must never change. The one exception was #15: on 25 December 2026, with the day open in the far
-east and its board empty, the site owner ordered its take replaced. `DRAWN_AS` draws that day with another number, and
-`RETIRED` holds the keys of takes that no draw from #15 on may use; it says nothing of which day drew them. Days before `STARTS_FROM` (#14) are never read from the table. From #14 on,
+spot. A day open anywhere must never change. Days before `STARTS_FROM` (#14) are never read from the table. From #14 on,
 `hub/tests/name-that-jam.test.mjs` compares every day open when it runs with `origin/main` and fails on a
 difference, in CI as well; a missing `origin/main` fails in CI and skips the check elsewhere. It runs when the checks
 run, not at deploy time, so a change to a day's start has to be live before that day opens.
+
+The one open day ever changed was #15: on 25 December 2026, with the day open in the far east and its board empty, the
+site owner ordered its take replaced. `DRAWN_AS` draws that day with another number, and `RETIRED` holds the keys of
+takes that no draw from #15 on may use; it says nothing of which day drew them.
 
 The page is one play button under a strip of the five lengths (`name-that-jam-deck.js`). The first press plays a
 second; after a clip the reader names the song or hears the next length for a point less, and the button plays the same
