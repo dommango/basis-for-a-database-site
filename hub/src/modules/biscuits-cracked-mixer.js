@@ -17,6 +17,7 @@
 // A slice that sounds fetches the stretch after it AHEAD seconds before it runs out, and the tape runs on into it.
 // A tape already wanted when its size comes (nothing primed it: the first card, or a link slower than a card) is cut
 // FIRST seconds long, so it sounds as soon as those few bytes are in; the stretch after it is asked for at once.
+// The Top songs film plays its tapes through here too, with a longer head start than either (o.ahead, at mixer below).
 // A tape let go stops downloading (a slice's fetch aborted; a stream's source removed and the element loaded empty).
 (function () {
   const FULL = 0.9;
@@ -42,11 +43,13 @@
   const cueUrl = (url, at) => (at > 0 ? `${url}#t=${at.toFixed(2)}` : url);
 
   // o.told(): a voice started playing, failed or went quiet (the tape line may change). o.freed(): a voice
-  // became free for another tape. o.failed(owner): the tape on owner's voice failed.
+  // became free for another tape. o.failed(owner): the tape on owner's voice failed. o.ahead: a head start longer than
+  // AHEAD for the stretch after a slice, for a caller whose tapes play long; a first slice is then no shorter than it.
   function mixer(o = {}) {
     const AC = window.AudioContext || window.webkitAudioContext;
     const ac = new AC();
     const told = () => { if (o.told) o.told(); };
+    const headStart = o.ahead || AHEAD, shortest = Math.max(FIRST, o.ahead || 0);
     let used = 0;
     const voices = [0, 1, 2].map(() => {
       const audio = new Audio();
@@ -84,7 +87,8 @@
       const g = p.value;
       if (p.cancelAndHoldAtTime) {
         p.cancelAndHoldAtTime(now);
-        p.setValueAtTime(g, now);
+        // At the very second a curve ends the hold already stands at the curve's last value, and Chrome refuses a new event there.
+        try { p.setValueAtTime(g, now); } catch (e) { /* held where the curve left it */ }
         return g;
       }
       const gain = ac.createGain();
@@ -228,7 +232,7 @@
       v.j = j;
       v.feeding = true;
       if (!first) { clearTimeout(v.wait); v.wait = setTimeout(() => stalled(v), WAIT); }
-      const secs = () => (first && v.want ? FIRST : 0);
+      const secs = () => (first && v.want ? shortest : 0);
       const o1 = { signal: signal(v), arrived: () => kick(v), secs };
       (got || (race ? race(o1) : HUB.crackedSlice.slice(track, at, o1))).then((s) => {
         if (v.feed !== gen) { if (s) URL.revokeObjectURL(s.url); return; }
@@ -251,9 +255,9 @@
       return v.j + 1 < v.tape.tracks.length ? { j: v.j + 1, at: 0 } : null;
     }
 
-    // A slice that is wanted fetches the stretch after it once it has AHEAD seconds left.
+    // A slice that is wanted fetches the stretch after it once it has headStart seconds left.
     function ahead(v) {
-      if (!v.slice || !v.want || !v.tape || v.feeding || v.ahead || v.slice.secs - v.audio.currentTime > AHEAD) return;
+      if (!v.slice || !v.want || !v.tape || v.feeding || v.ahead || v.slice.secs - v.audio.currentTime > headStart) return;
       const n = after(v);
       if (n) v.ahead = { ...n, p: HUB.crackedSlice.slice(v.tape.tracks[n.j], n.at, { signal: signal(v), arrived: () => kick(v) }) };
     }

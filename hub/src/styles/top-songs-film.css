@@ -1,0 +1,123 @@
+/* Top songs over the years: the film (modules/top-songs-film.js, top-songs-stage.js). */
+/* the way in, above the board's own controls */
+.tsf-way{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.tsf-way[hidden]{display:none}
+.tsf-go{display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 26px 0 20px;border-radius:28px;background:var(--now);color:var(--surface);font-weight:700;font-size:1.0625rem;line-height:1.1;text-align:left}
+.tsf-go svg{flex:none}
+.tsf-go small{display:block;margin-top:3px;font:500 .75rem/1.2 var(--mono);letter-spacing:.04em}
+.tsf-quiet{min-height:44px;padding:0 2px;color:var(--text);font-weight:500;font-size:.9375rem;text-decoration:underline 1px var(--text-muted);text-underline-offset:4px}
+.tsf-quiet:hover{text-decoration-color:var(--text)}
+
+/* the stage fills the window under the top bar and over the player bar; the page behind it is put away */
+body.tsf-on{overflow:hidden}
+body.tsf-on .fb-open{display:none}   /* the page's feedback button would sit on the transport */
+.tsf{--king:var(--return);--king-fill:var(--return-fill);--chal:var(--segue);--chal-fill:var(--segue-fill);--climb:#c79bd8;--climb-fill:var(--rating-3);
+  --dim:color-mix(in srgb,var(--text) 13%,transparent);--side:18px;
+  position:fixed;z-index:15;left:0;right:0;top:calc(var(--deck-h) + env(safe-area-inset-top,0px));bottom:calc(var(--player,0px) + var(--pwa-hint,0px));
+  overflow:auto;background:var(--surface);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.tsf-in{max-width:var(--wide);height:100%;min-height:540px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.tsf-nb{white-space:nowrap}
+.tsf-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px}
+.tsf-chap{font:500 .75rem/1.25 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.tsf-chap b{color:var(--now);font-weight:500}
+.tsf-tools{display:flex;gap:8px;flex:none}
+.tsf-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;white-space:nowrap;border-radius:22px;color:var(--text);font-weight:500;font-size:.8125rem;box-shadow:inset 0 0 0 1px var(--rule)}
+.tsf-btn:hover{box-shadow:inset 0 0 0 1px var(--text-muted)}
+.tsf-btn[aria-pressed="true"]{color:var(--now);box-shadow:inset 0 0 0 1px var(--now)}
+.tsf-when{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px}
+.tsf-date{font:500 1.75rem/1.1 var(--mono);white-space:nowrap}
+.tsf-show{font:400 .75rem/1.2 var(--mono);color:var(--text-muted);white-space:nowrap}
+.tsf-where{flex-basis:100%;font-size:.875rem;line-height:1.35;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tsf-line{margin:0;min-height:3.75em;display:flex;align-items:flex-end;font-weight:600;font-size:1.3125rem;line-height:1.25;color:var(--now)}
+.tsf-line span.tsf-words{text-wrap:balance}
+
+/* the board: a window on the rows, moved by the camera */
+.tsf-board{position:relative;flex:1;min-height:0;overflow:hidden;cursor:pointer}
+.tsf-row{position:absolute;left:0;right:var(--side);top:0;display:grid;grid-template-columns:2rem minmax(0,1fr) auto;column-gap:8px;align-content:center;align-items:center;will-change:transform}
+.tsf-rank{font:500 .9375rem/1 var(--mono);color:var(--text-muted);text-align:center}
+.tsf-name{font-size:.9375rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted)}
+.tsf-n{font:500 .9375rem/1 var(--mono);color:var(--text-muted)}
+.tsf-track{grid-column:2/4;height:7px;margin-top:4px;background:color-mix(in srgb,var(--text) 5%,transparent)}
+.tsf-fill{display:block;height:100%;background:var(--dim)}
+.tsf-row[data-c="lit"] .tsf-name,.tsf-row[data-c="lit"] .tsf-n{color:var(--text)}
+.tsf-row[data-c="lit"] .tsf-fill{background:var(--now-fill)}
+.tsf-row[data-c="king"] .tsf-name,.tsf-row[data-c="king"] .tsf-n{color:var(--king);font-weight:600}
+.tsf-row[data-c="king"] .tsf-fill{background:var(--king-fill)}
+.tsf-row[data-c="now"] .tsf-name,.tsf-row[data-c="now"] .tsf-n{color:var(--chal);font-weight:600}
+.tsf-row[data-c="now"] .tsf-fill{background:var(--chal-fill)}
+.tsf-row[data-c="climber"] .tsf-name,.tsf-row[data-c="climber"] .tsf-n{color:var(--climb);font-weight:600}
+.tsf-row[data-c="climber"] .tsf-fill{background:var(--climb-fill)}
+.tsf-board[data-d="tight"] .tsf-row{grid-template-columns:1.5rem minmax(0,1fr) auto;column-gap:6px}
+.tsf-board[data-d="tight"] .tsf-rank,.tsf-board[data-d="tight"] .tsf-n{font-size:.75rem}
+.tsf-board[data-d="tight"] .tsf-name{font-size:.8125rem;line-height:1.1}
+.tsf-board[data-d="tight"] .tsf-track{height:2px;margin-top:1px}
+.tsf-ten{position:absolute;left:0;right:var(--side);top:0;height:0;border-top:1px dashed color-mix(in srgb,var(--text) 34%,transparent)}
+.tsf-ten span{position:absolute;left:50%;top:-.55em;transform:translateX(-50%);padding:0 8px;background:var(--surface);font:400 .625rem/1 var(--mono);letter-spacing:.08em;color:var(--text-muted);text-transform:uppercase;white-space:nowrap}
+.tsf-ten[hidden],.tsf-duel[hidden],.tsf-third[hidden]{display:none}
+/* where on the board the frame is: a mark a row, the cast in their colours, the frame as a box */
+.tsf-map{position:absolute;right:0;top:0;bottom:0;width:8px}
+.tsf-map i{position:absolute;left:2px;width:4px;height:2px;background:color-mix(in srgb,var(--text) 22%,transparent)}
+.tsf-map i[data-c="king"]{left:0;width:8px;background:var(--king)}
+.tsf-map i[data-c="now"]{left:0;width:8px;background:var(--chal)}
+.tsf-map i[data-c="climber"]{left:0;width:8px;background:var(--climb)}
+.tsf-map u{position:absolute;left:-2px;right:-2px;border:1px solid var(--now);border-radius:2px}
+
+/* two songs, large: the count, and a rack of cells, one a show that had the song */
+.tsf-duel{position:absolute;inset:0 var(--side) 0 0}
+.tsf-band{position:absolute;left:0;right:0;top:0;height:var(--band);padding-top:8px;transition:transform .55s var(--ease-out)}
+.tsf-band-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.tsf-band-rank{display:block;font:500 .75rem/1.4 var(--mono);color:var(--text-muted);letter-spacing:.06em;text-transform:uppercase}
+.tsf-band-name{display:block;font:600 1.0625rem/1.2 var(--display);letter-spacing:-.01em;white-space:nowrap}
+.tsf-band-n{font:500 3.25rem/1 var(--mono)}
+.tsf-band[data-c="king"] .tsf-band-name,.tsf-band[data-c="king"] .tsf-band-n{color:var(--king)}
+.tsf-band[data-c="now"] .tsf-band-name,.tsf-band[data-c="now"] .tsf-band-n{color:var(--chal)}
+.tsf-cells{display:grid;gap:2px;height:22px;margin-top:8px}
+.tsf-cells i{background:color-mix(in srgb,var(--text) 7%,transparent)}
+.tsf-band[data-c="king"] .tsf-cells i[data-on]{background:var(--king-fill)}
+.tsf-band[data-c="now"] .tsf-cells i[data-on]{background:var(--chal-fill)}
+.tsf-cells i[data-new]{outline:2px solid var(--now)}
+.tsf-axis{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font:400 .6875rem/1 var(--mono);color:var(--text-muted);white-space:nowrap}
+.tsf-gap{position:absolute;left:0;right:0;height:36px;display:flex;align-items:center;gap:10px;font:500 .8125rem/1.2 var(--mono);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.tsf-gap b{font:600 1.5rem/1 var(--mono);color:var(--now)}
+.tsf-gap::before,.tsf-gap::after{content:"";flex:1;border-top:1px solid var(--rule)}
+.tsf-third{position:absolute;left:0;right:0;display:flex;justify-content:space-between;gap:12px;font:400 .8125rem/1.3 var(--mono);color:var(--text-muted);white-space:nowrap}
+.tsf[data-calm] .tsf-band{transition:none}
+
+/* the tape line, the scenes and the transport */
+.tsf-tape{min-height:5.2em;font-size:.8125rem;line-height:1.3;color:var(--text-muted)}
+.tsf-tape b{display:block;color:var(--text);font-weight:500}
+.tsf-tape[data-off]{visibility:hidden}
+.tsf-bar{display:flex;gap:3px;height:20px;touch-action:none;cursor:pointer}
+.tsf-seg{position:relative;min-width:4px;padding:0;overflow:hidden;box-shadow:inset 0 -14px 0 color-mix(in srgb,var(--text) 12%,transparent)}
+.tsf-seg i{position:absolute;left:0;bottom:0;height:14px;background:var(--text-muted)}
+.tsf-seg[aria-current="true"] i{background:var(--now)}
+.tsf-seg:focus-visible{outline-offset:-2px}
+.tsf-labels{display:none}
+.tsf-ctl{display:flex;align-items:center;gap:6px;min-height:44px}
+.tsf-ctl .icon-btn{border-radius:50%}
+.tsf-ctl .tsf-main{background:var(--now);color:var(--surface)}
+.tsf-ctl .tsf-main:hover{color:var(--surface)}
+.tsf-time{margin-left:auto;font:400 .8125rem/1 var(--mono);color:var(--text-muted);white-space:nowrap}
+
+@media (min-width:900px){
+  .tsf-in{display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto;column-gap:56px;row-gap:12px;padding-top:8px}
+  .tsf-top,.tsf-bar,.tsf-labels,.tsf-ctl{grid-column:1/3}
+  .tsf-when{grid-column:1;grid-row:2}
+  .tsf-date{font-size:2.5rem}
+  .tsf-line{grid-column:1;grid-row:3;align-items:flex-start;padding-top:20px;font-size:2rem;line-height:1.2}
+  .tsf-tape{grid-column:1;grid-row:4;align-self:end;min-height:4.2em;font-size:.875rem}
+  .tsf-board{grid-column:2;grid-row:2/5}
+  .tsf-labels{display:flex;gap:3px;margin-top:-6px;font:400 .6875rem/1.2 var(--mono);color:var(--text-muted)}
+  .tsf-labels span{min-width:4px;white-space:nowrap}
+  .tsf-labels i{display:inline-block;font-style:normal}
+  .tsf-labels span[data-now]{color:var(--now)}
+  .tsf-band-n{font-size:4.5rem}
+  .tsf-band-name{font-size:1.5rem}
+  .tsf-cells{height:30px}
+}
+@media (max-width:360px){
+  .tsf-date{font-size:1.5rem}
+  .tsf-line{font-size:1.1875rem}
+  .tsf-band-n{font-size:2.75rem}
+  .tsf-btn{padding:0 10px}
+}
