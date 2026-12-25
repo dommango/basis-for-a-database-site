@@ -173,7 +173,9 @@
     const now = performance.now(), still = HUB.env.reducedMotion || settled(v);
     if (v.moved && (still || now - v.namedAt > NAMES_EVERY)) {
       v.webItems = webItems(v);
-      v.names = HUB.songNames.place(v.g, v.webItems, v, v.names);
+      // Moving, a name keeps its side so it does not hop about; at rest all are placed afresh, so no side kept from
+      // the way there takes the room of a more-played song's name.
+      v.names = HUB.songNames.place(v.g, v.webItems, v, settled(v) ? undefined : v.names);
       v.namedAt = now;
       v.moved = !still;
     }

@@ -738,6 +738,20 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     }));
     assert(!at.hidden && /No shows, songs or places match/.test(at.empty) && at.said === at.empty, JSON.stringify(at));
   });
+  await r.check('S9', 'Search: Drumz is not offered as a song, and the seven nights that list it still name it', async () => {
+    await go(page, 'home');
+    await page.locator('#search-input').fill('drumz');
+    await sleep(150);
+    const offered = await page.locator('.search-option').allTextContents();
+    assert(!offered.some((t) => t.startsWith('Drumz')), 'offered: ' + offered.join(' | '));
+    await page.locator('#search-input').fill('');
+    const nights = ['1998-01-28', '1998-06-04', '1999-01-19', '1999-01-28', '2000-08-25', '2014-02-21', '2014-02-22'];
+    for (const night of nights) {
+      await page.evaluate((d) => { const { shows } = window.__hub.ctx().data; window.HUB.hub.openShow(shows.find((s) => s.date === d && s.tracks.length).i); }, night);
+      await sleep(400);
+      assert(/\bDrumz\b/.test(await page.locator('#one-show').innerText()), night + ' no longer lists Drumz');
+    }
+  });
   await r.check('S8', 'Search: "/" focuses the search box, but not while already typing in a field', async () => {
     await go(page, 'home');
     await page.locator('body').click();
