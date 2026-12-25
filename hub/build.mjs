@@ -9,7 +9,7 @@ import { discoverViews } from './build-views.mjs';
 const root = dirname(fileURLToPath(import.meta.url));
 const src = (p) => readFileSync(join(root, 'src', p), 'utf8');
 
-const CSS = ['styles/tokens.css', 'styles/base.css', 'styles/deck.css', 'styles/player.css', 'styles/home.css', 'styles/modules.css', 'styles/set-one.css', 'styles/set-two.css', 'styles/in-the-band.css', 'styles/encore.css', 'styles/feedback.css', 'styles/sixer.css', 'styles/pwa.css'];
+const CSS = ['styles/tokens.css', 'styles/base.css', 'styles/deck.css', 'styles/player.css', 'styles/home.css', 'styles/modules.css', 'styles/set-one.css', 'styles/set-two.css', 'styles/top-songs-film.css', 'styles/in-the-band.css', 'styles/encore.css', 'styles/feedback.css', 'styles/sixer.css', 'styles/pwa.css'];
 const JS = [
   'core/util.js', 'core/motion.js', 'core/store.js', 'core/registry.js', 'core/clock.js', 'core/tip.js', 'core/glossary.js', 'core/marks.js', 'core/drum-jam.js', 'core/data.js', 'core/paste-dates.js', 'core/attended.js',
   'core/records.js', 'core/lineup.js', 'core/eras.js', 'core/similar.js', 'core/set-stats.js', 'core/rarity.js', 'core/all-timers.js', 'core/guests.js', 'core/teases.js', 'core/fingerprints.js', 'core/derived.js', 'core/default-night.js', 'core/scramble.js', 'core/mark.js', 'core/night-badge.js', 'core/song-disc.js', 'core/fingerprint-card.js', 'core/tree-rings.js', 'core/router.js', 'core/changelog.js', 'core/dictionary.js', 'core/visits.js', 'vendor/goatcounter-count.js', 'core/player.js',
