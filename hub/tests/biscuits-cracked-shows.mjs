@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's shows step, phone first: BS1 to BS18. The shows each check uses are read off
+// Acceptance checks for Bisco Cracked's shows step, phone first: BS1 to BS19. The shows each check uses are read off
 // the page's own data, so the suite runs on the invented fixture archive as well as the real one.
 // Usage: node tests/biscuits-cracked-shows.mjs   (after a build)
 // On its own: npm --prefix hub run test:biscuits-cracked-shows
@@ -24,7 +24,8 @@ const tapeAsked = (log) => log.requests.filter((u) => TAPE.some((re) => re.test(
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const KEY = 'long-segue:yours';
 
-// A phone on Bisco Cracked. opts.saved seeds the saved list once; opts.path is the address to open; opts.init runs first.
+// A phone on Bisco Cracked. opts.saved seeds the saved list once; opts.path is the address to open; opts.init runs first;
+// opts.routes(page) answers its requests, and opts.until is the load state to wait for.
 async function openCracked(opts = {}) {
   const ctx = await b.newContext({ ...(opts.desk ? DESK : PHONE), deviceScaleFactor: 1, reducedMotion: opts.reduced ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
@@ -32,13 +33,14 @@ async function openCracked(opts = {}) {
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('request', (q) => log.requests.push(q.url()));
+  if (opts.routes) await opts.routes(page);
   if (opts.init) await page.addInitScript(opts.init);
   if (opts.saved) {
     await page.addInitScript(([key, saved]) => {
       if (!sessionStorage.getItem('bs-seeded')) { localStorage.setItem(key, JSON.stringify(saved)); sessionStorage.setItem('bs-seeded', '1'); }
     }, [KEY, opts.saved]);
   }
-  await page.goto(base + (opts.path || '/#' + VIEW), { waitUntil: 'load' });
+  await page.goto(base + (opts.path || '/#' + VIEW), { waitUntil: opts.until || 'load' });
   await page.waitForFunction(() => window.__hub && window.__hub.ready, null, { timeout: 20000 });
   await sleep(300);
   r.setPage(page);
@@ -423,7 +425,7 @@ await r.check('BS15', 'Cooking: the logo\'s pieces are the nights, the cards and
   await ctx.close();
 });
 
-await r.check('BS16', 'A tape that does not come starts the story at 4 seconds, saying the sound joins when it lands; one that fails starts it sooner; Skip starts it at once; without sound nothing is waited for', async () => {
+await r.check('BS16', 'A tape that does not come starts the story at 4 seconds, saying the sound joins when it lands; one that fails starts it sooner, saying it would not play; Skip starts it at once; without sound nothing is waited for', async () => {
   const first = await openCracked(), keys = await spread(first.page);
   await first.ctx.close();
   const run = async (o, act) => {
@@ -436,11 +438,13 @@ await r.check('BS16', 'A tape that does not come starts the story at 4 seconds, 
     await ctx.close();
     return { ms, said };
   };
-  const words = async (page) => { await page.waitForFunction(() => /slow/.test(document.querySelector('.ck-steps').textContent)); return (await screen(page)).steps[2]; };
+  const words = async (page) => { await page.waitForFunction(() => /Starting/.test(document.querySelector('.ck-steps').textContent)); return (await screen(page)).steps[2]; };
   const slow = await run({}, words);
   assert(/The first tape is slow Starting now\. The sound joins when it lands\.$/.test(slow.said) && slow.ms >= 4000, JSON.stringify(slow));
   const failed = await run({}, async (page) => { await page.evaluate(() => window.__step(-1)); return words(page); });
-  assert(/slow/.test(failed.said) && failed.ms < slow.ms, JSON.stringify({ failed, slow }));
+  assert(/The first tape would not play Starting without it\.$/.test(failed.said) && failed.ms < slow.ms, JSON.stringify({ failed, slow }));
+  const both = await run({}, async (page) => { await words(page); return page.evaluate(() => { window.__step(-1); return document.querySelector('.ck-steps li:last-child').innerText.replace(/\s+/g, ' '); }); });
+  assert(/The first tape would not play Starting without it\.$/.test(both.said), 'a slow tape that then fails: ' + JSON.stringify(both));
   const skipped = await run({}, (page) => page.locator('.ck-skip').tap());
   const quiet = await run({ loud: false }, null);
   assert(skipped.ms < slow.ms && quiet.ms < slow.ms, JSON.stringify({ skipped, quiet, slow }));
@@ -471,6 +475,52 @@ await r.check('BS18', 'Leaving while it cooks leaves nothing behind: Your shows 
   const at = await page.evaluate(() => ({ cook: document.querySelectorAll('.ck-cook').length, list: !!document.querySelector('.ck-list') }));
   assert(!at.cook && at.list && !log.errors.length, JSON.stringify(at) + log.errors.slice(0, 2).join('; '));
   await ctx.close();
+});
+
+// The page's fonts asked for and never answered, until let go. The stylesheet is this check's own, so no host is asked.
+function stalledFonts() {
+  const held = [];
+  let open = false;
+  const answer = (q) => q.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }).catch(() => {});
+  const css = ['Unbounded', 'IBM Plex Sans', 'IBM Plex Mono'].map((f, i) => `@font-face{font-family:'${f}';font-weight:200 900;font-display:swap;src:url(https://fonts.gstatic.com/${i}.woff2)}`).join('');
+  return {
+    asked: () => held.length,
+    async routes(page) {
+      await page.route(/^https:\/\/fonts\.googleapis\.com\//, (q) => q.fulfill({ status: 200, contentType: 'text/css', body: css }));
+      await page.route(/^https:\/\/fonts\.gstatic\.com\//, (q) => (open ? answer(q) : held.push(q)));
+    },
+    async letGo() { open = true; await Promise.all(held.map(answer)); },
+  };
+}
+
+await r.check('BS19', 'With the page\'s fonts stalled the story still starts by 4 seconds, from Play, from Play without sound and with the first tape already playing; the card on screen is drawn again once the fonts settle', async () => {
+  const seed = await openCracked(), keys = await spread(seed.page);
+  await seed.ctx.close();
+  const out = [];
+  for (const [how, press] of [['Play', '.ck-crack'], ['Play without sound', '.ck-quiet'], ['tape playing', null]]) {
+    const fonts = stalledFonts();
+    const { ctx, page, log } = await openCracked({ path: press ? '/#your-shows' : undefined, saved: { year: 1999, state: 'NY', attended: keys }, until: 'domcontentloaded', routes: fonts.routes });
+    await mockTapes(page);
+    if (press) {
+      await page.evaluate(() => document.addEventListener('click', () => { window.__at = performance.now(); }, { capture: true, once: true }));
+      await page.locator(press).tap();
+    } else {
+      await cookBy(page);
+      await page.evaluate(() => window.__step(3));
+    }
+    const ms = await page.waitForFunction((id) => { const i = window.HUB.hub.instance(id); return i && i.clock && i.clock.state().playing && performance.now() - window.__at; }, VIEW, { timeout: 8000 }).then((x) => x.jsonValue());
+    assert(ms < 4500, `${how}: the story started ${Math.round(ms)} ms after the press`);
+    await cooked(page);
+    assert(fonts.asked() && (await page.evaluate(() => document.fonts.status)) === 'loading', `${how}: the fonts were not stalled`);
+    await page.evaluate((id) => { window.HUB.hub.instance(id).clock.pause(); window.__card = window.HUB.hub.instance(id).player.card().root; }, VIEW);
+    await fonts.letGo();
+    await page.waitForFunction((id) => { const c = window.HUB.hub.instance(id).player.card().root; return c !== window.__card && c.isConnected && c.dataset.card === window.__card.dataset.card; }, VIEW, { timeout: 5000 });
+    const errors = log.errors.filter((e) => !/404/.test(e));
+    assert(!errors.length, errors.slice(0, 2).join('; '));
+    await ctx.close();
+    out.push(`${how} ${Math.round(ms)} ms`);
+  }
+  return out.join(', ');
 });
 
 await b.close();

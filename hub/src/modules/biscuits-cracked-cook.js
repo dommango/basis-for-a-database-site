@@ -1,15 +1,16 @@
 // Bisco Cracked's cooking screen: what stands over card one between Play and the story. The logo's three pieces are
 // three real jobs: the nights counted, the cards drawn, and the first tape, which rises a third at a time as
 // relisten.net answers, archive.org answers and the tape plays (HUB.crackedSound's follow). Once they are done the
-// logo parts along its own channel and card one, the same logo made of every show, comes up through it. It never waits
-// on a tape that is not coming: one that has not played by SLOW ms, or that failed, is called slow and the story starts
-// without it, the sound joining when it lands. Skip is there from the first frame. Without sound there is no tape to
-// wait for. With motion off nothing moves and the story comes up with a cut. mark() is the logo by itself, which Make
+// logo parts along its own channel and card one, the same logo made of every show, comes up through it. The story
+// starts by SLOW ms whatever is still out: a tape on its way is called slow and its sound joins when it lands; cards
+// still waiting for the page's fonts are drawn as the story reaches them. A first tape that would not play is said to
+// have failed, and the story starts without it, sooner. Skip is there from the first frame. Without sound there is no
+// tape to wait for. With motion off nothing moves and the story comes up with a cut. mark() is the logo by itself, which Make
 // the video (biscuits-cracked-film.js) fills with its own recording.
 (function () {
   const { el, svg, fmt } = HUB;
-  const SLOW = 4000;     // ms from the press: the longest the story waits for its first tape
-  const NOTICE = 800;    // ms before the story starts without its tape that the screen says so
+  const SLOW = 4000;     // ms from the press: the longest the story waits, for its first tape or its cards
+  const NOTICE = 800;    // ms the screen says the story is starting without its tape, before it does
   const CRACK = 700;     // ms the logo takes to part and give way to card one
   const PART = 0.5;      // how far the pieces part, of the mark's own full parting
   const MANY = 150;      // nights past which the dots are drawn small, to keep them under the logo
@@ -90,7 +91,7 @@
   function cook(o) {
     const { v, stand } = o, m = o.loud ? (v.F.cards[v.ids[0]] || {}).moment || null : null;
     const p = parts(v, m, o.loud), { root, first, logo } = p, timers = new Set(), before = document.activeElement;
-    let cards = false, tape = !m, slow = false, open = false, gone = false;
+    let cards = false, tape = !m, missed = false, open = false, gone = false;
     const after = (ms, f) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); };
 
     // The logo stands exactly where card one's own drawing of it does.
@@ -137,21 +138,20 @@
     }
     const ready = () => { if (cards && tape) crack(); };
 
-    // The first tape will not make it in time: say so, then start without it.
-    function late() {
-      if (tape || slow || open) return;
-      slow = true;
-      first.what.textContent = 'The first tape is slow';
-      first.small.textContent = 'Starting now. The sound joins when it lands.';
-      after(NOTICE, crack);
+    // The story is about to start without its first tape: say why.
+    function miss(what, small) {
+      missed = true;
+      first.what.textContent = what;
+      first.small.textContent = small;
     }
+    function late() { if (!tape && !missed) miss('The first tape is slow', 'Starting now. The sound joins when it lands.'); }
 
     // How far the first tape has got: 1 relisten.net has it, 2 archive.org is sending it, 3 it plays; -1 none will play.
     function reach(step, moment) {
       if (!first || open || gone) return;
-      if (step < 0) { late(); return; }
+      if (step < 0) { miss('The first tape would not play', 'Starting without it.'); after(NOTICE, crack); return; }
       logo.set(2, step / 3);
-      if (step < 3) { if (!slow) first.small.textContent = NEXT[step]; return; }
+      if (step < 3) { if (!missed) first.small.textContent = NEXT[step]; return; }
       tape = true;
       tick(first);
       first.what.textContent = nameOf(v, moment || m);
@@ -180,6 +180,7 @@
     tick(p.nights);
     logo.set(0, 1);
     if (first) { first.li.className = 'now'; first.sign.textContent = '◌'; first.small.textContent = NEXT[0]; after(SLOW - NOTICE, late); }
+    after(SLOW, crack);
     place();
     document.fonts.ready.then(() => after(0, draw));
     return { tape: reach, place, destroy };

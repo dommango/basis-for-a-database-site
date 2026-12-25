@@ -430,7 +430,7 @@ browser will not record sound, sharing and saving it), the Bisco Cracked shows-s
 (`tests/biscuits-cracked-shows.mjs`: on a phone, a reader with no shows landing on the step, a
 copied Phantasy Tour list and a search each taking three taps into the story, Play, with sound, turning
 the story's sound on inside the same press and asking only the two tape hosts, Play without sound asking none, the list by year with Undo,
-Clear all asking first and undone, the feedback button clear of Play, Your shows on every card, the cooking screen's steps, slow tape, Skip and reduced motion, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
+Clear all asking first and undone, the feedback button clear of Play, Your shows on every card, the cooking screen's steps, slow tape, failed tape, stalled fonts, Skip and reduced motion, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
 Call the Jam suite (`tests/name-that-jam.mjs`: the clip fetched as the page opens and never from the home screen, nothing played before a press, a 1 s press
 playing what was fetched and asking for a name, a lost fetch asked for again, each clip's loudness evened out, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
 names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, the year and
