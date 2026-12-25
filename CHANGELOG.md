@@ -17,7 +17,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - Bisco Cracked: one big Play starts the story with sound, and the logo cracks open when your first tape is ready. Play without sound is under it.
 - Bisco Cracked: Clear all empties your list so you can start over. It asks first, and Undo brings every show back.
 - Bisco Cracked: Make the video shows how far along it is, and on a phone the feedback button no longer covers the button that starts your story.
-- Unfinished keeps to what discobiscuits.net marks: a song left unfinished, and a later play marked as its ending. That leaves 15 pairs. A play with no finish noted says so.
+- Unfinished keeps to what discobiscuits.net marks: a song left unfinished, and a later play marked as its ending. A play with no finish noted says so.
+- Unfinished also counts a finish that a setlist note names. That brings back Magellan from 2003-04-10 and Helicopters from 2002-05-03.
 - From 1 January, every Call the Jam comes from the versions fans name as favorites. No version repeats until all have been played, and the same song won’t turn up twice in a week.
 
 ## 2026-12-24

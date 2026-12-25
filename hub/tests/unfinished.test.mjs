@@ -56,6 +56,18 @@ test('a link counts only with both marks: unfinished on the earlier play and end
   }
 });
 
+test('a setlist note makes a pair without the ending mark or the link, but never without the unfinished mark', () => {
+  const noted = (openMarks, endMarks, finishes) => derived([
+    openNight({ songs: [['Voices Insane', 0, 1, 1679], [SONG, 0, 1, 1163, false, openMarks]] }),
+    endNight({ songs: [['M.E.M.P.H.I.S.', 0, 1, 929], [SONG, 0, 0, 300, false, endMarks]], finishes, noted: [[1, '2002-01-01', 1]] })]);
+  const link = [[1, '2002-01-01', 1]];
+  for (const [what, d] of [['no link', noted(UNFINISHED, 0, [])], ['a link', noted(UNFINISHED, 0, link)], ['a link and both marks', noted(UNFINISHED, ENDING_ONLY, link)]]) {
+    assert.deepEqual(d.unfinished().map((r) => [r.from.date, r.to.date]), [['2002-01-01', '2002-01-02']], what);
+    assert.equal(d.leftHanging().length, 0, `${what}: still counted as having no finish noted`);
+  }
+  assert.equal(noted(0, 0, link).unfinished().length, 0, 'the earlier play is not marked unfinished');
+});
+
 test('a pair is not capped by distance, and counts the setlists in between', () => {
   const between = Array.from({ length: 9 }, (_, i) => filler(i));
   const rows = derived([openNight(), ...between, filler(9), endNight({ date: '2003-01-01' })]).unfinished();

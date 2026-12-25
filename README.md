@@ -644,8 +644,9 @@ completes (`completions`, kept even when that show isn't in the archive),
 columns. `export.py` ships the flags it has a word for (inverted, dyslexic,
 unfinished, beginning, middle or ending only) and the completions whose two
 ends are both exported shows; Unfinished and Dissect a show read them. A completion counts as a finish
-only when the earlier play is marked unfinished and the later one ending only (`core/derived.js`); a
-link without both marks makes no pair. A play marked unfinished whose song comes back later in the
+only when the earlier play is marked unfinished and the later one ending only (`core/derived.js`), or
+when a setlist note at the source names the night that completed it: those pairs are kept by hand in
+`NOTED_FINISHES` in `export.py`. A link without both marks or such a note makes no pair. A play marked unfinished whose song comes back later in the
 same show marked ending only was finished that night, and is left out of the plays with no finish noted. It ships
 each track's `duration_sec` as the page's track length, ahead of relisten's,
 which stands in (labelled) only where the source gives none. It also

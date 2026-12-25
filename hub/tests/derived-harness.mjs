@@ -83,10 +83,10 @@ export function fixture(spec) {
       teases: Object.freeze((s.teases || []).map(([k, kind, title, artist]) => Object.freeze({ k, kind, teased: quote(title, artist) }))),
     });
   });
-  const completions = spec.flatMap((s, i) => (s.finishes || []).map(([k, openDate, openK]) =>
-    Object.freeze({ show: i, k, open: spec.findIndex((o) => o.date === openDate), openK })));
+  const links = (key) => Object.freeze(spec.flatMap((s, i) => (s[key] || []).map(([k, openDate, openK]) =>
+    Object.freeze({ show: i, k, open: spec.findIndex((o) => o.date === openDate), openK }))));
   const songs = titles.map((title, i) => Object.freeze({ i, title, author: 'The Disco Biscuits', original: true,
     timesPlayed: 0, debut: null, lastPlayed: null }));
   return Object.freeze({ built: '2026-01-01', songs: Object.freeze(songs), shows: Object.freeze(shows),
-    showKey: Object.freeze(shows.map((s) => s.date)), guests: Object.freeze(guests), completions: Object.freeze(completions), setNames: ['Set I', 'Set II'] });
+    showKey: Object.freeze(shows.map((s) => s.date)), guests: Object.freeze(guests), completions: links('finishes'), notedFinishes: links('noted'), setNames: ['Set I', 'Set II'] });
 }

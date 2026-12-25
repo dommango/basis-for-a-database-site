@@ -1,5 +1,5 @@
 // Unfinished: songs the band left open one night and finished on a later night, where discobiscuits.net
-// marks both plays, and how many more plays it marks unfinished with no finish noted.
+// marks both plays or a setlist note names the finish, and how many more plays it marks unfinished with no finish noted.
 (function () {
   const { el, fmt, mmss } = HUB;
   const SHOWN = 10;   // rows in the list before the reader asks for the rest
@@ -50,7 +50,7 @@
     const sameRun = rows.filter((r) => r.sameRun).length;
     const songs = new Set(rows.map((r) => r.song)).size;
     v.head = el('p', { class: 'lede' }, [el('b', { text: fmt(rows.length) }),
-      ' times a song was left unfinished and its ending is marked on a later night — ',
+      ' times a song was left unfinished and its ending is marked or noted on a later night — ',
       el('b', { text: fmt(songs) }), ' different songs, ',
       el('b', { text: fmt(sameRun) }), ' of them finished on a later night of the same ', HUB.term('run'), '. Another ',
       el('b', { text: fmt(ctx.derived.leftHanging().length) }), ' plays were left unfinished, with no finish noted.']);

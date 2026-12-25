@@ -125,6 +125,20 @@ TRACK_TITLE_FIXES = {
     ("2000-12-28-the-silo-reading-pa", "S2", 4): ("Home", "Home Again"),
 }
 
+# Later-night finishes a setlist note at discobiscuits.net names but the source's own marks do not
+# prove: the later play is not marked ending only, and the first pair is not linked either. The
+# archive holds no note text, so each pair was read from the notes by hand and is kept here. A pair
+# belongs only when the earlier play is marked unfinished and a note on either play says the song
+# was completed on the other's night; "continues" is a weaker claim and does not count.
+# Each is (finish, open), both ends (show_slug, set_name, position, upstream title); the build fails
+# if either track has changed, so a stale entry never joins two other plays.
+NOTED_FINISHES = (
+    (("2003-04-12-webster-theater-hartford-ct", "E1", 2, "Magellan Reprise"),
+     ("2003-04-10-revolution-hall-troy-ny", "S2", 7, "Magellan")),
+    (("2002-05-05-music-midtown-atlanta-ga", "S1", 6, "Helicopters"),
+     ("2002-05-03-tipitina-s-new-orleans-la", "S1", 3, "Helicopters")),
+)
+
 # Songs rows the export leaves out by name, keyed by slug, for the one case songs_held() cannot
 # see: a row whose title another row already carries, so the setlists keep it alive. Setlist tracks
 # name their song by title, not slug, so the second row takes over that title's place in the export
@@ -545,6 +559,26 @@ def completion_rows(con, shows, tracks):
     return sorted(rows)
 
 
+def noted_finish_rows(shows, tracks):
+    """NOTED_FINISHES in completion_rows' shape, for the pairs whose two shows are both exported.
+    The page still checks that the earlier play is marked unfinished (src/core/derived.js)."""
+    at, place = track_places(shows, tracks)
+    rows = []
+    for pair in NOTED_FINISHES:
+        if any(slug not in at for slug, *_ in pair):
+            continue
+        row = []
+        for slug, set_name, position, title in pair:
+            k = place[slug].get((set_name, position))
+            found = None if k is None else ordered_tracks(tracks, slug)[k]["song_title"]
+            if found != title:
+                sys.exit(f"NOTED_FINISHES {(slug, set_name, position)}: archive title is "
+                         f"{found!r}, expected {title!r}")
+            row += [at[slug], k]
+        rows.append(row)
+    return sorted(rows)
+
+
 # The kinds of quote sanitize_archive.py keeps in the teases table, in the order data.json's
 # "teaseKinds" names them; a tease row's kind is its place here.
 TEASE_KINDS = ["tease", "sample", "jam", "fakeout", "intro", "lyrics"]
@@ -775,6 +809,7 @@ def build(db_path):
         "lengths": lengths, "allTimers": all_timers,
         "guests": guests, "plays": plays, "sitIns": sit_ins,
         "flags": flags, "completions": completions,
+        "notedFinishes": noted_finish_rows(kept, tracks),
         "players": players, "instruments": instruments,
         "lineups": lineups, "lineupRuns": lineup_runs,
         "teaseKinds": TEASE_KINDS, "teased": teased, "teases": teases,
