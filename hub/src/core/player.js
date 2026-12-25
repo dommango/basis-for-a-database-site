@@ -8,7 +8,7 @@
 // itself: nothing is fetched and no element is made until a press. One sound plays at a time: whatever takes the
 // speakers (take) stops whatever held them, so the bar, Follow the Tour's jam, Bisco Cracked's sound and the Top songs film's never overlap.
 //
-// The tape reader first. It is the hub's, shared with Follow the Tour and Bisco Cracked.
+// The tape reader first. It is the hub's, shared with every view that plays a tape through its own sound.
 (function () {
   const API = 'https://api.relisten.net/api/v2/artists/disco-biscuits/shows/';
   const RELISTEN = 'https://relisten.net/disco-biscuits/';
