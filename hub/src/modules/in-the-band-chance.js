@@ -49,13 +49,15 @@
     return new Map([...songs].map(([song, s]) => [song, 1 - s.none]));
   }
 
-  // The nights the chance is for: what is left, after the last setlist, of the first run with any left; else one show.
-  function ahead(runs, last) {
-    const left = (run) => run.nights.filter((date) => date > last).length;
-    const run = runs.find(left);
+  // The nights the chance is for: those left of the first run with any, else the next show. A night is over once the
+  // archive has its setlist (last: the latest one's date) or, while that is awaited, OVER after its start.
+  const OVER = 6 * 36e5;
+  function ahead(runs, last, now = Date.now()) {
+    const left = (run) => run.nights.filter((date, i) => date > last && now < Date.parse(run.starts[i]) + OVER);
+    const run = runs.find((r) => left(r).length);
     if (!run) return Object.freeze({ nights: 1, words: 'at the next show' });
-    const nights = left(run);
-    return Object.freeze({ nights, words: `in the ${nights === 1 ? 'last night' : `next ${nights} nights`} of the ${run.short} run` });
+    const nights = left(run), from = nights[0], to = nights.at(-1);
+    return Object.freeze({ nights: nights.length, words: from === to ? `on the last night of the ${run.short} run, ${to}` : `on the ${run.short} run, ${from} to ${to}` });
   }
 
   // The songs still to come with their chances, the likeliest first.

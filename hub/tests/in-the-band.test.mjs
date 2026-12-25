@@ -96,11 +96,17 @@ test('first times lift the chance of the rotation songs left, and a song that ca
   assert.deepEqual(Object.keys(two), ['Filler', 'Stone']);
 });
 
-test('the chance is for the nights left of the run at hand, or the next show with none left', () => {
-  const runs = [{ short: 'Ardmore', nights: ['2026-12-20'] }, { short: 'Portland', nights: ['2026-12-31', '2027-01-01', '2027-01-02'] }, { short: 'Colorado', nights: ['2027-01-05'] }];
-  const ahead = (last) => { const { nights, words } = bandChance.ahead(runs, last); return [nights, words]; };
-  assert.deepEqual(ahead('2026-12-20'), [3, 'in the next 3 nights of the Portland run']);
-  assert.deepEqual(ahead('2027-01-01'), [1, 'in the last night of the Portland run']);
-  assert.deepEqual(ahead('2027-01-02'), [1, 'in the last night of the Colorado run']);
-  assert.deepEqual(ahead('2027-01-05'), [1, 'at the next show']);
+test('the chance is for the nights left of the run at hand, then the next run’s, or the next show with none ahead', () => {
+  const run = (short, ...nights) => ({ short, nights, starts: nights.map((date) => new Date(Date.parse(date) + 28 * 36e5).toISOString()) });
+  const runs = [run('Ardmore', '2026-12-20'), run('Portland', '2026-12-31', '2027-01-01', '2027-01-02'), run('Colorado', '2027-01-05', '2027-01-06')];
+  const ahead = (last, now) => { const { nights, words } = bandChance.ahead(runs, last, Date.parse(now)); return [nights, words]; };
+  const whole = [3, 'on the Portland run, 2026-12-31 to 2027-01-02'], colorado = [2, 'on the Colorado run, 2027-01-05 to 2027-01-06'];
+  assert.deepEqual(ahead('2026-12-20', '2026-12-25T12:00Z'), whole);
+  assert.deepEqual(ahead('2026-12-20', '2027-01-01T05:00Z'), whole, 'a night under way is not over');
+  assert.deepEqual(ahead('2026-12-31', '2027-01-01T09:00Z'), [2, 'on the Portland run, 2027-01-01 to 2027-01-02']);
+  assert.deepEqual(ahead('2026-12-20', '2027-01-01T11:00Z'), [2, 'on the Portland run, 2027-01-01 to 2027-01-02'], 'its setlist still awaited');
+  assert.deepEqual(ahead('2027-01-01', '2027-01-02T12:00Z'), [1, 'on the last night of the Portland run, 2027-01-02']);
+  assert.deepEqual(ahead('2027-01-02', '2027-01-03T12:00Z'), colorado);
+  assert.deepEqual(ahead('2027-01-01', '2027-01-03T12:00Z'), colorado, 'the last setlist still awaited');
+  assert.deepEqual(ahead('2027-01-06', '2027-01-08T12:00Z'), [1, 'at the next show']);
 });
