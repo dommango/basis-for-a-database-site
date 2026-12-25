@@ -3,8 +3,10 @@
 // count never starts over.
 //  - Songs with the same plays share a place and the next place is skipped: 1, 2, 2, 4.
 //  - Within a tie the song that got there first stays ahead, so songs level on plays never trade places.
+// The board shows the first ten. The order is kept DEPTH rows deep, for the film (top-songs-story.js), which
+// frames rows further down.
 (function () {
-  const SIZE = 10, runs = new WeakMap();
+  const SIZE = 10, DEPTH = 60, runs = new WeakMap();
 
   // How many of a song's shows (their numbers, in order) come no later than show i.
   function upTo(shows, i) {
@@ -13,7 +15,7 @@
     return lo;
   }
 
-  // Which shows had each song, and the ten songs on top after each show. Re-sorting the order before keeps ties as they were.
+  // Which shows had each song, and the first DEPTH songs after each show. Re-sorting the order before keeps ties as they were.
   function walk(shows, songsOf) {
     const had = new Map(), tops = [], order = [];
     shows.forEach((show, i) => {
@@ -22,8 +24,9 @@
         if (had.get(song).at(-1) !== i) had.get(song).push(i);
       }
       order.sort((a, b) => had.get(b).length - had.get(a).length);
-      tops.push(order.slice(0, SIZE));
+      tops.push(Object.freeze(order.slice(0, DEPTH)));
     });
+    for (const list of had.values()) Object.freeze(list);
     return { had, tops };
   }
 
@@ -37,7 +40,7 @@
     }
     // The first ten after show i, and how many more songs tie with the last of them.
     function board(i) {
-      const place = placeAfter(i), rows = tops[i].map((song) => Object.freeze({ song, n: plays(song, i), rank: place(song) }));
+      const place = placeAfter(i), rows = tops[i].slice(0, SIZE).map((song) => Object.freeze({ song, n: plays(song, i), rank: place(song) }));
       const last = rows.at(-1).n, level = [...had.keys()].filter((song) => plays(song, i) === last).length;
       return Object.freeze({ rows: Object.freeze(rows), tied: level - rows.filter((r) => r.n === last).length });
     }
@@ -49,8 +52,12 @@
     }
     // The last show up to the end of a year; the first show for a year before it.
     const endOf = (year) => Math.max(0, shows.filter((s) => s.year <= year).length - 1);
+    // The row a song stands on after show i, 1 for the top, or null when it is below the rows kept.
+    const row = (song, i) => { const at = tops[i].indexOf(song); return at < 0 ? null : at + 1; };
     return Object.freeze({ shows, last: shows.length - 1, songs: [...had.keys()], plays, board, movesBetween, endOf,
-      debut: (song) => had.get(song)[0], total: (song) => had.get(song).length, leader: (i) => tops[i][0] });
+      debut: (song) => had.get(song)[0], total: (song) => had.get(song).length, leader: (i) => tops[i][0],
+      // The first DEPTH songs after show i, in order; a song's row in that order; and the shows that had a song.
+      order: (i) => tops[i], row, showsOf: (song) => had.get(song) || Object.freeze([]), depth: DEPTH });
   }
 
   // Worked out once for an archive.
