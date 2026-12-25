@@ -39,9 +39,10 @@
   // The forces that spread the songs out, with room between them for their names.
   function forces(v) {
     const crowd = v.nodes.length > 100;
-    v.sim.force('link', d3.forceLink(v.links).id((d) => d.id).distance(v.small ? 44 : 92).strength(v.small ? 0.25 : 0.16))
+    v.sim.force('link', d3.forceLink(v.links).id((d) => d.id).distance(v.small ? 52 : 96).strength((l) => (l.source.aside ? 0.6 : v.small ? 0.2 : 0.14)))
       .force('charge', d3.forceManyBody().strength(v.small ? -70 : crowd ? -150 : -330).distanceMax(v.W * 0.6))
       .force('collide', d3.forceCollide((d) => v.rS(d.p) + (v.small ? 5 : crowd ? 5 : 12)).iterations(2))
+      .force('room', HUB.songNames.roomForce(HUB.songNames.roomy(v.g, webItems(v), v, 0.45), (d) => v.rS(d.p) + 4, v.W))
       .force('center', null)
       // The songs with the most lines are held closest to the middle, and those with one or two spread out round them.
       .force('x', d3.forceX((d) => v.W * (0.5 + 0.42 * d.aside)).strength((d) => (d.aside ? 0.12 : 0.02 + 0.012 * Math.min(20, d.ties))))
@@ -51,12 +52,12 @@
   function rebuild(v, live) {
     const { nodes, links } = G().build(v.ctx, v.min, v.plays, v.nodes);
     v.nodes = nodes; v.links = links;
-    const [least, most] = v.small ? [5, 14] : nodes.length > 100 ? [6, 20] : [7, 24];
+    const [least, most] = v.small ? (nodes.length > 60 ? [4, 10] : [5, 14]) : nodes.length > 100 ? [6, 20] : [7, 24];
     v.rS = d3.scaleSqrt().domain([0, d3.max(nodes, (d) => d.p) || 1]).range([least, most]);
     v.wS = d3.scaleLinear().domain([v.min, d3.max(links, (l) => l.c) || v.min + 1]).range([0.8, 6]);
     if (v.sim) v.sim.on('tick', null).stop();
     G().seed(nodes, links, v.W, v.H);
-    v.sim = d3.forceSimulation(nodes).stop();
+    v.sim = d3.forceSimulation(nodes).alphaMin(0.00005).stop();   // long enough for the names' room to clear
     v.byPlays = nodes.slice().sort((a, b) => b.p - a.p);
     v.byId = new Map(nodes.map((n) => [n.id, n]));
     forces(v);
@@ -74,12 +75,12 @@
     v.moved = true;
     if (live && !HUB.env.reducedMotion) { v.sim.alpha(0.6).restart(); return; }
     v.sim.alpha(1).stop();
-    for (let i = 0; i < 300; i++) { v.sim.tick(); clampNodes(v); }
+    for (let i = 0; i < 500; i++) { v.sim.tick(); clampNodes(v); }
     v.sim.alpha(0);
   }
 
   function clampNodes(v) {
-    for (const d of v.nodes) { const r = v.rS(d.p) + 4; d.x = clamp(d.x, r, v.W - r); d.y = clamp(d.y, r + 14, v.H - r - 14); }
+    for (const d of v.nodes) { const r = v.rS(d.p) + 4; d.x = clamp(d.x, r, v.W - r); d.y = clamp(d.y, r + 18, v.H - r - 6); }
   }
 
   // ---- A picked song and its orbits ----
@@ -163,16 +164,24 @@
       x: v.W * (0.08 + 0.84 * HUB.hash01(t.song, 11)), y: v.H * (0.1 + 0.8 * HUB.hash01(t.song, 12)), k });
   }
 
+  const webItems = (v) => v.byPlays.map((d) => ({ id: d.id, x: d.x, y: d.y, reach: v.rS(d.p) + 1, name: d.name }));
+
   // The names that fit, most-played songs first. Placed again only once songs have moved, and not every frame.
   function webNames(v) {
     const now = performance.now(), still = HUB.env.reducedMotion || v.sim.alpha() < 0.02;
     if (v.moved && (still || now - v.namedAt > NAMES_EVERY)) {
-      v.webItems = v.byPlays.map((d) => ({ id: d.id, x: d.x, y: d.y, reach: v.rS(d.p) + 1, name: d.name }));
+      v.webItems = webItems(v);
       v.names = HUB.songNames.place(v.g, v.webItems, v, v.names);
       v.namedAt = now;
       v.moved = !still;
     }
     return v.webItems || [];
+  }
+
+  // A line's thickness: by its count, and never so thick for the length that shows that it reads as a stub.
+  function thick(v, l) {
+    const shows = Math.hypot(l.target.x - l.source.x, l.target.y - l.source.y) - v.rS(l.source.p) - v.rS(l.target.p) - 8;
+    return Math.min(v.wS(l.c), Math.max(0.8, shows * 0.08));
   }
 
   function drawWeb(v, dt, alpha) {
@@ -182,7 +191,7 @@
     g.strokeStyle = P.segue; g.globalAlpha = (v.links.length > 500 ? 0.22 : 0.45) * alpha;
     for (const l of v.links) {
       const c = G().bend(l);
-      g.lineWidth = v.wS(l.c);
+      g.lineWidth = thick(v, l);
       g.beginPath(); g.moveTo(l.source.x, l.source.y); g.quadraticCurveTo(c.x, c.y, l.target.x, l.target.y); g.stroke();
     }
     if (!HUB.env.reducedMotion) {
@@ -190,7 +199,7 @@
       for (const p of v.parts) {
         p.t = (p.t + dt * (0.00021 + p.l.c / 540000)) % 1;
         const at = G().along(p.l, p.t);
-        g.beginPath(); g.arc(at.x, at.y, 1.2 + v.wS(p.l.c) * 0.2, 0, 7); g.fill();
+        g.beginPath(); g.arc(at.x, at.y, 1.2 + thick(v, p.l) * 0.2, 0, 7); g.fill();
       }
     }
     const path = route(v);

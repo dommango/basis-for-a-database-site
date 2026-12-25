@@ -17,7 +17,7 @@
     const song = () => [
       entry(48, [dot(3, 3, 'var(--ground)'), dot(18, 5.5, 'var(--ground)'), dot(39, 8, 'var(--ground)')], 'bigger: played more'),
       entry(20, [ring(10, 8, 'var(--text)', 2), ring(10, 5, 'var(--ground)', 1.5)], 'ring: the years it was played'),
-      entry(66, blues.map((fill, i) => dot(6 + i * 13.5, 5.5, fill)), 'centre bluer: segues out more often')];
+      entry(66, blues.map((fill, i) => dot(6 + i * 13.5, 5.5, fill)), 'center bluer: segues out more often')];
     const web = el('div', { class: 'legend web-key' }, [...song(),
       entry(28, [['line', { x1: 0, y1: 9, x2: 28, y2: 9, stroke: 'var(--segue)', 'stroke-width': 3 }]], 'thicker: more times')]);
     const picked = el('div', { class: 'legend web-key' }, [...song(),
@@ -62,7 +62,7 @@
     const { now, rest, back, site } = panel, titles = ctx.data.songs;
     back.hidden = site.hidden = song == null;
     if (song == null) {
-      now.replaceChildren(el('p', { class: 'muted', text: 'Click a song to see the segues out of it, and how often.' }));
+      now.replaceChildren(el('p', { class: 'muted', text: `${matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} a song to see the segues out of it, and how often.` }));
       rest.replaceChildren();
       return;
     }

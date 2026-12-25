@@ -3783,6 +3783,25 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     return `${Math.round(after.top - at.top)}px scrolled, ${got.sun} picked`;
   });
   await phone.ctx.close();
+
+  await r.check('SN6', 'Segue Network opens with its most-played songs named, room between linked songs, and Tap in place of Click on a phone', async () => {
+    const out = [];
+    for (const [what, opts, word] of [['desktop', {}, 'Click'], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, 'Tap']]) {
+      const { page: p, ctx: c } = await open('/#connections', { reducedMotion: 'reduce', ...opts });
+      const got = await p.evaluate(() => {
+        const v = window.__hub.view('connections'), len = (l) => Math.hypot(l.target.x - l.source.x, l.target.y - l.source.y) - v.rS(l.source.p) - v.rS(l.target.p);
+        return { unnamed: v.byPlays.slice(0, 10).filter((d) => !v.names.has(d.id)).map((d) => d.name), named: v.names.size, songs: v.nodes.length,
+          near: Math.min(...v.links.map(len)), thickest: len(v.links.reduce((a, b) => (b.c > a.c ? b : a))), say: document.querySelector('#connections .web-ego').innerText };
+      });
+      assert(!got.unnamed.length, `${what}: no name on ${got.unnamed.join(', ')}`);
+      assert(got.near > 4, `${what}: two linked songs are ${got.near.toFixed(1)}px apart`);
+      assert(got.thickest > 20, `${what}: the thickest line is ${got.thickest.toFixed(1)}px long`);
+      assert(got.say.includes(`${word} a song to see`), `${what}: ${got.say}`);
+      out.push(`${what} ${got.named} of ${got.songs} named`);
+      await c.close();
+    }
+    return out.join(', ');
+  });
 }
 
 // ---------- Ship 2: correctness & accessibility (findings #3, #4, #5) ----------
