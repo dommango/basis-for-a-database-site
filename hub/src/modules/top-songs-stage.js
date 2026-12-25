@@ -13,11 +13,14 @@
   const DESK = 1.45, MOST = 26;         // a wide stage frames that many times the rows, and never more than MOST
   const TIGHT = 34;                     // px: a row lower than this is drawn small, its bar a line
   const BAND = { narrow: 132, wide: 178 }, GAP = 52;
+  const TEN = 16;                       // px kept clear under the tenth row, for the top-ten line and its label
+  const PLACES = ['', 'First', 'Second', 'Third'];
   const WIDE = '(min-width:900px)';
 
   const words = (text) => text.split(/(\S*-\S*)/).filter(Boolean).map((w) => (w.includes('-') ? el('span', { class: 'tsf-nb', text: w }) : w));
   const ease = (from, to, dt, over) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * (1 - Math.exp(-dt / over)));
   const flag = (node, name, on) => { if (on) node.setAttribute(name, ''); else node.removeAttribute(name); };
+  const place = (x) => PLACES[x] || `${x}${x % 10 === 1 && x % 100 !== 11 ? 'st' : x % 10 === 2 && x % 100 !== 12 ? 'nd' : x % 10 === 3 && x % 100 !== 13 ? 'rd' : 'th'}`;
 
   function controls() {
     const ico = (name, label, cls = '') => el('button', { type: 'button', class: `icon-btn ${cls}`, 'aria-label': label }, HUB.icon(name, 20));
@@ -61,7 +64,7 @@
   HUB.topSongsStage = function topSongsStage(run, story, titleOf) {
     const { cast } = story, wide = matchMedia(WIDE), n = nodes(), rows = new Map();
     const KIND = new Map([[cast.king, 'king'], [cast.now, 'now'], [cast.climber, 'climber']]);
-    const place = ({ name, city, state }) => [name, city, state].filter(Boolean).join(', ');
+    const where = ({ name, city, state }) => [name, city, state].filter(Boolean).join(', ');
     // cam: the frame as drawn ({ top, rows }, in rows); aim: where it belongs; duel: the two bands while they are up.
     let cam = null, aim = null, duel = null, height = 0, drawn = '', part = null, cut = null, said = {};
 
@@ -76,14 +79,16 @@
       return r;
     }
 
-    // Put the frame and the rows where they stand now.
+    // Put the frame and the rows where they stand now. Where the frame holds both the tenth row and the eleventh,
+    // the rows from the eleventh down stand TEN px lower, and the top-ten line runs in the gap.
     function draw() {
-      const h = height / cam.rows, order = run.order(aim.i);
+      const edge = 11 - cam.top, split = run.order(aim.i).length > 10 && edge > 0.25 && edge < cam.rows - 0.25 ? TEN : 0;
+      const h = (height - split) / cam.rows, unit = height / MAP;
+      const y = (pos) => (pos - cam.top) * h + split * Math.min(1, Math.max(0, pos - 10));
       n.board.dataset.d = h < TIGHT ? 'tight' : 'full';
-      for (const r of rows.values()) { r.root.style.height = `${h}px`; r.root.style.transform = `translateY(${(r.pos - cam.top) * h}px)`; }
-      const ten = (11 - cam.top) * h, unit = height / MAP;
-      n.ten.hidden = !(ten > 8 && ten < height - 4 && order.length > 10);
-      n.ten.style.transform = `translateY(${ten - 1}px)`;
+      for (const r of rows.values()) { r.root.style.height = `${h}px`; r.root.style.transform = `translateY(${y(r.pos)}px)`; }
+      n.ten.hidden = !split;
+      n.ten.style.transform = `translateY(${edge * h + split / 2}px)`;
       n.frame.style.top = `${(cam.top - 1) * unit}px`;
       n.frame.style.height = `${Math.max(1, Math.min(cam.rows, MAP - cam.top + 1)) * unit}px`;
     }
@@ -158,7 +163,7 @@
       const [lo, hi] = fixed || [Math.min(pa, pb) - 6, Math.max(pa, pb) + 3];
       for (const [x, plays] of [[duel.a, pa], [duel.b, pb]]) {
         x.n.textContent = fmt(plays);
-        x.rank.textContent = order[0] === x.song ? (pa === pb ? 'Level · first there' : 'First') : pa === pb ? 'Level' : 'Second';
+        x.rank.textContent = pa !== pb ? place(order.indexOf(x.song) + 1) : order.indexOf(x.song) < order.indexOf(x === duel.a ? b : a) ? 'Level · first there' : 'Level';
         cells(x, plays, m.was === null ? plays : run.plays(x.song, m.was), lo, hi);
       }
       duel.gap.replaceChildren(...(pa === pb ? [el('b', { text: 'Level' })] : [`${titleOf(pa > pb ? a : b)} by`, el('b', { class: 'num', text: String(Math.abs(pa - pb)) })]));
@@ -177,7 +182,7 @@
       once('show', m.i, () => {
         n.date.textContent = show.date;
         n.show.textContent = `show ${fmt(m.i + 1)} of ${fmt(run.shows.length)}`;
-        n.where.textContent = place(show.venue);
+        n.where.textContent = where(show.venue);
       });
       once('line', m.text, () => n.line.replaceChildren(el('span', { class: 'tsf-words' }, words(m.text))));
       once('time', Math.floor(t), () => { n.ctl.time.textContent = `${HUB.mmss(t)} / ${HUB.mmss(cut.total)}`; });

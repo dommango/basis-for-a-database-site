@@ -84,7 +84,8 @@
       const g = p.value;
       if (p.cancelAndHoldAtTime) {
         p.cancelAndHoldAtTime(now);
-        p.setValueAtTime(g, now);
+        // At the very second a curve ends the hold already stands at the curve's last value, and Chrome refuses a new event there.
+        try { p.setValueAtTime(g, now); } catch (e) { /* held where the curve left it */ }
         return g;
       }
       const gain = ac.createGain();
