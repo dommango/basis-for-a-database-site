@@ -175,21 +175,60 @@ test('the tape line never calls another night’s tape tonight’s, and says pla
   const said = (id, pick) => { const m = A.sweep(cut).filter((x) => x.scene.id === id && x.part.tape).find(pick); return story.tapeSaid(m.part, m).text; };
   for (const m of A.sweep(cut).filter((x) => x.part.tape)) {
     const s = story.tapeSaid(m.part, m);
-    assert.equal(s.substitute, /^(No tape of |The \S+ tape (does not have|would not play))/.test(s.text), s.text);
+    assert.equal(s.substitute, /^(No tape of |The \S+ tape (does not have|would not play)|The (earliest|nearest) tape of )/.test(s.text), s.text);
     assert.ok(!/substitute/i.test(s.text), s.text);
     if (s.text === 'Tonight’s tape.') assert.equal(m.part.tape.show, m.i);
-    if ((m.beat || m.stays >= 1) && !A.run.shows[m.i].source) assert.ok(s.text.startsWith(`No tape of ${A.date(m.i)}. This is `), `${A.date(m.i)}: ${s.text}`);
+    if ((m.beat || m.stays >= 1) && !A.run.shows[m.i].source) assert.ok(s.text.startsWith(`No tape of ${A.date(m.i)}. This is `) || s.text.startsWith(`No tape of ${A.title(m.part.tape.song)} from these nights. This is `), `${A.date(m.i)}: ${s.text}`);
   }
   assert.equal(said('finish', (m) => m.i === story.at.caught), 'Tonight’s tape.');
   assert.equal(said('finish', (m) => m.i === story.at.firstLead), 'The tape of the night the two drew level.', 'a taped night under the one long take is not a substitute');
   assert.equal(said('since', (m) => m.i === story.at.clear && !m.beat), 'The tape carries on: the night the two drew level.');
   assert.equal(said('finish', (m) => m.i === story.at.clear), 'No tape of 2001-05-05. This is 2001-02-20, the night the two drew level.');
   assert.equal(said('climb', (m) => m.i === story.at.alone), 'No tape of 1992-05-05. This is the nearest, from 1992-01-05.');
-  assert.equal(said('chase', () => true), 'No tape of 1994-03-10. This is the earliest, from 2000-01-10.');
+  assert.equal(said('middle', (m) => m.beat), 'No tape of 1996-04-10. This is the earliest, from 2000-01-10.', 'a held moment is said by its own date');
   const after = cut.parts.find((x) => x.scene.id === 'since'), carried = cut.parts.find((x) => x.scene.id === 'finish').tape;
   assert.equal(story.tapeSaid(after, story.moment(cut, after.t0 + 0.1), carried).text, 'The tape carries on: the night the two drew level.', 'the take carried in from the scene before is the scene’s own');
   const p = cut.parts.find((x) => x.scene.id === 'finish'), m = story.moment(cut, p.t0 + 1);
   assert.equal(story.tapeSaid(p, m, p.tape.backups[0]).text, 'No tape of 2001-01-05. The 2001-02-20 tape would not play. This is another tape of the song, from 2001-03-05.');
+});
+
+// Each line of the tape line as a cut plays, in order: what it says, the scene, how long it is up, and the nights on
+// screen under it.
+function spoken(cut) {
+  return A.sweep(cut).filter((m) => m.part.tape).reduce((all, m) => {
+    const text = A.story.tapeSaid(m.part, m).text, last = all.at(-1);
+    return last && last.text === text && last.part === m.part ? [...all.slice(0, -1), { ...last, secs: last.secs + 0.1, nights: last.nights.add(m.i) }] : [...all, { text, part: m.part, secs: 0.1, nights: new Set([m.i]) }];
+  }, []);
+}
+
+test('stops on one untaped night after another are said once, of them all, not night by night', () => {
+  const { story } = A, cut = story.cuts.full, scramble = spoken(cut).filter((x) => x.part.scene.id === 'scramble');
+  // The scripted spring: the film stops on 1992-07-05 and 1992-09-05, neither taped, on its way to the taped 1992-11-05.
+  assert.deepEqual(scramble.map((x) => x.text), ['No tape of King from these nights. This is 1992-11-05, the night its long stretch alone began.', 'Tonight’s tape.']);
+  assert.ok(['1992-07-05', '1992-09-05'].every((d) => [...scramble[0].nights].map(A.date).includes(d)));
+  // Years of untaped year-ends on both sides of the song's first tape: one line, and it claims no more than is true of each.
+  const chase = spoken(cut).filter((x) => x.part.scene.id === 'chase');
+  assert.deepEqual(chase.map((x) => x.text), ['No tape of Now from these nights. This is another tape of the song, from 2000-01-10.']);
+  for (const c of Object.values(story.cuts)) {
+    for (const x of spoken(c)) assert.ok(x.secs >= 0.95 || x.nights.has(x.part.tape.show), `"${x.text}" is up for ${x.secs.toFixed(1)} s in ${x.part.scene.id}`);
+  }
+});
+
+test('on the take’s own night the line never says a night is missing', () => {
+  let seen = 0;
+  for (const cut of Object.values(A.story.cuts)) {
+    for (const still of [false, true]) {
+      for (const m of A.sweep(cut, still).filter((x) => x.part.tape && x.part.tape.show === x.i)) {
+        const { text } = A.story.tapeSaid(m.part, m);
+        assert.ok(!/No tape of|does not have|would not play/.test(text), `${A.date(m.i)} in ${m.scene.id}: ${text}`);
+        seen++;
+      }
+    }
+  }
+  assert.ok(seen > 0);
+  // The climb plays under the nearest tape to the night King first led alone; passing that tape's own night, the line says what the tape is.
+  const climb = A.sweep(A.story.cuts.full).find((m) => m.scene.id === 'climb' && m.i === m.part.tape.show);
+  assert.equal(A.story.tapeSaid(climb.part, climb).text, climb.stays >= 1 ? 'Tonight’s tape.' : 'The nearest tape of King to 1992-05-05, from 1992-01-05.');
 });
 
 test('with motion off too, every still of a night with no tape says so, and the nearest is said only of the night named', () => {

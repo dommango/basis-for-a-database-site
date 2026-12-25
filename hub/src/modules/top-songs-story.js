@@ -173,8 +173,9 @@
   // What the tape line says under a take while the film stands on moment m: whose night it is, and plainly when it
   // is not the tape of the night on screen: first what is missing, then what this is. The film stands on a night at
   // a held moment, or when it stays there STAND seconds or more: only then is the take called tonight's, or the
-  // night said to have no tape, so the line does not flicker as the shows run by. In between, a take that is not
-  // from the scene's own night says so of that night.
+  // night said to have no tape, so the line does not flicker as the shows run by. Where it stops on one such night
+  // after another (runs, below) it says so once, of them all, instead of a new line for each. On the take's own
+  // night nothing is ever said to be missing. In between, the line says only what the take is.
   function sayer(k) {
     const { shows, title, days, has, taped } = k;
     const none = (i, song) => (shows[i].tapes > 0 ? `The ${shows[i].date} tape does not have ${title(song)}` : `No tape of ${shows[i].date}`);
@@ -185,13 +186,57 @@
       if (nights.some((i) => Math.abs(days(i, night)) < Math.abs(off))) return `This is another tape of the song, from ${date}.`;
       return `This is the nearest, from ${off === -1 ? 'the night before' : off === 1 ? 'the night after' : date}.`;
     }
+    // What a take from another night than the scene's own is, with no night said to be missing.
+    function known(tape) {
+      const { date } = shows[tape.show], song = title(tape.song);
+      return days(tape.show, tape.key) > 0 && tape.show === taped(tape.song)[0] ? `The earliest tape of ${song}, from ${date}.` : `The nearest tape of ${song} to ${shows[tape.key].date}, from ${date}.`;
+    }
+    // What the line says at each step of a scene under its own tape, as the shows run: 'tonight' on the take's
+    // night when the film stands there; a night (its show) where it stands on one with no tape of the song; a run
+    // (its nights) where it stops, STAND seconds or more each and not at a held moment, on two or more such nights
+    // one after another with under LINE seconds of passing shows between them; else null, the take as it is. A held
+    // moment, a stop on a taped night or the take's own night going by ends a run. A stretch of null shorter than
+    // STAND keeps the line before it (or, opening a scene, takes the one after), so no line flashes by; the take's
+    // own night is never under a line that says a night is missing.
+    const made = new WeakMap();
+    function plan(part) {
+      if (made.has(part)) return made.get(part);
+      const { scene, lay, tape } = part, own = (u) => u.i === tape.show;
+      const steps = scene.steps.map((s, n) => ({ i: s.i, beat: !!s.beat, from: lay.stepAt[n], to: n + 1 < lay.stepAt.length ? lay.stepAt[n + 1] : part.dur }));
+      const stands = (u) => u.beat || u.to - u.from >= STAND, bare = (u) => stands(u) && !has(u.i, tape.song);
+      const runs = steps.reduce((all, u, n) => {
+        const open = all.at(-1);
+        if (bare(u) && !u.beat) return open && !open.shut && u.from - open.to < LINE ? [...all.slice(0, -1), { ...open, last: n, to: u.to, nights: [...open.nights, u.i] }] : [...all, { first: n, last: n, to: u.to, nights: [u.i] }];
+        return open && (stands(u) || own(u)) ? [...all.slice(0, -1), { ...open, shut: true }] : all;
+      }, []).map((r) => ({ ...r, nights: Object.freeze([...new Set(r.nights)]) })).filter((r) => r.nights.length > 1);
+      const said = steps.map((u, n) => {
+        const run = runs.find((r) => r.first <= n && n <= r.last);
+        return own(u) ? (stands(u) ? 'tonight' : null) : run ? run.nights : bare(u) ? u.i : null;
+      });
+      // The stretches of steps that say one thing, then the short quiet ones given to a neighbour.
+      const spans = said.reduce((all, say, n) => (all.length && all.at(-1).say === say ? [...all.slice(0, -1), { ...all.at(-1), last: n }] : [...all, { say, first: n, last: n }]), []);
+      const missing = (x) => !!x && x.say !== null && x.say !== 'tonight';
+      const kept = spans.map((x, k) => {
+        const short = x.say === null && steps[x.last].to - steps[x.first].from < STAND && !steps.slice(x.first, x.last + 1).some(own);
+        const from = !short ? null : missing(spans[k - 1]) ? spans[k - 1] : k === 0 && missing(spans[1]) ? spans[1] : null;
+        return from ? { ...x, say: from.say } : x;
+      });
+      const out = Object.freeze(steps.map((u, n) => kept.find((x) => x.first <= n && n <= x.last).say));
+      made.set(part, out);
+      return out;
+    }
     return function tapeSaid(part, m, take = part.tape) {
       const tape = part.tape, date = shows[take.show].date, stands = m.beat || m.stays >= STAND, bare = stands && !has(m.i, tape.song);
       if (take.show === m.i && stands) return { substitute: false, text: 'Tonight’s tape.' };
       if (take.show !== tape.show) return { substitute: true, text: `${bare ? `${none(m.i, tape.song)}. ` : ''}The ${shows[tape.show].date} tape would not play. This is another tape of the song, from ${date}.` };
-      const missing = bare ? m.i : tape.exact ? null : tape.key;
-      if (missing === null) return { substitute: false, text: part.carries ? `The tape carries on: ${tape.why}.` : `The tape of ${tape.why}.` };
-      return { substitute: true, text: `${none(missing, tape.song)}. ${tape.exact ? `This is ${date}, ${tape.why}.` : standsIn(take.show, tape.song, missing)}` };
+      const plain = tape.exact ? { substitute: false, text: part.carries ? `The tape carries on: ${tape.why}.` : `The tape of ${tape.why}.` } : { substitute: true, text: known(tape) };
+      // A still is one held picture: it speaks for its own night only.
+      const say = m.still ? (bare ? m.i : null) : plan(part)[m.step];
+      if (say === null || say === 'tonight') return plain;
+      const what = (night) => (tape.exact ? `This is ${date}, ${tape.why}.` : standsIn(take.show, tape.song, night));
+      if (!Array.isArray(say)) return { substitute: true, text: `${none(say, tape.song)}. ${what(say)}` };
+      const each = [...new Set(say.map(what))];
+      return { substitute: true, text: `No tape of ${title(tape.song)} from these nights. ${each.length === 1 ? each[0] : `This is another tape of the song, from ${date}.`}` };
     };
   }
 
@@ -205,7 +250,7 @@
     const step = lastAt(lay.stepAt, still ? lay.lineAt[line] : local), p = local / part.dur;
     const shot = scene.shots ? scene.shots.findLast(([from]) => from <= (still ? lay.lineAt[line] / part.dur : p) + 1e-9)[1] : scene.shot;
     const ends = (starts, n) => (n + 1 < starts.length ? starts[n + 1] : part.dur);
-    return { n, part, scene, local, p, line, lines: scene.lines.length, text: scene.lines[line].text, step, i: scene.steps[step].i,
+    return { n, part, scene, local, p, line, still, lines: scene.lines.length, text: scene.lines[line].text, step, i: scene.steps[step].i,
       was: step ? scene.steps[step - 1].i : null, beat: !!scene.steps[step].beat, shot,
       // How long the film stands on this show, in seconds.
       stays: still ? ends(lay.lineAt, line) - lay.lineAt[line] : ends(lay.stepAt, step) - lay.stepAt[step] };
