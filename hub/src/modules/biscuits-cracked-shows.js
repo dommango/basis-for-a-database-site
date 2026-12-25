@@ -177,7 +177,7 @@
   function paste(v) {
     const byKey = v.ctx.derived.showByKey(), { keys, unknown } = HUB.pasteDates(v.box.value, (k) => byKey.has(k)), before = new Set(v.s.pasted);
     const news = new Set(keys.filter((k) => !before.has(k)));
-    update(v, { pasted: keys, unknown, off: new Set([...v.s.off].filter((k) => !news.has(k))) });
+    update(v, { base: v.s.base.filter((k) => !(v.s.off.has(k) && news.has(k))), pasted: keys, unknown, off: new Set([...v.s.off].filter((k) => !news.has(k))) });
   }
 
   function ask(v, asking) {

@@ -526,7 +526,7 @@ await r.check('BS19', 'With the page\'s fonts stalled the story still starts by 
   return out.join(', ');
 });
 
-await r.check('BS20', 'A saved night that is also in the paste box, taken off and put back from the list or from the search, stays saved once the box is cleared; a night only the box named still leaves with it', async () => {
+await r.check('BS20', 'A saved night that is also in the paste box, taken off and put back from the list or from the search, stays saved once the box is cleared; a night only the box named still leaves with it, and so does a saved night taken off before the box named it, even for one keystroke', async () => {
   for (const by of ['list', 'search']) {
     const { ctx, page, log, keys, st } = await openList();
     const extra = (await nights(page)).find((n) => !keys.includes(n.key)), key = keys[1], date = key.slice(0, 10);
@@ -545,6 +545,30 @@ await r.check('BS20', 'A saved night that is also in the paste box, taken off an
     assert((await page.locator('.ck-count').innerText()) === '5 shows marked' && !log.errors.length, `${by}: ` + log.errors.slice(0, 2).join('; '));
     await ctx.close();
   }
+  const seed = await openCracked();
+  const [key, other] = await seed.page.evaluate(() => {
+    const K = window.__hub.ctx().data.showKey, once = K.filter((k) => K.filter((x) => x.slice(0, 10) === k.slice(0, 10)).length === 1);
+    return [once.includes('2019-12-30') ? '2019-12-30' : once.find((k) => k.startsWith('2019-')), once.find((k) => !k.startsWith('2019-') && !k.startsWith('1999-'))];
+  });
+  await seed.ctx.close();
+  assert(key && other, 'the archive has no lone 2019 night to type');
+  const [, m, d] = key.split('-').map(Number), named = `${m}/${d}/19`;
+  for (const typed of [false, true]) {
+    const { ctx, page, log } = await openCracked({ path: '/#your-shows', saved: { year: 2004, state: 'CO', attended: [key, other] } });
+    const how = typed ? 'typed' : 'pasted', has = async () => (await saved(page)).attended.includes(key);
+    await page.locator(`.ck-x[data-key="${key}"]`).tap();
+    assert(!(await has()), `${how}: the night was not taken off`);
+    await page.locator('.ck-add-btn').tap();
+    if (typed) await page.locator('#ck-paste').pressSequentially(named); else await page.fill('#ck-paste', key);
+    assert(await has(), `${how}: the box named the night and it was not marked`);
+    if (typed) await page.locator('#ck-paste').pressSequentially('99'); else await page.fill('#ck-paste', '');
+    assert((await page.locator('#ck-paste').inputValue()) === (typed ? `${m}/${d}/1999` : ''), `${how}: the box does not read as entered`);
+    const left = (await saved(page)).attended;
+    assert(!left.includes(key) && left.includes(other), `${how}: a night taken off came back: ${left.join(', ')}`);
+    assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+    await ctx.close();
+  }
+  return `${named}99 typed over ${key}`;
 });
 
 await b.close();
