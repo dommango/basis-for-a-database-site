@@ -16,11 +16,19 @@ HUB.makeDerived = function makeDerived(D) {
   const countable = once('countable', () => D.shows.filter((s) => s.countable));
   const setlists = once('setlists', () => D.shows.filter((s) => s.tracks.length));
 
+  // The drum jam some setlists list (core/drum-jam.js) is no song: these leave it out of a show's songs.
+  const isSong = (song) => HUB.drumJam.isSong(D.songs[song]);
+  function songsOf(show) {
+    const k = 'songs' + show.i;
+    if (!memo.has(k)) memo.set(k, show.tracks.every((t) => isSong(t.song)) ? show.tracks : Object.freeze(show.tracks.filter((t) => isSong(t.song))));
+    return memo.get(k);
+  }
+
   function returns(show) {
     const k = 'ret' + show.i;
     if (!memo.has(k)) {
       const last = new Map(), arcs = [];
-      for (const t of show.tracks) {
+      for (const t of songsOf(show)) {
         if (last.has(t.song)) arcs.push([last.get(t.song), t.k]);
         last.set(t.song, t.k);
       }
@@ -33,6 +41,15 @@ HUB.makeDerived = function makeDerived(D) {
     const t = show.tracks[k], n = show.tracks[k + 1];
     return !!(t && n && t.segue && t.set === n.set);
   }
+  // Whether the song at k ran on into another song with no stop, straight or through a drum jam. This is what
+  // every count of segued songs goes by; which song it ran into is pairs(), straight only.
+  function songSegueAt(show, k) {
+    if (!isSong(show.tracks[k].song)) return false;
+    let at = k;
+    while (segueAt(show, at)) { at++; if (isSong(show.tracks[at].song)) return true; }
+    return false;
+  }
+  const seguedSongs = (show) => songsOf(show).reduce((n, t) => n + (songSegueAt(show, t.k) ? 1 : 0), 0);
 
   // Every counted night played on one calendar date (MM-DD), any year, and the one to open: the best
   // rated when two or more of its setlists have 5+ votes to compare, else the latest setlist.
@@ -46,18 +63,18 @@ HUB.makeDerived = function makeDerived(D) {
   const totals = once('totals', () => {
     let tracks = 0, segues = 0, withReturn = 0;
     for (const s of setlists()) {
-      tracks += s.tracks.length;
-      for (let k = 0; k < s.tracks.length - 1; k++) if (segueAt(s, k)) segues++;
+      tracks += songsOf(s).length;
+      segues += seguedSongs(s);
       if (returns(s).length) withReturn++;
     }
-    return { shows: countable().length, songs: D.songs.length, tracks, segues, setlists: setlists().length, withReturn };
+    return { shows: countable().length, songs: D.songs.filter((_, i) => isSong(i)).length, tracks, segues, setlists: setlists().length, withReturn };
   });
 
   const pairs = once('pairs', () => {
     const m = new Map();
     for (const s of setlists()) {
       for (let k = 0; k < s.tracks.length - 1; k++) {
-        if (!segueAt(s, k)) continue;
+        if (!segueAt(s, k) || !isSong(s.tracks[k].song) || !isSong(s.tracks[k + 1].song)) continue;
         const key = s.tracks[k].song * 1024 + s.tracks[k + 1].song;
         m.set(key, (m.get(key) || 0) + 1);
       }
@@ -68,12 +85,12 @@ HUB.makeDerived = function makeDerived(D) {
   });
 
   function longestChain(show) {
-    let best = 0, run = 1;
+    let best = 0, run = 0;
     for (let k = 0; k < show.tracks.length; k++) {
-      if (segueAt(show, k)) run++;
-      else { best = Math.max(best, run); run = 1; }
+      if (isSong(show.tracks[k].song)) run++;
+      if (!segueAt(show, k)) { best = Math.max(best, run); run = 0; }
     }
-    return show.tracks.length ? best : 0;
+    return best;
   }
 
   // The first and last show year and date in the data, derived once so no view hardcodes the archive's span.
@@ -103,8 +120,8 @@ HUB.makeDerived = function makeDerived(D) {
       if (s.countable && s.votes) { row.wSum += s.avg * s.votes; row.votes += s.votes; }
       if (!s.tracks.length) continue;
       row.setlists++;
-      row.tracks += s.tracks.length;
-      for (let k = 0; k < s.tracks.length - 1; k++) if (segueAt(s, k)) row.segues++;
+      row.tracks += songsOf(s).length;
+      row.segues += seguedSongs(s);
       row.chainSum += longestChain(s);
     }
     return years.map((r) => Object.freeze({ ...r, share: r.tracks >= SHARE_MIN ? r.segues / r.tracks : null,
@@ -115,7 +132,7 @@ HUB.makeDerived = function makeDerived(D) {
   const songYearly = once('songYearly', () => {
     const m = new Map();
     for (const s of countable()) {
-      for (const song of new Set(s.tracks.map((t) => t.song))) {
+      for (const song of new Set(songsOf(s).map((t) => t.song))) {
         if (!m.has(song)) m.set(song, new Map());
         const ym = m.get(song);
         ym.set(s.year, (ym.get(s.year) || 0) + 1);
@@ -125,13 +142,13 @@ HUB.makeDerived = function makeDerived(D) {
   });
 
   // How often each song ran straight into the next: its plays and how many of them segued
-  // (segueAt), over every setlist, as the other song-structure facts are counted.
-  const songSegues = once('songSegues', () => {
+  // (songSegueAt), over every setlist, as the other song-structure facts are counted.
+  const seguesBySong = once('songSegues', () => {
     const m = new Map();
     for (const s of setlists()) {
-      s.tracks.forEach((t, k) => {
+      songsOf(s).forEach((t) => {
         const row = m.get(t.song) || { plays: 0, segued: 0 };
-        m.set(t.song, { plays: row.plays + 1, segued: row.segued + (segueAt(s, k) ? 1 : 0) });
+        m.set(t.song, { plays: row.plays + 1, segued: row.segued + (songSegueAt(s, t.k) ? 1 : 0) });
       });
     }
     return m;
@@ -143,7 +160,7 @@ HUB.makeDerived = function makeDerived(D) {
   const songNights = once('songNights', () => {
     const m = new Map();
     for (const s of setlists()) {
-      for (const song of new Set(s.tracks.map((t) => t.song))) {
+      for (const song of new Set(songsOf(s).map((t) => t.song))) {
         const row = m.get(song);
         if (row) row.last = s; else m.set(song, { debut: s, last: s });
       }
@@ -174,7 +191,7 @@ HUB.makeDerived = function makeDerived(D) {
   const gaps = once('gaps', () => {
     const list = setlists(), lastPos = new Map(), byRun = new Map();
     list.forEach((s, pos) => {
-      for (const song of new Set(s.tracks.map((t) => t.song))) {
+      for (const song of new Set(songsOf(s).map((t) => t.song))) {
         if (lastPos.has(song)) {
           const p = lastPos.get(song), key = p * 4096 + pos;
           const row = byRun.get(key);
@@ -227,7 +244,7 @@ HUB.makeDerived = function makeDerived(D) {
   function runOf(show) { return runIndex().get(show.i) || null; }
 
   // Distinct songs per setlist, for the similarity search.
-  const songSets = once('songSets', () => new Map(setlists().map((s) => [s.i, new Set(s.tracks.map((t) => t.song))])));
+  const songSets = once('songSets', () => new Map(setlists().map((s) => [s.i, new Set(songsOf(s).map((t) => t.song))])));
 
   // The nights whose song lists are closest to this one, by Jaccard similarity. Computed on
   // demand, about half a millisecond a show. Thin setlists are skipped: they match everything.
@@ -268,7 +285,7 @@ HUB.makeDerived = function makeDerived(D) {
   const takes = once('takes', () => {
     const m = new Map();
     for (const s of setlists()) {
-      for (const t of s.tracks) {
+      for (const t of songsOf(s)) {
         if (!t.secs) continue;
         if (!m.has(t.song)) m.set(t.song, []);
         m.get(t.song).push(Object.freeze({ show: s, k: t.k, secs: t.secs, relisten: t.relisten }));
@@ -281,7 +298,7 @@ HUB.makeDerived = function makeDerived(D) {
   // Every setlist entry per song, timed or not: the whole that takes() counts a part of.
   const entries = once('entries', () => {
     const m = new Map();
-    for (const s of setlists()) for (const t of s.tracks) m.set(t.song, (m.get(t.song) || 0) + 1);
+    for (const s of setlists()) for (const t of songsOf(s)) m.set(t.song, (m.get(t.song) || 0) + 1);
     return m;
   });
 
@@ -297,15 +314,18 @@ HUB.makeDerived = function makeDerived(D) {
     return memo.get(k);
   }
 
+  // How many of a night's songs have a length.
+  const timedSongs = (show) => songsOf(show).filter((t) => t.secs).length;
+
   // How much of the archive has lengths at all, for the page to say so plainly.
   const timed = once('timed', () => {
     let tracks = 0, shows = 0, secs = 0, relisten = 0;
     for (const s of setlists()) {
       if (!s.timed) continue;
       shows++;
-      tracks += s.timed;
+      tracks += timedSongs(s);
       secs += s.secs;
-      relisten += s.relistenTimed;
+      relisten += songsOf(s).filter((t) => t.relisten).length;
     }
     return Object.freeze({ shows, tracks, secs, relisten, songs: takes().size });
   });
@@ -386,9 +406,9 @@ HUB.makeDerived = function makeDerived(D) {
   }
 
   // Shows like this one, by TF-IDF over songs and segue pairs: core/similar.js.
-  const { closest } = HUB.makeSimilar(D);
+  const { closest } = HUB.makeSimilar(D, songsOf);
   // Openers, closers and encores per song, and a year's typical night: core/set-stats.js.
-  const { setPositions, typicalSetlist } = HUB.makeSetStats(D, (song) => VEHICLE.test(D.songs[song].title));
+  const { setPositions, typicalSetlist } = HUB.makeSetStats(D, songsOf, (song) => VEHICLE.test(D.songs[song].title));
   // Each night's rarity, the average gap of its songs, and the nights ranked by it: core/rarity.js.
   const rarity = once('rarity', () => HUB.makeRarity(setlists(), (song) => VEHICLE.test(D.songs[song].title)));
   // The all-timer nights, the deepest rooms and the hottest weekday, up to the charted frontier: core/all-timers.js.
@@ -400,8 +420,8 @@ HUB.makeDerived = function makeDerived(D) {
   // Each counted night as a glyph's facts, and the families of nights whose setlists read alike: core/fingerprints.js.
   const fingerprints = once('fingerprints', () => HUB.makeFingerprints(self, HUB.lineup.eras));
 
-  const self = { countable, setlists, onThisDay, returns, segueAt, totals, pairs, longestChain, yearly, songYearly,
-    songSegues, songNights, coversByArtist, gaps, bustOutsFor, rarity, allTimers, guests, teases, fingerprints, runs, runOf, similar, closest, setPositions, typicalSetlist, showByKey, showSuffix, takes, entries,
+  const self = { countable, setlists, isSong, songsOf, timedSongs, onThisDay, returns, segueAt, songSegueAt, seguedSongs, totals, pairs, longestChain, yearly, songYearly,
+    songSegues: seguesBySong, songNights, coversByArtist, gaps, bustOutsFor, rarity, allTimers, guests, teases, fingerprints, runs, runOf, similar, closest, setPositions, typicalSetlist, showByKey, showSuffix, takes, entries,
     longest, timed, unfinished, unfinishedFor, finishedSameNight, leftHanging, whiteWhale, BUSTOUT, RARITY_MIN: HUB.makeRarity.SONGS_MIN,
     ROOM_MIN: HUB.makeAllTimers.ROOM_MIN, DAY_MIN: HUB.makeAllTimers.DAY_MIN, range, eras, stretches };
   // The record book's rankings live in records.js, beside this file rather than in it, and read

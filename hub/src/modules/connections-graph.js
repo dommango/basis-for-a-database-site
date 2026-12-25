@@ -3,7 +3,7 @@
   HUB.webGraph = {
     plays(ctx) {
       const m = new Map();
-      for (const s of ctx.derived.setlists()) for (const t of s.tracks) m.set(t.song, (m.get(t.song) || 0) + 1);
+      for (const s of ctx.derived.setlists()) for (const t of ctx.derived.songsOf(s)) m.set(t.song, (m.get(t.song) || 0) + 1);
       return m;
     },
     // Keep node objects (and their positions) across threshold changes.

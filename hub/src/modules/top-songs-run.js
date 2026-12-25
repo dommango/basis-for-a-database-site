@@ -14,10 +14,10 @@
   }
 
   // Which shows had each song, and the ten songs on top after each show. Re-sorting the order before keeps ties as they were.
-  function walk(shows) {
+  function walk(shows, songsOf) {
     const had = new Map(), tops = [], order = [];
     shows.forEach((show, i) => {
-      for (const { song } of show.tracks) {
+      for (const { song } of songsOf(show)) {
         if (!had.has(song)) { had.set(song, []); order.push(song); }
         if (had.get(song).at(-1) !== i) had.get(song).push(i);
       }
@@ -28,7 +28,7 @@
   }
 
   function makeRun(derived) {
-    const shows = derived.countable().filter((s) => s.tracks.length), { had, tops } = walk(shows);
+    const shows = derived.countable().filter((s) => s.tracks.length), { had, tops } = walk(shows, derived.songsOf);
     const plays = (song, i) => upTo(had.get(song), i);
     // A song's place after show i, or null before its first play.
     function placeAfter(i) {

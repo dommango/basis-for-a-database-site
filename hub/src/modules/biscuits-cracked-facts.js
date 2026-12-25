@@ -129,10 +129,10 @@
       years.add(s.year);
       marked.add(s.i);
       returns += d.returns(s).length;
-      tracks += s.tracks.length;
-      for (let k = 0; k < s.tracks.length - 1; k++) if (d.segueAt(s, k)) segues++;
+      tracks += d.songsOf(s).length;
+      segues += d.seguedSongs(s);
       const bo = d.bustOutsFor(s);
-      for (const song of new Set(s.tracks.map((t) => t.song))) {
+      for (const song of new Set(d.songsOf(s).map((t) => t.song))) {
         heard.set(song, (heard.get(song) || 0) + 1);
         if (bo.has(song)) busts.push({ song, len: bo.get(song), show: s });
       }
@@ -174,8 +174,8 @@
     let secs = 0, timed = 0, tracks = 0, take = null;
     const lens = [];
     for (const s of F.att) {
-      secs += s.secs; timed += s.timed; tracks += s.tracks.length;
-      for (const t of s.tracks) {
+      secs += s.secs; timed += d.timedSongs(s); tracks += d.songsOf(s).length;
+      for (const t of d.songsOf(s)) {
         if (!t.secs) continue;
         lens.push(t.secs);
         if (!d.records.isVehicle(t.song) && (!take || t.secs > take.secs)) take = { song: t.song, show: s, k: t.k, secs: t.secs, relisten: t.relisten };
@@ -210,13 +210,14 @@
     return { songs: F.stats.songs, top: F.stats.top.slice(0, 5), follows: f };
   }
 
-  // The longest unbroken run of segues in one show: its first track and how many songs it holds.
+  // The longest unbroken run of segues in one show: the tracks of its songs, in order.
   function chainOf(d, show) {
-    let best = { k0: 0, len: 0 }, k0 = 0;
+    let best = [], run = [];
     for (let k = 0; k < show.tracks.length; k++) {
+      if (d.isSong(show.tracks[k].song)) run.push(show.tracks[k]);
       if (d.segueAt(show, k)) continue;
-      if (k - k0 + 1 > best.len) best = { k0, len: k - k0 + 1 };
-      k0 = k + 1;
+      if (run.length > best.length) best = run;
+      run = [];
     }
     return best;
   }
@@ -229,9 +230,9 @@
         if (d.segueAt(s, k) && d.pairs().count(s.tracks[k].song, s.tracks[k + 1].song) === 1) once++;
       }
       const c = chainOf(d, s);
-      if (!chain || c.len > chain.len) chain = { show: s, k0: c.k0, len: c.len };
+      if (!chain || c.length > chain.len) chain = { show: s, run: c, len: c.length };
     }
-    const songs = chain.show.tracks.slice(chain.k0, chain.k0 + chain.len).map((t) => t.song);
+    const songs = chain.run.map((t) => t.song);
     return { segues: F.stats.segues, share: F.stats.vsBand.segueShare, once, chain: { ...chain, songs } };
   }
 

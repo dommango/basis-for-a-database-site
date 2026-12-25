@@ -143,7 +143,7 @@
   }
 
   function segues(k, c, F, you) {
-    const x = c.segues, run = x.chain.show.tracks.slice(x.chain.k0, x.chain.k0 + x.chain.len);
+    const x = c.segues, run = x.chain.run;
     return {
       figure: figure('num', fmt(x.segues), word(x.segues, 'segue')),
       build: 2000,

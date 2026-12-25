@@ -5,7 +5,8 @@
 
   // What the narrator says as the playhead lands on song k. On HUB for the unit tests.
   function narrate(ctx, show, k) {
-    const D = ctx.data, d = ctx.derived, t = show.tracks[k], name = (i) => D.songs[show.tracks[i].song].title;
+    const D = ctx.data, d = ctx.derived, t = show.tracks[k], name = (i) => HUB.drumJam.lineTitle(D.songs[show.tracks[i].song]);
+    const later = ([a, b]) => d.songsOf(show).filter((x) => x.k > a && x.k <= b).length;
     const arcs = d.returns(show);
     const closes = arcs.find(([, b]) => b === k), opens = arcs.find(([a]) => a === k);
     const inside = arcs.filter(([a, b]) => a < k && k < b && !(closes && closes[0] === a));
@@ -18,9 +19,9 @@
     const held = rows.find((r) => r.from.i === show.i && r.open.k === k);
     const open = t.marks & HUB.MARKS.unfinished;
     let main;
-    if (closes) main = { a: `back to ${name(k)}`, b: `, ${closes[1] - closes[0]} songs later` };
+    if (closes) main = { a: `back to ${name(k)}`, b: `, ${later(closes)} songs later` };
     else if (d.finishedSameNight(show, k)) main = { a: name(k), b: ' left unfinished … finished later that night' };
-    else if (opens) main = { a: name(k), b: `${open ? ' left unfinished' : ''} … reprised ${opens[1] - opens[0]} songs from now` };
+    else if (opens) main = { a: name(k), b: `${open ? ' left unfinished' : ''} … reprised ${later(opens)} songs from now` };
     else if (ends) main = { a: name(k), b: ` — finishing the one left open on ${ends.from.date}` };
     else if (bust) main = { a: name(k), b: ` — back after ${fmt(bust)} setlists away` };
     else if (held) main = { a: name(k), b: ` left open … finished on ${held.to.date}` };
@@ -93,7 +94,7 @@
     v.cursor = -1;
     const arcs = ctx.derived.returns(s);
     const busts = ctx.derived.bustOutsFor(s).size;
-    let seg = 0; for (let k = 0; k < s.tracks.length - 1; k++) if (ctx.derived.segueAt(s, k)) seg++;
+    const n = ctx.derived.songsOf(s).length, seg = ctx.derived.seguedSongs(s);
     const stand = ctx.derived.runOf(s);
     v.badge.replaceChildren(HUB.fingerprintCard.night(ctx, s));
     v.info.replaceChildren(...[el('span', { class: 'num', text: s.date }), el('span', { text: [s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(', ') }),
@@ -101,8 +102,8 @@
         text: `Night ${stand.night} of ${stand.run.nights}` }) : null,
       el('span', { class: 'muted', text: s.votes ? `${s.avg.toFixed(2)} from ${s.votes} votes` : 'no votes yet' }),
       HUB.lineupNode(s.date, 'span', 'inv-lineup muted', s),
-      el('span', { class: 'muted', text: `${s.tracks.length} songs · ${arcs.length} reprise${arcs.length === 1 ? '' : 's'} · ${HUB.pct(seg / s.tracks.length)} segued` }),
-      s.timed ? el('span', { class: 'muted', text: runtime(s) }) : null,
+      el('span', { class: 'muted', text: `${n} songs · ${arcs.length} reprise${arcs.length === 1 ? '' : 's'} · ${HUB.pct(n ? seg / n : 0)} segued` }),
+      s.timed ? el('span', { class: 'muted', text: runtime(s, ctx.derived) }) : null,
       s.tapes ? el('span', { class: 'muted inv-tapes', title: 'Recordings of this night on relisten.net, and the best rating its listeners gave one, out of 10',
         text: HUB.tapeLine(s) }) : null,
       HUB.lmaLine(s) ? el('span', { class: 'muted inv-lma', title: 'Tapes of this date on the Live Music Archive at archive.org: off the soundboard, from audience mics, or a matrix of both, and who taped them' }, [
@@ -127,9 +128,9 @@
 
   // How long the night ran, as far as the lengths go. Partial coverage says so rather than
   // passing a part off as the whole show, and lengths relisten stood in for are counted.
-  function runtime(s) {
-    const whole = s.timed === s.tracks.length;
-    return `${HUB.hm(s.secs)} on tape${whole ? '' : ` across ${s.timed} of ${s.tracks.length} songs`}`
+  function runtime(s, d) {
+    const songs = d.songsOf(s).length, timed = d.timedSongs(s), whole = timed === songs;
+    return `${HUB.hm(s.secs)} on tape${whole ? '' : ` across ${timed} of ${songs} songs`}`
       + (s.relistenTimed ? ` (${HUB.relistenCount(s.relistenTimed)})` : '');
   }
 
@@ -192,9 +193,9 @@
     });
     // Shared with the touch-pin pointerup handler, so hover and tap agree on what the tooltip says.
     const showTipFor = (k, x, y, opts) => {
-      const tr = v.show.tracks[k];
-      ctx.tip.show([[ctx.data.songs[tr.song].title, ''],
-        ['', `${ctx.data.setNames[tr.set]}, song ${k + 1}${tr.segue ? ' >' : ''}`],
+      const tr = v.show.tracks[k], at = ctx.derived.songsOf(v.show).indexOf(tr);
+      ctx.tip.show([[HUB.drumJam.lineTitle(ctx.data.songs[tr.song]), ''],
+        ['', `${ctx.data.setNames[tr.set]}${at < 0 ? '' : `, song ${at + 1}`}${tr.segue ? ' >' : ''}`],
         tr.marks ? ['', HUB.markWords(tr.marks).join(', ')] : null,
         tr.secs ? ['', `${HUB.mmss(tr.secs)} on tape${tr.relisten ? ` (${HUB.FROM_RELISTEN})` : ''}`] : v.show.timed ? ['', 'no length on tape'] : null].filter(Boolean), x, y, opts);
     };

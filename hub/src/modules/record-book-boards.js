@@ -67,14 +67,14 @@
       label: 'Most songs in a night',
       note: (ctx) => `The nights with the most songs in them, counted across every set and encore, out of the ${fmt(ctx.derived.records.counts().nights)} shows the archive has a setlist for.`,
       rows: (ctx) => ctx.derived.records.mostSongs(),
-      row: (s) => night(s, songs(s.tracks.length)),
+      row: (s, ctx) => night(s, songs(ctx.derived.songsOf(s).length)),
     },
     {
       id: 'fewest',
       label: 'Fewest songs in a night',
       note: (ctx) => `The shortest complete setlists, fewest first. A setlist counts as complete when it holds two sets or more, so the ${fmt(ctx.derived.records.counts().complete)} nights here leave out the one- and two-song rows, which are partial setlists and not short shows.`,
       rows: (ctx) => ctx.derived.records.fewestSongs(),
-      row: (s) => night(s, songs(s.tracks.length)),
+      row: (s, ctx) => night(s, songs(ctx.derived.songsOf(s).length)),
     },
     {
       id: 'rarity',

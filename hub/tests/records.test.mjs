@@ -178,13 +178,13 @@ test('one-offs are the songs played at one show, however often they came round t
 test('a jam vehicle is never the bread of a ranked sandwich, but may sit in the filling', () => {
   const { records: r, title } = records([
     { date: '2001-01-01', setlist: 'Tractorbeam Jam > Cyclone > Tractorbeam Jam' },        // vehicle bread
-    { date: '2001-01-02', setlist: 'Drumz > Basis for a Day > Eulogy > Drumz' },            // vehicle bread, wider
-    { date: '2001-01-03', setlist: 'I-Man > Drumz > I-Man' },                               // vehicle filling
+    { date: '2001-01-02', setlist: 'Vocal Jam > Basis for a Day > Eulogy > Vocal Jam' },    // vehicle bread, wider
+    { date: '2001-01-03', setlist: 'I-Man > Vocal Jam > I-Man' },                           // vehicle filling
     { date: '2001-01-04', setlist: 'Astronaut > Tractorbeam Jam > Cyclone > Astronaut' },   // vehicle inside the chain
   ]);
   assert.deepEqual(r.biggestSandwiches().map((x) => [title(x.bread), x.fill]), [['Astronaut', 2], ['I-Man', 1]]);
   assert.equal(r.counts().nested, 2);
-  assert.deepEqual(r.rarestSandwiches().map((x) => [title(x.bread), title(x.filling)]), [['I-Man', 'Drumz']]);
+  assert.deepEqual(r.rarestSandwiches().map((x) => [title(x.bread), title(x.filling)]), [['I-Man', 'Vocal Jam']]);
   assert.equal(r.counts().pairingsOnce, 1);
   // The headline stays the strict count over every song, vehicles included.
   assert.equal(r.counts().sandwiches, 2);

@@ -118,7 +118,7 @@ test('segues: every one counted, the longest unbroken run named, a set break nev
   ];
   const { c, T } = facts(spec, [day(0), day(1)]);
   assert.equal(c.segues.segues, 4, 'E > F crosses into the next set');
-  assert.deepEqual([c.segues.chain.show.date, c.segues.chain.k0, c.segues.chain.len], [day(0), 0, 4]);
+  assert.deepEqual([c.segues.chain.show.date, c.segues.chain.run[0].k, c.segues.chain.len], [day(0), 0, 4]);
   assert.deepEqual(c.segues.chain.songs.map(T), ['A', 'B', 'C', 'D']);
   assert.equal(c.segues.once, 3, 'A > B was played again on a night the reader missed');
   close(c.segues.share.mine, 4 / 8);

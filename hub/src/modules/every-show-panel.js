@@ -7,7 +7,7 @@
 
   const plural = (n, one, many = one + 's') => `${fmt(n)} ${n === 1 ? one : many}`;
   const venue = (s) => [s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(', ');
-  const titles = (ctx, f, key) => f.plays.map((p, k) => (p[key] ? ctx.data.songs[f.show.tracks[k].song].title : null)).filter(Boolean);
+  const titles = (ctx, f, key) => f.plays.map((p, k) => (p[key] ? ctx.data.songs[ctx.derived.songsOf(f.show)[k].song].title : null)).filter(Boolean);
   const gapLine = (x) => `songs had gone ${x.avg.toFixed(1)} setlists unplayed, on average`;
   // The night's all-timers, discobiscuits.net's own jam chart, named when there is room.
   const allTimerLine = (ctx, s, names) => {
@@ -18,7 +18,7 @@
   // One set as a line of titles, with > wherever the band did not stop.
   function setLine(ctx, s, set) {
     return s.tracks.map((t, k) => ({ t, k })).filter((x) => x.t.set === set)
-      .map(({ t, k }) => ctx.data.songs[t.song].title + (ctx.derived.segueAt(s, k) ? ' >' : '')).join(' ');
+      .map(({ t, k }) => HUB.drumJam.lineTitle(ctx.data.songs[t.song]) + (ctx.derived.segueAt(s, k) ? ' >' : '')).join(' ');
   }
 
   function bigDisc(ctx, f, by) {

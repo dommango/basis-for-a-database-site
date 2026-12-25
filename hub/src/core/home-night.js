@@ -49,21 +49,21 @@
   }
 
   function facts(show, ctx) {
-    const n = show.tracks.length;
-    if (!n) return [show.votes ? `${show.avg.toFixed(2)} from ${plural(show.votes, 'vote')}` : null, 'No setlist in the archive'].filter(Boolean).join(' · ');
-    let segues = 0;
-    for (let k = 0; k < n - 1; k++) if (ctx.derived.segueAt(show, k)) segues++;
+    const n = ctx.derived.songsOf(show).length;
+    if (!show.tracks.length) return [show.votes ? `${show.avg.toFixed(2)} from ${plural(show.votes, 'vote')}` : null, 'No setlist in the archive'].filter(Boolean).join(' · ');
+    const segues = ctx.derived.seguedSongs(show);
     const rating = show.votes ? `${show.avg.toFixed(2)} from ${plural(show.votes, 'vote')}` : null;
     return [rating, plural(n, 'song'), plural(segues, 'segue'), plural(ctx.derived.returns(show).length, 'reprise')].filter(Boolean).join(' · ');
   }
 
-  // The setlist line, in the form Dissect a show prints: "Set I: A > B, C". Each song is a link to Segue Network.
+  // The setlist line, in the form Dissect a show prints: "Set I: A > B, C". Each song is a link to Segue Network; a drum jam is no song, so it is plain words.
   function setlistLine(show, ctx, openSong) {
     const out = [];
     show.tracks.forEach((t, k) => {
       const next = show.tracks[k + 1];
       if (k === 0 || show.tracks[k - 1].set !== t.set) out.push(el('span', { class: 'night-set', text: (k ? ' · ' : '') + ctx.data.setNames[t.set] + ': ' }));
-      out.push(el('a', { class: 'link', href: '#connections', 'data-k': k, text: ctx.data.songs[t.song].title, onclick: openSong(t.song) }));
+      const text = HUB.drumJam.lineTitle(ctx.data.songs[t.song]);
+      out.push(ctx.derived.isSong(t.song) ? el('a', { class: 'link', href: '#connections', 'data-k': k, text, onclick: openSong(t.song) }) : el('span', { class: 'night-jam', text }));
       if (next && next.set === t.set) out.push(t.segue ? ' > ' : ', ');
     });
     return out;

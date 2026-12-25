@@ -11,10 +11,10 @@
   const SLOT_MIN = 3;    // the fewest nights one song must hold a slot to be called its regular
   const TIE_MAX = 2;     // more songs than this tied for a slot means it has no regular
 
-  // Each set of one setlist: its first and last track, and the distinct songs in it.
-  function setsOf(show) {
+  // Each set of one setlist: its first and last song, and the distinct songs in it. songs: the show's tracks that are songs.
+  function setsOf(songs) {
     const sets = new Map();
-    for (const t of show.tracks) {
+    for (const t of songs) {
       const row = sets.get(t.set);
       if (row) { row.last = t; row.songs.add(t.song); } else sets.set(t.set, { first: t, last: t, songs: new Set([t.song]) });
     }
@@ -29,9 +29,9 @@
     return top < SLOT_MIN || songs.length > TIE_MAX ? { songs: [], n: top } : { songs, n: top };
   }
 
-  HUB.makeSetStats = function makeSetStats(D, isVehicle) {
+  HUB.makeSetStats = function makeSetStats(D, songsOf, isVehicle) {
     const pool = D.shows.filter((s) => s.countable && s.tracks.length);
-    const sets = new Map(pool.map((s) => [s.i, setsOf(s)]));
+    const sets = new Map(pool.map((s) => [s.i, setsOf(songsOf(s))]));
     let positions = null;
 
     // Per song: how many counted setlists carry it, and how often it opened or closed each main
@@ -43,7 +43,7 @@
         return m.get(song);
       };
       for (const s of pool) {
-        for (const song of new Set(s.tracks.map((t) => t.song))) row(song).nights++;
+        for (const song of new Set(songsOf(s).map((t) => t.song))) row(song).nights++;
         for (const [set, x] of sets.get(s.i)) {
           if (set < 4) { row(x.first.song).opens[set]++; row(x.last.song).closes[set]++; }
           else for (const song of x.songs) row(song).encores[set - 4]++;

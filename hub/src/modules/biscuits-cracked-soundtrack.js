@@ -98,8 +98,8 @@
   // The reader's own best take: the strongest take of their best rated night with anything on tape. Strongest is
   // a take the archive marks as an all-timer, then the longest on tape, then the earlier. taken: the takes the
   // bookends already play, as show:k, which the reader's own song never repeats.
-  function filmMoment(F, taken = new Set()) {
-    const free = (x, k) => onTape(x, k) && !taken.has(`${x.i}:${k}`);
+  function filmMoment(d, F, taken = new Set()) {
+    const free = (x, k) => onTape(x, k) && d.isSong(x.tracks[k].song) && !taken.has(`${x.i}:${k}`);
     const s = [...F.sets].sort(byRating).find((x) => x.tracks.some((t, k) => free(x, k)));
     if (!s) return null;
     const rank = (k) => [s.tracks[k].allTimer ? 1 : 0, s.tracks[k].tapeSecs, -k];
@@ -180,7 +180,7 @@
     const ends = { open: pinned(R, OPEN, 'Every soundtrack opens on this take.'),
       remember: pinned(R, REMEMBER, 'Every soundtrack looks back on this take.'), close: pinned(R, CLOSE, 'Every soundtrack closes on this take.') };
     const taken = new Set(Object.values(ends).filter(Boolean).map((m) => `${m.show.i}:${m.k}`));
-    const tape = filmMoment(F), own = tape && taken.has(`${tape.show.i}:${tape.k}`) ? filmMoment(F, taken) : tape;
+    const tape = filmMoment(R.d, F), own = tape && taken.has(`${tape.show.i}:${tape.k}`) ? filmMoment(R.d, F, taken) : tape;
     const kd = kindOf(F, cards), parts = partsOf(R, kd, ends, own);
     return Object.freeze({ kind: Object.freeze({ id: kd.id, name: kd.name }), parts, moments: momentsOf(cards, parts), tape });
   }

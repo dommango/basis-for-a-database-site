@@ -128,7 +128,7 @@ hub/            The page itself
                  smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs, home-banner.mjs and move-jam.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
-                 beat grid; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions and marks, loaded by
+                 beat grid; drum-jam.test.mjs: Drumz, a drum jam and not a song, out of every count and list and on its own nights' setlists only, from core/drum-jam.js; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions and marks, loaded by
                  derived-harness.mjs on synthetic setlists; similar.test.mjs: Shows like this one
                  from core/similar.js, on the same harness; set-stats.test.mjs: openers, closers
                  and a year's typical night from core/set-stats.js, on that harness too; rarity.test.mjs: each night's

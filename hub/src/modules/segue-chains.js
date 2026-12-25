@@ -15,7 +15,7 @@
   function openers(ctx) {
     const m = new Map();
     for (const s of ctx.derived.countable()) {
-      const t = s.tracks[0];
+      const t = ctx.derived.songsOf(s)[0];
       if (t && !/^jam$/i.test(ctx.data.songs[t.song].title)) m.set(t.song, (m.get(t.song) || 0) + 1);
     }
     return [...m].map(([song, n]) => ({ song, n })).sort((a, b) => b.n - a.n || a.song - b.song);
@@ -238,7 +238,7 @@
     for (const s of d.setlists()) {
       let run = [];
       s.tracks.forEach((t, k) => {
-        run.push(t.song);
+        if (d.isSong(t.song)) run.push(t.song);
         if (!d.segueAt(s, k)) { if (run.length > best.length) best = run; run = []; }
       });
     }

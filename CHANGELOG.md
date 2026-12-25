@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-25
+- Drumz is a drum jam, not a song. It’s gone from search, the song lists, the counts and the records, and shows only on the setlists that list it, marked as a drum jam.
 - Unfinished keeps to what discobiscuits.net marks: a song left unfinished, and a later play marked as its ending. That leaves 15 pairs. A play with no finish noted says so.
 - From 1 January, every Call the Jam comes from the versions fans name as favorites. No version repeats until all have been played, and the same song won’t turn up twice in a week.
 

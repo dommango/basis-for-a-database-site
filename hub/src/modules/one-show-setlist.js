@@ -23,7 +23,7 @@
   }
   function named(show, t, ctx, debuts, first) {
     const song = ctx.data.songs[t.song];
-    if (!first) return song.title;
+    if (!first || !ctx.derived.isSong(t.song)) return HUB.drumJam.lineTitle(song);
     if (debuts && debuts.has(t.song)) return `${song.title} (debut)`;
     const bust = ctx.derived.bustOutsFor(show).get(t.song);
     return bust ? `${song.title} (bust-out, back after ${fmt(bust)} setlists)` : song.title;

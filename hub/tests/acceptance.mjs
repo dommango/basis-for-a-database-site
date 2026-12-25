@@ -1311,7 +1311,7 @@ for (const [label, viewport, isMobile] of [['1280 by 800', { width: 1280, height
     const at = await page.evaluate(() => {
       const c = window.__hub.ctx(), key = document.querySelector('.night-date').getAttribute('href').slice('#one-show-'.length);
       const s = c.data.shows[c.derived.showByKey().get(key)];
-      return { titles: s.tracks.map((t) => c.data.songs[t.song].title),
+      return { titles: c.derived.songsOf(s).map((t) => c.data.songs[t.song].title),
         links: [...document.querySelectorAll('#home-night .night-setlist a')].map((a) => a.textContent),
         dashed: [...document.querySelectorAll('#home-night path.arc')].filter((p) => p.style.strokeDasharray).length,
         deal: document.querySelector('.night-deal').tagName, loops: window.__hub.loops(),
@@ -1839,6 +1839,31 @@ for (const [id, path, text] of [['A5', '/nodata/', 'The archive could not load. 
     const tip = await page.evaluate(() => document.getElementById('tip').innerText);
     assert(tip.includes('dyslexic, ending only'), 'the tooltip reads ' + JSON.stringify(tip));
     return 'Nughuffer (dyslexic) (ending only)';
+  });
+  await ctx.close();
+}
+{
+  // 1999-01-19 lists Drumz on a line of its own: a drum jam, not a song (core/drum-jam.js).
+  const { page, ctx } = await open('/#one-show-1999-01-19');
+  await r.check('DJ1', 'Drumz prints on its own night as a drum jam, uncounted, and is in no search, song page or list', async () => {
+    await sleep(600);
+    const at = await page.evaluate(() => {
+      const c = window.__hub.ctx(), s = window.__hub.view('one-show').show;
+      return { text: document.querySelector('#one-show .inv-setlist').textContent, info: document.querySelector('#one-show .inv-info').textContent,
+        lines: s.tracks.length, nights: c.derived.setlists().filter((x) => x.tracks.some((t) => !c.derived.isSong(t.song))).map((x) => x.date) };
+    });
+    assert(at.text.includes('Trooper McCue > Drumz (drum jam) > Bernstein and Chasnoff'), 'the setlist reads ' + JSON.stringify(at.text));
+    assert(at.info.includes(`${at.lines - 1} songs`), 'the drum jam is counted as a song: ' + JSON.stringify(at.info));
+    assert(at.nights.join() === '1998-01-28,1998-06-04,1999-01-19,1999-01-28,2000-08-25,2014-02-21,2014-02-22', 'the nights that list it: ' + at.nights.join());
+    await page.locator('#search-input').fill('drumz');
+    await sleep(200);
+    assert(await page.locator('.search-option').count() === 0, 'search offers Drumz');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { location.hash = '#connections/drumz'; });
+    await sleep(600);
+    const song = await page.evaluate(() => HUB.store.get().song);
+    assert(song === null, 'Drumz still has a song page');
+    return at.nights.length + ' nights list it';
   });
   await ctx.close();
 }

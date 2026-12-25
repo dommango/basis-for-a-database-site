@@ -10,7 +10,9 @@
 //  - A chain stops at a set break, because a segue does (derived.segueAt).
 //  - A complete setlist has two sets or more. Fewest songs ranks only those: the archive's
 //    one- and two-song nights are partial setlists, and it exports no flag that says so.
-//  - A jam vehicle (Drumz, a "… Jam", a medley, a soundcheck) is off the per-song boards:
+//  - Drumz, a drum jam a few setlists list by itself, is not a song (core/drum-jam.js) and is on no board:
+//    it is not counted in a night's songs, in a run or inside a sandwich.
+//  - Any other jam vehicle (a "… Jam", a medley, a soundcheck) is off the per-song boards:
 //    versions, songs-only takes, one-offs, debuts and the bread of a sandwich. It stays on the
 //    show boards, which count a night's songs either way, and inside a sandwich's filling.
 //  - A length is discobiscuits.net's own duration for the track. Only where it gives none does the
@@ -33,10 +35,11 @@
     const nights = once('nights', () => Object.freeze(d.countable().filter((s) => s.tracks.length)));
     const setsIn = (s) => new Set(s.tracks.map((t) => t.set)).size;
 
-    // Every unbroken segue chain of two songs or more, in the order they were played.
-    function chainAt(show, from, to) {
-      const run = show.tracks.slice(from, to + 1);
-      return { show, from, to, n: run.length, set: run[0].set,
+    // Every unbroken segue chain of two songs or more, in the order they were played, from its first song to its last.
+    const songsIn = (show, from, to) => show.tracks.slice(from, to + 1).filter((t) => d.isSong(t.song));
+    function chainAt(show, songs) {
+      const from = songs[0].k, to = songs[songs.length - 1].k, run = show.tracks.slice(from, to + 1);
+      return { show, from, to, n: songs.length, set: run[0].set,
         secs: run.reduce((a, t) => a + t.secs, 0), whole: run.every((t) => t.secs > 0),
         relisten: run.filter((t) => t.relisten).length };
     }
@@ -46,7 +49,8 @@
         let from = 0;
         for (let k = 0; k < s.tracks.length; k++) {
           if (d.segueAt(s, k)) continue;
-          if (k > from) out.push(chainAt(s, from, k));
+          const songs = songsIn(s, from, k);
+          if (songs.length > 1) out.push(chainAt(s, songs));
           from = k + 1;
         }
       }
@@ -63,7 +67,7 @@
       for (const s of d.setlists()) {
         for (let k = 0; k + 2 < s.tracks.length; k++) {
           const [a, b, c] = [s.tracks[k], s.tracks[k + 1], s.tracks[k + 2]];
-          if (a.song !== c.song || a.song === b.song) continue;
+          if (a.song !== c.song || a.song === b.song || !d.isSong(a.song) || !d.isSong(b.song)) continue;
           if (!d.segueAt(s, k) || !d.segueAt(s, k + 1)) continue;
           out.push({ show: s, k, bread: a.song, filling: b.song });
         }
@@ -91,9 +95,8 @@
         const seen = new Map();
         for (let k = c.from; k <= c.to; k++) {
           const song = c.show.tracks[k].song;
-          if (seen.has(song) && k - seen.get(song) > 1 && !vehicle(song)) {
-            out.push({ show: c.show, from: seen.get(song), to: k, bread: song, fill: k - seen.get(song) - 1, set: c.set });
-          }
+          const fill = seen.has(song) && !vehicle(song) ? songsIn(c.show, seen.get(song) + 1, k - 1).length : 0;
+          if (fill) out.push({ show: c.show, from: seen.get(song), to: k, bread: song, fill, set: c.set });
           seen.set(song, k);
         }
       }
@@ -121,12 +124,13 @@
     // which: 0 (or false) every take, 1 (or true) songs only, 2 the all-timers.
     function longestTakes(which) { return which === 2 ? allTimerTakes() : which ? songTakes() : allTakes(); }
 
-    // Only a night whose every song has a length can be timed against another night.
+    // Only a night whose every line has a length, a drum jam's included, can be timed against another night.
     const longestNights = once('longest-nights', () => Object.freeze(nights()
       .filter((s) => s.timed === s.tracks.length).sort((a, b) => b.secs - a.secs || a.i - b.i)));
-    const mostSongs = once('most-songs', () => Object.freeze([...nights()].sort((a, b) => b.tracks.length - a.tracks.length || a.i - b.i)));
+    const songs = (s) => d.songsOf(s).length;
+    const mostSongs = once('most-songs', () => Object.freeze([...nights()].sort((a, b) => songs(b) - songs(a) || a.i - b.i)));
     const complete = once('complete', () => Object.freeze(nights().filter((s) => setsIn(s) >= SETS_FOR_COMPLETE)));
-    const fewestSongs = once('fewest-songs', () => Object.freeze([...complete()].sort((a, b) => a.tracks.length - b.tracks.length || a.i - b.i)));
+    const fewestSongs = once('fewest-songs', () => Object.freeze([...complete()].sort((a, b) => songs(a) - songs(b) || a.i - b.i)));
 
     // The first night in a list of setlists that holds each song, and where in that night it sits.
     function firstIn(shows) {
@@ -174,7 +178,7 @@
       timedNights: longestNights().length,
       complete: complete().length,
       versions: longestVersions().length,
-      songs: D.songs.length,
+      songs: d.totals().songs,
       oneOffs: oneOffs().length,
       timedRuns: runsByClock().length,
     }));

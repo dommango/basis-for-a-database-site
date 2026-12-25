@@ -51,7 +51,7 @@
     const tag = ctx.derived.showSuffix(s), rare = ctx.derived.rarity().of(s);
     ctx.tip.show([[tag ? `${s.date} · ${tag}` : s.date, ''], ['', [s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(', ')],
       ['', !s.countable ? NOT_COUNTED[s.reason] || 'cancelled or not a concert' : s.votes ? `${s.avg.toFixed(2)} from ${s.votes} vote${s.votes === 1 ? '' : 's'}` : 'no votes yet'],
-      ['', s.tracks.length ? `${s.tracks.length} songs${s.opera ? ' · ' + s.opera : ''}` : 'no setlist in the archive'],
+      ['', s.tracks.length ? `${ctx.derived.songsOf(s).length} songs${s.opera ? ' · ' + s.opera : ''}` : 'no setlist in the archive'],
       rare ? ['', gapLine(rare)] : null,
       s.allTimers ? ['', allTimerLine(ctx, s, false)] : null,
       s.tapes ? ['', HUB.tapeLine(s)] : null].filter(Boolean), x, y, opts);

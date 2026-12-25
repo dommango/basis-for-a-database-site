@@ -402,7 +402,7 @@
     ms.playbackState = s.state === 'idle' ? 'none' : s.playing ? 'playing' : 'paused';
     if (s.state === 'idle' || !s.show) return;
     const v = s.show.venue || {};
-    const song = s.k >= 0 ? ctx.data.songs[s.show.tracks[s.k].song].title : tape && s.j >= 0 && tape.tracks[s.j] ? tape.tracks[s.j].title : s.show.date;
+    const song = s.k >= 0 ? HUB.drumJam.lineTitle(ctx.data.songs[s.show.tracks[s.k].song]) : tape && s.j >= 0 && tape.tracks[s.j] ? tape.tracks[s.j].title : s.show.date;
     const art = artwork(s.show);
     ms.metadata = new MediaMetadata({ title: song, artist: 'The Disco Biscuits',
       album: [s.show.date, v.name, v.city].filter(Boolean).join(' · '), artwork: art ? [{ src: art, sizes: '192x192', type: 'image/png' }] : [] });

@@ -59,7 +59,7 @@
     if (!s || !v.routeOn) return null;
     const upto = Math.min(st.cursor, s.tracks.length - 1);
     return s.tracks.slice(0, upto + 1).map((t, k) => v.byId.get(t.song) || {
-      ghost: true, id: t.song, name: v.ctx.data.songs[t.song].title,
+      ghost: true, id: t.song, name: HUB.drumJam.lineTitle(v.ctx.data.songs[t.song]),
       x: v.W * (0.08 + 0.84 * HUB.hash01(t.song, 11)), y: v.H * (0.1 + 0.8 * HUB.hash01(t.song, 12)), k });
   }
 
