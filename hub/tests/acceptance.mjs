@@ -3836,6 +3836,45 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(await drift() !== from, 'the orbits stay frozen after the demo');
   });
   await idle.ctx.close();
+
+  const lower = await open('/#connections');
+  await r.check('SN9', 'Segue Network: with Motion on, lowering the number to 3 still leaves the ten most-played songs named once the web comes to rest', async () => {
+    const p = lower.page;
+    await p.locator('#connections .scrub').focus();
+    for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowLeft');
+    await p.waitForFunction(() => {
+      const v = window.__hub.view('connections'), at = v.nodes.map((d) => [d.x, d.y]), was = window.wasAt;
+      window.wasAt = at;
+      return was && was.length === at.length && at.every(([x, y], i) => Math.hypot(x - was[i][0], y - was[i][1]) < 0.05);
+    }, null, { timeout: 40000, polling: 400 });
+    await sleep(400);
+    const got = await p.evaluate(() => { const v = window.__hub.view('connections'); return { min: v.min, songs: v.nodes.length, named: v.names.size, unnamed: v.byPlays.slice(0, 10).filter((d) => !v.names.has(d.id)).map((d) => d.name) }; });
+    assert(got.min === 3, 'the number is ' + got.min);
+    assert(!got.unnamed.length, 'no name on ' + got.unnamed.join(', '));
+    return `${got.named} of ${got.songs} named`;
+  });
+  await lower.ctx.close();
+
+  const bar = await open('/#connections', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await r.check('SN10', 'Segue Network on a phone: the address bar coming or going moves no song and keeps the focus, and turning the phone still refits the web', async () => {
+    const p = bar.page;
+    await pickSong(p, 'I-Man');
+    await p.locator('#connections .eb-row').first().click();
+    await settled(p);
+    const look = () => p.evaluate(() => { const v = window.__hub.view('connections'); return { w: v.W, fits: v.cv.clientWidth === v.stage.clientWidth, at: v.nodes.map((d) => [d.x, d.y]), focus: document.activeElement.classList.contains('ego-h') }; });
+    const from = await look();
+    assert(from.focus, 'the row did not hand its focus to the new song');
+    await p.setViewportSize({ width: 390, height: 780 });
+    await sleep(700);
+    const now = await look();
+    assert(JSON.stringify(now.at) === JSON.stringify(from.at), 'the songs moved with only the height changed');
+    assert(now.focus, 'the focus was lost with only the height changed');
+    await p.setViewportSize({ width: 780, height: 390 });
+    await sleep(700);
+    const turned = await look();
+    assert(turned.w > from.w && turned.fits, `the web is ${turned.w}px wide after the turn, ${from.w}px before`);
+  });
+  await bar.ctx.close();
 }
 
 // ---------- Ship 2: correctness & accessibility (findings #3, #4, #5) ----------

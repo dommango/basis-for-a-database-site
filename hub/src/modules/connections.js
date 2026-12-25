@@ -70,7 +70,7 @@
     v.knob.setAttribute('aria-valuenow', v.min);
   }
 
-  const settled = (v) => v.sim.alpha() < 0.02 && v.sim.alphaTarget() === 0;
+  const settled = (v) => v.sim.alpha() < v.sim.alphaMin() && v.sim.alphaTarget() === 0;
 
   // Let the songs find their places: in view where things may move, at once where they may not.
   function settle(v, live) {
@@ -355,7 +355,6 @@
       frame(t) {
         const dt = last ? Math.min(50, t - last) : 16;
         last = t;
-        if (settled(v)) v.sim.stop();
         // Degrade ladder: halve particles, then drop the lattice, when frames run long.
         const q = HUB.clock.quality();
         if (q !== v.quality) { v.quality = q; v.parts = G().particles(v.links, Math.round(v.capBase * q)); }
@@ -372,7 +371,12 @@
         return true;
       },
       update(st, changed) { if (changed.includes('motion')) draw(v, 0, 0); },
-      resize() { size(v); rebuild(v, true); pick(v, false); draw(v, 0, 0); },
+      resize() {
+        const was = v.W;
+        size(v);
+        if (v.W !== was) { rebuild(v, true); pick(v, false); }
+        draw(v, 0, 0);
+      },
       destroy() { v.glide = null; off.forEach((f) => f()); unsub(); if (v.routeOn) ctx.store.set({ cursor: 0 }, 'connections'); stopTrace(v); last = 0; v.hover = null; draw(v, 0, 0); },
       attract(p) {
         const all = v.orbit ? [...spots(v).values()] : v.nodes, at = all[p % Math.max(1, all.length)];
