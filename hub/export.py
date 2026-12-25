@@ -141,8 +141,8 @@ NOTED_FINISHES = (
 
 # The same for a finish later the same night: a play whose setlist note at discobiscuits.net says it
 # completes that night's earlier one, though the source does not mark it ending only. Each is the
-# finishing track, (show_slug, set_name, position, upstream title), and the page reads it as it reads
-# the ending only mark, so an entry the source later marks itself changes nothing.
+# finishing track, (show_slug, set_name, position, upstream title), and the page reads it as it
+# reads the ending only mark, so an entry the source later marks itself changes nothing.
 NOTED_ENDINGS = (
     ("2026-12-19-ardmore-music-hall-ardmore-pa", "S3", 7, "Spraypaint"),
 )
