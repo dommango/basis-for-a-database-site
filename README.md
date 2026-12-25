@@ -144,7 +144,8 @@ hub/            The page itself
                  where each night sits on the tree rings and where the drummer changes step across, from core/tree-rings.js; top-songs-run.test.mjs:
                  the plays, places, ties and moves after each show in Top songs over the years, from modules/top-songs-run.js, on that harness;
                  top-songs-story.test.mjs: the story its film tells (cast, moments, lines, both cuts' timing, stills, the tape rule and the tape line's
-                 substitute wording), from modules/top-songs-story.js and top-songs-story-scenes.js, on the scripted archive in top-songs-story-archive.mjs;
+                 wording for a tape that is not the night's own), from modules/top-songs-story.js and top-songs-story-scenes.js, on the scripted archive in top-songs-story-archive.mjs,
+                 and the film's hand-set table of tape starts (modules/top-songs-film-starts.js);
                  top-songs-play.test.mjs: its playback, every show in turn at the speed picked and by a timer with motion off, from modules/top-songs-play.js; in-the-band.test.mjs: first times with Marlon, bust-outs,
                  debuts, guest drummers, the songs still to come and their chances, from modules/in-the-band-facts.js and in-the-band-chance.js, on that harness; tape.test.mjs: Dissect a show's
                  setlist as tape from modules/one-show-tape.js; tape-cue.test.mjs: where a song starts on its tape and which song each tape track is, from core/player.js; every-show-solid.test.mjs: Every show's 3D mark, its even
@@ -434,8 +435,8 @@ copied Phantasy Tour list and a search each taking three taps into the story, Pl
 the story's sound on inside the same press and asking only the two tape hosts, Play without sound asking none, the list by year with Undo,
 Clear all asking first and undone, the feedback button clear of Play, Your shows on every card, the cooking screen's steps, slow tape, failed tape, stalled fonts, Skip and reduced motion, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
 Top songs film suite (`tests/top-songs-film.mjs`: the three ways in, no tape host asked without sound or before the press (A7-film), the first
-tape from inside its jam, a slow tape and one that will not come, no hyphenated word broken at three widths, the feedback button put away
-while the stage is on, a jump, the finish as one take, stills with motion off, pause and the keys, To the board, the last tape handed to the
+tape from its start point, a slow tape and one that will not come, no hyphenated word broken at three widths, the feedback button put away
+while the stage is on, a jump, the finish as one take, scene names under the bar shown only whole, stills with motion off, pause and the keys, To the board, the last tape handed to the
 player bar, and the one-minute cut; with both tape hosts stubbed), the
 Call the Jam suite (`tests/name-that-jam.mjs`: the clip fetched as the page opens and never from the home screen, nothing played before a press, a 1 s press
 playing what was fetched and asking for a name, a lost fetch asked for again, each clip's loudness evened out, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that

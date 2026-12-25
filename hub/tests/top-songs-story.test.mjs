@@ -6,6 +6,8 @@ import { loadHub, fixture } from './derived-harness.mjs';
 import { storyArchive } from './top-songs-story-archive.mjs';
 
 const { songRun, makeDerived, topSongsStory } = loadHub(['top-songs-run.js', 'top-songs-story-scenes.js', 'top-songs-story.js']);
+const JAM = 0.5;   // where this file's stand-in for HUB.tapeJam puts a start: halfway in
+const { topSongsFilmStart } = loadHub(['top-songs-film-starts.js'], { tapeJam: () => JAM });
 const TAPED = ['1992-01-05', '1992-11-05', '2000-01-10', '2001-02-20', '2001-03-05'];
 function told(taped = TAPED, more = []) {
   const a = storyArchive(taped, more), run = songRun(makeDerived(a.D)), story = topSongsStory(run, a.songs);
@@ -130,4 +132,18 @@ test('the tape line never calls another night’s tape tonight’s, and says pla
   assert.equal(story.tapeSaid(after, story.moment(cut, after.t0 + 0.1), carried).text, 'The tape carries on: the night the two drew level.', 'the take carried in from the scene before is the scene’s own');
   const p = cut.parts.find((x) => x.scene.id === 'finish'), m = story.moment(cut, p.t0 + 1);
   assert.equal(story.tapeSaid(p, m, p.tape.backups[0]).text, 'The 2001-02-20 tape would not play. This is another tape of the song, from 2001-03-05.');
+});
+
+test('a take starts where the hand table sets it, by rule when it is not listed, and never past its own end', () => {
+  const lines = Object.entries(topSongsFilmStart.STARTS);
+  assert.ok(lines.length > 0);
+  for (const [key, at] of lines) {
+    assert.match(key, /^\d{4}-\d{2}-\d{2} \S/, `"${key}" is not a date and a song`);
+    assert.match(at, /^\d+:[0-5]\d$/, `${key}: "${at}" is not minutes:seconds`);
+    const [date, ...song] = key.split(' '), [min, sec] = at.split(':').map(Number);
+    assert.equal(topSongsFilmStart({ date }, song.join(' '), 100000), min * 60 + sec, key);
+    assert.equal(topSongsFilmStart({ date }, song.join(' '), min * 60 + sec + 1), Math.max(0, min * 60 + sec - 1), `${key}: a start is kept two seconds short of a short take’s end`);
+  }
+  assert.equal(topSongsFilmStart({ date: '1900-01-01' }, 'No Such Song', 600), 600 * JAM, 'a take with no line starts by rule');
+  assert.equal(topSongsFilmStart({ date: '1900-01-01' }, 'No Such Song', 3), 1, 'the rule too keeps short of the end');
 });

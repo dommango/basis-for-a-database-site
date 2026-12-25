@@ -385,6 +385,42 @@ await r.check('TF14', 'The one-minute cut is the race for first in five scenes; 
   return `${ids.join(', ')}; sound off, on (${again.date}), then the bar took over`;
 });
 
+await r.check('TF15', 'On a wide window no scene name under the bar is cut short or runs into another, and the scene on stage is always named', async () => {
+  const seen = [];
+  for (const width of [900, 1280]) {
+    const { ctx, page } = await open({ size: { viewport: { width, height: 800 } } });
+    for (const name of ['Watch the story', 'The 1-minute cut']) {
+      await way(page, name).click();
+      const all = await parts(page);
+      for (const [at, p] of all.entries()) {
+        await seek(page, p.t0 + 0.2);
+        await sleep(250);
+        const names = await page.evaluate(() => {
+          const row = document.querySelector('.tsf-labels').getBoundingClientRect();
+          return [...document.querySelectorAll('.tsf-labels span')].map((s) => {
+            const style = getComputedStyle(s), range = document.createRange();
+            range.selectNodeContents(s);
+            const ink = range.getBoundingClientRect(), box = s.getBoundingClientRect();
+            return { text: s.textContent, shown: style.visibility !== 'hidden', l: ink.left, r: ink.right, inRow: ink.left >= row.left - 0.5 && ink.right <= row.right + 0.5,
+              clipped: style.overflow !== 'visible' && ink.width > box.width + 0.5 };
+          });
+        });
+        const shown = names.filter((x) => x.shown).sort((a, c) => a.l - c.l), where = `${width}px, ${name}, scene ${at + 1}`;
+        assert(names[at].shown, `${where}: the scene on stage is not named`);
+        assert(names.length === all.length && names[at].text.length > 3 && !/…|\.\.\.$/.test(names[at].text), `${where}: the name reads "${names[at].text}"`);
+        const cut = shown.find((x) => x.clipped || !x.inRow);
+        assert(!cut, `${where}: "${cut && cut.text}" is cut short`);
+        const hit = shown.find((x, k) => k && x.l < shown[k - 1].r + 2);
+        assert(!hit, `${where}: "${hit && hit.text}" runs into the name before it`);
+        seen.push(shown.length);
+      }
+      await page.locator('.tsf-exit').click();
+    }
+    await ctx.close();
+  }
+  return `${seen.length} scenes at two widths; ${Math.min(...seen)} to ${Math.max(...seen)} names shown at a time, each whole`;
+});
+
 await b.close();
 server.close();
 process.exit(r.summary() ? 1 : 0);
