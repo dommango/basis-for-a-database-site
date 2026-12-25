@@ -35,25 +35,68 @@
     return dx * dx + dy * dy < c.reach * c.reach;
   }
 
+  // Every way one name can go: at full length on each side, then cut shorter.
+  const triesOf = (it) => [...new Set([cut(it.name, LONG), cut(it.name, SHORT)])].flatMap((text) => (it.sides || SIDES).map((side) => ({ text, side })));
+  const inside = (box, W, H) => box.x >= 2 && box.y >= 2 && box.x + box.w <= W - 2 && box.y + box.h <= H - 2;
+
   // items, first come first placed: { id, x, y, reach, name, count?, bold?, sides? }. Every item is also in the way
   // of the others' names. was is the last placing: a name keeps its side while that side stays clear.
   function place(g, items, { W, H, px }, was = new Map()) {
     const taken = [], out = new Map();
     for (const it of items) {
-      const last = was.get(it.id), sides = it.sides || SIDES;
-      const texts = [...new Set([cut(it.name, LONG), cut(it.name, SHORT)])];
-      const tries = texts.flatMap((text) => sides.map((side) => ({ text, side })));
+      const last = was.get(it.id), tries = triesOf(it);
       const order = last ? [last, ...tries] : tries;
       const free = order.find(({ text, side }) => {
         const box = boxAt(it, side, widths(g, it, text, px).all, W);
-        return box.x >= 2 && box.y >= 2 && box.x + box.w <= W - 2 && box.y + box.h <= H - 2
-          && !taken.some((b) => overlaps(box, b)) && !items.some((o) => o !== it && covers(box, o));
+        return inside(box, W, H) && !taken.some((b) => overlaps(box, b)) && !items.some((o) => o !== it && covers(box, o));
       });
       if (!free) continue;
       taken.push(boxAt(it, free.side, widths(g, it, free.text, px).all, W));
       out.set(it.id, free);
     }
     return out;
+  }
+
+  // The nearest place to a song, on rings ever wider round it, that ok accepts.
+  function nearest(it, W, ok) {
+    const RING = 6;
+    for (let far = RING; far < W; far += RING) {
+      const n = Math.ceil((2 * Math.PI * far) / RING);
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * 2 * Math.PI, at = { ...it, x: it.x + far * Math.cos(a), y: it.y + far * Math.sin(a) };
+        if (ok(at)) return at;
+      }
+    }
+    return null;
+  }
+
+  // The forces can come to rest with a song wedged where a most-played song's name has to go. This gives each of those
+  // names its room, most-played first: on the side with the fewest songs in the way, which move to the nearest gap. A
+  // song boxed in by the names before its own moves itself. Returns the songs that move, and each name's side.
+  function clear(g, items, { W, H, px }) {
+    const GAP = 8, TOP = 21, EDGE = 9;   // px between two songs, and from a song to the canvas's top and other edges
+    const at = new Map(items.map((it) => [it.id, it])), taken = [], sides = new Map(), moved = new Map();
+    const box = (it, { text, side }) => boxAt(it, side, widths(g, it, text, px).all, W);
+    const roomFor = (c) => c.x >= c.reach + EDGE && c.x <= W - c.reach - EDGE && c.y >= c.reach + TOP && c.y <= H - c.reach - EDGE
+      && !taken.some((b) => covers(b, c)) && ![...at.values()].some((o) => o.id !== c.id && Math.hypot(o.x - c.x, o.y - c.y) < o.reach + c.reach + GAP);
+    const move = (to) => { at.set(to.id, to); moved.set(to.id, to); };
+    const inWay = (b, id) => [...at.values()].filter((o) => o.id !== id && covers(b, o));
+    const fits = (b) => inside(b, W, H) && !taken.some((t) => overlaps(b, t));
+    for (const { id } of items.slice(0, ALWAYS)) {
+      const it = at.get(id);
+      const open = triesOf(it).map((way) => ({ way, b: box(it, way) })).filter(({ b }) => fits(b))
+        .map((o) => ({ ...o, wedged: inWay(o.b, id) })).filter((o) => !o.wedged.some((w) => sides.has(w.id)));
+      const best = open.reduce((a, b) => (a && a.wedged.length <= b.wedged.length ? a : b), null);
+      if (best) {
+        taken.push(best.b); sides.set(id, best.way);
+        for (const w of best.wedged) { const to = nearest(w, W, roomFor); if (to) move(to); }
+        continue;
+      }
+      const way = { text: cut(it.name, SHORT), side: 'above' };
+      const to = nearest(it, W, (c) => { const b = box(c, way); return roomFor(c) && fits(b) && !inWay(b, id).length; });
+      if (to) { move(to); taken.push(box(to, way)); sides.set(id, way); }
+    }
+    return { moved, sides };
   }
 
   // How far a song reaches with its name above it: half its width, up and down.
@@ -124,5 +167,5 @@
     g.textBaseline = 'alphabetic';
   }
 
-  HUB.songNames = Object.freeze({ place, draw, roomy, roomForce });
+  HUB.songNames = Object.freeze({ place, clear, draw, roomy, roomForce });
 })();

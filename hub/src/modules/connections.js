@@ -55,12 +55,13 @@
     const [least, most] = v.small ? (nodes.length > 60 ? [4, 10] : [5, 14]) : nodes.length > 100 ? [6, 20] : [7, 24];
     v.rS = d3.scaleSqrt().domain([0, d3.max(nodes, (d) => d.p) || 1]).range([least, most]);
     v.wS = d3.scaleLinear().domain([v.min, d3.max(links, (l) => l.c) || v.min + 1]).range([0.8, 6]);
-    if (v.sim) v.sim.on('tick', null).stop();
+    if (v.sim) v.sim.on('tick', null).on('end', null).stop();
     G().seed(nodes, links, v.W, v.H);
     v.sim = d3.forceSimulation(nodes).alphaMin(0.00005).stop();   // long enough for the names' room to clear
     v.byPlays = nodes.slice().sort((a, b) => b.p - a.p);
     v.byId = new Map(nodes.map((n) => [n.id, n]));
     forces(v);
+    v.sim.on('end', () => clearNames(v, true));
     v.sim.on('tick', () => { clampNodes(v); v.moved = true; if (HUB.env.reducedMotion) draw(v, 0, 0); });
     settle(v, live);
     v.capBase = HUB.env.phone ? 150 : 400;
@@ -79,6 +80,23 @@
     v.sim.alpha(1).stop();
     for (let i = 0; i < 500; i++) { v.sim.tick(); clampNodes(v); }
     v.sim.alpha(0);
+    clearNames(v, false);
+  }
+
+  // Once the songs are at rest, the few still in the way of a most-played song's name move out of it.
+  function clearNames(v, live) {
+    const { moved, sides } = HUB.songNames.clear(v.g, webItems(v), v), clearing = {};
+    const from = new Map([...moved.keys()].map((id) => { const { x, y } = v.byId.get(id); return [id, { x, y }]; }));
+    v.clearing = clearing;
+    const step = (p) => {
+      if (v.clearing !== clearing || !settled(v)) return;   // a drag or a new number has set the songs moving again
+      const e = HUB.motion.easeInOut(p);
+      for (const [id, to] of moved) { const n = v.byId.get(id), was = from.get(id); n.x = HUB.lerp(was.x, to.x, e); n.y = HUB.lerp(was.y, to.y, e); }
+      v.moved = true;
+      if (p >= 1) { v.clearing = null; v.sides = sides; }
+      if (live && HUB.env.reducedMotion) draw(v, 0, 0);
+    };
+    if (live && moved.size) HUB.clock.animate(GLIDE, step); else step(1);
   }
 
   function clampNodes(v) {
@@ -170,12 +188,12 @@
 
   // The names that fit, most-played songs first. Placed again only once songs have moved, and not every frame.
   function webNames(v) {
-    const now = performance.now(), still = HUB.env.reducedMotion || settled(v);
+    const now = performance.now(), rest = settled(v) && !v.clearing, still = HUB.env.reducedMotion || rest;
     if (v.moved && (still || now - v.namedAt > NAMES_EVERY)) {
       v.webItems = webItems(v);
-      // Moving, a name keeps its side so it does not hop about; at rest all are placed afresh, so no side kept from
-      // the way there takes the room of a more-played song's name.
-      v.names = HUB.songNames.place(v.g, v.webItems, v, settled(v) ? undefined : v.names);
+      // Moving, a name keeps its side so it does not hop about; at rest all are placed afresh, the
+      // most-played on the sides cleared for them, so no side kept from the way there takes their room.
+      v.names = HUB.songNames.place(v.g, v.webItems, v, rest ? v.sides : v.names);
       v.namedAt = now;
       v.moved = !still;
     }
@@ -346,7 +364,7 @@
       })
       .on('end', (e) => { v.sim.alphaTarget(0); e.subject.fx = null; e.subject.fy = null; });
     d3.select(v.cv).call(dragB);
-    off.push(() => { d3.select(v.cv).on('.drag', null); v.sim.on('tick', null); v.sim.stop(); });
+    off.push(() => { d3.select(v.cv).on('.drag', null); v.sim.on('tick', null).on('end', null).stop(); v.clearing = null; });
     const unsub = ctx.store.subscribe(['song', 'cursor', 'show'], (st, changed) => {
       if (changed.includes('song')) { if (picked(ctx) != null) stopTrace(v); pick(v, true); }
       if (changed.includes('show')) v.routeOn = false;
