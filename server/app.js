@@ -44,7 +44,7 @@ export function createApp({ config, logger, page, previewPage = page, landings, 
     app.use(createGameRouter({ ...game, logger }));
     const { store, adminToken, songs, runs, source, now, jam } = game;
     app.use(createJamRouter({ ...jam, store, logger, now }));
-    app.use(createGameAdminRouter({ store, token: adminToken, songs, runs, source, logger, now }));
+    app.use(createGameAdminRouter({ store, token: adminToken, songs, takeOf: jam?.takeOf, runs, source, logger, now }));
   }
 
   app.use(createStaticRouter({ page, previewPage, landings, previewKey: config.PREVIEW_KEY, assets }));

@@ -281,6 +281,33 @@ async function stepsContract(store) {
   assert.deepEqual([await store.jams(15), await store.jamDays()], [[], []]);
 }
 
+// A mark is one per day and take, the last one made; another take's stands beside it.
+async function marksContract(store) {
+  const [one, two] = ['1'.repeat(16), '2'.repeat(16)], put = (day, take, verdict, note = '') => store.markJam({ day, take, verdict, note });
+  assert.deepEqual(await store.jamMarks(1, 99), []);
+  await put(20, one, 'fine');
+  await put(20, one, 'too-hard', "O'Brien'; --");
+  await put(20, two, 'too-easy');
+  await put(21, one, '', 'a note alone');
+  const marks = (await store.jamMarks(20, 21)).sort((a, b) => a.day - b.day || (a.take < b.take ? -1 : 1));
+  assert.deepEqual(marks, [{ day: 20, take: one, verdict: 'too-hard', note: "O'Brien'; --" }, { day: 20, take: two, verdict: 'too-easy', note: '' },
+    { day: 21, take: one, verdict: '', note: 'a note alone' }]);
+  assert.equal((await store.jamMarks(21, 30)).length, 1);
+  assert.deepEqual([await store.jamDays(), await store.jamLog()], [[], []]);
+}
+
+test('the file store keeps an admin’s marks on the days to come', async () => {
+  await withDir((dir) => marksContract(createFileGameStore({ dir })));
+});
+
+test('on a real Postgres an admin’s marks are kept, and only real ones', { skip: !process.env.TEST_DATABASE_URL }, () => withSchema('game_marks_test', async (db) => {
+  await migrate(db);
+  await migrate(db);
+  await marksContract(createPgGameStore(db));
+  await assert.rejects(db.query("INSERT INTO game_jam_marks (day, take, verdict) VALUES (1, '2001-11-02#5', 'fine')"), /check constraint/);
+  await assert.rejects(db.query("INSERT INTO game_jam_marks (day, take, verdict) VALUES (1, $1, 'great')", ['1'.repeat(16)]), /check constraint/);
+}));
+
 test('the file store counts the steps of a day’s game', async () => {
   await withDir((dir) => stepsContract(createFileGameStore({ dir })));
 });

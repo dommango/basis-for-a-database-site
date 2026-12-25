@@ -28,16 +28,27 @@ function loadRules() {
 const HUB = loadRules();
 export const jamGame = HUB.jamGame;
 
-// The archive as the page reads it (data.json, parsed) -> each day's take: its song `title`, the `key` of the night
-// it was taped on, and `nights`, the keys of every countable night in the archive, which are the only ones a pick may
-// name, the same set every day, and `tape`, the { date, source } of the recording it is heard on, null where the night has none. Null when the archive has no take long enough to play. Only what a day needs is kept of it, and each day is
-// worked out once.
+// The archive as the page reads it (data.json, parsed) -> each day's take, or null when the archive has no take long
+// enough to play:
+//   title, key  its song, and the night it was taped on
+//   nights      the keys of every countable night in the archive, which are the only ones a pick may name, the same set every day
+//   tape        the { date, source } of the recording it is heard on, null where the night has none
+//   takeKey     which take of that night it is, and
+//   clip        what a page needs to play the day, for the admin's preview alone (jam-preview.js): that recording, the tape
+//               `lengths` of the night's tracks, the take's place `k` among them and the second `at` its clip starts; null with no tape
+// Only what a day needs is kept of the archive, and each day is worked out once.
 export function createJamSongs(raw) {
   const data = HUB.data.read(raw), pools = jamGame.archivePools(data);
   const tapeOf = ({ date, source }) => (source ? Object.freeze({ date, source }) : null);
-  const slim = (takes) => takes.map(({ key, song, show }) => ({ key, song, tape: tapeOf(show) }));
+  const heard = new Map();   // a night's show -> the little of it that says where a clip starts, kept once
+  const heardOf = (show) => {
+    if (!heard.has(show)) heard.set(show, Object.freeze({ source: show.source, tracks: show.tracks.map(({ secs, tapeSecs }) => ({ secs, tapeSecs })) }));
+    return heard.get(show);
+  };
+  const slim = (takes) => takes.map(({ key, song, show, k }) => ({ key, song, tape: tapeOf(show), show: heardOf(show), k }));
   const kept = pools.map((p) => ({ loved: slim(p.loved), marlon: slim(p.marlon) }));
   const titles = data.songs.map((s) => s.title);
+  const clipOf = ({ tape, show, k }, day) => (tape ? Object.freeze({ ...tape, lengths: show.tracks.map((t) => t.tapeSecs), k, at: jamGame.startAt(show, k, day) }) : null);
   const nights = new Set(jamGame.nights(data).map((s) => data.showKey[s.i]));
   const days = new Map();
   return (day) => {
@@ -48,6 +59,8 @@ export function createJamSongs(raw) {
         key: take.key.split('#')[0],
         nights,
         tape: take.tape,
+        takeKey: take.key,
+        clip: clipOf(take, day),
       }) : null);
     }
     return days.get(day);

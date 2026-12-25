@@ -299,6 +299,14 @@ test('any countable night can be picked, the song played on it or not; a wrong o
   });
 });
 
+test('a day’s clip is the take’s own recording from where the game starts it', () => {
+  const show = { source: 'tape', tracks: [{ secs: 600, tapeSecs: 600 }] }, takeAt = createJamSongs(smallArchive());
+  for (const day of [1, jamGame.STARTS_FROM, NIGHT_DAY, jamGame.LIST_FROM]) {
+    const { takeKey, clip } = takeAt(day);
+    assert.deepEqual([takeKey, clip], ['2001-11-02#0', { date: '2001-11-02', source: 'tape', lengths: [600], k: 0, at: jamGame.startAt(show, 0, day) }], `day ${day}`);
+  }
+});
+
 const raw = JSON.parse(readFileSync(fileURLToPath(new URL('../../hub/dist/data.json', import.meta.url)), 'utf8'));
 // The invented fixture archive has no tape, so no take to play: its board is off.
 const noTakes = createJamSongs(raw)(DAY) === null;
