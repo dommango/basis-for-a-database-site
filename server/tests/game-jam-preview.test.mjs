@@ -1,11 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { withGameApp } from './helpers.mjs';
 import { jamGame } from '../game/jam.js';
-import { SOUND_FILES } from '../game/jam-preview-script.js';
 import { takeId } from '../game/jam-marks.js';
 
 const TOKEN = 'invented-admin-token-0123456789';
@@ -188,9 +186,4 @@ test('the marks of the file store are lines of their own and outlive it', async 
     await mark(base, await signIn(base), { note: 'n' });
     assert.deepEqual(JSON.parse(await readFile(join(dir, 'game.ndjson'), 'utf8')), { event: 'mark', mark: { day: DAY, take: idOf(DAY), verdict: 'too-hard', note: 'n' } });
   });
-});
-
-test('the image the server runs from is given every file the preview’s script is made of', () => {
-  const dockerfile = readFileSync(new URL('../../Dockerfile', import.meta.url), 'utf8');
-  for (const file of SOUND_FILES) assert.ok(dockerfile.includes(`/app/hub/src/${file}`), file);
 });

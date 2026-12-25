@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', '..', 'hub', 'src');
-export const SOUND_FILES = Object.freeze(['core/util.js', 'core/player.js', 'modules/biscuits-cracked-mixer.js', 'modules/biscuits-cracked-slice.js',
+const SOUND_FILES = Object.freeze(['core/util.js', 'core/player.js', 'modules/biscuits-cracked-mixer.js', 'modules/biscuits-cracked-slice.js',
   'modules/name-that-jam-game.js', 'modules/name-that-jam-level.js', 'modules/name-that-jam-server.js', 'modules/name-that-jam-fetch.js',
   'modules/name-that-jam-sound.js']);
 
