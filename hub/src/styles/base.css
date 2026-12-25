@@ -93,9 +93,16 @@ select.pick,select.try-pick{min-height:44px;max-width:100%;min-width:0;padding:0
   .try-answer:empty{min-height:0;margin-top:-8px}
   /* A phone is all thumbs: a text button or a link standing on its own line grows to 44px to land on, its underline
      drawn under the words rather than at the foot of the taller box; a one-word switch gets the same width. */
-  button.link,a.link:not(:is(p,li,h1,h2,h3,figcaption,.es-set) a){display:inline-flex;align-items:center;min-height:44px;box-shadow:none;
+  button.link,a.link:not(:is(p,li,h1,h2,h3,figcaption,.es-set) a){display:inline-flex;align-items:center;min-width:44px;min-height:44px;box-shadow:none;
     text-decoration:underline 1px var(--rule);text-underline-offset:5px}
   .switch button{min-width:44px}
+  button.link{padding-inline:0;text-align:left}
+  /* A word with a meaning to open sits in a sentence, so its line stays as tall as the rest; what grows is the area that
+     hears the tap. */
+  .term{position:relative}
+  .term::after{content:"";position:absolute;inset:-12px -4px}
+  /* The footer under a view keeps its own distance, so the view needs only a little at its foot. */
+  .mod:not(#biscuits-cracked),.about{padding-bottom:40px}
 }
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .mod-by{margin-top:14px;color:var(--text-muted);font-size:.75rem}

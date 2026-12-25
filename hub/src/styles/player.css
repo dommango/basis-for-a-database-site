@@ -46,7 +46,6 @@ body.has-player .fb-open,body.has-pwa-hint .fb-open{bottom:calc(16px + var(--pla
   .pb-clock{display:none}
   .pb-in{gap:6px}
   .pb-night{gap:8px}
-  .pb-tr .icon-btn:not(.pb-toggle){width:40px}
   .pb-tr{margin-right:-8px}   /* the last button's own blank edge, given to the words */
   .pb-venue,.pb-set{display:none}
   .pb-away{justify-content:flex-end}
@@ -73,3 +72,5 @@ body.has-player .fb-open,body.has-pwa-hint .fb-open{bottom:calc(16px + var(--pla
   .pb:is([data-state="saved"],[data-state="failed"]) .pb-tr .icon-btn:disabled{display:none}
   .pb[data-state="failed"] .pb-tape{display:none}
 }
+/* The narrowest phones give 4px of each side button to the song's name. */
+@media (max-width:374px){.pb-tr .icon-btn:not(.pb-toggle,.pb-go){width:40px}}

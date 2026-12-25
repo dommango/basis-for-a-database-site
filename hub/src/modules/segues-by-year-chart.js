@@ -91,6 +91,7 @@
       if (k < 0) return;
       const x0 = x(pts[k - 1].y), x1 = x(pts[k].y), w = (x1 - x0) / 7;
       P.peak.forEach((c, i) => gPeak.append('rect').attr('x', x0 + i * w).attr('y', y(0.5) - 2).attr('width', w).attr('height', 4).attr('fill', c).attr('opacity', 0.9));
+      if (W < 520) return; // no clear ground beside the line on a phone; the sentence under the chart says it
       gPeak.append('text').attr('class', 'lbl').attr('x', x1 + 6).attr('y', y(0.5) + 14).text(`half of all songs by ${pts[k].y}`);
     }
 
@@ -145,7 +146,7 @@
       const data = model.returns;
       const bx = d3.scaleBand().domain(data.map((d) => d.k)).range([M.l, W - M.r]).padding(0.35);
       y = d3.scaleLinear().domain([3.6, 4.3]).range([H - M.b, M.t]);
-      gX.attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(bx).tickFormat((k) => (k === '4+' ? '4 or more' : k) + ' reprised').tickSizeOuter(0));
+      gX.attr('transform', `translate(0,${H - M.b})`).call(d3.axisBottom(bx).tickFormat((k) => (k === '4+' && W >= 520 ? '4 or more' : k) + ' reprised').tickSizeOuter(0));
       gGrid.attr('transform', `translate(${M.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((d) => d.toFixed(1)).tickSize(-(W - M.l - M.r)))
         .call((g) => g.selectAll('.tick line').attr('stroke-opacity', 0.5)).call((g) => g.select('.domain').remove());
       name(W < 520 ? 'Rating by reprised songs' : 'Average fan rating by number of reprised songs (shows with 10+ votes)');

@@ -38,10 +38,10 @@
    the Release notes dot showing, Motion off and a 15px scrollbar), so it stays out until past that: there the footer's link
    to it does the job. The home screen keeps it at every width, the narrowest phones by shortening About. */
 @media (max-width:1290px){body[data-page]:not([data-page="home"]) .deck-dictionary{display:none}}
-@media (max-width:380px){.about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+@media (max-width:389px){.about-rest{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 @media (max-width:520px){.motion-btn{padding:0 2px;font-size:11px;letter-spacing:0}}
 @media (max-width:374px){.deck-back .back-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-@media (max-width:340px){.deck .deck-back{display:none}}
+@media (max-width:359px){.deck .deck-back{display:none}}
 /* The narrow bar has no room for the words "Release notes", so there the link is an icon over the word Notes, the
    unread dot on the icon's corner; its whole name is still read out. The right-hand group closes up to make room. */
 @media (max-width:700px){
@@ -56,6 +56,19 @@
   .deck-whats-new .dot{position:absolute;top:6px;right:3px;width:8px;height:8px;box-shadow:0 0 0 2px var(--surface)}
 }
 @media (max-width:389px){.deck-left{gap:6px}}
+/* A phone's thumb gets 44px of width on each of the bar's links as well as 44px of height. The mark borrows its extra from
+   the bar's left edge and the gap beside it, so nothing it sits with moves; Notes and About take theirs from the bar's own
+   gaps. Under 341px there is no room for it, and the words stay as they were. */
+@media (min-width:341px) and (max-width:700px){
+  .deck-in{gap:4px;padding-right:max(4px,env(safe-area-inset-right,0px))}
+  .deck .wordmark{min-width:44px;margin:0 -6px 0 -16px;padding:0 6px 0 16px}
+  .deck-right{gap:0}
+  .deck-whats-new,.deck-about{min-width:44px;margin-right:0;justify-content:center}
+  .deck-whats-new .dot{right:calc(50% - 12px)}
+  .deck-right .deck-dictionary{margin-left:10px;margin-right:4px}
+}
+/* With its word gone the way back is a bare arrow, so it is widened to be tapped; narrower still, the mark does its job. */
+@media (min-width:360px) and (max-width:374px){.deck-back{min-width:44px;justify-content:center}}
 @media (max-width:340px){.deck-right{gap:2px}.deck-right .deck-dictionary{margin-left:8px}}
 
 /* Search: one field in the top bar, on every page. At 700px and narrower it collapses to an icon button
@@ -79,7 +92,8 @@
 @media (max-width:700px){
   .search{position:static}
   .search-toggle{display:inline-flex}
-  .search-field{position:absolute;top:10px;right:12px;z-index:1;display:none}
+  .search-field{position:absolute;top:2px;right:12px;z-index:1;display:none}
   .search.open .search-field{display:block}
-  .search.open .search-input{width:min(70vw,300px)}
+  .search.open .search-input{width:min(70vw,300px);min-height:44px}
+  .search-option{padding-block:11px}
 }

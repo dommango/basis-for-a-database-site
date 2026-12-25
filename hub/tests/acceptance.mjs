@@ -229,6 +229,23 @@ const RUN_STATES = [{ name: 'a night on', at: '2026-12-16T02:00:00Z', tonight: t
     }
     return RUN_STATES.map((s) => s.name).join(', ');
   });
+  await r.check('A1-taps', 'At 375 px every control on every page is 44 px each way to tap, a word in a sentence aside', async () => {
+    const small = (id) => page.evaluate((at) => [...document.querySelectorAll('button, select, input, textarea, a')]
+      .filter((n) => n.checkVisibility({ visibilityProperty: true }) && !n.matches('.term, .fb-trap') && !(n.tagName === 'A' && getComputedStyle(n).display === 'inline'))
+      .map((n) => ({ n, box: n.getBoundingClientRect(), label: n.closest('label')?.getBoundingClientRect().height || 0 }))
+      .filter(({ box }) => box.width > 1 && box.height > 1)
+      .filter(({ box, label }) => box.width < 43.5 || Math.max(box.height, label) < 43.5)
+      .map(({ n, box }) => `${at}: ${n.className || n.tagName} ${Math.round(box.width)}x${Math.round(box.height)}`), id);
+    const bad = [];
+    const pages = [...VIEWS.filter((v) => v !== 'biscuits-cracked'), 'about', 'dictionary', 'whats-new', 'home'];
+    for (const id of pages) {
+      await go(page, id);
+      await sleep(150);
+      bad.push(...await small(id));
+    }
+    assert(!bad.length, [...new Set(bad)].slice(0, 12).join('; '));
+    return `${pages.length} pages`;
+  });
   await r.check('A1-tries', 'At 375 px each view’s Tries are one dropdown in place of the row, and picking one answers as its button does', async () => {
     let picked = 0;
     for (const id of VIEWS) {

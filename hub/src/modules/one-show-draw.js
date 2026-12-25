@@ -4,6 +4,8 @@
   const { svg } = HUB;
   const FILM = ['In the Hall of the Mountain King', 'Dance of the Sugar Plum Fairies'];
 
+  const NAME_MAX = 28, SLANT_MAX = 24; // a slanted name any longer runs off the drawing's foot
+
   HUB.arcLayout = function arcLayout(show, width, derived) {
     const n = show.tracks.length, vertical = width < 640, SET_GAP = 48;
     const sets = new Set(show.tracks.map((t) => t.set)).size;
@@ -75,7 +77,8 @@
         const [x, y] = G.pt(G.pos[k], 0);
         const title = HUB.drumJam.lineTitle(ctx.data.songs[t.song]);
         L.nodes.append(svg('circle', { class: 'node', cx: x, cy: y, r: 5, 'data-k': k }));
-        const short = title.length > 28 ? title.slice(0, 27) + '…' : title;
+        const max = G.vertical ? NAME_MAX : SLANT_MAX;
+        const short = title.length > max ? title.slice(0, max - 1) + '…' : title;
         const lbl = G.vertical
           ? svg('text', { class: 'song', x: G.base + 16, y: y + 4, 'data-k': k, text: short })
           : svg('text', { class: 'song', transform: `translate(${x + 3},${y + 22}) rotate(55)`, 'data-k': k, text: short });
