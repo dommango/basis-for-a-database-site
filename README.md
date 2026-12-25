@@ -1063,8 +1063,8 @@ reach: the rules run in the browser, so someone who runs this code for a later d
 
 A day listed in `STARTS` starts its clip that many seconds into its take instead. The table holds day numbers and
 seconds only, and moves nothing but the start: not the take, not the score. A listed start that would leave the
-day's take too short for the longest clip is passed over for the rules' own. A day open anywhere must
-never change. Days before `STARTS_FROM` (#14) are never read from the table. From #14 on,
+day's take too short for the longest clip is passed over for the rules' share of the way in, never for a measured
+spot. A day open anywhere must never change. Days before `STARTS_FROM` (#14) are never read from the table. From #14 on,
 `hub/tests/name-that-jam.test.mjs` compares every day open when it runs with `origin/main` and fails on a
 difference, in CI as well; a missing `origin/main` fails in CI and skips the check elsewhere. It runs when the checks
 run, not at deploy time, so a change to a day's start has to be live before that day opens.
