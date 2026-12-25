@@ -15,6 +15,7 @@
 .inv-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .inv-step{display:flex;align-items:center;gap:2px;flex:0 1 420px;min-width:0}
 .inv-step .pick{flex:1 1 auto;min-width:0}
+.inv-step .icon-btn{flex:none}
 .inv-info .sn{font:12px var(--mono);color:var(--return)}
 .inv-caption{font-family:var(--mono);font-size:var(--fs-mono-narration);min-height:1.6em;color:var(--text)}
 .inv-caption .hi{color:var(--text)}

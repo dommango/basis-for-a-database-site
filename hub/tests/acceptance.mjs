@@ -229,6 +229,37 @@ const RUN_STATES = [{ name: 'a night on', at: '2026-12-16T02:00:00Z', tonight: t
     }
     return RUN_STATES.map((s) => s.name).join(', ');
   });
+  await r.check('A1-taps', 'At 375 px every control on every page is 44 px each way to tap, a word in a sentence aside', async () => {
+    const small = (id) => page.evaluate((at) => [...document.querySelectorAll('button, select, input, textarea, a')]
+      .filter((n) => n.checkVisibility({ visibilityProperty: true }) && !n.matches('.term, .fb-trap') && !(n.tagName === 'A' && getComputedStyle(n).display === 'inline'))
+      .map((n) => ({ n, box: n.getBoundingClientRect(), label: n.closest('label')?.getBoundingClientRect().height || 0 }))
+      .filter(({ box }) => box.width > 1 && box.height > 1)
+      .filter(({ box, label }) => box.width < 43.5 || Math.max(box.height, label) < 43.5)
+      .map(({ n, box }) => `${at}: ${n.className || n.tagName} ${Math.round(box.width)}x${Math.round(box.height)}`), id);
+    const bad = [];
+    const pages = [...VIEWS.filter((v) => v !== 'biscuits-cracked'), 'about', 'dictionary', 'whats-new', 'home'];
+    for (const id of pages) {
+      await go(page, id);
+      await sleep(150);
+      bad.push(...await small(id));
+    }
+    assert(!bad.length, [...new Set(bad)].slice(0, 12).join('; '));
+    return `${pages.length} pages`;
+  });
+  await r.check('A1-tap-words', 'A touch screen is told to tap, never to click, and a desktop is still told to click', async () => {
+    const said = async (p, id) => { await go(p, id); await sleep(150); return p.evaluate(() => document.querySelector('#main').innerText); };
+    const pages = [...VIEWS.filter((v) => v !== 'biscuits-cracked'), 'about', 'dictionary', 'home']; // Release notes quote older wording
+    const bad = [];
+    for (const id of pages) if (/\bclick\b/i.test(await said(page, id))) bad.push(id);
+    assert(!bad.length, 'still says click on a phone: ' + bad.join(', '));
+    assert(/Tap a song to see where it fits/.test(await said(page, 'one-show')), 'Dissect a show does not say tap');
+    const desk = await open('/');
+    try {
+      assert(/Click a song to see where it fits/.test(await said(desk.page, 'one-show')), 'Dissect a show no longer says click on a desktop');
+      assert(/Click one to follow it/.test(await said(desk.page, 'timelines')), 'Song timelines no longer says click on a desktop');
+    } finally { await desk.ctx.close(); }
+    return `${pages.length} pages`;
+  });
   await r.check('A1-tries', 'At 375 px each view’s Tries are one dropdown in place of the row, and picking one answers as its button does', async () => {
     let picked = 0;
     for (const id of VIEWS) {
@@ -284,6 +315,64 @@ const RUN_STATES = [{ name: 'a night on', at: '2026-12-16T02:00:00Z', tonight: t
       assert(at.cap.length > 30 && !/undefined|NaN|null/.test(at.cap), `${label} caption: ${at.cap}`);
     }
     return `${first.points} points, four charts`;
+  });
+  await ctx.close();
+}
+{
+  const { ctx, page } = await open('/', { reducedMotion: 'reduce' });
+  await r.check('P1-half', 'Segues by year names the year songs passed half at 375, 768 and 1280 px, clear of everything else drawn, whichever sentence is showing', async () => {
+    const measure = () => page.evaluate(() => {
+      const root = document.querySelector('.climb-svg'), label = root.querySelector('.peak-label');
+      if (!label) return { bad: ['no label'] };
+      const box = label.getBoundingClientRect(), frame = root.getBoundingClientRect();
+      const hits = (b) => b.left < box.right && b.right > box.left && b.top < box.bottom && b.bottom > box.top;
+      const path = root.querySelector('path[stroke-width="2.5"]'), toScreen = path.getScreenCTM();
+      const line = Array.from({ length: Math.ceil(path.getTotalLength()) + 1 }, (_, i) => path.getPointAtLength(i).matrixTransform(toScreen));
+      const texts = [...root.querySelectorAll('text')].filter((t) => t !== label && t.textContent);
+      const half = window.__hub.ctx().derived.yearly().find((d) => d.share >= 0.5).y;
+      const bad = [
+        !(box.width > 60 && box.height > 8 && label.checkVisibility({ opacityProperty: true, visibilityProperty: true })) && 'not visible',
+        label.textContent !== `half of all songs by ${half}` && `says ${label.textContent}`,
+        getComputedStyle(label).fontSize !== '11px' && 'not 11px',
+        !(box.left >= frame.left && box.right <= frame.right && box.top >= frame.top && box.bottom <= frame.bottom) && 'outside the drawing',
+        line.some((p) => hits({ left: p.x - 1.25, right: p.x + 1.25, top: p.y - 1.25, bottom: p.y + 1.25 })) && 'on the data line',
+        [...root.querySelectorAll('circle')].some((c) => hits(c.getBoundingClientRect())) && 'on a dot',
+        ...texts.filter((t) => hits(t.getBoundingClientRect())).map((t) => `on ${t.textContent}`),
+        [...root.querySelectorAll('.era-stretch rect')].some((n) => hits(n.getBoundingClientRect())) && 'on a dashed band',
+      ].filter(Boolean);
+      return { bad, lines: label.querySelectorAll('tspan').length || 1, cap: document.querySelector('.climb-cap').textContent };
+    });
+    const seen = [];
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go(page, 'home');
+      await go(page, 'segues-by-year');
+      await page.evaluate(() => document.fonts.ready);
+      await sleep(300);
+      const rest = await measure();
+      assert(!rest.bad.length, `${width} px: ${rest.bad.join(', ')}`);
+      const years = await page.evaluate(() => window.__hub.ctx().derived.yearly().filter((d) => d.share != null).map((d) => d.y));
+      for (const year of years) {
+        await page.evaluate((y) => window.HUB.hub.instance('segues-by-year').showYear(y), year);
+        await sleep(50);
+        const door = await measure();
+        assert(door.cap?.startsWith(`${year}: `), `${width} px: the door for ${year} says ${door.cap}`);
+        assert(!door.bad.length, `${width} px, ${year}: ${door.bad.join(', ')}`);
+      }
+      seen.push(`${width} px: ${rest.lines} line${rest.lines === 1 ? '' : 's'}`);
+    }
+    return seen.join(', ');
+  });
+  await r.check('P5-covers-phone', 'On a phone Covers by artist gives the name the row’s width, with the plays on a line of their own', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await go(page, 'timelines');
+    await page.locator('#timelines button[data-key="kind"][data-val="covers"]').click();
+    const rows = await page.evaluate(() => [...document.querySelectorAll('.covers-by-artist .takes-row')].map((row) => {
+      const [all, name, songs, plays] = [row, ...['.tt', '.tv', '.ts'].map((c) => row.querySelector(c))].map((n) => n.getBoundingClientRect());
+      return { wide: name.width / all.width, apart: plays.top >= songs.bottom - 1 && songs.top >= name.bottom - 1, inside: plays.right <= all.right + 1 };
+    }));
+    assert(rows.length > 0 && rows.every((q) => q.wide > 0.8 && q.apart && q.inside), JSON.stringify(rows));
+    return `${rows.length} rows`;
   });
   await ctx.close();
 }

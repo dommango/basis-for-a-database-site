@@ -4,10 +4,9 @@
   width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;color:var(--text-muted);
   background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--rule)}
 .fb-open:hover{color:var(--text);box-shadow:inset 0 0 0 1px var(--text-muted)}
-/* At phone widths the button floats over chart content otherwise (the Timelines grid's
-   lower-right cells, for one) - reserve its own footprint at the bottom of the page. */
+/* The footer clears the button at the foot of every page. Bisco Cracked keeps a footprint of its own for it besides. */
 @media (max-width:560px){
-  #main{padding-bottom:calc(44px + 16px + env(safe-area-inset-bottom,0px))}
+  #main:has(#biscuits-cracked:not([hidden])){padding-bottom:calc(44px + 16px + env(safe-area-inset-bottom,0px))}
 }
 
 dialog.fb-sheet{position:fixed;z-index:55;margin:auto;width:min(420px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 48px);
@@ -33,3 +32,4 @@ dialog.fb-sheet::backdrop{background:rgba(19,13,10,.72)}
 .fb-trap{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .fb-github{font-size:.8125rem;line-height:1.9;color:var(--text-muted);padding-top:10px;box-shadow:inset 0 1px 0 var(--rule)}
 .fb-link{display:inline-block;min-height:24px}
+@media (max-width:560px){.fb-github .fb-link{min-width:44px;min-height:44px}}

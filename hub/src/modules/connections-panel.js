@@ -3,8 +3,6 @@
   const { el, svg, fmt } = HUB;
   const { COUNTED, times, segues, movesOut, leadLine, segued } = HUB.segueWords;
 
-  const press = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
-
   // The segues into this song, most common first.
   const movesInto = (ctx, song) => segues(ctx).filter((p) => p.b === song);
 
@@ -64,7 +62,7 @@
     const { now, rest, back, site } = panel, titles = ctx.data.songs;
     back.hidden = site.hidden = song == null;
     if (song == null) {
-      now.replaceChildren(el('p', { class: 'muted', text: `${press()} a song to see the segues out of it, and how often.` }));
+      now.replaceChildren(el('p', { class: 'muted', text: `${HUB.press()} a song to see the segues out of it, and how often.` }));
       rest.replaceChildren();
       return;
     }
@@ -87,5 +85,5 @@
     for (const box of rest.querySelectorAll('.ego-bars, .ego-into')) if (box.scrollHeight > box.clientHeight + 1) box.tabIndex = 0;
   }
 
-  HUB.webPanel = Object.freeze({ key, make, render, movesInto, press });
+  HUB.webPanel = Object.freeze({ key, make, render, movesInto });
 })();

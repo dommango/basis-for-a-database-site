@@ -63,7 +63,7 @@
         el('div', { class: 'call-trail' }, [el('div', { class: 'label', text: 'The chain so far' }), v.map, v.run]),
         el('div', { class: 'call-now', 'aria-live': 'polite' }, [v.q, v.lead]), v.sum,
         el('div', {}, [v.cols, v.moves]), el('div', { class: 'call-nav' }, [v.back, v.again, v.door])]),
-      el('h2', { class: 'label call-h', text: 'Every song the band has opened with · click one to start a chain' }),
+      el('h2', { class: 'label call-h', text: `Every song the band has opened with · ${HUB.press().toLowerCase()} one to start a chain` }),
       v.listEl, v.more);
     renderList(v, OPENERS_SHOWN);
     render(v);

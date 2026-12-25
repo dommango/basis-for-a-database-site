@@ -44,7 +44,7 @@
       note.textContent = named && !rows.length
         ? 'Neither discobiscuits.net nor relisten.net has a length for this song, so there is nothing to rank.'
         : named
-          ? `Every take with a length, longest first. Click one to open that night with the playhead on the song. ${fmt(timedTakes)} of ${fmt(performances)} performances are on tape. ${SOURCE}`
+          ? `Every take with a length, longest first. ${HUB.press()} one to open that night with the playhead on the song. ${fmt(timedTakes)} of ${fmt(performances)} performances are on tape. ${SOURCE}`
           : `Each song's own longest version, longest first, with the jams and scores left out, as the Record book ranks them. Lengths cover ${fmt(t.shows)} shows, so a take from any other night cannot appear. ${SOURCE}`;
       list.replaceChildren(...rows.map((take, i) => el('li', {}, el('button', { type: 'button', class: 'takes-row', 'data-i': i }, [
         el('span', { class: 'rk num', text: String(i + 1) }),

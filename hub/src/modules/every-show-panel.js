@@ -31,7 +31,7 @@
 
   // Night s in root, its disc filled by `by` ('rating', 'rarity' or 'era'); alike adds the night it reads most like.
   function render(ctx, root, s, by, alike) {
-    if (!s) { root.replaceChildren(el('p', { class: 'muted', text: 'Point at a night to read it here. Click one to keep it.' })); return; }
+    if (!s) { root.replaceChildren(el('p', { class: 'muted', text: HUB.press() === 'Tap' ? 'Tap a night to read it here.' : 'Point at a night to read it here. Click one to keep it.' })); return; }
     const f = ctx.derived.fingerprints().of(s), stand = ctx.derived.runOf(s);
     const sets = [...new Set(s.tracks.map((t) => t.set))];
     const tag = ctx.derived.showSuffix(s), rare = ctx.derived.rarity().of(s);

@@ -41,4 +41,6 @@
 
   HUB.motion = Object.freeze({ T, smooth, easeOut, easeInOut, glide, springRelease, settle, stagger, setMotion });
   HUB.env = env;
+  // What a hand does to a thing on the page, for the lines that ask for it: a finger taps, a mouse clicks.
+  HUB.press = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
 })();

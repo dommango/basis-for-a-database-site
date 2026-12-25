@@ -57,7 +57,7 @@
         seg('Sort by', SORTS, 'debut', 'sort'),
         seg('Which songs', { all: 'all', originals: 'originals', covers: 'covers', mashups: 'mashups' }, 'all', 'kind'), v.numBtn]),
       v.coversPanel.root,
-      el('p', { class: 'view-hint', text: 'Each row is a song. Click one to follow it.' }),
+      el('p', { class: 'view-hint', text: `Each row is a song. ${HUB.press()} one to follow it.` }),
       v.stage,
       el('div', { class: 'legend' }, [
         el('span', {}, [el('i', { style: { background: P.segueFill, opacity: 0.35, borderRadius: 0 } }), '1–3 plays']),

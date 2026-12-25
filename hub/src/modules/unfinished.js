@@ -67,7 +67,7 @@
         el('span', { text: 'taller arc · longer wait' }),
         el('span', {}, ['dashed · finished on a later night of the same ', HUB.term('run')])]),
       v.card, el('div', { class: 'unf-open' }, [v.leftBtn, v.doneBtn]),
-      el('h2', { class: 'label unf-h', text: 'Longest wait first · click one' }), v.listEl, v.more);
+      el('h2', { class: 'label unf-h', text: `Longest wait first · ${HUB.press().toLowerCase()} one` }), v.listEl, v.more);
     renderList(v, SHOWN);
     show(v, 0);
     return v;

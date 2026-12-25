@@ -111,7 +111,7 @@
       }
       const shows = s.shows.filter((show) => placeKey(show) === s.pick);
       const top = shows.filter((show) => show.votes >= MIN_VOTES && show.tracks.length).sort((x, y) => y.avg - x.avg).slice(0, BEST);
-      bestHead.textContent = `${nameOf(s.pick)} · best-rated of ${plural(shows.length, 'show')} · click to open`;
+      bestHead.textContent = `${nameOf(s.pick)} · best-rated of ${plural(shows.length, 'show')} · ${HUB.press().toLowerCase()} to open`;
       best.replaceChildren(...top.map((show) => el('li', {}, el('button', { type: 'button', class: 'link', 'data-i': show.i,
         text: `${show.date} · ${show.venue.name} · ${show.avg.toFixed(2)}` }))));
     }
@@ -120,7 +120,7 @@
     function listRuns() {
       const runs = ctx.derived.runs().filter((r) => r.from >= s.a && r.to <= s.b && (!s.pick || placeKey(r.shows[0]) === s.pick))
         .sort((x, y) => y.nights - x.nights || (x.from < y.from ? -1 : 1));
-      runHead.replaceChildren(`${fmt(runs.length)} multi-night stands${s.pick ? ' in ' + nameOf(s.pick) : ''} (`, HUB.term('run'), 's) · click a night to open it');
+      runHead.replaceChildren(`${fmt(runs.length)} multi-night stands${s.pick ? ' in ' + nameOf(s.pick) : ''} (`, HUB.term('run'), `s) · ${HUB.press().toLowerCase()} a night to open it`);
       runSel.replaceChildren(...runs.map((r) => el('option', { value: r.i, text: `${r.nights} nights · ${r.venue.name} · ${r.from}` })));
       runSel.hidden = !runs.length;
       showRun(runs[0] || null);
