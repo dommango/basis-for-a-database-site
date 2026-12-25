@@ -5,7 +5,8 @@
 //   focus, lit: the songs drawn in their own colour, and those lit plainly; every other row is dimmed
 //   steps: the shows it stands on, in order, each with a weight (its share of the scene); beat marks a held moment
 //   lines: one on screen at a time, each starting with the step that reaches show i, or at a share of the scene
-//   tape: the song the scene is about, on the night it is about (the story's tape rule)
+//   tape: the song the scene is about, on the night it is about (the story's tape rule); shortWith: the scene whose
+//         tape it plays under in the one-minute cut, which has two tapes only
 // Every number and name in a line is read from the run.
 (function () {
   const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -49,7 +50,7 @@
   function climb(k, from) {
     const { king } = k.cast, { title, row, shows, at } = k, months = Math.round(k.days(at.alone, from) / 30.44);
     const level = k.topTied(at.share).filter((s) => s !== king).map(title);
-    return { id: 'climb', title: `${title(king)} arrives`, dur: 15, short: 10, from, to: at.alone, shot: { kind: 'follow', song: king, rows: 9 },
+    return { id: 'climb', title: `${title(king)} arrives`, dur: 15, short: 10, shortWith: 'scramble', from, to: at.alone, shot: { kind: 'follow', song: king, rows: 9 },
       focus: [king], lit: [k.cast.founder, k.cast.rival], steps: hold(hold(hold(even(k, from, at.alone), from, 16), at.share, 14), at.alone, 26, { beat: true }),
       lines: [said(`${title(king)}, first played ${shows[k.showsOf(king)[0]].date}, is ${ord(row(king, from))}.`),
         on(from + 1, `It climbs ${word(row(king, from) - 1)} places in ${word(months)} months.`),
@@ -121,7 +122,7 @@
     const next = ends[ends.indexOf(least) + 1], most = Math.max(...ends.filter((i) => i >= least).map(gap));
     k.need(ends.length > 3 && mid > ends[0] && least > mid && next != null, 'the chase was too short to tell');
     const w = (i) => (i === ends[0] || i === mid ? 4 : i === least ? 5 : i === eve ? 3 : 1);
-    return { id: 'chase', title: 'Meanwhile, at the top', dur: 20, short: 10, from: ends[0], to: eve, shot: { kind: 'duel', a: king, b: now },
+    return { id: 'chase', title: 'Meanwhile, at the top', dur: 20, short: 10, shortWith: 'finish', from: ends[0], to: eve, shot: { kind: 'duel', a: king, b: now },
       focus: [king, now], steps: ends.map((i) => ({ i, w: w(i) })),
       lines: [said(`Back at the top. End of ${yr(ends[0])}: ${title(now)} is ${gap(ends[0])} plays behind.`),
         on(mid, `End of ${yr(mid)}: ${gap(mid)} behind.`),
@@ -157,7 +158,7 @@
       focus: [king, now], steps: [...k.range(at.clear, L - 1).filter((i) => i === at.clear || either(i)).map((i) => ({ i, w: 1 })), { i: L, w: 26, beat: true }],
       lines: [said(`Since then ${title(now)} has been played ${more(now)} times, ${title(king)} ${more(king)}.`),
         on(L, `Today: ${title(now)} ${plays(now, L)}, ${title(king)} ${plays(king, L)}.`)],
-      tape: k.tape(now, at.caught, 'the night the two drew level'), carries: true };
+      tape: k.tape(now, at.caught, 'the night the two drew level') };
   }
 
   // 10. What to watch next, then the board pulled back to its first twenty rows.

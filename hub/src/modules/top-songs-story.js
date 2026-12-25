@@ -8,6 +8,7 @@
 (function () {
   const LINE = 2.5;         // the least seconds a line is on screen
   const TAKES = 3;          // how many other tapes of a song stand by when its tape will not play
+  const STAND = 1;          // seconds the film must stand on a night for its tape to be called tonight's
   const DAY = 864e5;
 
   class NoStory extends Error {}
@@ -113,11 +114,38 @@
     return Object.freeze({ dur, lineAt: Object.freeze(lineAt), stepAt: Object.freeze(scene.steps.map((s, n) => when(cum[n]))) });
   }
 
-  // A cut: the scenes it plays, in order, each with its start, its length and its layout.
-  function cutOf(id, scenes, lasts) {
-    let t = 0;
-    const parts = scenes.filter((s) => lasts(s) > 0).map((scene) => { const part = Object.freeze({ scene, t0: t, dur: lasts(scene), lay: layout(scene, lasts(scene)) }); t += part.dur; return part; });
-    return Object.freeze({ id, total: t, parts: Object.freeze(parts) });
+  // A cut: the scenes it plays, in order, each with its start, its length, its layout and its tape. tapeOf: the
+  // tape a scene plays under in this cut; carries: it is the tape of the scene before, playing on.
+  function cutOf(id, scenes, lasts, tapeOf) {
+    const same = (a, b) => !!a && !!b && a.song === b.song && a.show === b.show;
+    const parts = [];
+    for (const scene of scenes.filter((s) => lasts(s) > 0)) {
+      const before = parts.at(-1), tape = tapeOf(scene);
+      parts.push(Object.freeze({ scene, t0: before ? before.t0 + before.dur : 0, dur: lasts(scene), lay: layout(scene, lasts(scene)), tape, carries: same(before && before.tape, tape) }));
+    }
+    return Object.freeze({ id, total: parts.at(-1).t0 + parts.at(-1).dur, parts: Object.freeze(parts) });
+  }
+
+  // What the tape line says under a take while the film stands on moment m: whose night it is, and plainly when it
+  // is not the tape of the night on screen. A take is a substitute when the night it stands in for has no tape of
+  // the song (the scene's own night, or a held moment's), or when the scene's own tape would not play. It is
+  // "tonight's" only while the film stands on its night for STAND seconds or more, so the line does not flicker as
+  // the shows run by.
+  function sayer(k) {
+    const { shows, title } = k;
+    const has = (i, song) => !!shows[i].source && shows[i].tracks.some((t) => t.song === song && t.tapeSecs > 0);
+    const none = (i, song) => (shows[i].tapes > 0 ? `the ${shows[i].date} tape does not have ${title(song)}` : `no tape of ${shows[i].date} exists`);
+    const from = (take) => (take.days === -1 ? 'the night before' : take.days === 1 ? 'the night after' : shows[take.show].date);
+    return function tapeSaid(part, m, take = part.tape) {
+      const tape = part.tape, date = shows[take.show].date;
+      if (take.show === m.i && (m.beat || m.stays >= STAND)) return { substitute: false, text: 'Tonight’s tape.' };
+      if (take !== tape) return { substitute: true, text: `Substitute: the ${shows[tape.show].date} tape would not play. This is another tape of the song, from ${date}.` };
+      const missing = m.beat && !has(m.i, tape.song) ? m.i : tape.exact ? null : tape.key;
+      if (missing === null) return { substitute: false, text: part.carries ? `The tape carries on: ${tape.why}.` : `The tape of ${tape.why}.` };
+      if (tape.exact) return { substitute: true, text: `Substitute: ${none(missing, tape.song)}. This is the ${date} tape, ${tape.why}.` };
+      if (tape.earliest && tape.days > 0) return { substitute: true, text: `Substitute: no earlier tape of ${title(tape.song)} exists. This is the earliest, from ${date}.` };
+      return { substitute: true, text: `Substitute: ${none(missing, tape.song)}. This is the nearest tape of the song, from ${from(tape)}.` };
+    };
   }
 
   const lastAt = (starts, x) => Math.max(0, starts.findLastIndex((s) => s <= x + 1e-9));
@@ -129,15 +157,20 @@
     const local = Math.min(Math.max(0, t - part.t0), part.dur - 1e-6), line = lastAt(lay.lineAt, local);
     const step = lastAt(lay.stepAt, still ? lay.lineAt[line] : local), p = local / part.dur;
     const shot = scene.shots ? scene.shots.findLast(([from]) => from <= (still ? lay.lineAt[line] / part.dur : p) + 1e-9)[1] : scene.shot;
+    const ends = (starts, n) => (n + 1 < starts.length ? starts[n + 1] : part.dur);
     return { n, part, scene, local, p, line, lines: scene.lines.length, text: scene.lines[line].text, step, i: scene.steps[step].i,
-      was: step ? scene.steps[step - 1].i : null, beat: !!scene.steps[step].beat, shot };
+      was: step ? scene.steps[step - 1].i : null, beat: !!scene.steps[step].beat, shot,
+      // How long the film stands on this show, in seconds.
+      stays: still ? ends(lay.lineAt, line) - lay.lineAt[line] : ends(lay.stepAt, step) - lay.stepAt[step] };
   }
 
   function build(run, songs) {
     const k = reader(run, songs), cast = castOf(k), at = momentsOf(k, cast);
     const scenes = HUB.topSongsScenes({ ...k, cast, at, tape: tapes(k) }).map((s, n) => Object.freeze({ focus: [], lit: [], short: 0, ...s, n: n + 1 }));
-    return Object.freeze({ cast: Object.freeze(cast), at: Object.freeze(at), scenes: Object.freeze(scenes), moment,
-      cuts: Object.freeze({ full: cutOf('full', scenes, (s) => s.dur), short: cutOf('short', scenes, (s) => s.short) }) });
+    const tapeOf = (id) => scenes.find((s) => s.id === id).tape;
+    return Object.freeze({ cast: Object.freeze(cast), at: Object.freeze(at), scenes: Object.freeze(scenes), moment, tapeSaid: sayer(k),
+      // The one-minute cut is the race for first only, under two tapes: a scene may play under a later scene's.
+      cuts: Object.freeze({ full: cutOf('full', scenes, (s) => s.dur, (s) => s.tape), short: cutOf('short', scenes, (s) => s.short, (s) => (s.shortWith ? tapeOf(s.shortWith) : s.tape)) }) });
   }
 
   const made = new WeakMap();
