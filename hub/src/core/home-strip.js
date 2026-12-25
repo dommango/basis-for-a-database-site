@@ -1,6 +1,7 @@
 // The home screen's strip: every night in one line, and the disc from the mark that reads it. The
 // disc is a real slider: arrows step a night, Page Up and Page Down a year, Home and End the first and
-// last night. A pointer moves it on a wide screen; on a phone the strip is dragged sideways through it.
+// last night. A pointer moves it on a wide screen, and a click holds the night: pointing elsewhere on the strip still
+// shows other nights, but leaving it goes back to the one held. On a phone the strip is dragged sideways through it.
 // The night at its centre is handed to the drawn night below. It is a way in: no filters, layouts or legend.
 (function () {
   const { el } = HUB;
@@ -18,6 +19,7 @@
     let cur = 0, fx = 0, tx = 0, phone = false, dirty = true, drag = null;
     let enter = null, reveal = 1, lens = 1, shown = true;
     let told = -1, tellTimer = 0, toldAt = 0;
+    let held = null; // the night last picked on purpose (a click, a touch, the keyboard, Deal), or null while only pointed at
 
     host.replaceChildren(el('div', { class: 'strip-stage' }, [cv, range]));
 
@@ -81,20 +83,29 @@
       if (e.pointerType !== 'mouse' && !e.buttons) return;
       const [x, y] = local(e), to = paint.pick(x, y, fx, false);
       select(to.i, to.sx);
+      if (e.buttons & 1) held = cur;
     }
     cv.addEventListener('pointermove', onPointer);
     cv.addEventListener('pointerdown', (e) => {
       if (phone) { drag = { x: e.clientX, sx: paint.aim(cur).sx, moved: false }; cv.setPointerCapture(e.pointerId); } else onPointer(e);
     });
     for (const ev of ['pointerup', 'pointercancel']) {
-      cv.addEventListener(ev, () => { if (drag) { drag = null; select(cur); } });
+      cv.addEventListener(ev, () => { if (drag) { drag = null; select(cur); held = cur; } });
     }
+    // Off the strip, the night held comes back at once, so a pointer on its way to Play this night does not change it.
+    cv.addEventListener('pointerleave', () => {
+      if (phone || held === null || held === cur) return;
+      select(held);
+      settle();
+    });
 
-    range.addEventListener('input', () => select(+range.value));
+    // A night picked other than by pointing: it is held as a clicked one is.
+    const choose = (i) => { select(i); held = cur; };
+    range.addEventListener('input', () => choose(+range.value));
     range.addEventListener('keydown', (e) => {
       if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
       e.preventDefault();
-      select(yearOn(cur, e.key === 'PageUp' ? 1 : -1));
+      choose(yearOn(cur, e.key === 'PageUp' ? 1 : -1));
     });
 
     // The night nearest the same day of the month a year on (or back), skipping years with no nights.
@@ -130,7 +141,7 @@
       // Where the disc stands: its night, as the shows' own index.
       night: () => mod.nights[cur].i,
       // Move the disc to a night chosen elsewhere (Deal another night), without handing it back.
-      go(i) { const at = index.get(i); if (at == null) return; told = at; select(at); },
+      go(i) { const at = index.get(i); if (at == null) return; told = at; choose(at); },
       // Hand the night over now, not at the next tick: a press on the drawn night means the one the disc is on.
       settle,
       resize,
