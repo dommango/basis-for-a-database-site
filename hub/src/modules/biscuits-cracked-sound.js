@@ -1,6 +1,7 @@
 // Bisco Cracked's sound: the story's soundtrack, six songs across the cards (HUB.crackedSoundtrack), streamed
 // from archive.org through api.relisten.net as Hear the tape does; nothing is fetched until the reader asks for
-// sound, with the sound button or with Crack it, with sound on the shows step, whose press is this one's (start).
+// sound, with the sound button or with Play, with sound, on the shows step, whose press is this one's (start).
+// The cooking screen follows the first tape on its way (follow): found, arriving, playing, or not coming at all.
 // A card plays its moment (HUB.crackedFacts): the first card of each of the soundtrack's parts brings that part's
 // song in, and the cards after it carry it on, so the song changes only at a part's first card, not at every card.
 // A tape that will not come (relisten has no source for it, it errors, or nothing of it arrives for
@@ -40,6 +41,7 @@
     let playing = true;                   // the story's own state, as the clock last told it
     let woke = false;                     // a tap on the card has tried to wake the audio since it last sounded
     let first = -1;                       // the card the sound was turned on at, until the story leaves it
+    let onStep = null, step = 0;          // who follows the first tape, and how far it has got
     const tapes = new Map(), slots = new Map();
 
     const momentOf = (i) => (v.F.cards[v.ids[i]] || {}).moment || null;
@@ -83,11 +85,19 @@
       if (owns(x) && x.voice.want) mix.fade(x.voice, 'out', SKIP, { keep: true });
     }
 
+    // The first tape has got to step n: 1 relisten.net has it, 2 its bytes are coming, 3 it plays; -1 none will play.
+    function reach(s, n) {
+      if (!onStep || step === 3 || (n > 0 && n <= step) || s !== slots.get(keyOf(momentOf(0)))) return;
+      if (n > 0) step = n;
+      onStep(n, s.m);
+    }
+
     // Slot s is sounding now. A tape that came for a card already gone gives way to the stage card's own once that
     // comes; any other still on its way is not wanted any more.
     function nowHeard(s) {
       if (heard && heard !== s) heard.want = false;
       heard = s;
+      reach(s, 3);
       for (const x of slots.values()) if (x !== s && x !== wanted && x.want) unwant(x);
       redress();
     }
@@ -116,7 +126,7 @@
         const enter = (c, tp, q) => {
           const x = { c, m: s.cands[c], tape: tp, cue: q, ctl: new AbortController(), done: false };
           runs.push(x);
-          slice(tp.tracks[q.j], q.at, { signal: x.ctl.signal, secs: o.secs, arrived: () => { began = performance.now(); o.arrived(); } })
+          slice(tp.tracks[q.j], q.at, { signal: x.ctl.signal, secs: o.secs, arrived: () => { began = performance.now(); reach(s, 2); o.arrived(); } })
             .then((got) => { x.done = true; end(x, got); });
         };
         // The next backup with a tape joins; nothing changes when none is left.
@@ -154,6 +164,7 @@
         if (!alive || !mix || !on || s.token !== token) return;
         const cue = tape && HUB.tapeCue(m.show, tape, m.k, m.cue);
         if (!cue) continue;
+        reach(s, 1);
         if (!owns(s)) s.voice = mix.take(keyOf(m), s, keep());
         s.m = m;
         const loaded = mix.load(s.voice, keyOf(m), tape, cue, (o) => race(s, tape, cue, o));
@@ -164,6 +175,7 @@
         if (ok) { s.state = 'found'; if (s.want) bringIn(s); redress(); tend(); return; }
       }
       s.state = 'failed';
+      reach(s, -1);
       redress();
       tend();
     }
@@ -347,8 +359,9 @@
       played,
       wake,
       wait,
-      // Crack it, with sound: the sound button's press, made inside the press of Crack it.
+      // Play, with sound: the sound button's press, made inside the press of Play.
       start() { if (!on) toggle(at); },
+      follow(f) { onStep = f; },
       on: () => on,
       state: () => (mix ? mix.state() : []),
       destroy() {

@@ -146,8 +146,8 @@ await r.check('BV4', 'Make the video makes a 1080 by 1920 MP4 the length of the 
   const before = log.requests.length;
   await page.locator('.ck-film-make').click();
   await sleep(1500);
-  const making = await page.locator('.ck-film-make').textContent(), said = await page.locator('.ck-said').textContent();
-  assert(/^Making the video… \d+%$/.test(making) && await page.locator('.ck-film-make').isDisabled(), `while making the button says "${making}"`);
+  const making = await page.locator('.ck-vid').innerText(), said = await page.locator('.ck-said').textContent();
+  assert(/^(Getting the tape for your video|Recording your video · \d+ of 23 seconds)\n/.test(making) && !(await page.locator('.ck-film-make').count()), `while making the card says "${making}"`);
   assert(said === 'Making your video. Keep this page open.', `while making the card says "${said}"`);
   await page.waitForFunction((x) => document.querySelector('.ck-said').textContent === x, TAPE, { timeout: total + 20000 });
   const made = await page.evaluate((id) => new Promise((done) => {
@@ -166,6 +166,8 @@ await r.check('BV4', 'Make the video makes a 1080 by 1920 MP4 the length of the 
   assert(made.w === 1080 && made.h === 1920, `the video is ${made.w}x${made.h}`);
   assert(Math.abs(made.secs * 1000 - (total + 250)) < 500, `the video runs ${made.secs} s for a ${total + 250} ms film`);
   assert(made.size < 8 * 1024 * 1024, `the video is ${made.size} bytes`);
+  const done = await page.locator('.ck-vid').innerText();
+  assert(/^Your video is ready\n23 seconds, with sound: .+, \d{4}-\d\d-\d\d$/.test(done), `once made the card says "${done}"`);
   const btns = await page.locator('.ck-btns button').allTextContents();
   assert(JSON.stringify(btns) === '["Share the video","Save the video"]', 'after making: ' + JSON.stringify(btns));
   // The box rests on the film's last frame, the ticket.
@@ -274,7 +276,7 @@ await r.check('BV8', 'Making the video asks only api.relisten.net for the top ni
   return `${recorded.top}, asked ${rec[0].asked}`;
 });
 
-await r.check('BV9', 'Under reduced motion the box holds the ticket still over the recording, and the button counts the progress', async () => {
+await r.check('BV9', 'Under reduced motion the box holds the ticket still over the recording, and the words beside the logo count the progress', async () => {
   const { ctx, page, log } = await openStory(b, base, fan('c'), { phone: true, reducedMotion: 'reduce' });
   await mockTapes(page);
   await toPhotograph(page);
@@ -283,10 +285,10 @@ await r.check('BV9', 'Under reduced motion the box holds the ticket still over t
   await sleep(1200);
   const got = await page.evaluate(() => {
     const cs = [...document.querySelectorAll('.ck-photo-box canvas')];
-    return { n: cs.length, top: cs.length ? cs[cs.length - 1].className : '', text: document.querySelector('.ck-film-make').textContent };
+    return { n: cs.length, top: cs.length ? cs[cs.length - 1].className : '', text: document.querySelector('.ck-vid').textContent };
   });
   assert(got.n === 2 && /ck-film-still/.test(got.top), 'under reduced motion the box shows ' + JSON.stringify(got));
-  assert(/\d+%$/.test(got.text), 'the button says ' + got.text);
+  assert(/^(Getting the tape|Recording your video · \d+ of \d+ seconds)/.test(got.text), 'the card says ' + got.text);
   await ctx.close();
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
 });

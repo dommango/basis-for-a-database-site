@@ -280,7 +280,7 @@ await r.check('BC11', 'Under the last card, See your nights in Every show opens 
   return `${mine.length} nights lit`;
 });
 
-await r.check('BC8', 'With no marked night the page opens on its shows step, Crack it waits for a show, and no card is drawn', async () => {
+await r.check('BC8', 'With no marked night the page opens on its shows step, Play waits for a show, and no card is drawn', async () => {
   const { ctx, page } = await openStory(b, base, null, {});
   const said = await page.evaluate(() => ({ ramp: !!document.querySelector('#biscuits-cracked .ck-ramp #ck-paste'), cards: document.querySelectorAll('.ck-card').length,
     crack: document.querySelector('#biscuits-cracked .ck-crack')?.disabled }));
