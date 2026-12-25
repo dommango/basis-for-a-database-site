@@ -2962,6 +2962,72 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   await ctx.close();
 }
 {
+  const { page, ctx } = await open('/');
+  // Night `date` and Play this night on the screen together, and a straight move of the mouse between two points.
+  const spots = (date) => page.evaluate((d) => {
+    const strip = document.querySelector('#home-strip');
+    scrollTo(0, scrollY + strip.getBoundingClientRect().top - 60);
+    const s = window.__hub.ctx().derived.countable().find((x) => x.date === d), at = window.__hub.strip().at(s.i), b = document.querySelector('.night-play').getBoundingClientRect();
+    return { night: [at.x, at.y], play: [b.left + b.width / 2, b.top + b.height / 2] };
+  }, date);
+  const straight = async ([x0, y0], [x1, y1]) => {
+    for (let i = 1; i <= 30; i++) await page.mouse.move(x0 + ((x1 - x0) * i) / 30, y0 + ((y1 - y0) * i) / 30);
+  };
+  const drawn = () => page.evaluate(() => document.querySelector('.night-date').textContent);
+  const shows = (date) => page.waitForFunction((d) => document.querySelector('.night-date').textContent === d, date, { timeout: 5000 });
+  await r.check('HN-strip-holds', 'The strip keeps the night clicked while the mouse goes straight from it to Play this night, which plays it; before a click, pointing only browses', async () => {
+    await page.route(RELISTEN, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"sources":[]}' }));
+    // 2026-12-20 on the full archive; the newest night with a tape on a smaller one.
+    const date = await page.evaluate(() => { const taped = window.__hub.ctx().derived.countable().filter((s) => s.source && s.tracks.length);
+      return (taped.find((s) => s.date === '2026-12-20') || taped.at(-1)).date; });
+    const { night } = await spots(date);
+    await page.mouse.move(...night);
+    await shows(date);
+    const { play } = await spots(date);
+    await straight(night, play);
+    await sleep(200);
+    const browsed = await drawn();
+    assert(browsed !== date, 'the path never crossed another night, so it proves nothing');
+    await page.mouse.move(...night);
+    await shows(date);
+    await page.mouse.click(...night);
+    await page.evaluate(() => { window.__passed = new Set(); const at = document.querySelector('.strip-range');
+      document.querySelector('.strip-cv').addEventListener('pointermove', () => window.__passed.add(at.value)); });
+    const to = (await spots(date)).play;
+    await straight(night, to);
+    const left = await drawn(), passed = await page.evaluate(() => window.__passed.size);
+    assert(passed > 1, 'pointing at the strip no longer shows other nights after a click');
+    assert(left === date, `off the strip the page shows ${left}, not ${date}`);
+    await page.mouse.click(...to);
+    const got = await page.evaluate(() => { const p = window.HUB.player.state(); return p.show && p.show.date; });
+    assert(got === date, `the press went to ${got}, not ${date}`);
+    return `${date} played; without the click the strip was left on ${browsed}`;
+  });
+  await r.check('HN-strip-holds-next', 'A night picked by keyboard or dealt takes the place of the one clicked, and leaving the strip goes back to it', async () => {
+    const pass = async () => {
+      const b = await page.locator('.strip-cv').boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await sleep(200);
+      const over = await drawn();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height + 40);
+      return over;
+    };
+    await page.mouse.move(2, 2);
+    await page.locator('.strip-range').focus();
+    await page.keyboard.press('Home');
+    const first = await page.evaluate(() => window.__hub.ctx().derived.countable()[0].date);
+    await shows(first);
+    assert((await pass()) !== first, 'the pointer showed no other night');
+    assert((await drawn()) === first, `after the keyboard, leaving went to ${await drawn()}, not ${first}`);
+    await page.evaluate(() => document.querySelector('.night-deal').click());
+    const dealt = await drawn();
+    await pass();
+    assert((await drawn()) === dealt, `after a deal, leaving went to ${await drawn()}, not ${dealt}`);
+    return `${first}, then ${dealt}`;
+  });
+  await ctx.close();
+}
+{
   const { page, ctx, log } = await open('/');
   const kept = await keepPlace(page);
   await r.check('HN-no-tape', 'Play this night pressed the moment the strip moves to a night with no tape leaves the kept show in the bar and asks for nothing', async () => {
