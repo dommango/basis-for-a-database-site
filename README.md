@@ -1084,6 +1084,10 @@ spot. A day open anywhere must never change. Days before `STARTS_FROM` (#14) are
 difference, in CI as well; a missing `origin/main` fails in CI and skips the check elsewhere. It runs when the checks
 run, not at deploy time, so a change to a day's start has to be live before that day opens.
 
+The one open day ever changed was #15: on 25 December 2026, with the day open in the far east and its board empty, the
+site owner ordered its take replaced. `DRAWN_AS` draws that day with another number, and `RETIRED` holds the keys of
+takes that no draw from #15 on may use; it says nothing of which day drew them.
+
 The page is one play button under a strip of the five lengths (`name-that-jam-deck.js`). The first press plays a
 second; after a clip the reader names the song or hears the next length for a point less, and the button plays the same
 length again. A wrong name moves it to the next one. The strip keeps score, a part grey once heard and red on a
