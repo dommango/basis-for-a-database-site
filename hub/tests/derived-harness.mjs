@@ -36,8 +36,8 @@ export function loadHub(modules, dressed = null) {
 // A decoded archive, shaped the way core/data.js hands one to makeDerived. Shows are given as
 // `{ date, venue, countable, songs: [[title, set, segue, secs, allTimer, marks], …], sitIns: [[guest, plays, [k, …]], …],
 // teases: [[k, kind, title, artist], …],
-// finishes: [[k, openDate, openK], …] }`, where marks are the source's bits (core/marks.js) and each finish
-// links that night's track k to the track it finishes on the earlier night dated openDate; every other
+// finishes: [[k, openDate, openK], …], noted }`, where marks are the source's bits (core/marks.js) and each finish
+// links that night's track k to the track it finishes on the earlier night dated openDate (noted is the same, for a finish only a setlist note names); every other
 // field a selector reads is filled in here. A show may also give `cal` and `votes` (its rating), `tape: true` (a
 // relisten recording that finds every one of its songs), and `place: { city, state, lat, lon }` for its venue.
 export function fixture(spec) {

@@ -1,5 +1,5 @@
 // derived.unfinished() and derived.leftHanging(): songs left open one night and finished on a later
-// one, read off the source's own completions and its marks on both plays rather than inferred. Pinned
+// one, read off the source's own completions and its marks on both plays, or off a finish its setlist notes name, rather than inferred. Pinned
 // here on synthetic setlists rather than on the real archive, which would move under the test.
 // Usage: node --test tests/unfinished.test.mjs
 import { test } from 'node:test';
