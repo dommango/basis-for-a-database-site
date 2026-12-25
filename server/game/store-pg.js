@@ -188,6 +188,15 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
     // Every count kept, or one day's, as [{ day, step, reached }].
     jamSteps: (day = null) => query('SELECT day, step, reached FROM game_jam_steps WHERE $1::int IS NULL OR day = $1::int ORDER BY day, step', [day]),
 
+    // An admin's mark on a day to come and the take it had: the last one made stands.
+    async markJam({ day, take, verdict, note }) {
+      await query(`INSERT INTO game_jam_marks (day, take, verdict, note) VALUES ($1, $2, $3, $4)
+        ON CONFLICT (day, take) DO UPDATE SET verdict = EXCLUDED.verdict, note = EXCLUDED.note, marked_at = now()`, [day, take, verdict, note]);
+    },
+
+    // Every mark on the days `from` to `to`, on whatever take.
+    jamMarks: (from, to) => query('SELECT day, take, verdict, note FROM game_jam_marks WHERE day BETWEEN $1 AND $2 ORDER BY day, marked_at', [from, to]),
+
     ...pgJamModeration(query),
   });
 }

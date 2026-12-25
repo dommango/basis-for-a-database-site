@@ -1,0 +1,150 @@
+// The browser's part of /admin/game/jams/upcoming (jam-preview-page.js), run after the game's own sound files
+// (jam-preview-script.js). A card plays its day's clip through HUB.jamSound, saves the mark on it as it is made, and asks
+// for its answer only when told to. The recordings come in one request as the page opens and stay in memory, so nothing
+// on the page or in its source says a night; the requests to the tape hosts do, in the browser's own network tab.
+(function () {
+  const root = document.querySelector('[data-upcoming]');
+  if (!root) return;
+  const at = root.dataset.upcoming;
+  const cards = [...root.querySelectorAll('[data-day]')];
+  const FAILED = Object.freeze({
+    failed: 'The tape would not play. Press again to try once more.',
+    late: 'The tape is still on its way. Press again in a moment.',
+  });
+  const NO_ANSWER = 'the server could not be reached';
+
+  let live = null;   // the card with the speakers, { card, sound }: one at a time, since a phone allows only a few
+  let run = 0;       // which press is the latest
+
+  const say = (el, text) => { el.textContent = text; };
+  const part = (card, name) => card.querySelector(`[data-${name}]`);
+
+  // The server's answer to a request, or an Error with its reason in words.
+  async function ask(path, options) {
+    let res;
+    try { res = await fetch(at + path, options); } catch (e) { throw new Error(NO_ANSWER); }
+    if (res.status === 401) throw new Error('your sign-in has run out; reload the page');
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !body) throw new Error((body && body.error) || NO_ANSWER);
+    return body.data;
+  }
+
+  // ---- hearing a day
+
+  function settle() {
+    for (const button of root.querySelectorAll('[data-secs][aria-pressed="true"]')) button.setAttribute('aria-pressed', 'false');
+  }
+
+  function soundOf(card, clip) {
+    if (live && live.card === card) return live.sound;
+    if (live) { live.sound.close(); say(part(live.card, 'heard'), ''); }
+    const show = { date: clip.date, source: clip.source, tracks: clip.lengths.map((tapeSecs, k) => ({ k, tapeSecs })) };
+    // The server says where a tape is kept only for a day open somewhere, so only a locked card asks it.
+    const day = 'locked' in card.dataset ? Number(card.dataset.day) : undefined;
+    live = { card, sound: HUB.jamSound(show, clip.k, clip.at, { day }) };
+    return live.sound;
+  }
+
+  async function hear(card, clip, button) {
+    const mine = ++run, heard = part(card, 'heard'), secs = Number(button.dataset.secs);
+    if (button.getAttribute('aria-pressed') === 'true') {
+      settle();
+      live.sound.stop();
+      return say(heard, '');
+    }
+    settle();
+    button.setAttribute('aria-pressed', 'true');
+    const sound = soundOf(card, clip);
+    sound.open();
+    say(heard, 'Getting the tape…');
+    const out = await sound.play(secs, { started: () => say(heard, `Playing ${secs} second${secs === 1 ? '' : 's'}`) });
+    if (mine !== run) return undefined;
+    settle();
+    return say(heard, FAILED[out] || '');
+  }
+
+  // ---- marking it
+
+  function marking(card) {
+    const note = part(card, 'note'), save = part(card, 'save'), said = part(card, 'saved'), buttons = [...card.querySelectorAll('[data-verdict]')];
+    if (!note) return;   // a locked day
+    let verdict = card.dataset.marked, kept = { verdict, note: note.value }, queue = Promise.resolve();
+
+    const show = () => {
+      for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.verdict === verdict));
+      save.hidden = note.value.trim() === kept.note.trim();
+    };
+
+    // Sends the mark as it stands. One at a time, so the last one made is the last one kept.
+    function send() {
+      queue = queue.then(async () => {
+        const mark = { verdict, note: note.value };
+        if (mark.verdict === kept.verdict && mark.note.trim() === kept.note.trim()) return;
+        say(said, 'Saving…');
+        try {
+          await ask('/mark', { method: 'POST', keepalive: true, body: new URLSearchParams({ day: card.dataset.day, take: card.dataset.take, ...mark }) });
+          kept = mark;
+          say(said, 'Saved');
+        } catch (e) {
+          if (verdict === mark.verdict) verdict = kept.verdict;
+          say(said, `Not saved: ${e.message}.`);
+        }
+        show();
+      });
+    }
+
+    for (const b of buttons) b.addEventListener('click', () => { verdict = verdict === b.dataset.verdict ? '' : b.dataset.verdict; show(); send(); });
+    note.addEventListener('input', () => { say(said, ''); show(); });
+    note.addEventListener('change', send);
+    save.addEventListener('click', send);
+    show();
+  }
+
+  // ---- the answer, for one day at a time
+
+  function answering(card) {
+    const button = part(card, 'answer'), told = part(card, 'told');
+    if (!button) return;
+    let asked = false;
+    button.addEventListener('click', async () => {
+      if (!told.hidden) { told.hidden = true; button.textContent = 'Show the answer'; return; }
+      if (!asked) {
+        button.disabled = true;
+        try {
+          const { song, night, clip } = await ask(`/answer?${new URLSearchParams({ day: card.dataset.day, take: card.dataset.take })}`);
+          told.replaceChildren(HUB.el('b', { text: song }), HUB.el('span', { text: night }), clip ? HUB.el('small', { text: clip }) : '');
+          asked = true;
+        } catch (e) {
+          told.textContent = `No answer: ${e.message}.`;
+        }
+        button.disabled = false;
+      }
+      told.hidden = false;
+      button.textContent = asked ? 'Hide the answer' : 'Close';
+    });
+  }
+
+  // ---- the page opens
+
+  async function begin() {
+    let clips;
+    try {
+      clips = new Map((await ask(`/clips?days=${root.dataset.days}`)).map((c) => [c.day, c]));
+    } catch (e) {
+      return cards.forEach((card) => say(part(card, 'heard'), `No clips: ${e.message}.`));
+    }
+    for (const card of cards) {
+      const clip = clips.get(Number(card.dataset.day)), buttons = [...card.querySelectorAll('[data-secs]')];
+      if (!buttons.length) continue;
+      if (!clip || clip.take !== card.dataset.take) { say(part(card, 'heard'), 'This day has changed since the page opened. Reload it.'); continue; }
+      for (const b of buttons) {
+        b.disabled = false;
+        b.addEventListener('click', () => hear(card, clip, b));
+      }
+    }
+    return undefined;
+  }
+
+  for (const card of cards) { marking(card); answering(card); }
+  begin();
+})();

@@ -6,6 +6,8 @@ import { jamGame } from './jam.js';
 
 export const JAM_ADMIN_PATH = '/admin/game/jams';
 export const JAM_ADMIN_TITLE = 'Call the Jam boards';
+export const JAM_UPCOMING_PATH = `${JAM_ADMIN_PATH}/upcoming`; // jam-preview.js
+export const JAM_UPCOMING_TITLE = 'Call the Jam: days to come';
 export const NOTE_MAX = 500;
 const NIGHTS_PATH = '/admin/game'; // admin-page.js's GAME_ADMIN_PATH, which links here
 
@@ -26,7 +28,8 @@ h2.part{margin:24px 0 8px}
 const DAY_MS = 86_400_000;
 const DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 // The game's own count of days, read back into a date: day N is N - 1 days after #1.
-const dateOf = (day) => DATE.format(new Date((day - 1 - jamGame.openDays(0).from) * DAY_MS));
+export const dateText = (ms) => DATE.format(new Date(ms));
+export const dateOf = (day) => dateText((day - 1 - jamGame.openDays(0).from) * DAY_MS);
 const when = (iso) => `${iso.replace('T', ' ').slice(0, 16)} UTC`;
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const round = (x) => String(Math.round(x * 10) / 10);
@@ -82,7 +85,7 @@ function logLine({ at, actor, action, day, name, detail }) {
 const logPart = (log) => `<h2 class="part">Changes, newest first</h2>
 ${log.length ? `<ol class="log">${log.map(logLine).join('')}</ol>` : '<p class="count">None yet.</p>'}`;
 
-const signOut = `<form method="post" action="${NIGHTS_PATH}/logout" class="out"><button type="submit">Sign out</button></form>`;
+export const signOut = `<form method="post" action="${NIGHTS_PATH}/logout" class="out"><button type="submit">Sign out</button></form>`;
 const flagTag = (d) => (d.flagged ? ' <span class="tag">flagged</span>' : '');
 
 function dayCard(d) {
@@ -99,6 +102,7 @@ export function daysPage({ days, log, error }) {
   return layout(JAM_ADMIN_TITLE, `${EXTRA}
 <h1>${JAM_ADMIN_TITLE}</h1>
 <p><a href="${NIGHTS_PATH}">Game nights</a></p>
+<p><a href="${JAM_UPCOMING_PATH}">${JAM_UPCOMING_TITLE}</a></p>
 ${alert(error)}
 <p class="count">Open a day to remove a score, hide a name, or leave a flag or a note. Removed scores count in none of the board’s numbers.</p>
 <p class="count">${STEPS_NOTE}</p>
