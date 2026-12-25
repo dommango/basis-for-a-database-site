@@ -106,7 +106,9 @@
 
     // The story's own keys wait for the story.
     function onKey(e) {
-      if (open || !KEYS.includes(e.key) || (e.target.closest && e.target.closest('button, a, input, select, textarea'))) return;
+      if (open || !KEYS.includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+      const on = (sel) => e.target.closest && e.target.closest(sel);
+      if (on('input, textarea, select, [contenteditable], dialog') || (e.key === ' ' && on('button, a'))) return;
       e.preventDefault();
       e.stopPropagation();
     }

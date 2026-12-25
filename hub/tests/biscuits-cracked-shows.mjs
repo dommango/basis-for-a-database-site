@@ -403,7 +403,7 @@ const screen = (page) => page.evaluate((id) => {
   return { up: !!c, steps: c ? [...c.querySelectorAll('.ck-steps li')].map((l) => l.innerText.replace(/\s+/g, ' ')) : [], whole: document.querySelectorAll('.ck-cook .whole').length, playing: st.playing, ct: st.ct, skip: !!(c && c.querySelector('.ck-skip')) };
 }, VIEW);
 
-await r.check('BS15', 'Cooking: the logo\'s pieces are the nights, the cards and the first tape, which says each real step; the story is held at its start until the tape plays, then the logo cracks and is gone', async () => {
+await r.check('BS15', 'Cooking: the logo\'s pieces are the nights, the cards and the first tape, which says each real step; the story is held at its start until the tape plays, whatever story key is pressed, with Skip focused or not, then the logo cracks and is gone', async () => {
   const first = await openCracked(), keys = await spread(first.page);
   await first.ctx.close();
   const { ctx, page, log } = await openCracked({ saved: { year: 1999, state: 'NY', attended: keys } });
@@ -416,6 +416,9 @@ await r.check('BS15', 'Cooking: the logo\'s pieces are the nights, the cards and
   await page.evaluate(() => window.__step(2));
   assert(/archive\.org answered\. The tape is arriving\.$/.test((await screen(page)).steps[2]), 'arriving: ' + JSON.stringify(await screen(page)));
   await page.keyboard.press('ArrowRight');
+  await page.locator('.ck-skip').focus();
+  for (const key of ['ArrowRight', 'End']) await page.keyboard.press(key);
+  assert(await page.evaluate(() => document.activeElement.matches('.ck-skip')), 'Skip lost the focus');
   const whole = await page.evaluate(() => { window.__step(3); return { n: document.querySelectorAll('.ck-cook .whole').length, t: document.querySelector('.ck-steps li:last-child').innerText }; });
   assert(whole.n === 3 && /playing$/.test(whole.t), JSON.stringify(whole));
   await cooked(page);
