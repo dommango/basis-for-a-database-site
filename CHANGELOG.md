@@ -23,6 +23,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - Bisco Cracked: Make the video shows how far along it is, and on a phone the feedback button no longer covers the button that starts your story.
 - Unfinished keeps to what discobiscuits.net marks: a song left unfinished, and a later play marked as its ending. A play with no finish noted says so.
 - Unfinished also counts a finish that a setlist note names. That brings back Magellan from 2003-04-10 and Helicopters from 2002-05-03.
+- Spraypaint from 2026-12-19 now reads as finished later that night, as its setlist note says.
 - From 1 January, every Call the Jam comes from the versions fans name as favorites. No version repeats until all have been played, and the same song won’t turn up twice in a week.
 - On a phone, links and buttons are easier to tap, and pages lose the long empty stretch at the bottom.
 - Song timelines puts each longest version's time back beside its song on a phone.

@@ -655,7 +655,8 @@ ends are both exported shows; Unfinished and Dissect a show read them. A complet
 only when the earlier play is marked unfinished and the later one ending only (`core/derived.js`), or
 when a setlist note at the source names the night that completed it: those pairs are kept by hand in
 `NOTED_FINISHES` in `export.py`. A link without both marks or such a note makes no pair. A play marked unfinished whose song comes back later in the
-same show marked ending only was finished that night, and is left out of the plays with no finish noted. It ships
+same show marked ending only was finished that night, and is left out of the plays with no finish noted; so is
+one whose later play a setlist note says completed it, kept by hand in `NOTED_ENDINGS`. It ships
 each track's `duration_sec` as the page's track length, ahead of relisten's,
 which stands in (labelled) only where the source gives none. It also
 ships each night's `show_lineup`, from which Every show, Dissect a show and

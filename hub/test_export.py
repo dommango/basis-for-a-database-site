@@ -261,6 +261,25 @@ class ExportTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 export.noted_finish_rows(shows, {**tracks, slug: [{**tracks[slug][0], **moved}]})
 
+    def test_a_noted_ending_ships_the_play_that_finished_an_unfinished_one_the_same_night(self):
+        d = self.data
+        flags = {(i, n >> 6): n % 64 for i, *ns in d["flags"] for n in ns}
+        for i, k in d["notedEndings"]:
+            song = [export.unpack(n)[0] for n in d["shows"][i][6]]
+            self.assertTrue(any(song[j] == song[k] and flags.get((i, j), 0)
+                                & 1 << export.FLAGS.index("UNFINISHED") for j in range(k)))
+        self.assertEqual([(d["shows"][i][0], d["songs"][export.unpack(d["shows"][i][6][k])[0]][0])
+                          for i, k in d["notedEndings"]], [("2026-12-19", "Spraypaint")])
+
+    def test_a_noted_ending_fails_the_build_when_its_track_has_moved(self):
+        slug, s, p, title = export.NOTED_ENDINGS[0]
+        track = {"set_name": s, "position": p, "song_title": title}
+        self.assertEqual(export.noted_ending_rows([{"slug": slug}], {slug: [track]}), [[0, 0]])
+        self.assertEqual(export.noted_ending_rows([], {}), [])
+        for moved in ({"song_title": "Spacebird"}, {"position": 9}):
+            with self.assertRaises(SystemExit):
+                export.noted_ending_rows([{"slug": slug}], {slug: [{**track, **moved}]})
+
     def test_lineup_runs_give_every_show_the_sources_lineup(self):
         """Every exported show the source gives a lineup carries it (all but two 2006 Higher Ground nights,
         to 2026), in runs that start at the first show and change only where the lineup does."""

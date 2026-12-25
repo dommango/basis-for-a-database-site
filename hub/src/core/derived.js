@@ -357,10 +357,12 @@ HUB.makeDerived = function makeDerived(D) {
     return Object.freeze(out);
   });
 
-  // Whether a play marked unfinished got its ending later the same night: the song comes back in that show marked ending only.
+  // Whether a play marked unfinished got its ending later the same night: the song comes back in that show
+  // marked ending only, or a setlist note says that play completed it (D.notedEndings).
   function finishedSameNight(show, k) {
     const t = show.tracks[k], M = HUB.MARKS;
-    return !!(t.marks & M.unfinished) && show.tracks.some((x) => x.k > k && x.song === t.song && x.marks & M.endingOnly);
+    const ends = (x) => x.marks & M.endingOnly || D.notedEndings.some((n) => n.show === show.i && n.k === x.k);
+    return !!(t.marks & M.unfinished) && show.tracks.some((x) => x.k > k && x.song === t.song && ends(x));
   }
 
   // Plays the source marks unfinished with no finish noted, on a later night or later the same one.

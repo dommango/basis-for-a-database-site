@@ -27,6 +27,7 @@ class Names(unittest.TestCase):
         self.assertEqual(tease_names.song_of("Shem Rah Boo", self.SLUGS), "shem-rah-boo")
         self.assertEqual(tease_names.song_of("Funkytown", self.SLUGS), "funky-town")
         self.assertEqual(tease_names.song_of("Basis", self.SLUGS), "basis-for-a-day")
+        self.assertEqual(tease_names.song_of("Astronaut ‘SITA", self.SLUGS), "astronaut")
         self.assertIsNone(tease_names.song_of("Dark Star", self.SLUGS))
 
     def test_other_artists_spellings_share_one_key(self):
