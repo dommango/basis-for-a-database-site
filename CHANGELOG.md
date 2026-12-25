@@ -11,6 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-25
+- It’s Good to Have You in the Band now shows the chance that each song still to come gets its first time with Marlon on the next run, the likeliest first.
 - Drumz is a drum jam, not a song. It’s gone from search, the song lists, the counts and the records, and shows only on the setlists that list it, marked as a drum jam.
 - Fixed: when Bisco Cracked plays through to its last card, the buttons to save, share or make a video show up again.
 - Bisco Cracked: every card now has a Your shows button. It opens your whole list by year, with the room and town, and you can take a show off or put it back.

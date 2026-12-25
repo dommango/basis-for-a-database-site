@@ -6194,6 +6194,8 @@ const bandScrub = (page, n) => page.evaluate((show) => {
     await page.locator('.still .band-acts .link').click();
     const left = await page.locator('.still tbody th').allTextContents();
     assert(JSON.stringify([...left].sort()) === JSON.stringify([...want.left].sort()), `${left.length} still to come, ${want.left.length} counted`);
+    const ones = (await page.locator('.still tbody .still-chance').allTextContents()).map((t) => +/^1 in ([\d,]+)$/.exec(t)?.[1].replace(/,/g, ''));
+    assert(ones.length === left.length && ones.every((n, i) => n >= 1 && (!i || ones[i - 1] <= n)), 'the chances are missing or out of order: ' + ones.slice(0, 12));
     assert(!/%/.test(await page.locator('#in-the-band').innerText()), 'a percentage is on the page');
     assert(!log.errors.length, log.errors.join(' | '));
     return `${want.first.length} first times in ${want.shows} shows, ${left.length} still to come`;
@@ -6295,7 +6297,7 @@ const bandScrub = (page, n) => page.evaluate((show) => {
   });
   await r.check('MB5', 'Still to come is searched and filtered, says when nothing matches, and fits a phone', async () => {
     await go(page, 'in-the-band');
-    for (const [kind, test] of [['original', /original$/], ['cover', /cover$/], ['once', /^.*1 time/]]) {
+    for (const [kind, test] of [['original', /original1 in [\d,]+$/], ['cover', /cover1 in [\d,]+$/], ['once', /^.*1 time/]]) {
       await page.locator(`.still [data-kind="${kind}"]`).click();
       const rows = await page.locator('.still tbody tr').allTextContents();
       assert(rows.length === 10 && rows.every((t) => test.test(t)), `${kind}: ${rows[0]}`);

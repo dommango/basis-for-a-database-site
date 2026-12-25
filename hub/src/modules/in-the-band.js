@@ -36,7 +36,8 @@
     v.now = el('div', { class: 'band-now' });
     v.stage = el('div', { class: 'band-stage' });
     v.panel = el('div', { class: 'band-panel' });
-    v.still = HUB.bandStill(facts.waiting, isPhone);
+    const { ahead, ranked } = HUB.bandChance, next = ahead(HUB.fiveRuns.list(), ctx.derived.setlists().at(-1).date);
+    v.still = HUB.bandStill(ranked(facts, next.nights), next.words, isPhone);
     v.player = HUB.songsPlayer({ length: facts.steps.length, all: SPEEDS, usual: SPEEDS[0],
       show(at) { if (at !== v.look.at) look(v, { at }); },
       changed() { drawPlay(v); } });

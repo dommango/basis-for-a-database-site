@@ -68,6 +68,7 @@
     const firsts = firstTimes(shows, nights, songs, derived, now.drums), all = firsts.flat();
     const plays = new Map();
     for (const s of shows) for (const song of songs(s)) plays.set(song, (plays.get(song) || 0) + 1);
+    const order = new Map(setlists.map((s, at) => [s, at])), joined = order.get(shows[0]);
     const allenShows = setlists.filter((s) => drummed(s, before.drums) && s.date >= before.first);
     return Object.freeze({
       shows, firsts, all, plays, songs,
@@ -75,6 +76,10 @@
       starts: shows.map((s, n) => n === 0 || daysFrom(shows[n - 1].date, s.date) > OFF),
       debuts: all.filter((r) => r.kind === 'debut').length,
       busts: all.filter((r) => r.kind === 'bust').length,
+      // The record the chances are read off (in-the-band-chance.js), in setlists counted from 0: his first show, where
+      // each song was played before it, his shows, and the songs that had their first time at each.
+      past: Object.freeze({ joined, shows: shows.map((s) => order.get(s)), came: firsts.map((rows) => rows.map((r) => r.song)),
+        plays: new Map([...nights].map(([song, all]) => [song, all.map((x) => x.at).filter((at) => at < joined)]).filter(([, at]) => at.length)) }),
       waiting: stillToCome(D, setlists, nights, shows[0], plays),
       allen: Object.freeze({ shows: allenShows, sofar: climb(allenShows, (s) => songsOf(s, isSong, before.drums)) }),
       // The steps of playback: one for each first time, and one for a night with none. lit: songs of that night so far.

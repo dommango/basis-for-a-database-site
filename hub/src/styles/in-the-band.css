@@ -62,7 +62,7 @@
 .band-rows .band-story{margin-left:auto;text-align:right}
 .band-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;font-size:.95rem}
 .band-acts .link{padding-inline:0}
-/* Still to come. The empty room at the end of a row is for the song's odds. */
+/* Still to come. A row ends with the song's chance. */
 .still{margin-top:40px;display:grid;gap:12px}
 .still-h{font-size:var(--fs-display-m);line-height:1.1}
 .still-find{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center}
@@ -70,14 +70,16 @@
 .still-list{width:100%;border-collapse:collapse;font:.85rem/1.4 var(--mono);color:var(--text-muted)}
 .still-list[hidden]{display:none}
 .still-list :is(th,td){padding:9px 24px 9px 0;text-align:left;border-top:1px solid var(--rule);font-weight:400;white-space:nowrap}
-.still-list :is(th,td):last-child{padding-right:112px}
+.still-list :is(th,td):last-child{padding-right:0}
+.still-list tbody .still-chance{color:var(--text)}
 .still-list thead th{border-top:0;font-size:.75rem}
 .still-list tbody th{font:1rem/1.4 var(--body);color:var(--text);width:40%;white-space:normal}
 .still-list .n{text-align:right;font-variant-numeric:tabular-nums}
 .still-list .on{box-shadow:inset 0 0 0 1.5px var(--now)}
 .still-list .on th{padding-left:10px}
+.still-list .on .still-chance{padding-right:10px}
 .still-unit{display:none}
-@media (max-width:860px){.still-list :is(th,td){padding-right:14px}.still-list :is(th,td):last-child{padding-right:72px}}
+@media (max-width:860px){.still-list :is(th,td){padding-right:14px}}
 /* While it plays on a phone, or in a short window, the song sits right under Play and the chart right under that, so
    all three are in sight at once. Two lines are kept for the song and two for its story, so the chart holds still. */
 @media (max-width:760px),(max-height:800px){
@@ -98,22 +100,24 @@
   .band-now .band-story{min-height:2.8em}
   .band-rows .band-story{margin-left:22px;flex-basis:100%;text-align:left}
   .still-find .yours-box{width:100%}
-  /* A song's row is three lines, in words that need no headings: its name and kind, how often and how long ago, its first and last date. */
+  /* A song's row is three lines, in words that need no headings: its name and chance, how often, how long ago and its kind, its first and last date. */
   .still-list,.still-list tbody{display:block}
   .still-list thead{display:none}
   .still-list tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .6ch;padding:9px 0;border-top:1px solid var(--rule);font-size:.75rem;line-height:1.5}
   .still-list tbody tr :is(th,td),.still-list tbody tr :is(th,td):last-child{border:0;padding:0;width:auto}
-  .still-list tbody tr th{flex:none;width:calc(100% - 5rem)}
-  .still-list tbody tr .still-kind{order:1;flex:none;margin-left:auto;text-align:right}
+  .still-list tbody tr th{flex:none;width:calc(100% - 7rem)}
+  .still-list tbody tr .still-chance{order:1;flex:none;margin-left:auto;font-size:.85rem}
   .still-plays{order:2}
-  .still-list .still-since{order:3;flex:1 0 calc(100% - 11ch);text-align:left}
+  .still-list .still-since{order:3;flex:1 0 calc(100% - 20ch);text-align:left}
   .still-since::before{content:"· "}
-  .still-first{order:4}
-  .still-last{order:5}
+  .still-kind{order:4}
+  .still-first{order:5}
+  .still-last{order:6}
   .still-last::before{content:"to "}
   .once .still-first,.once .still-last::before{display:none}
   .still-list .on{padding-inline:10px}
   .still-list .on th{padding-left:0}
+  .still-list .on .still-chance{padding-right:0}
   .still-unit{display:inline}
 }
 @media (max-width:374px){.live .band-song{font-size:1rem;min-height:3.6em}}

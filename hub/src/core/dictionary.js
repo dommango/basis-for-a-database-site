@@ -68,6 +68,7 @@
       ...d.stretches().map((s) => [s.name, `The shows from ${HUB.eraDates(s)}, ${s.about}.`]),
       ['first time with Marlon', 'On It’s Good to Have You in the Band, the first night the band played a song with Marlon Lewis on drums. A take with a guest credited on drums doesn’t count, and neither do jams.'],
       ['still to come', 'A song the band played before Marlon and hasn’t played with him yet. It says nothing about what he has rehearsed, only what the setlists show.'],
+      ['chance, still to come', 'On It’s Good to Have You in the Band, how likely a song is to get its first time with Marlon in the nights ahead: 1 in 10 is likelier than 1 in 100. It’s an estimate from how often the band played the song, how long it has been gone and how fast first times have been coming, and it changes after each show.'],
       ['sit-in, guest', ['A musician from outside the band who joined in for a song or more.', ...notGuests].join(' ')],
     ]];
   }

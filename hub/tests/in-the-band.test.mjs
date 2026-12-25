@@ -1,10 +1,10 @@
-// HUB.bandFacts: what It's Good to Have You in the Band counts, on made-up setlists.
+// HUB.bandFacts and HUB.bandChance: what It's Good to Have You in the Band counts, and the chances it gives, on made-up setlists.
 // Usage: node --test tests/in-the-band.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadHub, fixture } from './derived-harness.mjs';
 
-const { bandFacts, makeDerived } = loadHub(['in-the-band-facts.js']);
+const { bandFacts, bandChance, makeDerived } = loadHub(['in-the-band-facts.js', 'in-the-band-chance.js']);
 const night = (date, songs, more = {}) => ({ date, songs: songs.map((s) => [s]), ...more });
 function facts(spec, change = (show) => show) {
   const made = fixture(spec), D = { ...made, shows: made.shows.map(change) };
@@ -68,4 +68,39 @@ test('a break of more than ten days starts a new tour, and an archive without hi
   const f = facts([night('2025-10-31', ['Floes']), night('2025-11-10', ['Floes']), night('2025-11-21', ['Floes'])]);
   assert.deepEqual(f.starts, [true, false, true]);
   assert.equal(facts([night('2025-09-07', ['Floes'])]), null);
+});
+
+const chanceOf = (f, nights = 1) => Object.fromEntries(bandChance.ranked(f, nights).map((r) => [r.title, r.chance]));
+const near = (got, want) => assert.ok(Math.abs(got - want) < 1e-9, `${got}, not ${want}`);
+
+test('a shelved song’s chance is its times played and setlists gone, one more gone each night ahead', () => {
+  const f = facts([night('2024-12-30', ['Floes']), night('2024-12-31', ['Floes', 'Spy']), ...filler(120), night('2025-10-31', ['Filler'])]);
+  const back = (plays, gap) => 1 / (1 + Math.exp(1.16875598 - 0.59992569 * Math.log(plays) + 1.21208737 * Math.log(gap)));
+  near(chanceOf(f).Floes, back(2, 121));
+  near(chanceOf(f).Spy, back(1, 121));
+  near(chanceOf(f, 2).Spy, 1 - (1 - back(1, 121)) * (1 - back(1, 122)));
+});
+
+test('a rotation song slips with every show it misses, and the likeliest are listed first', () => {
+  const before = [...filler(40), night('2025-03-01', ['Floes']), night('2025-03-02', ['Floes', 'Spy'])];
+  const his = ['2025-10-31', '2025-11-01', '2025-11-02'].map((date) => night(date, ['Hymn']));
+  const [one, three] = [1, 3].map((n) => chanceOf(facts([...before, ...his.slice(0, n)])));
+  assert.deepEqual(Object.keys(three), ['Filler', 'Floes', 'Spy']);
+  assert.ok(Object.keys(three).every((title) => three[title] < one[title] && three[title] > 0));
+});
+
+test('first times lift the chance of the rotation songs left, and a song that came has none', () => {
+  const before = [...filler(40), night('2025-03-01', ['Floes', 'Spy', 'Stone'])];
+  const [none, two] = [['Hymn'], ['Floes', 'Spy']].map((songs) => chanceOf(facts([...before, night('2025-10-31', songs)])));
+  assert.ok(two.Stone > none.Stone);
+  assert.deepEqual(Object.keys(two), ['Filler', 'Stone']);
+});
+
+test('the chance is for the nights left of the run at hand, or the next show with none left', () => {
+  const runs = [{ short: 'Ardmore', nights: ['2026-12-20'] }, { short: 'Portland', nights: ['2026-12-31', '2027-01-01', '2027-01-02'] }, { short: 'Colorado', nights: ['2027-01-05'] }];
+  const ahead = (last) => { const { nights, words } = bandChance.ahead(runs, last); return [nights, words]; };
+  assert.deepEqual(ahead('2026-12-20'), [3, 'in the next 3 nights of the Portland run']);
+  assert.deepEqual(ahead('2027-01-01'), [1, 'in the last night of the Portland run']);
+  assert.deepEqual(ahead('2027-01-02'), [1, 'in the last night of the Colorado run']);
+  assert.deepEqual(ahead('2027-01-05'), [1, 'at the next show']);
 });
