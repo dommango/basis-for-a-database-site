@@ -3677,7 +3677,12 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
 
 // ---------- Segue Network: a picked song in orbit ----------
 {
-  const settled = (page) => page.waitForFunction(() => { const v = window.__hub.view('connections'); return v.mix === (v.orbit ? 1 : 0) && v.turn === 1; }, null, { timeout: 8000 });
+  // At rest: a picked song's orbits are in place, or the whole web is back. Orbits still up with no song picked are on
+  // their way out, even before the glide's first frame.
+  const settled = (page) => page.waitForFunction(() => {
+    const v = window.__hub.view('connections');
+    return v.orbit ? window.__hub.ctx().store.get().song !== null && v.mix === 1 && !v.was : v.mix === 0;
+  }, null, { timeout: 8000 });
   // Where a song of the orbit view is on the screen, by its title.
   const seat = (page, title) => page.evaluate((t) => {
     const v = window.__hub.view('connections'), b = v.cv.getBoundingClientRect(), it = window.HUB.webOrbit.items(v.orbit).find((x) => x.name === t);
