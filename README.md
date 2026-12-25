@@ -417,7 +417,7 @@ plays; on a link slower than a card, the first tape to arrive playing until the 
 stage has its own; a card whose tape has not sounded 2 s before the end of its dwell standing there for it,
 3 s at most (6 s for the card the sound was turned on at), so its last 2 s play under its tape; a paused story pausing the tape;
 the playback audio session and Tap to hear it; back from the background with the audio interrupted, a first tap on the card
-waking it without moving on; with both
+waking it without moving on; the cooking screen naming the take that plays when another steps in; with both
 tape hosts stubbed), the Bisco Cracked play suite (`tests/biscuits-cracked-play.mjs`: the story
 playing itself to the Photograph for every sample fan, each card's dwell, its build and count-up,
 pause, Space and press-and-keep, reduced motion, a hidden tab), the Bisco Cracked tape-slice suite

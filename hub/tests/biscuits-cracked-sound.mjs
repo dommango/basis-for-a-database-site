@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS21, on the sample fans. The story plays a
+// Acceptance checks for Bisco Cracked's sound: A7-recap and BS1 to BS22, on the sample fans. The story plays a
 // soundtrack of six songs, so most cards carry the song on: a check that needs a card with a song of its own uses
 // the first card that brings a new one in (turn).
 // Usage: node tests/biscuits-cracked-sound.mjs   (after python3 -I export.py && node build.mjs)
@@ -719,6 +719,49 @@ await r.check('BS21', 'A first song that starts to come and then freezes is race
   assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
   return `${took} ms`;
+});
+
+// Play, with sound, from the shows step, noting each thing the first tape's line on the cooking screen said, until a
+// tape sounds. first(route) answers for the pinned night's requests, and other for every other night's.
+async function cookWith(first, other = (q) => q.fallback()) {
+  const { ctx, page, log } = await openStory(b, base, fan('b'), { ...PLAY, phone: true });
+  await mockTapes(page);
+  const m = (await moments(page))[0], backups = await backupsOf(page, 0);
+  const line = await page.evaluate((x) => { const v = window.__hub.view('biscuits-cracked'); return `First tape · ${v.k.T(v.ctx.data.shows[x.i].tracks[x.k].song)}`; }, m);
+  for (const host of TAPE) await page.route(host, (q) => (q.request().url().includes(m.date) ? first : other)(q));
+  await page.evaluate(() => window.HUB.hub.reopen('shows'));
+  await page.waitForSelector('.ck-crack');
+  await page.evaluate(() => {
+    window.__said = [];
+    new MutationObserver(() => {
+      const li = document.querySelector('.ck-cook .ck-steps li:last-child'), s = li && li.innerText.replace(/\s+/g, ' ').replace(/^\S+ /, '');
+      if (s && s !== window.__said[window.__said.length - 1]) window.__said.push(s);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  await page.locator('.ck-crack').tap();
+  await page.waitForFunction(() => window.HUB.hub.instance('biscuits-cracked').sound.state().some((x) => !x.paused && x.gain > 0.85), null, { timeout: 12000 });
+  const out = { m, backups, line, said: await page.evaluate(() => window.__said), foot: await foot(page) };
+  assert(!log.errors.filter((e) => !/404|Failed to load/.test(e)).length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+  return out;
+}
+
+await r.check('BS22', 'The cooking screen names the take that plays: one that steps in is named as soon as it is found or arrives, and no date is given while two race', async () => {
+  const wait = (ms) => async (q) => { await sleep(ms); return q.fallback().catch(() => {}); };
+  const late = (ms) => (q) => (ARCHIVE.test(q.request().url()) ? wait(ms)(q) : q.fallback());
+  const none = (q) => (RELISTEN.test(q.request().url()) ? q.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }) : q.fallback());
+  const [missing, raced, both, plain] = await Promise.all([cookWith(none, late(300)), cookWith(late(9000), late(150)), cookWith(late(9000), late(2500)), cookWith((q) => q.fallback())]);
+  const dates = (x) => x.said.map((s) => (/\d{4}-\d\d-\d\d/.exec(s) || [null])[0]), credited = (x) => /\d{4}-\d\d-\d\d/.exec(x.foot)[0];
+  const tell = (x) => JSON.stringify({ said: x.said, foot: x.foot });
+  for (const x of [missing, raced]) {
+    const to = x.backups[0].date;
+    assert(credited(x) === to && x.said.at(-1) === `${x.line}, ${to} playing`, 'the take that stepped in is not the one named: ' + tell(x));
+    assert(dates(x).lastIndexOf(x.m.date) < dates(x).indexOf(to), 'the first take was named again: ' + tell(x));
+  }
+  assert(missing.said.includes(`${missing.line}, ${missing.backups[0].date} Found. Asking archive.org for the file.`), 'the take found is not named until it plays: ' + tell(missing));
+  for (const x of [raced, both]) assert(x.said.includes(`${x.line} That tape is slow. Trying another take too.`), 'a race still names a date: ' + tell(x));
+  assert(credited(both) !== both.m.date && !dates(both).slice(both.said.findIndex((s) => /Trying another/.test(s))).some(Boolean), 'a date was named that nothing had settled: ' + tell(both));
+  assert(credited(plain) === plain.m.date && dates(plain).every((d) => d === plain.m.date), 'the pinned take: ' + tell(plain));
 });
 
 await b.close();

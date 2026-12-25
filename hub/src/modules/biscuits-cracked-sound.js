@@ -42,6 +42,7 @@
     let woke = false;                     // a tap on the card has tried to wake the audio since it last sounded
     let first = -1;                       // the card the sound was turned on at, until the story leaves it
     let onStep = null, step = 0;          // who follows the first tape, and how far it has got
+    let coming;                           // the moment they were last told is coming; null while two takes race for it
     const tapes = new Map(), slots = new Map();
 
     const momentOf = (i) => (v.F.cards[v.ids[i]] || {}).moment || null;
@@ -86,10 +87,12 @@
     }
 
     // The first tape has got to step n: 1 relisten.net has it, 2 its bytes are coming, 3 it plays; -1 none will play.
-    function reach(s, n) {
-      if (!onStep || step === 3 || (n > 0 && n <= step) || s !== slots.get(keyOf(momentOf(0)))) return;
-      if (n > 0) step = n;
-      onStep(n, s.m);
+    // m: the moment that is coming, told again whenever it changes; null while two takes race and either may play.
+    function reach(s, n, m = s.m) {
+      if (!onStep || (step === 3 && n < 3) || s !== slots.get(keyOf(momentOf(0)))) return;
+      if (n > 0 && n <= step && m === coming) return;
+      if (n > 0) { step = Math.max(step, n); coming = m; }
+      onStep(n > 0 ? step : n, m);
     }
 
     // Slot s is sounding now. A tape that came for a card already gone gives way to the stage card's own once that
@@ -113,20 +116,23 @@
     function race(s, tape, cue, o) {
       const runs = [], slice = HUB.crackedSlice.slice;
       let began = performance.now(), next = s.c + 1, over = false, timer = 0;
+      let lead = null;   // the run whose bytes came first since the last one joined
       return new Promise((done) => {
         const end = (won, got) => {
           if (over) { if (got) URL.revokeObjectURL(got.url); return; }
+          if (!got && lead === won) lead = null;
           if (!got && runs.some((x) => x !== won && !x.done)) return;
           over = true;
           clearTimeout(timer);
           for (const x of runs) if (x !== won) x.ctl.abort();
           if (got && won.c !== s.c) { s.c = won.c; s.m = won.m; got = { ...got, as: { key: keyOf(won.m), tape: won.tape, j: won.cue.j } }; }
+          if (got) reach(s, 2);
           done(got);
         };
         const enter = (c, tp, q) => {
           const x = { c, m: s.cands[c], tape: tp, cue: q, ctl: new AbortController(), done: false };
           runs.push(x);
-          slice(tp.tracks[q.j], q.at, { signal: x.ctl.signal, secs: o.secs, arrived: () => { began = performance.now(); reach(s, 2); o.arrived(); } })
+          slice(tp.tracks[q.j], q.at, { signal: x.ctl.signal, secs: o.secs, arrived: () => { began = performance.now(); lead = lead || x; reach(s, 2, lead.m); o.arrived(); } })
             .then((got) => { x.done = true; end(x, got); });
         };
         // The next backup with a tape joins; nothing changes when none is left.
@@ -134,7 +140,7 @@
           while (next < s.cands.length) {
             const c = next++, tp = await tapeOf(s.cands[c].show), q = tp && HUB.tapeCue(s.cands[c].show, tp, s.cands[c].k, s.cands[c].cue);
             if (over) return;
-            if (q) { enter(c, tp, q); began = performance.now(); timer = setTimeout(look, LOOK); return; }
+            if (q) { lead = null; reach(s, 1, null); enter(c, tp, q); began = performance.now(); timer = setTimeout(look, LOOK); return; }
           }
         };
         const look = () => {
@@ -164,9 +170,9 @@
         if (!alive || !mix || !on || s.token !== token) return;
         const cue = tape && HUB.tapeCue(m.show, tape, m.k, m.cue);
         if (!cue) continue;
+        s.m = m;
         reach(s, 1);
         if (!owns(s)) s.voice = mix.take(keyOf(m), s, keep());
-        s.m = m;
         const loaded = mix.load(s.voice, keyOf(m), tape, cue, (o) => race(s, tape, cue, o));
         if (s.want) bringIn(s);
         const ok = await loaded;

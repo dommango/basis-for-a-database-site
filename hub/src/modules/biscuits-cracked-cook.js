@@ -1,6 +1,7 @@
 // Bisco Cracked's cooking screen: what stands over card one between Play and the story. The logo's three pieces are
 // three real jobs: the nights counted, the cards drawn, and the first tape, which rises a third at a time as
-// relisten.net answers, archive.org answers and the tape plays (HUB.crackedSound's follow). Once they are done the
+// relisten.net answers, archive.org answers and the tape plays (HUB.crackedSound's follow). Its line names the take
+// that is coming: another take that steps in is named instead, and no date is given while two race. Once they are done the
 // logo parts along its own channel and card one, the same logo made of every show, comes up through it. The story
 // starts by SLOW ms whatever is still out: a tape on its way is called slow and its sound joins when it lands; cards
 // still waiting for the page's fonts are drawn as the story reaches them. A first tape that would not play is said to
@@ -16,6 +17,7 @@
   const MANY = 150;      // nights past which the dots are drawn small, to keep them under the logo
   const BOX = Object.freeze([[120, 630], [120, 300], [347, 630]]);   // the top and foot of each piece, in the mark's own units
   const NEXT = Object.freeze(['Asking relisten.net where the tape is.', 'Found. Asking archive.org for the file.', 'archive.org answered. The tape is arriving.']);
+  const RACE = 'That tape is slow. Trying another take too.';
   const KEYS = Object.freeze(['ArrowRight', 'ArrowLeft', 'Home', 'End', ' ']);
   const calm = () => HUB.env.reducedMotion || HUB.clock.level() >= 3;
   let uid = 0;
@@ -72,7 +74,8 @@
       m && calm() ? el('p', { class: 'ck-cook-calm', text: 'Motion is off: nothing here moves. The story opens when the tape plays.' }) : null]);
     return { root: el('div', { class: 'ck-cook' }, [back, words, logo.root]), nights, drawn, first, logo, dots, skip, back, words };
   }
-  const nameOf = (v, m) => `First tape · ${v.k.T(m.show.tracks[m.k].song)}, ${m.show.date}`;
+  const songOf = (v, m) => `First tape · ${v.k.T(m.show.tracks[m.k].song)}`;
+  const nameOf = (v, m) => `${songOf(v, m)}, ${m.show.date}`;
 
   // The channel lights in the fan's colour, the pieces part along it, the words go, and card one comes up through.
   function animate({ words, back, logo }) {
@@ -149,14 +152,21 @@
     function late() { if (!tape && !missed) miss('The first tape is slow', 'Starting now. The sound joins when it lands.'); }
 
     // How far the first tape has got: 1 relisten.net has it, 2 archive.org is sending it, 3 it plays; -1 none will play.
-    function reach(step, moment) {
+    // moment: the take that is coming, null while two race for it.
+    function reach(step, moment = m) {
       if (!first || open || gone) return;
       if (step < 0) { miss('The first tape would not play', 'Starting without it.'); after(NOTICE, crack); return; }
       logo.set(2, step / 3);
-      if (step < 3) { if (!missed) first.small.textContent = NEXT[step]; return; }
+      if (step < 3) {
+        if (missed) return;
+        const what = moment ? nameOf(v, moment) : songOf(v, m);
+        if (first.what.textContent !== what) first.what.textContent = what;   // unchanged words are not read out again
+        first.small.textContent = moment ? NEXT[step] : RACE;
+        return;
+      }
       tape = true;
       tick(first);
-      first.what.textContent = nameOf(v, moment || m);
+      first.what.textContent = nameOf(v, moment);
       first.small.textContent = '';
       first.end.textContent = 'playing';
       ready();
