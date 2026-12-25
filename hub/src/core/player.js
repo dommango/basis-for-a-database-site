@@ -6,7 +6,7 @@
 // route, for a story that is on screen. The player holds the night, the nights queued after it, and the place it
 // stopped, kept in this browser (long-segue:player) and offered as Continue on the next visit. It never starts by
 // itself: nothing is fetched and no element is made until a press. One sound plays at a time: whatever takes the
-// speakers (take) stops whatever held them, so the bar, Follow the Tour's jam and Bisco Cracked's sound never overlap.
+// speakers (take) stops whatever held them, so the bar, Follow the Tour's jam, Bisco Cracked's sound and the Top songs film's never overlap.
 //
 // The tape reader first. It is the hub's, shared with Follow the Tour and Bisco Cracked.
 (function () {

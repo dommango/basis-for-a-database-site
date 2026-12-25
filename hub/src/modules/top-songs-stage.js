@@ -2,7 +2,7 @@
 // shown whole until the last shot: a camera frames the part the scene is about, as a window of rows (the top, or a
 // window that rides with one song) or as two songs alone, each with its count and a rack of cells, one cell a show
 // that had the song. A strip on the right edge shows where on the board the frame is.
-//  - paint(cut, t) draws any second of a cut; playing, a jump, a still and the tests are all that call.
+//  - paint(t) draws any second of the cut given to setCut; playing, a jump, a still and the tests are all that call.
 //  - Inside a scene the frame and the rows glide to where they belong (frame(dt)); a new scene, a jump and motion off
 //    cut there at once. A row comes into the frame in its place and leaves it in its place: none is flown across.
 //  - A word with a hyphen in it (I-Man, a date) is never broken across two lines.
