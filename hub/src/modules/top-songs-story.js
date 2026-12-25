@@ -129,24 +129,25 @@
   }
 
   // What the tape line says under a take while the film stands on moment m: whose night it is, and plainly when it
-  // is not the tape of the night on screen. A take is a substitute when the night it stands in for has no tape of
-  // the song (the scene's own night, or a held moment's), or when the scene's own tape would not play. It is
+  // is not the tape of the night on screen: first what is missing, then what this is. A take is a substitute when
+  // the night it stands in for has no tape of the song (the scene's own night, or a held moment's), or when the
+  // scene's own tape would not play. It is
   // "tonight's" only while the film stands on its night for STAND seconds or more, so the line does not flicker as
   // the shows run by.
   function sayer(k) {
     const { shows, title } = k;
     const has = (i, song) => !!shows[i].source && shows[i].tracks.some((t) => t.song === song && t.tapeSecs > 0);
-    const none = (i, song) => (shows[i].tapes > 0 ? `the ${shows[i].date} tape does not have ${title(song)}` : `no tape of ${shows[i].date} exists`);
+    const none = (i, song) => (shows[i].tapes > 0 ? `The ${shows[i].date} tape does not have ${title(song)}` : `No tape of ${shows[i].date}`);
     const from = (take) => (take.days === -1 ? 'the night before' : take.days === 1 ? 'the night after' : shows[take.show].date);
     return function tapeSaid(part, m, take = part.tape) {
       const tape = part.tape, date = shows[take.show].date;
       if (take.show === m.i && (m.beat || m.stays >= STAND)) return { substitute: false, text: 'Tonight’s tape.' };
-      if (take.show !== tape.show) return { substitute: true, text: `Substitute: the ${shows[tape.show].date} tape would not play. This is another tape of the song, from ${date}.` };
+      if (take.show !== tape.show) return { substitute: true, text: `The ${shows[tape.show].date} tape would not play. This is another tape of the song, from ${date}.` };
       const missing = m.beat && !has(m.i, tape.song) ? m.i : tape.exact ? null : tape.key;
       if (missing === null) return { substitute: false, text: part.carries ? `The tape carries on: ${tape.why}.` : `The tape of ${tape.why}.` };
-      if (tape.exact) return { substitute: true, text: `Substitute: ${none(missing, tape.song)}. This is the ${date} tape, ${tape.why}.` };
-      if (tape.earliest && tape.days > 0) return { substitute: true, text: `Substitute: no earlier tape of ${title(tape.song)} exists. This is the earliest, from ${date}.` };
-      return { substitute: true, text: `Substitute: ${none(missing, tape.song)}. This is the nearest tape of the song, from ${from(tape)}.` };
+      if (tape.exact) return { substitute: true, text: `${none(missing, tape.song)}. This is ${date}, ${tape.why}.` };
+      if (tape.earliest && tape.days > 0) return { substitute: true, text: `No earlier tape of ${title(tape.song)}. This is the earliest, from ${date}.` };
+      return { substitute: true, text: `${none(missing, tape.song)}. This is the nearest, from ${from(tape)}.` };
     };
   }
 

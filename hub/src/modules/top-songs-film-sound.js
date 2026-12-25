@@ -4,18 +4,18 @@
 // anything.
 //  - The tapes go through Bisco Cracked's mixer (HUB.crackedMixer): a scene's tape crosses in over the one before
 //    once it is really playing, and the next scene's tape is found and held ready AHEAD seconds before it is due.
-//  - A tape starts inside the music (the 'jam' cue of HUB.tapeCue's rule) and is one take for as long as the scenes
-//    it plays under run on: the finish and the scene after it are one take of one night.
+//  - A tape starts where top-songs-film-starts.js sets it by hand, else inside the music (the 'jam' cue of
+//    HUB.tapeCue's rule), and is one take for as long as the scenes it plays under run on: the finish and the scene
+//    after it are one take of one night.
 //  - The film is the clock. A tape is cued to where the film is and follows it on a jump, once the jumping has
 //    stopped for SETTLE ms (a drag along the bar is many jumps); the film never waits for a tape once it has started.
-//  - A tape that will not come gives way to the song's other takes, nearest first, and the tape line says it is a
-//    substitute. When none comes the scene is silent and says so.
+//  - A tape that will not come gives way to the song's other takes, nearest first, and the tape line says which
+//    tape would not play and what this one is. When none comes the scene is silent and says so.
 //  - One sound at a time: the film takes the speakers from the player bar (HUB.player.take), and pressing play on
 //    the bar turns the film's sound off. When the film ends its tape is handed to the bar, which plays it on.
 (function () {
   const IN = 1000, CROSS = 1500, AWAY = 250, OUT = 1200;   // ms: the first tape in, one tape into the next, pause, the end
   const AHEAD = 8;                                         // seconds before a scene that its tape is found and held ready
-  const EDGE = 2;                                          // seconds of a take's end a cue keeps short of
   const SETTLE = 180;                                      // ms after the last jump before the tape is cued to it
   const SLOW = 4000;                                       // ms a tape may be looked for before the line calls it slow
   const place = ({ name, city, state }) => [name, city, state].filter(Boolean).join(', ');
@@ -41,8 +41,8 @@
     const keep = () => [heard, wanted, primed].filter(owns).map((s) => s.voice);
     const stretchAt = (t) => parts.findLast((s) => s.t0 <= t) || parts[0];
     const slot = (st) => ({ st, takes: st.tape ? [st.tape, ...st.tape.backups] : [], c: 0, voice: null, state: 'idle', want: false, token: 0, since: 0 });
-    // Where in a take the film's second t falls: from the take's jam, as far in as the stretch has run.
-    const secsInto = (s, take, t) => Math.min(take.secs * HUB.tapeJam(take.secs) + Math.max(0, t - s.st.t0), Math.max(0, take.secs - EDGE));
+    // Where in a take the film's second t falls: from the take's start, as far in as the stretch has run.
+    const secsInto = (s, take, t) => Math.min(HUB.topSongsFilmStart(shows[take.show], titleOf(s.st.tape.song), take.secs) + Math.max(0, t - s.st.t0), take.secs);
 
     function tapeOf(show) {
       if (!tapes.has(show.i)) tapes.set(show.i, HUB.fetchTape(show));

@@ -14,6 +14,7 @@
   const TIGHT = 34;                     // px: a row lower than this is drawn small, its bar a line
   const BAND = { narrow: 132, wide: 178 }, GAP = 52;
   const TEN = 16;                       // px kept clear under the tenth row, for the top-ten line and its label
+  const APART = 10;                     // px kept clear between two scene names under the bar
   const PLACES = ['', 'First', 'Second', 'Third'];
   const WIDE = '(min-width:900px)';
 
@@ -186,10 +187,26 @@
       });
       once('line', m.text, () => n.line.replaceChildren(el('span', { class: 'tsf-words' }, words(m.text))));
       once('time', Math.floor(t), () => { n.ctl.time.textContent = `${HUB.mmss(t)} / ${HUB.mmss(cut.total)}`; });
+      once('names', m.n, () => names(m.n));
       cut.parts.forEach((p, at) => {
         const seg = n.bar.children[at];
         seg.firstChild.style.width = `${at < m.n ? 100 : at === m.n ? m.p * 100 : 0}%`;
         once(`seg${at}`, at === m.n, () => { seg.setAttribute('aria-current', String(at === m.n)); flag(n.labels.children[at], 'data-now', at === m.n); });
+      });
+    }
+
+    // The scene names under the bar (a wide stage only). A name shows only where it fits whole under its own part
+    // of the bar; the scene on stage always shows whole, moved left where it would run off the end, and a name it
+    // would touch gives way to it. No name is ever cut short.
+    function names(current) {
+      const spans = [...n.labels.children], row = n.labels.getBoundingClientRect();
+      if (!row.width) return;
+      const box = spans.map((s) => { const r = s.getBoundingClientRect(); return { x: r.left - row.left, w: r.width, text: s.firstChild.offsetWidth }; });
+      const x0 = Math.max(0, Math.min(box[current].x, row.width - box[current].text)), x1 = x0 + box[current].text;
+      spans.forEach((s, at) => {
+        const b = box[at], shown = at === current || (b.text <= b.w && (b.x + b.text + APART <= x0 || b.x >= x1 + APART));
+        s.style.visibility = shown ? '' : 'hidden';
+        s.firstChild.style.transform = at === current ? `translateX(${x0 - b.x}px)` : '';
       });
     }
 
@@ -201,7 +218,7 @@
       part = null;
       const sized = (node, p) => { node.style.flex = `${p.dur} 0 0`; return node; };
       n.bar.replaceChildren(...cut.parts.map((p, at) => sized(el('button', { type: 'button', class: 'tsf-seg', 'data-part': at, 'aria-label': `Scene ${at + 1}: ${p.scene.title}` }, el('i')), p)));
-      n.labels.replaceChildren(...cut.parts.map((p) => sized(el('span', { text: p.scene.title }), p)));
+      n.labels.replaceChildren(...cut.parts.map((p) => sized(el('span', {}, el('i', { text: p.scene.title })), p)));
     }
 
     // Draw second t of the cut. still: motion is off, a line is one picture; jump: cut straight to it.
@@ -239,18 +256,18 @@
       n.sound.setAttribute('aria-label', on ? 'Sound on: press to turn the tapes off' : 'Sound off: press to hear the tapes');
     }
     // The tape line. off: sound is off, the line is put away; note: a plain sentence; else the take that sounds:
-    // head, what it is (substitute: said first, in its own colour) and who taped it.
+    // head, what it is and who taped it.
     function setTape(info) {
       once('tape', JSON.stringify(info), () => {
         flag(n.tape, 'data-off', !!info.off);
         if (info.off) n.tape.replaceChildren();
         else if (info.note) n.tape.replaceChildren(info.note);
-        else n.tape.replaceChildren(el('b', {}, ['♪ ', ...words(info.head)]), ...(info.substitute ? [el('em', { text: 'Substitute' }), ...words(info.text.slice('Substitute'.length))] : words(info.text)), ` · ${info.credit}`);
+        else n.tape.replaceChildren(el('b', {}, ['♪ ', ...words(info.head)]), ...words(info.text), ` · ${info.credit}`);
       });
     }
 
     return Object.freeze({ root: n.root, nodes: n, setCut, paint, frame, setPlaying, setSound, setTape,
       // The window changed size: the next paint measures and cuts to its place again.
-      resized() { drawn = ''; part = null; } });
+      resized() { drawn = ''; part = null; said.names = null; } });
   };
 })();

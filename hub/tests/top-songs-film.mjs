@@ -103,7 +103,7 @@ await r.check('A7-film', 'Watched without sound the film asks no tape host for a
   return `silent: 0 tape requests over 10 scenes; with sound: relisten asked for ${take.date} after the press`;
 });
 
-await r.check('TF2', 'With sound the first tape sounds from inside its jam, and a take that is not the night’s own says Substitute first', async () => {
+await r.check('TF2', 'With sound the first tape sounds from inside its jam, and a take that is not the night’s own says what is missing first', async () => {
   const { ctx, page } = await open();
   await way(page, 'Watch the story').click();
   const take = await takeAt(page, 0);
@@ -114,8 +114,7 @@ await r.check('TF2', 'With sound the first tape sounds from inside its jam, and 
   const line = await text(page, '.tsf-tape'), head = await text(page, '.tsf-tape b');
   assert(head.includes(take.date), 'the tape line does not name the night: ' + head);
   assert(take.substitute, 'the first scene’s tape is the night’s own in this archive: this check needs a substitute');
-  assert((await text(page, '.tsf-tape em')) === 'Substitute', 'the line does not lead with Substitute: ' + line);
-  assert(line.includes(take.text.slice('Substitute'.length)), `the line reads "${line}", wanted "${take.text}"`);
+  assert(line.includes(take.text) && !/substitute/i.test(line), `the line reads "${line}", wanted "${take.text}"`);
   assert(!/Tonight/.test(line), 'a substitute is called tonight’s tape');
   await ctx.close();
   return line;
@@ -240,7 +239,7 @@ await r.check('TF8', 'A jump puts up the new scene’s line at once and the tape
   return `to ${scene.id}: ${take.date} at ${v.pos.toFixed(0)} s`;
 });
 
-await r.check('TF9', 'The finish is one take: it plays on into the scene after it without a new tape, and its held nights without a tape say Substitute', async () => {
+await r.check('TF9', 'The finish is one take: it plays on into the scene after it without a new tape, and its held nights without a tape say so', async () => {
   const { ctx, page, log } = await open();
   await way(page, 'Watch the story').click();
   const all = await parts(page), finish = all.find((p) => p.id === 'finish'), since = all.find((p) => p.id === 'since');
@@ -250,7 +249,7 @@ await r.check('TF9', 'The finish is one take: it plays on into the scene after i
   await alone(page, take.key);
   const before = await film(page), key = sounding(before)[0].key, asks = tapeAsks(log).length;
   assert((await takeAt(page, finish.t0)).key === take.key && (await takeAt(page, since.t0 + 1)).key === take.key, 'the finish and the scene after it are on different tapes');
-  assert(/^Substitute: no tape of /.test(take.text) && (await text(page, '.tsf-tape em')) === 'Substitute', `the held night reads "${await text(page, '.tsf-tape')}", wanted "${take.text}"`);
+  assert(/^No tape of /.test(take.text) && (await text(page, '.tsf-tape')).includes(take.text), `the held night reads "${await text(page, '.tsf-tape')}", wanted "${take.text}"`);
   await until(page, () => window.HUB.hub.instance('top-songs').film.state().scene === 'since', null, 6000);
   await sleep(800);
   const after = await film(page), on = sounding(after);
