@@ -1,7 +1,7 @@
 // Song timelines: the catalogue, song by year. Three SEGUE fill steps for plays per year; RETURN fill marks a
 // year a song came back after two or more silent years. The Spotlight lens prints the counts under the colours.
 (function () {
-  const { el, fmt, clamp } = HUB;
+  const { el, fmt } = HUB;
   let YEARS = [];
   const SORTS = { debut: 'debut', plays: 'plays', dark: 'longest dark', alive: 'still played' };
   // The header above the rows: drummer-era names on the first line, years on the second.
