@@ -1,7 +1,8 @@
 // Top songs over the years: the whole history played show by show, on plays so far from the first show on
 // (top-songs-run.js), as a leaderboard of the ten most-played songs (top-songs-board.js). The year slider only
 // jumps: to where things stood at the end of a year. Play (top-songs-play.js) goes on from there, one show at a time.
-// The picked song's disc (core/song-disc.js) sits under the board.
+// The picked song's disc (core/song-disc.js) sits under the board. Where the archive has a story to tell, Watch the
+// story plays it as a film over the view (top-songs-film.js), and leaves the board standing where the film stopped.
 (function () {
   const { el, fmt } = HUB;
   const HINT = 'The number on the right is every show so far that had the song. An arrow marks a song that just changed places.';
@@ -11,7 +12,7 @@
   function poster(root, ctx) {
     const { Y0, Y1 } = ctx.derived.range(), run = HUB.songRun(ctx.derived);
     // at: the show the board stands after.
-    const v = { ctx, run, at: run.last, board: HUB.topSongsBoard(run, (song) => ctx.data.songs[song].title) };
+    const v = { root, ctx, run, at: run.last, board: HUB.topSongsBoard(run, (song) => ctx.data.songs[song].title) };
     v.play = el('button', { type: 'button', class: 'pill' }, [HUB.icon('play', 14, true), PLAY]);
     v.scrub = el('input', { type: 'range', id: 'rot-year', min: Y0, max: Y1, step: 1, 'aria-label': 'Jump to the end of a year' });
     v.yearEl = el('span', { class: 'rot-year num' });
@@ -93,20 +94,31 @@
       ctx.store.set({ song: +b.dataset.song }, 'top-songs');
     });
     const unsub = ctx.store.subscribe(['song'], () => { draw(v); showPicked(v); });
+    // The film, where there is one: its way in leads the view, and the board's own playback stops for it.
+    const film = HUB.topSongsFilm(v, ctx, { stand: (at) => standAt(v, at) });
+    if (film) {
+      v.root.prepend(film.way);
+      on(film.way, 'click', () => { if (film.on()) { HUB.hub.clearTry(); v.player.stop(); } });
+    }
+    const filming = () => !!film && film.on();
     return {
       loop: true,
-      frame: (t) => v.player.frame(t),
-      still() { v.player.still(); fillSpeeds(v); },
-      // Motion turned on or off: playback stops where it is, and the speeds on offer change.
+      film,
+      frame: (t) => (filming() ? film.frame(t) : v.player.frame(t)),
+      still() { v.player.still(); fillSpeeds(v); if (filming()) film.redraw(); },
+      // Motion turned on or off: the board's playback stops where it is, and the speeds on offer change. The film
+      // carries on from the same second.
       update(st, changed) {
         if (!changed.includes('motion')) return;
         v.player.stop();
         fillSpeeds(v);
         draw(v);
+        if (filming()) film.redraw();
       },
+      resize() { if (filming()) film.redraw(); },
       // The home screen's year door: open on the end of that year.
       showYear(y) { standAt(v, v.run.endOf(y)); },
-      destroy() { off.forEach((f) => f()); unsub(); v.player.stop(); },
+      destroy() { off.forEach((f) => f()); unsub(); v.player.stop(); if (film) film.destroy(); },
     };
   }
 
