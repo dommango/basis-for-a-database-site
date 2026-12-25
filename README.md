@@ -128,7 +128,7 @@ hub/            The page itself
                  smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs, home-banner.mjs and move-jam.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
-                 beat grid; drum-jam.test.mjs: Drumz, a drum jam and not a song, out of every count and list and on its own nights' setlists only, from core/drum-jam.js; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions and marks, loaded by
+                 beat grid; drum-jam.test.mjs: Drumz, a drum jam and not a song, out of every count and list and on its own nights' setlists only, from core/drum-jam.js; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, marks and noted finishes, loaded by
                  derived-harness.mjs on synthetic setlists; similar.test.mjs: Shows like this one
                  from core/similar.js, on the same harness; set-stats.test.mjs: openers, closers
                  and a year's typical night from core/set-stats.js, on that harness too; rarity.test.mjs: each night's
@@ -644,8 +644,9 @@ completes (`completions`, kept even when that show isn't in the archive),
 columns. `export.py` ships the flags it has a word for (inverted, dyslexic,
 unfinished, beginning, middle or ending only) and the completions whose two
 ends are both exported shows; Unfinished and Dissect a show read them. A completion counts as a finish
-only when the earlier play is marked unfinished and the later one ending only (`core/derived.js`); a
-link without both marks makes no pair. A play marked unfinished whose song comes back later in the
+only when the earlier play is marked unfinished and the later one ending only (`core/derived.js`), or
+when a setlist note at the source names the night that completed it: those pairs are kept by hand in
+`NOTED_FINISHES` in `export.py`. A link without both marks or such a note makes no pair. A play marked unfinished whose song comes back later in the
 same show marked ending only was finished that night, and is left out of the plays with no finish noted. It ships
 each track's `duration_sec` as the page's track length, ahead of relisten's,
 which stands in (labelled) only where the source gives none. It also

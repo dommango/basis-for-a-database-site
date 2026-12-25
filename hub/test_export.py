@@ -237,6 +237,30 @@ class ExportTest(unittest.TestCase):
             self.assertLess(j, i)
             self.assertLessEqual(shows[j][0], shows[i][0])
 
+    def test_noted_finishes_ship_the_two_pairs_the_setlist_notes_name(self):
+        d, unfinished = self.data, 1 << export.FLAGS.index("UNFINISHED")
+        marks = {(i, n >> 6): n % 64 for i, *ns in d["flags"] for n in ns}
+
+        def play(i, k):
+            return d["shows"][i][0], d["songs"][export.unpack(d["shows"][i][6][k])[0]][0]
+        self.assertEqual([(play(j, m), play(i, k)) for i, k, j, m in d["notedFinishes"]], [
+            (("2002-05-03", "Helicopters"), ("2002-05-05", "Helicopters")),
+            (("2003-04-10", "Magellan"), ("2003-04-12", "Magellan Reprise"))])
+        for _, _, j, m in d["notedFinishes"]:
+            self.assertTrue(marks.get((j, m), 0) & unfinished)
+
+    def test_a_noted_finish_fails_the_build_when_a_track_has_moved_and_ships_nothing_without_its_shows(self):
+        shows = [{"slug": end[0]} for pair in export.NOTED_FINISHES for end in reversed(pair)]
+        tracks = {slug: [{"set_name": s, "position": p, "song_title": title}]
+                  for pair in export.NOTED_FINISHES for slug, s, p, title in pair}
+        self.assertEqual(export.noted_finish_rows(shows, tracks), [[1, 0, 0, 0], [3, 0, 2, 0]])
+        self.assertEqual(export.noted_finish_rows(shows[1:], tracks), [[2, 0, 1, 0]])
+        self.assertEqual(export.noted_finish_rows([], {}), [])
+        for moved in ({"song_title": "Spacebird"}, {"position": 9}):
+            slug = shows[0]["slug"]
+            with self.assertRaises(SystemExit):
+                export.noted_finish_rows(shows, {**tracks, slug: [{**tracks[slug][0], **moved}]})
+
     def test_lineup_runs_give_every_show_the_sources_lineup(self):
         """Every exported show the source gives a lineup carries it (all but two 2006 Higher Ground nights,
         to 2026), in runs that start at the first show and change only where the lineup does."""

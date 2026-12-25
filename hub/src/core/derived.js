@@ -334,12 +334,18 @@ HUB.makeDerived = function makeDerived(D) {
     return Object.freeze({ shows, tracks, secs, relisten, songs: takes().size });
   });
 
-  // The source's completions that count as a finish: the earlier play is marked unfinished and the later
-  // one ending only. A link with either mark missing proves neither, so nothing else reads D.completions.
-  const finishes = once('finishes', () => D.completions.filter((c) =>
-    isSong(D.shows[c.open].tracks[c.openK].song) && D.shows[c.open].tracks[c.openK].marks & HUB.MARKS.unfinished && D.shows[c.show].tracks[c.k].marks & HUB.MARKS.endingOnly));
+  // What counts as a finish. The earlier play is always marked unfinished; then either the source links the
+  // later one to it and marks that ending only, or a setlist note names the finish (D.notedFinishes). A link
+  // without both marks proves neither, so nothing else reads D.completions.
+  const finishes = once('finishes', () => {
+    const leftOpen = (c) => { const t = D.shows[c.open].tracks[c.openK]; return isSong(t.song) && t.marks & HUB.MARKS.unfinished; };
+    const marked = D.completions.filter((c) => leftOpen(c) && D.shows[c.show].tracks[c.k].marks & HUB.MARKS.endingOnly);
+    // A noted pair the source has since marked itself is one pair, not two.
+    const held = (n) => marked.some((c) => c.open === n.open && c.openK === n.openK && c.show === n.show && c.k === n.k);
+    return [...marked, ...D.notedFinishes.filter((n) => leftOpen(n) && !held(n))];
+  });
 
-  // Songs left unfinished one night with their finish marked on a later one. Longest wait first.
+  // Songs left unfinished one night with their finish marked or noted on a later one. Longest wait first.
   const unfinished = once('unfinished', () => {
     const at = new Map(setlists().map((s, pos) => [s.i, pos]));
     const out = finishes().map((c) => {

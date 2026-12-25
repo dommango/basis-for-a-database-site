@@ -36,8 +36,8 @@ export function loadHub(modules, dressed = null) {
 // A decoded archive, shaped the way core/data.js hands one to makeDerived. Shows are given as
 // `{ date, venue, countable, songs: [[title, set, segue, secs, allTimer, marks], …], sitIns: [[guest, plays, [k, …]], …],
 // teases: [[k, kind, title, artist], …],
-// finishes: [[k, openDate, openK], …] }`, where marks are the source's bits (core/marks.js) and each finish
-// links that night's track k to the track it finishes on the earlier night dated openDate; every other
+// finishes: [[k, openDate, openK], …], noted }`, where marks are the source's bits (core/marks.js) and each finish
+// links that night's track k to the track it finishes on the earlier night dated openDate (noted is the same, for a finish only a setlist note names); every other
 // field a selector reads is filled in here. A show may also give `cal` and `votes` (its rating), `tape: true` (a
 // relisten recording that finds every one of its songs), and `place: { city, state, lat, lon }` for its venue.
 export function fixture(spec) {
@@ -83,10 +83,10 @@ export function fixture(spec) {
       teases: Object.freeze((s.teases || []).map(([k, kind, title, artist]) => Object.freeze({ k, kind, teased: quote(title, artist) }))),
     });
   });
-  const completions = spec.flatMap((s, i) => (s.finishes || []).map(([k, openDate, openK]) =>
-    Object.freeze({ show: i, k, open: spec.findIndex((o) => o.date === openDate), openK })));
+  const links = (key) => Object.freeze(spec.flatMap((s, i) => (s[key] || []).map(([k, openDate, openK]) =>
+    Object.freeze({ show: i, k, open: spec.findIndex((o) => o.date === openDate), openK }))));
   const songs = titles.map((title, i) => Object.freeze({ i, title, author: 'The Disco Biscuits', original: true,
     timesPlayed: 0, debut: null, lastPlayed: null }));
   return Object.freeze({ built: '2026-01-01', songs: Object.freeze(songs), shows: Object.freeze(shows),
-    showKey: Object.freeze(shows.map((s) => s.date)), guests: Object.freeze(guests), completions: Object.freeze(completions), setNames: ['Set I', 'Set II'] });
+    showKey: Object.freeze(shows.map((s) => s.date)), guests: Object.freeze(guests), completions: links('finishes'), notedFinishes: links('noted'), setNames: ['Set I', 'Set II'] });
 }

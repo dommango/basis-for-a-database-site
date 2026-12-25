@@ -133,12 +133,15 @@
     const key = shows.map((s) => { const n = (seen.get(s.date) || 0) + 1; seen.set(s.date, n); return n === 1 ? s.date : s.date + '-' + n; });
     // The source's completions: each play it links back to an earlier night's. A link alone is no proof that
     // either play was unfinished or finished; core/derived.js reads the marks on both.
-    const completions = Object.freeze((raw.completions || []).map(([showIdx, k, openIdx, openK]) =>
+    const links = (rows) => Object.freeze((rows || []).map(([showIdx, k, openIdx, openK]) =>
       Object.freeze({ show: showIdx, k, open: openIdx, openK })));
+    const completions = links(raw.completions);
+    // The few finishes a setlist note names where the marks don't (NOTED_FINISHES in export.py).
+    const notedFinishes = links(raw.notedFinishes);
     // The band's announced dates the archive has no show for yet, from its official tour page:
     // [date, venue, city, state], sorted. Whether one is still ahead is read against the reader's own clock.
     const upcoming = Object.freeze((raw.upcoming || []).map(([date, venue, city, state]) => Object.freeze({ date, venue, city, state })));
-    return Object.freeze({ built: raw.built, songs: Object.freeze(songs), shows: Object.freeze(shows), showKey: Object.freeze(key), guests, completions, teased, upcoming,
+    return Object.freeze({ built: raw.built, songs: Object.freeze(songs), shows: Object.freeze(shows), showKey: Object.freeze(key), guests, completions, notedFinishes, teased, upcoming,
       setNames: SET_NAMES, counts: Object.freeze(raw.counts) });
   }
 
