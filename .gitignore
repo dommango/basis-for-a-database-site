@@ -11,8 +11,9 @@ playwright-report/
 # hub/fetch_setlists.py's raw cache holds the source's fan-written text: never committed
 /private/
 
-# Local agent settings
-.claude/
+# Local agent settings; the shared skills are committed
+.claude/*
+!.claude/skills/
 
 # make_fixture_archive.py's stand-in archive (npm run build:fixture)
 /fixture-archive/

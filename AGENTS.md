@@ -84,6 +84,9 @@ instead. Every test is offline — no live network.
 - **Tests never hit the network.** `hub/tests/*` serve the built page from a
   local static server and assert on `log.requests` (see A7 above) rather
   than hitting real hosts.
+- **A merge is not done until the live site is checked.** After a merge to
+  `main` that touches `hub/` or `server/`, follow `.claude/skills/verify/SKILL.md`:
+  its script waits for the deploy and plays real tapes, which no test does.
 - **discobiscuits.net is the golden source of truth for every fact.**
   Phantasy Tour is the second source; anything else (relisten, press,
   hand-kept tables) is only a fallback, and must be labelled when used.
