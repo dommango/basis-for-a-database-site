@@ -97,12 +97,14 @@
   }
 
   // When each step and each line of a scene starts, in seconds, in a scene dur seconds long. A step's weight is its
-  // share of the time; a line starts with the step that reaches its show (or at its share of the scene).
+  // share of the time; a line starts with the step that reaches its show (or at its share of the scene), and never
+  // before the line above it.
   function layout(scene, dur) {
     const cum = [0]; for (const s of scene.steps) cum.push(cum.at(-1) + s.w);
     const total = cum.at(-1);
     const stepOf = (i) => { const n = scene.steps.findIndex((s) => s.i >= i); return n < 0 ? scene.steps.length - 1 : n; };
-    const marks = scene.lines.map((l, n) => (n === 0 ? 0 : l.i == null ? l.at * total : cum[stepOf(l.i)]));
+    const asked = scene.lines.map((l, n) => (n === 0 ? 0 : l.i == null ? l.at * total : cum[stepOf(l.i)]));
+    const marks = asked.map((m, n) => Math.max(...asked.slice(0, n + 1)));
     const bounds = [...marks, total], secs = fit(marks.map((m, n) => ((bounds[n + 1] - m) / total) * dur), dur);
     const lineAt = [0]; for (const s of secs.slice(0, -1)) lineAt.push(lineAt.at(-1) + s);
     function when(w) {

@@ -69,7 +69,7 @@
     const years = Math.floor(k.days(at.caught, at.aloneFrom) / 365.25);
     return { id: 'scramble', title: `${SEASONS[+shows[turns[0].from].date.slice(5, 7) - 1]} ${k.yr(turns[0].from)}`, dur: 16, short: 8, from: at.alone, to: at.aloneFrom,
       shot: { kind: 'rows', top: 1, rows: 5 }, focus: [king], lit: takers, steps: hold(held, at.aloneFrom, 44, { beat: true }),
-      lines: [said(`It does not last. ${list(takers.map(title))} each take the top.`),
+      lines: [said(`It does not last. ${list(takers.map(title))} ${takers.length === 1 ? 'takes' : 'each take'} the top.`),
         on(back.at(-1).from, `${title(king)} takes it back ${times(back.length)}.`),
         on(at.aloneFrom, `Alone again. Nobody draws level for ${years} years.`)],
       tape: k.tape(king, at.aloneFrom, 'the night its long stretch alone began') };
@@ -108,9 +108,10 @@
     const held = after.reduce((steps, c) => hold(steps, c.i, 90), even(k, at.inTen, eve));
     return { id: 'door', title: 'The top ten shuts', dur: 16, from: at.inTen, to: eve, shot: { kind: 'follow', song: climber, rows: 10, lead: 3 },
       focus: [climber], lit: after.flatMap((c) => [...c.inn, ...c.out]), steps: hold(held, at.third, 130, { beat: true }),
+      // The climber may reach the first three before or after a song comes in: the lines go in the order of their shows.
       lines: [said(`In the ${word(yr(L) - yr(at.inTen))} years since, the top ten has let in ${word(at.after.length)} new song${at.after.length === 1 ? '' : 's'}.`),
-        ...after.map((c) => on(c.i, `${list(c.inn.map(title))} in, ${list(c.out.map(title))} out.`)),
-        on(at.third, `${title(climber)} keeps climbing: ${ord(k.row(climber, at.third))}.`)],
+        ...[...after.map((c) => on(c.i, `${list(c.inn.map(title))} in, ${list(c.out.map(title))} out.`)),
+          on(at.third, `${title(climber)} keeps climbing: ${ord(k.row(climber, at.third))}.`)].sort((a, b) => a.i - b.i)],
       tape: k.tape(climber, at.inTen, 'the night it entered the top ten') };
   }
 
