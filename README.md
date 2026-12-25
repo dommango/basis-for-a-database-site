@@ -1132,9 +1132,10 @@ From `NIGHTS_FROM` (#15, 26 December 2026) the night is played as well, and a da
 - **The year is theirs for the asking**, free, for as long as the day is open, the song named or not: Show me the year gives the same fact a
   wrong name would have earned, and the night step then lists only that year's nights. That it was asked for is kept with
   the day and sent with the game (`revealed`); nothing is made of it yet.
-- **No take drawn from #15 on comes round again** until its pool has been walked (`once`): a round of 782 all-timer takes and 184
-  Marlon-era ones, so about two and a half years before a repeat, since a repeat would hand the night to anyone
-  who remembered it. Takes from #1 to #14 aren't counted as drawn, so one of those can still come up. Days before `NIGHTS_FROM` keep the draw, the hints and the score they were played on.
+- **No take drawn from #15 to #20 comes round again** within those days (`once`), since a repeat would hand the night to
+  anyone who remembered it. Takes from #1 to #14 aren't counted as drawn there, so one of those can still come up. From
+  `LIST_FROM` (#21) on, the list's own round decides what can repeat, as described above.
+  Days before `NIGHTS_FROM` keep the draw, the hints and the score they were played on.
 
 The finished day is a card like a tape's label (`hub/src/modules/name-that-jam-result.js`): the badge, the score, the song
 with its squares, the night, and the two points for both. It says how far off a wrong call was (`closeness` in
