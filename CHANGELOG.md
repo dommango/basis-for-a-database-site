@@ -11,7 +11,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - The detail lives in the view itself, not here.
 
 ## 2026-12-25
-- Unfinished keeps to what discobiscuits.net marks: a song left unfinished, and a later play marked as its ending. That leaves 15 pairs. Every other unfinished play says no finish is noted.
+- Unfinished keeps to what discobiscuits.net marks: a song left unfinished, and a later play marked as its ending. That leaves 15 pairs. A play with no finish noted says so.
 
 ## 2026-12-24
 - New: It’s Good to Have You in the Band. See every song played with Marlon Lewis on drums, press play to light up each first time, and search the songs still to come.

@@ -528,8 +528,9 @@ def flag_rows(con, shows, tracks):
 
 def completion_rows(con, shows, tracks):
     """The source's completions: [showIdx, trackIdx, openShowIdx, openTrackIdx] for each play
-    that finishes a song left open on an earlier night, both ends exported. An archive from
-    before the get_setlists import has no completions table, and ships none."""
+    it links back to an earlier night's, both ends exported. A link alone is no finish; the page
+    checks the marks on both plays (src/core/derived.js). An archive from before the
+    get_setlists import has no completions table, and ships none."""
     tables = {r[0] for r in con.execute("select name from sqlite_master where type = 'table'")}
     if "completions" not in tables:
         return []
