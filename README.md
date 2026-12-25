@@ -144,7 +144,7 @@ hub/            The page itself
                  where each night sits on the tree rings and where the drummer changes step across, from core/tree-rings.js; top-songs-run.test.mjs:
                  the plays, places, ties and moves after each show in Top songs over the years, from modules/top-songs-run.js, on that harness;
                  top-songs-play.test.mjs: its playback, every show in turn at the speed picked and by a timer with motion off, from modules/top-songs-play.js; in-the-band.test.mjs: first times with Marlon, bust-outs,
-                 debuts, guest drummers and the songs still to come, from modules/in-the-band-facts.js, on that harness; tape.test.mjs: Dissect a show's
+                 debuts, guest drummers, the songs still to come and their chances, from modules/in-the-band-facts.js and in-the-band-chance.js, on that harness; tape.test.mjs: Dissect a show's
                  setlist as tape from modules/one-show-tape.js; tape-cue.test.mjs: where a song starts on its tape and which song each tape track is, from core/player.js; every-show-solid.test.mjs: Every show's 3D mark, its even
                  places, the exact assignment and the clock from modules/every-show-solid.js; lengths.test.mjs: each track's length,
                  the source's own first and relisten's only in its place, from core/data.js; eras.test.mjs: the drummer-era bands
