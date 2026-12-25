@@ -45,7 +45,8 @@
       const haystack = fold([s.date, s.venue.name, s.venue.city, s.venue.state].filter(Boolean).join(' '));
       return { kind: 'show', i: s.i, label, haystack };
     });
-    const songs = ctx.data.songs.map((song) => ({
+    // Drumz is no song, so it is not offered as one; the nights that list it are still found as shows.
+    const songs = ctx.data.songs.filter((song) => HUB.segueWords.isSong(ctx, song.i)).map((song) => ({
       kind: 'song', i: song.i, label: `${song.title} · ${HUB.fmt(song.timesPlayed)} play${song.timesPlayed === 1 ? '' : 's'}`,
       haystack: fold(song.title),
     }));

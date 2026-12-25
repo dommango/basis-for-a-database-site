@@ -1,4 +1,4 @@
-// One shared tooltip. Rows are [label, value] pairs built with textContent, never innerHTML,
+// One shared tooltip. Rows are [label, value] pairs, or [label, value, rest], built with textContent, never innerHTML,
 // because venue names and reviews are external data.
 (function () {
   // No role/aria-live: every pointer hover would otherwise be announced, and the facts a
@@ -13,6 +13,7 @@
       if (Array.isArray(row)) {
         if (row[0]) line.append(HUB.el('span', { class: 'k', text: row[0] + ' ' }));
         line.append(HUB.el('span', { class: i === 0 ? 'h' : '', text: row[1] }));
+        if (row[2]) line.append(HUB.el('span', { class: 'k', text: row[2] }));
       } else line.append(HUB.el('span', { class: i === 0 ? 'h' : '', text: row }));
       tip.append(line);
     });

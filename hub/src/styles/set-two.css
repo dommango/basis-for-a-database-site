@@ -2,16 +2,38 @@
 .scrub{display:inline-flex;align-items:center;justify-content:center;min-width:2.4em;min-height:44px;margin:0 2px;padding:0 6px;
   font:600 1.05em var(--mono);color:var(--text);cursor:ew-resize;touch-action:none;box-shadow:inset 0 -1.5px 0 var(--segue);vertical-align:middle}
 .web-wrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:start}
-.web-ego{display:grid;gap:10px;font-size:.9rem;min-width:0}
+.web-stage{scroll-margin-top:calc(var(--deck-h) + 8px)}
+.web-keys{display:grid;margin:4px 0 20px}
+.web-key{grid-area:1/1;align-self:start;gap:8px 26px}
+.web-key.off{visibility:hidden}
+.web-key span{display:inline-flex;align-items:center;gap:8px}
+.web-key svg{flex:none;overflow:visible}
+.web-keys.compact .web-key{font-size:.72rem}
+.web-keys.compact .web-key span{gap:7px}
+.web-keys.compact .key-into{display:none}
+.web-ego,.ego-now,.ego-rest{display:grid;gap:10px;font-size:.9rem;min-width:0}
+.ego-rest:empty{display:none}
 .ego-h{font-size:1.25rem}
-.ego-site,.takes-site{justify-self:start;display:inline-flex;align-items:center;min-height:44px;font-size:.85rem}
-.takes-site[hidden]{display:none}
-.ego-bars{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-family:var(--mono);font-size:.78rem}
-.ego-bars li{display:grid;grid-template-columns:minmax(0,1fr) 70px 3ch;gap:8px;align-items:center}
-.eb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ego-h:focus{outline:none}
+.ego-lead{font-size:1rem}
+.ego-back,.ego-site,.takes-site{justify-self:start;display:inline-flex;align-items:center;min-height:44px;font-size:.85rem}
+.ego-back{font-size:.9rem;font-weight:500}
+.ego-back[hidden],.ego-site[hidden],.takes-site[hidden]{display:none}
+.ego-cols{display:flex;justify-content:space-between;padding-bottom:8px;box-shadow:inset 0 -1px 0 var(--rule)}
+.ego-bars,.ego-into{list-style:none;margin:0;padding:0;font-family:var(--mono);font-size:.78rem}
+.eb-row{width:100%;padding:0;min-height:36px;display:grid;grid-template-columns:minmax(0,1fr) 70px 3ch;gap:8px;align-items:center;text-align:left;font:inherit;color:var(--text)}
+.eb-row .num{text-align:right}
+.eb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:2px;box-shadow:inset 0 -1px 0 var(--rule)}
+.eb-row:hover .eb-name{box-shadow:inset 0 -1.5px 0 var(--segue)}
 .eb-bar{height:6px;background:var(--rule)}
 .eb-bar i{display:block;height:100%;background:var(--segue-fill)}
-@media (max-width:900px){.web-wrap{grid-template-columns:minmax(0,1fr)}}
+.ego-into{line-height:1.7;color:var(--text-muted)}
+.ego-into li{display:inline}
+.ego-into li:not(:last-child)::after{content:' · '}
+.ego-into b{color:var(--text);font-weight:500}
+/* Beside the picture a long list scrolls in its own box. Under it, on a phone, the page does the scrolling. */
+@media (min-width:901px){.ego-bars,.ego-into{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--ground-fill) transparent}.ego-bars{max-height:342px}.ego-into{max-height:16em}}
+@media (max-width:900px){.web-wrap{grid-template-columns:minmax(0,1fr)}.eb-row{min-height:44px}}
 
 /* Song timelines */
 .life-controls{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center}

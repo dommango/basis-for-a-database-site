@@ -1,4 +1,4 @@
-// Segue Network helpers: graph building, particle allocation and the hyperbolic lattice behind the network.
+// Segue Network helpers: graph building, the lines' bow, particle allocation and the hyperbolic lattice behind the network.
 (function () {
   HUB.webGraph = {
     plays(ctx) {
@@ -8,12 +8,41 @@
     },
     // Keep node objects (and their positions) across threshold changes.
     build(ctx, min, plays, prev) {
-      const pairs = ctx.derived.pairs().list.filter((p) => p.c >= min && p.a !== p.b);
+      const pairs = HUB.segueWords.segues(ctx).filter((p) => p.c >= min);
       const old = new Map((prev || []).map((n) => [n.id, n]));
       const ids = [...new Set(pairs.flatMap((p) => [p.a, p.b]))];
       const nodes = ids.map((id) => old.get(id) || { id, name: ctx.data.songs[id].title, p: plays.get(id) });
       const links = pairs.map((p) => ({ source: p.a, target: p.b, c: p.c }));
       return { nodes, links };
+    },
+    // Where songs new to the web start: the big knot of songs that all reach one another in the middle, and the small
+    // groups that never touch it down the two sides, so they don't push it off centre.
+    seed(nodes, links, W, H) {
+      const group = new Map(nodes.map((n) => [n.id, n.id]));
+      const root = (id) => { let r = id; while (group.get(r) !== r) r = group.get(r); return r; };
+      for (const l of links) group.set(root(l.source.id ?? l.source), root(l.target.id ?? l.target));
+      const size = new Map(), ties = new Map();
+      for (const l of links) for (const end of [l.source, l.target]) ties.set(end.id ?? end, (ties.get(end.id ?? end) || 0) + 1);
+      for (const n of nodes) size.set(root(n.id), (size.get(root(n.id)) || 0) + 1);
+      const order = [...size].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([id]) => id), sides = Math.max(1, order.length - 1);
+      nodes.forEach((n) => {
+        const k = order.indexOf(root(n.id)), jx = HUB.hash01(n.id, 5) - 0.5, jy = HUB.hash01(n.id, 6) - 0.5;
+        n.ties = ties.get(n.id) || 0;
+        n.aside = k === 0 ? 0 : k % 2 ? 1 : -1;
+        if (n.x != null) return;
+        n.x = k === 0 ? W / 2 + jx * W * 0.45 : W * (n.aside > 0 ? 0.92 : 0.08) + jx * 60;
+        n.y = k === 0 ? H / 2 + jy * H * 0.7 : H * (k / (sides + 1)) + jy * 60;
+      });
+    },
+    // A line bows to the right of its way from one song to the next, so A into B and B into A are two lines.
+    bend(l) {
+      const dx = l.target.x - l.source.x, dy = l.target.y - l.source.y;
+      return { x: (l.source.x + l.target.x) / 2 - dy * 0.16, y: (l.source.y + l.target.y) / 2 + dx * 0.16 };
+    },
+    // The place a share t of the way along that bow.
+    along(l, t) {
+      const c = this.bend(l), a = (1 - t) * (1 - t), b = 2 * t * (1 - t), d = t * t;
+      return { x: a * l.source.x + b * c.x + d * l.target.x, y: a * l.source.y + b * c.y + d * l.target.y };
     },
     // The home tile's network on its 120x46 canvas: the song with the most partners (ring 0), the songs it trades the
     // most segues with (ring 1), up to two strong partners of each (ring 2). Equal counts
