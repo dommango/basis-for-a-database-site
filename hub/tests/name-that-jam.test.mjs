@@ -141,7 +141,7 @@ test('a day passes over the song really played the day before, even when that da
 
 test('every third day comes from the Marlon era at first, one day in seven from the easier rules; the rest from the jam chart’s all-timers', () => {
   const p = pools(archive([...many(30), ...many(30, 2025).map((s) => ({ ...s, date: '2026' + s.date.slice(4) }))]));
-  for (let d = 1; d < LIST; d++) assert.equal(G.pick(p, d).show.date >= MARLON, d % (d < EASY ? 3 : 7) === 0, `day ${d}`);
+  for (let d = 1; d < LIST; d++) assert.equal(G.pick(p, d).show.date >= MARLON, (G.DRAWN_AS[d] ?? d) % (d < EASY ? 3 : 7) === 0, `day ${d}`);
   const onlyOld = pools(archive(many(10)));
   assert.ok(G.pick(onlyOld, 3), 'a Marlon day with no Marlon takes still has a jam');
 });
@@ -154,6 +154,18 @@ test('a take added to the archive leaves a day alone unless it is the new pick',
     if (was !== now) moved++;
   }
   assert.ok(moved < 12, `${moved} days moved`);
+});
+
+test('a retired take is never drawn from the first day it is out, and the days before that keep it', () => {
+  const [key] = G.RETIRED, [night, k] = key.split('#');
+  const A = archive([...many(12), { date: night, songs: Array.from({ length: +k + 1 }, (_, i) => [`Other ${i}`]) }]), p = pools(A);
+  G.RULES.forEach((r, i) => assert.equal(p[i].loved.some((t) => t.key === key), r.from < G.RETIRED_FROM && !r.listed, `rules from #${r.from}`));
+  for (let d = G.RETIRED_FROM; d < G.RETIRED_FROM + 300; d++) assert.ok(G.pick(p, d).key !== key, `#${d} drew a retired take`);
+  assert.ok(HUB.jamList.every((x) => !G.RETIRED.has(x.key)), 'the list holds a retired take');
+});
+
+test('one day only was ever drawn again', () => {
+  assert.deepEqual(Object.keys(G.DRAWN_AS), ['15']);
 });
 
 test('the clip starts past the opening: a third of the way in at first, a fifth from the easier rules', () => {
@@ -213,8 +225,11 @@ test('no day open anywhere right now draws another take, or starts anywhere but 
       assert.equal(G.startAt(show, 0, d), live.jamGame.startAt(show, 0, d), `#${d} is open: its start can't change now`);
     }
   }
+  // #15 was drawn again while open, once, on the site owner's order (DRAWN_AS). It is let through only until origin/main
+  // has the change; from then on it is held like any other day.
+  const again = source.includes('DRAWN_AS') ? [] : [15];
   const drawn = (R, d) => { const A = listed(), take = R.pick(R.pools(A.shows, A.songs, A.key, MARLON), d); return `${take.key} ${R.startAt(take.show, take.k, d)}`; };
-  for (let d = from; d <= to; d++) assert.ok(drawn(G, d) === drawn(live.jamGame, d), `#${d} is open: its take and start can't change now`);
+  for (let d = from; d <= to; d++) if (!again.includes(d)) assert.ok(drawn(G, d) === drawn(live.jamGame, d), `#${d} is open: its take and start can't change now`);
 });
 
 // The nights of the committed list as an archive: every listed take at its own place, twenty minutes long, on the

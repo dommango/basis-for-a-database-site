@@ -95,6 +95,17 @@
   // db2026-07-04 (4 July 2026, Borgata), confirmed 14 December 2026.
   const EXCLUDED_SHOWS = new Set(['2026-07-04']);
 
+  // Takes judged by ear to make a poor game: every draw from RETIRED_FROM on passes over them. They are takes' keys and
+  // nothing more: never say here which day one was drawn for.
+  const RETIRED_FROM = NIGHTS_FROM;
+  const RETIRED = new Set(['2003-04-11#8']);
+  // A day drawn again: its number, and the number its draw is made with in place of it, which picks the pool and the hash.
+  // One day, once. #15 was already open east of Europe when this came in, and a day open anywhere is never changed; it was
+  // changed all the same, on the site owner's explicit order of 25 December 2026, because its clip was too indistinct to
+  // name and nobody was on its board yet. The number was chosen so that the draw lands on a clip already judged fair by ear.
+  // Not a way to change any other open day.
+  const DRAWN_AS = Object.freeze({ 15: 96110 });
+
   // The rules a day is played by: the last set that has begun by then.
   const rulesFor = (day) => RULES.reduce((at, r) => (day >= r.from ? r : at), RULES[0]);
 
@@ -139,7 +150,7 @@
   }
 
   // Under rules that draw from the list, `loved` is every take on it that can be the answer, and there is no Marlon pool.
-  function gather(shows, songs, keyOf, marlonFrom, secsOf, { minPlays, listed }) {
+  function gather(shows, songs, keyOf, marlonFrom, secsOf, { from, minPlays, listed }) {
     const loved = [], marlon = [], list = new Map(listed ? HUB.jamList.map((x) => [x.key, x.song]) : []);
     for (const show of shows) {
       if (!show.countable || EXCLUDED_SHOWS.has(show.date)) continue;
@@ -147,6 +158,7 @@
         const song = songs[t.song];
         if (secsOf(show, t) < MIN_SECS || song.timesPlayed < minPlays || VEHICLE.test(song.title)) continue;
         const take = Object.freeze({ show, k: t.k, song: t.song, key: `${keyOf(show)}#${t.k}` });
+        if (from >= RETIRED_FROM && RETIRED.has(take.key)) continue;
         if (listed) { if (list.get(take.key) === song.title) loved.push(take); }
         else if (show.date >= marlonFrom) marlon.push(take);
         else if (t.allTimer) loved.push(take);
@@ -157,12 +169,13 @@
 
   // A day's pool. A small archive (a contributor's own, or the test fixture) may have no take under a day's rules;
   // that day then draws on the takes of the latest rules that have some, so the game still has a jam.
-  function poolFor(all, day) {
+  // `as` is the number the day is drawn with (DRAWN_AS), its own but for a day drawn again.
+  function poolFor(all, day, as = day) {
     const r = rulesFor(day);
     let at = RULES.indexOf(r);
     while (at > 0 && !all[at].loved.length && !all[at].marlon.length) at--;
     const p = all[at];
-    return r.marlonEvery && day % r.marlonEvery === 0 && p.marlon.length ? p.marlon : p.loved.length ? p.loved : p.marlon;
+    return r.marlonEvery && as % r.marlonEvery === 0 && p.marlon.length ? p.marlon : p.loved.length ? p.loved : p.marlon;
   }
 
   // The lowest takes of a pool by hash for a day, passing over any already `spent`: `ok` the lowest whose song is
@@ -183,12 +196,12 @@
   // no take comes round again until nearly all have been played; `drawn` carries those sets from day to day, a pool
   // each. A round that has only yesterday's song left ends there rather than giving that song two days running.
   function choose(all, day, before, drawn) {
-    const pool = poolFor(all, day);
-    if (!rulesFor(day).once) { const { ok, top } = lowest(pool, day, before, null); return ok || top; }
+    const as = DRAWN_AS[day] ?? day, pool = poolFor(all, day, as);
+    if (!rulesFor(day).once) { const { ok, top } = lowest(pool, as, before, null); return ok || top; }
     let spent = drawn.get(pool) || new Set();
     if (spent.size >= pool.length) spent = new Set();
-    let { ok, top } = lowest(pool, day, before, spent);
-    if (!ok) { spent = new Set(); ({ ok, top } = lowest(pool, day, before, spent)); }
+    let { ok, top } = lowest(pool, as, before, spent);
+    if (!ok) { spent = new Set(); ({ ok, top } = lowest(pool, as, before, spent)); }
     const take = ok || top;
     if (take) spent.add(take.key);
     drawn.set(pool, spent);
@@ -444,7 +457,7 @@
   // Whether the reader has finished a song on any day before `today`.
   const playedBefore = (record, today) => Object.entries(record.days).some(([day, g]) => +day < today && !!g.r);
 
-  HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, LIST_FROM, SONG_GAP, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS,
+  HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, LIST_FROM, SONG_GAP, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS, RETIRED, RETIRED_FROM, DRAWN_AS,
     rulesFor, stepsFor, dateOf, dayNumber, openDays, closesAt, closedEverywhere, pools, archivePools, pick, nights, startAt, hints,
     readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
     replay, withNight, namedAt, board, points, score, maxScore, badge, states, next, week, weekOf, playedBefore, squares, nightSquare, shareText, stats });
