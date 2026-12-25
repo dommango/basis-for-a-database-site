@@ -1,7 +1,7 @@
 // The sound of the Top songs film: under each scene the tape of the song it is about (the story's tape rule,
 // top-songs-story.js), streamed from archive.org through api.relisten.net as Hear the tape does. Nothing is fetched
-// until the reader presses Watch the story or the film's Sound button; watched without sound, no host is asked for
-// anything.
+// until the reader presses Watch the story, The 1-minute cut or the film's Sound button; watched without sound, no
+// host is asked for anything.
 //  - The tapes go through Bisco Cracked's mixer (HUB.crackedMixer): a scene's tape crosses in over the one before
 //    once it is really playing, and the next scene's tape is found and held ready AHEAD seconds before it is due.
 //  - A take runs on for up to a minute, so the stretch after the one that sounds is fetched FETCH seconds ahead: an
@@ -185,7 +185,7 @@
       line,
       at,
       setCut(next) { cut = next; parts = stretches(next); },
-      // The Sound button, and Watch the story's own press. t: the film's second.
+      // The Sound button, and a press that opens the film with sound. t: the film's second.
       toggle(t) { if (on) off(); else turnOn(t); told(); },
       // Does a tape sound, or is there none to wait for? The film's start waits on this, a few seconds at most.
       settled: () => !on || (owns(heard) && heard.voice.live) || (!!wanted && wanted.state === 'failed'),
