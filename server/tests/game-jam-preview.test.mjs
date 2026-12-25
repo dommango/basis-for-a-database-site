@@ -92,7 +92,7 @@ test('the cards are the days open somewhere, locked, then two weeks to come, and
     assert.ok(!(await page(base, cookie, '?days=182')).includes('more days'));
     for (const day of run(14)) {
       const card = cardOf(html, day), locked = day <= OPEN_TO;
-      assert.deepEqual([card.includes('open somewhere: locked'), card.includes('data-verdict'), card.includes('<textarea')], [locked, !locked, !locked], `day ${day}`);
+      assert.deepEqual([card.includes('class="tag">locked<'), card.includes('data-verdict'), card.includes('<textarea')], [locked, !locked, !locked], `day ${day}`);
       assert.equal(card.match(/data-secs/g).length, 5);
     }
     const { data } = await (await get(base, cookie, '/clips')).json();
@@ -152,7 +152,7 @@ test('a day’s mark locks the moment the day opens anywhere, its clip and mark 
     assert.equal((await mark(base, cookie, { verdict: 'too-easy' })).status, 423);
     assert.deepEqual((await store.jamMarks(DAY, DAY)).map((m) => m.verdict), ['fine']);
     const card = cardOf(await page(base, cookie), DAY);
-    assert.match(card, /Marked Fine: good one</);
+    assert.match(card, />Fine: good one</);
     assert.ok(!card.includes('data-verdict') && card.includes('data-secs'));
     assert.ok((await (await get(base, cookie, '/clips')).json()).data.some((c) => c.day === DAY));
     at = opens + 3 * DAY_MS;

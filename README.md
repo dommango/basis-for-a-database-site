@@ -125,7 +125,7 @@ hub/            The page itself
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
                  biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, top-songs-film.mjs, name-that-jam.mjs, name-that-jam-wait.mjs, name-that-jam-board.mjs, past-jams.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
-                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs, home-banner.mjs and move-jam.mjs, which hold on any archive; jam-fixture.mjs
+                 smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs, home-banner.mjs, move-jam.mjs and jam-preview.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
                  and node:test suites (build-jam.test.mjs: the build refuses a jam.json with no usable
                  beat grid; drum-jam.test.mjs: Drumz, a drum jam and not a song, out of every count and list and on its own nights' setlists only, from core/drum-jam.js; unfinished.test.mjs: the Unfinished pairs core/derived.js reads off the source's completions, marks and noted finishes, loaded by
@@ -194,14 +194,15 @@ hub/            The page itself
 server/         Express app: serves hub/dist/
   db.js         Postgres pool and the migration runner (migrations/, applied at boot)
   migrations/   versioned, idempotent SQL: the reader_feedback, game_cards, game_nights, game_fives and game_jams tables,
-                 and what /admin/game/jams keeps (hidden names, day notes, the log of changes, how many browsers reached each step)
+                 and what /admin/game/jams keeps (hidden names, day notes, the log of changes, how many browsers reached each step, the marks on days to come)
   feedback/     POST /api/feedback (reader notes) and /admin/feedback (the private triage page)
   game/         the Sixer Card's and Tonight's Five's /api/game/sixer routes, the run and its locks, the stores,
                  the setlist reader, /admin/game (where each night's setlist is confirmed) and its
                  discobiscuits.net pre-fill (source.js); and Call the Jam's daily, weekly and all-time boards and step counts at /api/game/jam
                  (jam-route.js), its answers worked out by the page's own rules (jam.js), its totals in jam-totals.js,
                  where the open days' tapes are kept (jam-tape.js)
-                 and its boards looked after at /admin/game/jams (jam-admin.js, jam-moderation*.js)
+                 and its boards looked after at /admin/game/jams (jam-admin.js, jam-moderation*.js), its days to come
+                 heard and marked at /admin/game/jams/upcoming (jam-preview*.js, jam-marks.js)
   tests/        node:test unit/integration tests
 ```
 
@@ -457,9 +458,10 @@ a name held by another device, a save after the night starts refused, fives scor
 result above the entry, a player's own row marked and linked to on every board, a row opening its picks by tap or key, the
 Sixer Card's late-fan link and its scored board, and a copy with no game server), and the home banner suite
 (`tests/home-banner.mjs`: the home screen's announcements turning by themselves, held still under the pointer, the focus
-and reduced motion, closed for good, taken down once out of date, each opening what it announces, and at phone and desk width), and the Move your games suite (`tests/move-jam.mjs`: a link
+and reduced motion, closed for good, taken down once out of date, each opening what it announces, and at phone and desk width), the Move your games suite (`tests/move-jam.mjs`: a link
 or a pasted code carrying the key, name and games, the link cleared from the address before the error reporter sees it and kept
-out of the offline copy, and a device with its own games asked before any are merged or replaced). `node
+out of the offline copy, and a device with its own games asked before any are merged or replaced), and the days-to-come suite (`tests/jam-preview.mjs`: the
+admin's board naming no song or night until asked, each clip's start and length, marks kept, locked or told apart when a day's jam changes, on invented jams). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes, data dictionary and Release notes pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
@@ -911,9 +913,9 @@ commits:
 | `GOATCOUNTER_CODE` | no | A GoatCounter site code (lowercase letters, digits, hyphens only; not a secret). When set, the page counts a visit to each view, a press of a Try button, a press of Hear the tape, Play this night or Play the tour, Bisco Cracked's card being made (its last card reached) or shared (saved, copied or shared, not a closed share sheet), a visit running installed from the Home Screen, and the add-to-Home-Screen hint being shown, dismissed or used to install (`hub/src/core/pwa.js`), through a vendored `count.js` (`hub/src/vendor/goatcounter-count.js`), never a show date, year, song or any show a reader marked. Unset or empty, the page carries no analytics tag and counts nothing. |
 | `PREVIEW_VIEWS` | no (default `hidden`) | `hidden` \| `shown`. While `hidden`, readers are not offered the views registered with `preview: true` (held back until they're ready; `hub/src/core/registry.js` sets out what that hides and the `teaser: true` exception) or the Look-alikes arrangement on Every show. Set `shown` on a preview deployment to offer them to every reader, their tiles on a Workshop shelf after the others. Their addresses (`#teases`) open them either way: a soft gate, not a secret. |
 | `PREVIEW_KEY` | no | 16–128 letters, digits, `-` or `_`. When set, opening the site with `?preview=<key>` sets a 30-day cookie that shows the held-back views to that browser. Unset or empty, no key opens them. |
-| `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the games (Sixer Cards, confirmed setlists, Tonight's Five entries, Call the Jam's daily boards and step counts) are written there, into the `reader_feedback`, `game_cards`, `game_nights`, `game_fives` and `game_jams` tables (and the four behind `/admin/game/jams`) that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
+| `DATABASE_URL` | no (set on Railway) | The project's Railway Postgres, which has a volume. Set, reader feedback and the games (Sixer Cards, confirmed setlists, Tonight's Five entries, Call the Jam's daily boards and step counts) are written there, into the `reader_feedback`, `game_cards`, `game_nights`, `game_fives` and `game_jams` tables (and the five behind `/admin/game/jams`) that `server/migrations/` creates on boot. Unset, a development server keeps both in `FEEDBACK_DIR` instead and a production one refuses them (503; the feedback form points readers to GitHub). A database that cannot be reached or migrated at boot only fails feedback and game calls until a later call migrates it, with no restart; the page still serves. |
 | `FEEDBACK_DIR` | no (default `feedback-store/` beside `server/`) | Development only: where notes and the games are kept, as append-only `feedback.ndjson` and `game.ndjson`, when `DATABASE_URL` is unset. Never served. |
-| `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback` and the setlist page at `/admin/game`, with Call the Jam's boards at `/admin/game/jams`. Never sent to the public page. Unset or empty, neither page exists (404). |
+| `FEEDBACK_ADMIN_TOKEN` | no | 24–256 letters, digits, `-` or `_` (e.g. `openssl rand -hex 32`). Opens the private triage page at `/admin/feedback` and the setlist page at `/admin/game`, with Call the Jam's boards at `/admin/game/jams` and its days to come at `/admin/game/jams/upcoming`. Never sent to the public page. Unset or empty, neither page exists (404). |
 | `DISCOBISCUITS_API_KEY` | no | A discobiscuits.net API key (16–512 characters, no spaces), the kind the archive bot holds. Set, `/admin/game` pre-fills each started night's setlist from discobiscuits.net and the server confirms it once it is finished; it is sent only to discobiscuits.net, as a Bearer token, and never logged or sent to a page. Unset or empty, setlists are pasted by hand. |
 
 A bad `NODE_ENV` or `PORT` stops the boot with `Invalid environment: …`. A
@@ -1243,6 +1245,19 @@ and `game_jam_steps` adds one to that day's number for that step. Nothing kept s
 to another: there is no key, name, address or time, and the request carries no cookie. The browser keeps the list of
 steps it has told for each day still open somewhere (`long-segue:jam-steps`), so it tells each once. The server can't check that, so a private
 window, a cleared browser or a made-up request counts again: these are rough numbers, for the shape of the drop-off.
+
+`/admin/game/jams/upcoming`, linked from there, is for hearing the days to come before anyone plays them
+(`server/game/jam-preview.js`). There is a card for each day open somewhere now and for the next two weeks, with more on
+request. A card plays the day's 1, 2, 4, 8 and 16 second clips from the start the game will use: the day's take and start
+come from the game's own rules (`server/game/jam.js`), and the page plays them with the game's own sound files
+(`jam-preview-script.js`). A day can be marked Fine, Too easy or Too hard, with a note. Marks are kept in `game_jam_marks`
+and never sent to a public page or written to a log; the log says only that a day was marked. A mark belongs to the day
+and the take it had, so if the day's draw changes, the old mark is shown as being for a different jam. Once a day has
+opened anywhere its mark is locked; its clip still plays. Nothing here changes what a day plays.
+
+The page is blind: no song or night is in it, its title or its address until **Show the answer** is pressed, one day at a
+time. The one exception is the browser's own network tab: the page gets each recording's date from the server as it opens, and
+asks `api.relisten.net` for a night by its date when a clip is played.
 
 ## CI
 

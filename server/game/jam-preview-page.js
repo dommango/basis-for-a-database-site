@@ -19,11 +19,11 @@ textarea{width:100%;font:inherit;font-size:1rem;padding:8px 12px;color:var(--tex
 .told{display:grid;gap:2px;margin:12px 0 0;overflow-wrap:anywhere}
 .told[hidden],button[hidden]{display:none}
 .told small{color:var(--muted)}
-.was{margin:12px 0 0;font-size:.875rem;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.was{margin:12px 0;font-size:.875rem;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 .more{display:block;padding:12px 0}
 </style>`;
 
-const words = ({ verdict, note }) => [VERDICTS[verdict], note].filter(Boolean).join(': ');
+const words = ({ verdict, note }) => [VERDICTS[verdict] || 'No mark', note].filter(Boolean).join(': ');
 
 const plays = (day) => `<p class="lead" id="hear-${day}">Hear the clip, in seconds</p>
 <div class="row" role="group" aria-labelledby="hear-${day}">${jamGame.LADDER.map((secs) =>
@@ -37,13 +37,13 @@ ${esc(mark?.note)}</textarea></label>
 <button type="button" data-save hidden>Save note</button>
 <p class="say" role="status" data-saved></p>`;
 
-const heldMark = (mark) => `<p class="was">${mark ? `Marked ${esc(words(mark))}` : 'Never marked'}</p>`;
+const heldMark = (mark) => `<p class="was">${mark ? esc(words(mark)) : 'Never marked'}</p>`;
 const otherMark = (mark) => `<p class="was"><b>For a different jam</b>, which this day has since dropped: ${esc(words(mark))}</p>`;
 
 // A day as jam-preview.js gives it: { day, take, locked, hasTape, mark, others }; `take` is null with nothing to play.
 function dayCard({ day, take, locked, hasTape, mark, others }) {
   const attrs = take ? ` data-take="${take}" data-marked="${mark?.verdict || ''}"${locked ? ' data-locked' : ''}` : '';
-  const tag = locked ? ' <span class="tag">open somewhere: locked</span>' : '';
+  const tag = locked ? ' <span class="tag">locked</span>' : '';
   const body = take ? `${hasTape ? plays(day) : '<p class="say">There is no tape to play for this day.</p>'}
 ${locked ? heldMark(mark) : marking(day, mark)}` : '<p class="say">There is no jam for this day.</p>';
   return `<section class="note" id="day-${day}" data-day="${day}"${attrs}>
@@ -61,7 +61,7 @@ export function upcomingPage({ days, shown, more }) {
   return layout(JAM_UPCOMING_TITLE, `${EXTRA}
 <h1>${JAM_UPCOMING_TITLE}</h1>
 <p><a href="${JAM_ADMIN_PATH}">${JAM_ADMIN_TITLE}</a></p>
-<p class="count">Each day’s real clip, from where the game will start it. The song and night stay hidden until you ask, a day at a time. A mark saves as you make it; press it again to take it off. Once a day has opened anywhere, its mark is locked.</p>
+<p class="count">Each day’s real clip, from where the game will start it. The song and night stay hidden until you ask, a day at a time. A mark saves as you make it; press it again to take it off. A day marked locked has already opened somewhere in the world: it still plays, but its mark can’t change.</p>
 <noscript><p class="msg">This page needs JavaScript to play the clips and keep the marks.</p></noscript>
 <div data-upcoming="${JAM_UPCOMING_PATH}" data-days="${shown}">
 ${days.map(dayCard).join('\n')}
