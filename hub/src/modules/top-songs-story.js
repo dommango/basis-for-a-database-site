@@ -195,19 +195,19 @@
     // night when the film stands there; a night (its show) where it stands on one with no tape of the song; a run
     // (its nights) where it stops, STAND seconds or more each and not at a held moment, on two or more such nights
     // one after another with under LINE seconds of passing shows between them; else null, the take as it is. A held
-    // moment, a stop on a taped night or the take's own night going by ends a run. A stretch of null shorter than
-    // STAND keeps the line before it (or, opening a scene, takes the one after), so no line flashes by; the take's
-    // own night is never under a line that says a night is missing.
+    // moment ends a run, and so does any night with a tape of the song, even one that only goes by. A stretch of
+    // null shorter than STAND keeps the line before it (or, opening a scene, takes the one after), unless a night
+    // in it has a tape of the song: no such night is ever under a line that says a night is missing.
     const made = new WeakMap();
     function plan(part) {
       if (made.has(part)) return made.get(part);
-      const { scene, lay, tape } = part, own = (u) => u.i === tape.show;
+      const { scene, lay, tape } = part, own = (u) => u.i === tape.show, on = (u) => has(u.i, tape.song);
       const steps = scene.steps.map((s, n) => ({ i: s.i, beat: !!s.beat, from: lay.stepAt[n], to: n + 1 < lay.stepAt.length ? lay.stepAt[n + 1] : part.dur }));
-      const stands = (u) => u.beat || u.to - u.from >= STAND, bare = (u) => stands(u) && !has(u.i, tape.song);
+      const stands = (u) => u.beat || u.to - u.from >= STAND, bare = (u) => stands(u) && !on(u);
       const runs = steps.reduce((all, u, n) => {
         const open = all.at(-1);
         if (bare(u) && !u.beat) return open && !open.shut && u.from - open.to < LINE ? [...all.slice(0, -1), { ...open, last: n, to: u.to, nights: [...open.nights, u.i] }] : [...all, { first: n, last: n, to: u.to, nights: [u.i] }];
-        return open && (stands(u) || own(u)) ? [...all.slice(0, -1), { ...open, shut: true }] : all;
+        return open && (u.beat || on(u)) ? [...all.slice(0, -1), { ...open, shut: true }] : all;
       }, []).map((r) => ({ ...r, nights: Object.freeze([...new Set(r.nights)]) })).filter((r) => r.nights.length > 1);
       const said = steps.map((u, n) => {
         const run = runs.find((r) => r.first <= n && n <= r.last);
@@ -217,7 +217,7 @@
       const spans = said.reduce((all, say, n) => (all.length && all.at(-1).say === say ? [...all.slice(0, -1), { ...all.at(-1), last: n }] : [...all, { say, first: n, last: n }]), []);
       const missing = (x) => !!x && x.say !== null && x.say !== 'tonight';
       const kept = spans.map((x, k) => {
-        const short = x.say === null && steps[x.last].to - steps[x.first].from < STAND && !steps.slice(x.first, x.last + 1).some(own);
+        const short = x.say === null && steps[x.last].to - steps[x.first].from < STAND && !steps.slice(x.first, x.last + 1).some(on);
         const from = !short ? null : missing(spans[k - 1]) ? spans[k - 1] : k === 0 && missing(spans[1]) ? spans[1] : null;
         return from ? { ...x, say: from.say } : x;
       });

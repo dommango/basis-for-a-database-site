@@ -194,9 +194,9 @@ test('the tape line never calls another night’s tape tonight’s, and says pla
 
 // Each line of the tape line as a cut plays, in order: what it says, the scene, how long it is up, and the nights on
 // screen under it.
-function spoken(cut) {
-  return A.sweep(cut).filter((m) => m.part.tape).reduce((all, m) => {
-    const text = A.story.tapeSaid(m.part, m).text, last = all.at(-1);
+function spoken(cut, S = A) {
+  return S.sweep(cut).filter((m) => m.part.tape).reduce((all, m) => {
+    const text = S.story.tapeSaid(m.part, m).text, last = all.at(-1);
     return last && last.text === text && last.part === m.part ? [...all.slice(0, -1), { ...last, secs: last.secs + 0.1, nights: last.nights.add(m.i) }] : [...all, { text, part: m.part, secs: 0.1, nights: new Set([m.i]) }];
   }, []);
 }
@@ -212,6 +212,28 @@ test('stops on one untaped night after another are said once, of them all, not n
   for (const c of Object.values(story.cuts)) {
     for (const x of spoken(c)) assert.ok(x.secs >= 0.95 || x.nights.has(x.part.tape.show), `"${x.text}" is up for ${x.secs.toFixed(1)} s in ${x.part.scene.id}`);
   }
+});
+
+test('a night with a tape of the song is never on screen under a line that says a night has none, though the film does not stop there', () => {
+  // 1992-08-05 goes by between the stops on 1992-07-05 and 1992-09-05; the other sets tape every show, or every third.
+  const all = A.run.shows.map((s) => s.date), stops = ['1992-07-05', '1992-09-05'];
+  const sets = [[...TAPED, '1992-08-05'], all.filter((d) => !stops.includes(d)), all.filter((d, n) => n % 3 === 0 || TAPED.includes(d))];
+  for (const taped of sets) {
+    const S = told(taped);
+    let passing = 0;
+    for (const cut of Object.values(S.story.cuts)) {
+      for (const still of [false, true]) {
+        for (const m of S.sweep(cut, still).filter((x) => x.part.tape && taped.includes(S.date(x.i)) && S.run.showsOf(x.part.tape.song).includes(x.i))) {
+          const { text } = S.story.tapeSaid(m.part, m);
+          assert.ok(!/No tape of|does not have/.test(text), `${S.date(m.i)} in ${m.scene.id}: ${text}`);
+          if (m.stays < 1 && !m.beat) passing++;
+        }
+      }
+    }
+    assert.ok(passing > 0);
+  }
+  const S = told(sets[0]), scramble = spoken(S.story.cuts.full, S).filter((x) => x.part.scene.id === 'scramble');
+  assert.deepEqual(scramble.map((x) => x.text).filter((t) => t.startsWith('No tape of ')), stops.map((d) => `No tape of ${d}. This is 1992-11-05, the night its long stretch alone began.`), 'the taped night between them parts the two stops');
 });
 
 test('on the take’s own night the line never says a night is missing', () => {
