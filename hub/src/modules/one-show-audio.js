@@ -22,7 +22,7 @@
     function streaming(tape) {
       if (!tape.map) return 'Streaming from archive.org, in order. This recording does not match the lengths on this page, so a song on the arcs cannot jump to its place on the tape.';
       if (!tape.map.some((j) => j >= 0)) return 'Streaming from archive.org, in order. This tape has no track lengths, so a song on the arcs cannot jump to its place on it.';
-      return 'Streaming from archive.org into the player below. Click a song on the arcs to jump to it.';
+      return `Streaming from archive.org into the player below. ${HUB.press()} a song on the arcs to jump to it.`;
     }
 
     function idle(s) {

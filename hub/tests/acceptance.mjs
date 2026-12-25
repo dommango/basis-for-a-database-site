@@ -246,6 +246,20 @@ const RUN_STATES = [{ name: 'a night on', at: '2026-12-16T02:00:00Z', tonight: t
     assert(!bad.length, [...new Set(bad)].slice(0, 12).join('; '));
     return `${pages.length} pages`;
   });
+  await r.check('A1-tap-words', 'A touch screen is told to tap, never to click, and a desktop is still told to click', async () => {
+    const said = async (p, id) => { await go(p, id); await sleep(150); return p.evaluate(() => document.querySelector('#main').innerText); };
+    const pages = [...VIEWS.filter((v) => v !== 'biscuits-cracked'), 'about', 'dictionary', 'home']; // Release notes quote older wording
+    const bad = [];
+    for (const id of pages) if (/\bclick\b/i.test(await said(page, id))) bad.push(id);
+    assert(!bad.length, 'still says click on a phone: ' + bad.join(', '));
+    assert(/Tap a song to see where it fits/.test(await said(page, 'one-show')), 'Dissect a show does not say tap');
+    const desk = await open('/');
+    try {
+      assert(/Click a song to see where it fits/.test(await said(desk.page, 'one-show')), 'Dissect a show no longer says click on a desktop');
+      assert(/Click one to follow it/.test(await said(desk.page, 'timelines')), 'Song timelines no longer says click on a desktop');
+    } finally { await desk.ctx.close(); }
+    return `${pages.length} pages`;
+  });
   await r.check('A1-tries', 'At 375 px each view’s Tries are one dropdown in place of the row, and picking one answers as its button does', async () => {
     let picked = 0;
     for (const id of VIEWS) {

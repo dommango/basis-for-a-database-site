@@ -301,7 +301,7 @@
     return [ctx.data.songs[id].title, ['Played', ...count(n)],
       ...(list.length ? [['Segued out of', count(total)[0], `${count(total)[1]} (${HUB.pct(total / n)})`],
         [list.length === 1 ? 'Always into' : 'Most often into', ctx.data.songs[list[0].b].title, `, ${HUB.segueWords.times(list[0].c)}`]] : [['Never segued into another song', '']]),
-      [`${HUB.webPanel.press()} for ${picked(ctx) === id ? 'the whole web' : 'its segues out'}`, '']];
+      [`${HUB.press()} for ${picked(ctx) === id ? 'the whole web' : 'its segues out'}`, '']];
   }
 
   // The song at a place on the canvas, in whichever of the two pictures is up: { id, hover } or null.

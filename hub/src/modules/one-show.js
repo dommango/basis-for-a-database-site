@@ -77,7 +77,7 @@
       v.body,
       v.tapeHost,
       el('div', { class: 'label', text: 'Setlist · copy and paste it anywhere' }), v.setlist,
-      el('div', { class: 'inv-nearby' }, [el('div', { class: 'label', text: 'Nights like this one · most songs in common · click to open' }), v.near]),
+      el('div', { class: 'inv-nearby' }, [el('div', { class: 'label', text: `Nights like this one · most songs in common · ${HUB.press().toLowerCase()} to open` }), v.near]),
       el('div', { class: 'legend' }, [el('span', {}, [el('i', { class: 'line', style: { background: ctx.palette.segue } }), HUB.term('segue'), ' (>)']),
         el('span', {}, [el('i', { class: 'line', style: { background: ctx.palette.return } }), HUB.term('reprise'), ' to an earlier song']),
         el('span', {}, [el('i', { style: { background: 'transparent', boxShadow: `0 0 0 2px ${ctx.palette.now}` } }), 'playhead']),
@@ -117,7 +117,7 @@
     v.draw.render(s, v.stage.clientWidth || 900, { animate });
     v.tape.render(s, tapeWidth(v));
     v.setlist.textContent = HUB.setlistText(s, ctx);
-    v.caption.textContent = arcs.length ? `Click a song to see where it fits. ${arcs.length} song${arcs.length === 1 ? ' comes' : 's come'} back.` : 'Click a song to see where it fits.';
+    v.caption.textContent = arcs.length ? `${HUB.press()} a song to see where it fits. ${arcs.length} song${arcs.length === 1 ? ' comes' : 's come'} back.` : `${HUB.press()} a song to see where it fits.`;
     showNear(v, s);
     v.audio.reset(s);
   }

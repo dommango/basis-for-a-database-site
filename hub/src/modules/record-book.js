@@ -23,7 +23,7 @@
     v.more = el('button', { type: 'button', class: 'link rec-more' });
     root.append(
       el('div', { class: 'rec-controls' }, [el('span', { class: 'label', text: 'The board' }), v.pick, v.opts, v.findBox]),
-      v.note, el('p', { class: 'view-hint', text: 'Click a row to open that night.' }), v.listEl, v.empty, v.more);
+      v.note, el('p', { class: 'view-hint', text: `${HUB.press()} a row to open that night.` }), v.listEl, v.empty, v.more);
     render(v);
     return v;
   }

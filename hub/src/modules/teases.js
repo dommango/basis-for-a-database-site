@@ -55,7 +55,7 @@
   function setMode(v, n, shown = SHOWN) {
     v.mode = MODES[n];
     for (const b of v.opts.querySelectorAll('button')) b.setAttribute('aria-pressed', String(+b.dataset.mode === n));
-    v.h.textContent = `${v.mode.h} · click one`;
+    v.h.textContent = `${v.mode.h} · ${HUB.press().toLowerCase()} one`;
     renderList(v, shown);
     pick(v, 0);
   }

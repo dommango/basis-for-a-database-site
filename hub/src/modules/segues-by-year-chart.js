@@ -84,15 +84,13 @@
       return pts;
     }
 
-    // PEAK band: where the segue line crosses 50%, a thin thin-film stripe rides the gridline.
+    // PEAK band: where the segue line crosses 50%, a thin thin-film stripe rides the gridline; the sentence beside the chart names the year.
     function peakBand(pts) {
       gPeak.selectAll('*').remove();
       const k = pts.findIndex((d, i) => i > 0 && pts[i - 1].share < 0.5 && d.share >= 0.5);
       if (k < 0) return;
       const x0 = x(pts[k - 1].y), x1 = x(pts[k].y), w = (x1 - x0) / 7;
       P.peak.forEach((c, i) => gPeak.append('rect').attr('x', x0 + i * w).attr('y', y(0.5) - 2).attr('width', w).attr('height', 4).attr('fill', c).attr('opacity', 0.9));
-      if (W < 520) return; // no clear ground beside the line on a phone; the sentence under the chart says it
-      gPeak.append('text').attr('class', 'lbl').attr('x', x1 + 6).attr('y', y(0.5) + 14).text(`half of all songs by ${pts[k].y}`);
     }
 
     function annotate(pts, key, years, fmtV) {

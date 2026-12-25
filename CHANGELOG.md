@@ -24,7 +24,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - Unfinished keeps to what discobiscuits.net marks: a song left unfinished, and a later play marked as its ending. A play with no finish noted says so.
 - Unfinished also counts a finish that a setlist note names. That brings back Magellan from 2003-04-10 and Helicopters from 2002-05-03.
 - From 1 January, every Call the Jam comes from the versions fans name as favorites. No version repeats until all have been played, and the same song won’t turn up twice in a week.
-- On a phone, links and buttons are easier to tap, and pages lose the long empty stretch at the bottom. Song timelines puts each longest version's time back beside its song.
+- On a phone, links and buttons are easier to tap, and pages lose the long empty stretch at the bottom. Song timelines puts each longest version's time back beside its song. Hints say tap instead of click on a touch screen.
 
 ## 2026-12-24
 - Segue Network draws every song as its own fingerprint, with far more of them named. Pick one and it takes the middle, the songs it segues into in orbit round it: the nearer, the more often.

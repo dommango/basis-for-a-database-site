@@ -22,8 +22,8 @@
     root.append(v.head, v.stage,
       el('div', { class: 'legend' }, [
         el('span', {}, [el('i', { class: 'line', style: { background: ctx.palette.return } }), 'a night this guest sat in']),
-        el('span', { text: 'taller tick · more guests that night · click one' })]),
-      v.card, el('h2', { class: 'label gst-h', text: 'Most nights first · click one' }), v.listEl, v.more);
+        el('span', { text: `taller tick · more guests that night · ${HUB.press().toLowerCase()} one` })]),
+      v.card, el('h2', { class: 'label gst-h', text: `Most nights first · ${HUB.press().toLowerCase()} one` }), v.listEl, v.more);
     renderList(v, SHOWN);
     pick(v, 0);
     return v;
