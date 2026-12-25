@@ -139,6 +139,14 @@ NOTED_FINISHES = (
      ("2002-05-03-tipitina-s-new-orleans-la", "S1", 3, "Helicopters")),
 )
 
+# The same for a finish later the same night: a play whose setlist note at discobiscuits.net says it
+# completes that night's earlier one, though the source does not mark it ending only. Each is the
+# finishing track, (show_slug, set_name, position, upstream title), and the page reads it as it
+# reads the ending only mark, so an entry the source later marks itself changes nothing.
+NOTED_ENDINGS = (
+    ("2026-12-19-ardmore-music-hall-ardmore-pa", "S3", 7, "Spraypaint"),
+)
+
 # Songs rows the export leaves out by name, keyed by slug, for the one case songs_held() cannot
 # see: a row whose title another row already carries, so the setlists keep it alive. Setlist tracks
 # name their song by title, not slug, so the second row takes over that title's place in the export
@@ -559,6 +567,25 @@ def completion_rows(con, shows, tracks):
     return sorted(rows)
 
 
+def noted_place(name, track, at, place, tracks):
+    """[showIdx, trackIdx] of one hand-kept track, failing the build if the archive holds another
+    title there. name: the list it is kept in."""
+    slug, set_name, position, title = track
+    k = place[slug].get((set_name, position))
+    found = None if k is None else ordered_tracks(tracks, slug)[k]["song_title"]
+    if found != title:
+        sys.exit(f"{name} {(slug, set_name, position)}: archive title is "
+                 f"{found!r}, expected {title!r}")
+    return [at[slug], k]
+
+
+def noted_ending_rows(shows, tracks):
+    """NOTED_ENDINGS as [showIdx, trackIdx], for the shows that are exported."""
+    at, place = track_places(shows, tracks)
+    return sorted(noted_place("NOTED_ENDINGS", track, at, place, tracks)
+                  for track in NOTED_ENDINGS if track[0] in at)
+
+
 def noted_finish_rows(shows, tracks):
     """NOTED_FINISHES in completion_rows' shape, for the pairs whose two shows are both exported.
     The page still checks that the earlier play is marked unfinished (src/core/derived.js)."""
@@ -567,15 +594,8 @@ def noted_finish_rows(shows, tracks):
     for pair in NOTED_FINISHES:
         if any(slug not in at for slug, *_ in pair):
             continue
-        row = []
-        for slug, set_name, position, title in pair:
-            k = place[slug].get((set_name, position))
-            found = None if k is None else ordered_tracks(tracks, slug)[k]["song_title"]
-            if found != title:
-                sys.exit(f"NOTED_FINISHES {(slug, set_name, position)}: archive title is "
-                         f"{found!r}, expected {title!r}")
-            row += [at[slug], k]
-        rows.append(row)
+        rows.append([n for track in pair
+                     for n in noted_place("NOTED_FINISHES", track, at, place, tracks)])
     return sorted(rows)
 
 
@@ -810,6 +830,7 @@ def build(db_path):
         "guests": guests, "plays": plays, "sitIns": sit_ins,
         "flags": flags, "completions": completions,
         "notedFinishes": noted_finish_rows(kept, tracks),
+        "notedEndings": noted_ending_rows(kept, tracks),
         "players": players, "instruments": instruments,
         "lineups": lineups, "lineupRuns": lineup_runs,
         "teaseKinds": TEASE_KINDS, "teased": teased, "teases": teases,

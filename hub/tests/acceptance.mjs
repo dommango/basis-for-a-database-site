@@ -4271,13 +4271,15 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       const both = data.completions.filter((c) => isSong(data.shows[c.open].tracks[c.openK]) && data.shows[c.open].tracks[c.openK].marks & M.unfinished && data.shows[c.show].tracks[c.k].marks & M.endingOnly);
       const marked = derived.setlists().reduce((a, s) => a + s.tracks.filter((t) => isSong(t) && t.marks & M.unfinished).length, 0);
       const sameNight = derived.setlists().flatMap((s) => s.tracks.filter((t) => isSong(t) && t.marks & M.unfinished
-        && s.tracks.slice(t.k + 1).some((x) => x.song === t.song && x.marks & M.endingOnly)).map((t) => `${s.date} ${data.songs[t.song].title}`));
+        && s.tracks.slice(t.k + 1).some((x) => x.song === t.song
+          && (x.marks & M.endingOnly || data.notedEndings.some((n) => n.show === s.i && n.k === x.k)))).map((t) => `${s.date} ${data.songs[t.song].title}`));
       const noted = data.notedFinishes.filter((n) => !both.some((c) => c.open === n.open && c.openK === n.openK && c.show === n.show && c.k === n.k));
       return { both: both.length, noted: noted.length, marked, sameNight, hanging: derived.leftHanging().length };
     });
     assert(rows.length === source.both + source.noted && rows.length > 0, `${rows.length} pairs for the source's ${source.both} links with both marks and ${source.noted} finishes its notes name`);
     assert(rows.length + source.sameNight.length + source.hanging === source.marked, `${rows.length} pairs, ${source.sameNight.length} finished the same night and ${source.hanging} left hanging for ${source.marked} plays marked unfinished`);
     assert(source.sameNight.includes('2006-11-25 Echoes'), 'Echoes 2006-11-25 is not read as finished the same night: ' + source.sameNight);
+    assert(source.sameNight.includes('2026-12-19 Spraypaint'), 'Spraypaint 2026-12-19, named by a setlist note, is not read as finished the same night: ' + source.sameNight);
     const has = (song, from, to) => rows.some((x) => x.song === song && x.from === from && (!to || x.to === to));
     assert(has('Hot Air Balloon', '2017-06-03', '2017-09-23'), 'the 2017 Hot Air Balloon pair, marked on both nights, is missing');
     for (const [song, from, to] of [['Magellan', '2003-04-10', '2003-04-12'], ['Helicopters', '2002-05-03', '2002-05-05']]) {

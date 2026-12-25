@@ -138,10 +138,12 @@
     const completions = links(raw.completions);
     // The few finishes a setlist note names where the marks don't (NOTED_FINISHES in export.py).
     const notedFinishes = links(raw.notedFinishes);
+    // The plays a setlist note says completed the song's earlier play that same night (NOTED_ENDINGS in export.py).
+    const notedEndings = Object.freeze((raw.notedEndings || []).map(([show, k]) => Object.freeze({ show, k })));
     // The band's announced dates the archive has no show for yet, from its official tour page:
     // [date, venue, city, state], sorted. Whether one is still ahead is read against the reader's own clock.
     const upcoming = Object.freeze((raw.upcoming || []).map(([date, venue, city, state]) => Object.freeze({ date, venue, city, state })));
-    return Object.freeze({ built: raw.built, songs: Object.freeze(songs), shows: Object.freeze(shows), showKey: Object.freeze(key), guests, completions, notedFinishes, teased, upcoming,
+    return Object.freeze({ built: raw.built, songs: Object.freeze(songs), shows: Object.freeze(shows), showKey: Object.freeze(key), guests, completions, notedFinishes, notedEndings, teased, upcoming,
       setNames: SET_NAMES, counts: Object.freeze(raw.counts) });
   }
 

@@ -162,6 +162,19 @@ test('a marked play whose song comes back the same night marked ending only was 
   assert.equal(derived(night(UNFINISHED | ENDING_ONLY, 0)).leftHanging().length, 1, 'a play is not its own finish');
 });
 
+test('a setlist note naming a same-night finish counts as the ending only mark does, once, with or without that mark', () => {
+  const night = (first, last, notedEndings = [2]) => [{ date: '2002-01-01', songs: [[SONG, 0, 1, 600, false, first], ['Voices Insane', 0, 0, 500], [SONG, 1, 0, 300, false, last]], notedEndings }];
+  for (const [what, last] of [['no mark', 0], ['the source has since marked it', ENDING_ONLY]]) {
+    const done = night(UNFINISHED, last);
+    assert.equal(derived(done).leftHanging().length, 0, `${what}: it still counts as having no finish noted`);
+    assert.equal(derived(done).unfinished().length, 0, `${what}: it is not a wait between two nights`);
+    assert.equal(narrated(done, '2002-01-01', 0), `${SONG} left unfinished … finished later that night`, what);
+  }
+  assert.equal(derived(night(0, 0)).finishedSameNight(fixture(night(0, 0)).shows[0], 0), false, 'the earlier play is not marked unfinished');
+  assert.equal(derived(night(UNFINISHED, 0, [1])).leftHanging().length, 1, 'a note on another song is not its finish');
+  assert.equal(derived([...night(UNFINISHED, 0, []), { ...night(0, 0)[0], date: '2002-01-02' }]).leftHanging().length, 1, 'a note on another night is not its finish');
+});
+
 test('the drum jam is no song left unfinished, with a finish noted or without', () => {
   const d = derived([openNight({ songs: [['Voices Insane'], ['Drumz', 0, 0, 0, false, UNFINISHED]] }),
     endNight({ songs: [['M.E.M.P.H.I.S.'], ['Drumz', 0, 0, 0, false, ENDING_ONLY]] }),

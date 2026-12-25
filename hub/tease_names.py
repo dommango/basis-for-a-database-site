@@ -30,6 +30,7 @@ SONG_ALIASES = {
     "ladies": "and-the-ladies-were-the-rest-of-the-night",
     "and the ladies": "and-the-ladies-were-the-rest-of-the-night",
     "ladies were the rest of the night": "and-the-ladies-were-the-rest-of-the-night",
+    "astronaut sita": "astronaut",
     "berstein and chasnoff": "bernstein-and-chasnoff",
     "little shimmy in conga line": "little-shimmy-in-a-conga-line",
     "funkytown": "funky-town",
