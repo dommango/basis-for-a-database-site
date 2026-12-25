@@ -17,6 +17,7 @@
 // A slice that sounds fetches the stretch after it AHEAD seconds before it runs out, and the tape runs on into it.
 // A tape already wanted when its size comes (nothing primed it: the first card, or a link slower than a card) is cut
 // FIRST seconds long, so it sounds as soon as those few bytes are in; the stretch after it is asked for at once.
+// The Top songs film plays its tapes through here too, with a longer head start than either (o.ahead, at mixer below).
 // A tape let go stops downloading (a slice's fetch aborted; a stream's source removed and the element loaded empty).
 (function () {
   const FULL = 0.9;
