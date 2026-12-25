@@ -42,7 +42,7 @@
   },
   "description": "The Disco Biscuits archive, played as one show.",
   "devDependencies": {
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.1",
     "us-atlas": "^3.0.1",
     "world-atlas": "^2.0.2"
   },
