@@ -162,16 +162,16 @@
       told();
     }
 
-    // What the tape line says while the film stands on moment m.
+    // What the tape line says while the film stands on moment m: the take that sounds, or is about to. While
+    // another scene's tape still sounds under this one, the line names that tape and says so.
     function line(m) {
       if (!on) return { off: true };
-      const st = stretchAt(m.part.t0), s = heard && heard.st === st ? heard : null;
-      if (s) {
-        const take = s.takes[s.c], show = shows[take.show], said = story.tapeSaid(m.part, m, take);
-        return { head: `${titleOf(take.song || st.tape.song)} · ${show.date} · ${place(show.venue)}`, text: said.text, substitute: said.substitute, credit: HUB.lmaLine(show) || 'archive.org' };
-      }
+      const st = stretchAt(m.part.t0), s = [heard, wanted].find((x) => x && x.st === st && (x === heard || x.state === 'found'));
+      const named = (x, said) => { const show = shows[x.takes[x.c].show]; return { head: `${titleOf(x.st.tape.song)} · ${show.date} · ${place(show.venue)}`, text: said.text, substitute: said.substitute, credit: HUB.lmaLine(show) || 'archive.org' }; };
+      if (s) return named(s, story.tapeSaid(m.part, m, s.takes[s.c]));
       if (!st.tape) return { note: 'No tape of this song is in the archive, so this scene plays without sound.' };
       if (wanted && wanted.st === st && wanted.state === 'failed') return { note: 'The tape could not be reached, so the film is playing without sound. Press Sound twice to try again.' };
+      if (owns(heard) && heard.voice.live) return named(heard, { text: 'Still the last tape, until this scene’s own lands.', substitute: false });
       return { note: wanted && performance.now() - wanted.since > SLOW ? 'The tape is slow. The film plays on; the sound joins when it lands.' : 'Finding the tape…' };
     }
 
