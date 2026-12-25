@@ -1109,7 +1109,8 @@ any past day's answer.
 
 Typed names are matched
 by `hub/src/modules/name-that-jam-names.js`, which ignores punctuation, takes run-together words, initials, a
-one-letter slip in a longer word, and a short list of fans' own names for a few songs (`ALIASES`).
+one-letter slip in a longer word, and a short list of fans' own names for a few songs (`ALIASES`). The names offered are
+the archive's own song titles, less its placeholders for an unknown song or a drum solo (`choices`).
 
 From `NIGHTS_FROM` (#15, 26 December 2026) the night is played as well, and a day is scored out of ten.
 
