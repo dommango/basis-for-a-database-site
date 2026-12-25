@@ -141,7 +141,7 @@
     return function tapeSaid(part, m, take = part.tape) {
       const tape = part.tape, date = shows[take.show].date;
       if (take.show === m.i && (m.beat || m.stays >= STAND)) return { substitute: false, text: 'Tonight’s tape.' };
-      if (take !== tape) return { substitute: true, text: `Substitute: the ${shows[tape.show].date} tape would not play. This is another tape of the song, from ${date}.` };
+      if (take.show !== tape.show) return { substitute: true, text: `Substitute: the ${shows[tape.show].date} tape would not play. This is another tape of the song, from ${date}.` };
       const missing = m.beat && !has(m.i, tape.song) ? m.i : tape.exact ? null : tape.key;
       if (missing === null) return { substitute: false, text: part.carries ? `The tape carries on: ${tape.why}.` : `The tape of ${tape.why}.` };
       if (tape.exact) return { substitute: true, text: `Substitute: ${none(missing, tape.song)}. This is the ${date} tape, ${tape.why}.` };

@@ -125,6 +125,8 @@ test('the tape line never calls another night’s tape tonight’s, and says Sub
   assert.equal(said('finish', (m) => m.i === story.at.clear), 'Substitute: no tape of 2001-05-05 exists. This is the 2001-02-20 tape, the night the two drew level.');
   assert.equal(said('climb', (m) => m.i === story.at.alone), 'Substitute: no tape of 1992-05-05 exists. This is the nearest tape of the song, from 1992-01-05.');
   assert.equal(said('chase', () => true), 'Substitute: no earlier tape of Now exists. This is the earliest, from 2000-01-10.');
+  const after = cut.parts.find((x) => x.scene.id === 'since'), carried = cut.parts.find((x) => x.scene.id === 'finish').tape;
+  assert.equal(story.tapeSaid(after, story.moment(cut, after.t0 + 0.1), carried).text, 'The tape carries on: the night the two drew level.', 'the take carried in from the scene before is the scene’s own');
   const p = cut.parts.find((x) => x.scene.id === 'finish'), m = story.moment(cut, p.t0 + 1);
   assert.equal(story.tapeSaid(p, m, p.tape.backups[0]).text, 'Substitute: the 2001-02-20 tape would not play. This is another tape of the song, from 2001-03-05.');
 });

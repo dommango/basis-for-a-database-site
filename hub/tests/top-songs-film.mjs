@@ -60,6 +60,8 @@ const takeAt = (page, t) => page.evaluate((x) => {
 }, t);
 const upAt = (page, key, ms = 12000) => page.waitForFunction((k) => window.HUB.hub.instance('top-songs').film.state().voices.some((v) => v.key && v.key.startsWith(k) && !v.paused && v.gain > 0.85), key, { timeout: ms });
 const until = (page, f, arg, ms = 8000) => page.waitForFunction(f, arg, { timeout: ms });
+// The take with this key is the only tape that sounds: the one it crossed in over has faded right out.
+const alone = (page, key) => until(page, (k) => { const on = window.HUB.hub.instance('top-songs').film.state().voices.filter((v) => !v.paused && v.gain > 0.01); return on.length === 1 && on[0].key.startsWith(k) && on[0].gain > 0.85; }, key);
 
 await r.check('TF1', 'The view offers the film three ways, with the real lengths, and nothing of it is on the page before a press', async () => {
   const { ctx, page } = await open();
@@ -230,8 +232,8 @@ await r.check('TF8', 'A jump puts up the new scene’s line at once and the tape
   assert((await text(page, '.tsf-line')) === scene.lines[0].text, 'the line after the jump: ' + await text(page, '.tsf-line'));
   const take = await takeAt(page, scene.t0);
   await upAt(page, take.key);
-  await until(page, (k) => window.HUB.hub.instance('top-songs').film.state().voices.filter((v) => !v.paused && v.gain > 0.05).every((v) => v.key.startsWith(k)), take.key);
-  const now = await film(page), v = sounding(now)[0], want = (await takeAt(page, now.t)).pos;
+  await alone(page, take.key);
+  const now = await film(page), v = sounding(now).find((x) => x.key.startsWith(take.key)), want = (await takeAt(page, now.t)).pos;
   assert(Math.abs(v.pos - want) < 4, `after the jump the tape is at ${v.pos.toFixed(1)} s of its row, the film wants ${want.toFixed(1)}`);
   assert((await text(page, '.tsf-tape b')).includes(take.date), 'the tape line did not follow: ' + await text(page, '.tsf-tape'));
   await ctx.close();
@@ -245,7 +247,7 @@ await r.check('TF9', 'The finish is one take: it plays on into the scene after i
   await seek(page, since.t0 - 2.5);
   const take = await takeAt(page, since.t0 - 2.5);
   await upAt(page, take.key);
-  await until(page, (k) => window.HUB.hub.instance('top-songs').film.state().voices.filter((v) => !v.paused && v.gain > 0.05).every((v) => v.key.startsWith(k)), take.key);
+  await alone(page, take.key);
   const before = await film(page), key = sounding(before)[0].key, asks = tapeAsks(log).length;
   assert((await takeAt(page, finish.t0)).key === take.key && (await takeAt(page, since.t0 + 1)).key === take.key, 'the finish and the scene after it are on different tapes');
   assert(/^Substitute: no tape of /.test(take.text) && (await text(page, '.tsf-tape em')) === 'Substitute', `the held night reads "${await text(page, '.tsf-tape')}", wanted "${take.text}"`);
