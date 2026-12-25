@@ -51,7 +51,7 @@
     const root = el('section', { class: 'still', 'aria-labelledby': 'still-h' }, [
       el('h2', { id: 'still-h', class: 'still-h', text: 'Still to come' }),
       el('p', { class: 'band-lead' }, [el('b', { text: songs(waiting.length) }), ' the band played before Marlon and has not yet played with him, the likeliest first. ',
-        `The chance beside each is an estimate, from the setlists alone, that they play it ${when}.`]),
+        'The chance beside each is an estimate, from the setlists alone, that they play it ', ...when.split(/(\d{4}-\d\d-\d\d)/).map((part, i) => (i % 2 ? el('span', { class: 'still-day', text: part }) : part)), '.']),
       el('div', { class: 'still-find' }, [find, kinds]), table, el('p', { class: 'band-acts' }, [count, more])]);
     return Object.freeze({ root, draw,
       mark(song) {

@@ -65,6 +65,7 @@
 /* Still to come. A row ends with the song's chance. */
 .still{margin-top:40px;display:grid;gap:12px}
 .still-h{font-size:var(--fs-display-m);line-height:1.1}
+.still-day{white-space:nowrap}
 .still-find{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center}
 .still-find .yours-box{width:260px;min-height:44px;padding:0 12px;font:16px var(--body)}
 .still-list{width:100%;border-collapse:collapse;font:.85rem/1.4 var(--mono);color:var(--text-muted)}
