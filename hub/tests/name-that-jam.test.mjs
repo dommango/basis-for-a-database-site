@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadHub, fixture } from './derived-harness.mjs';
@@ -14,7 +14,7 @@ import { loadHub, fixture } from './derived-harness.mjs';
 const win = {};
 // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
 new Function('window', readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'util.js'), 'utf8'))(win);
-const HUB = loadHub(['name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js', 'name-that-jam-level.js', 'name-that-jam-week.js', 'name-that-jam-tile.js', 'past-jams-calendar.js']);
+const HUB = loadHub(['name-that-jam-list.js', 'name-that-jam-game.js', 'name-that-jam-names.js', 'name-that-jam-nights.js', 'name-that-jam-level.js', 'name-that-jam-week.js', 'name-that-jam-tile.js', 'past-jams-calendar.js']);
 HUB.hash01 = win.HUB.hash01;
 HUB.fmt = win.HUB.fmt;
 const G = HUB.jamGame;
@@ -29,9 +29,10 @@ function archive(spec, plays = {}) {
   return { shows, songs, key: (s) => D.showKey[s.i] };
 }
 const pools = (A) => G.pools(A.shows, A.songs, A.key, MARLON);
-// The takes under the rules the game opened on, and under the easier ones.
-const first = (A) => pools(A)[0], easier = (A) => pools(A)[G.RULES.length - 1];
-const EASY = G.EASIER_FROM;
+// The takes under the rules the game opened on, and under the easier ones, the last before the list.
+const EASIER = G.RULES.length - 2;
+const first = (A) => pools(A)[0], easier = (A) => pools(A)[EASIER];
+const EASY = G.EASIER_FROM, LIST = G.LIST_FROM;
 const many = (n, from = 2000) => Array.from({ length: n }, (_, i) => ({ date: `${from + (i % 20)}-0${1 + (i % 9)}-1${i % 10}`, songs: [[`Song ${i % 30}`], [`Tune ${i % 17}`]] }));
 
 test('the home tile: new to a stranger, up until the day is over, then its score and the time left', () => {
@@ -140,7 +141,7 @@ test('a day passes over the song really played the day before, even when that da
 
 test('every third day comes from the Marlon era at first, one day in seven from the easier rules; the rest from the jam chart’s all-timers', () => {
   const p = pools(archive([...many(30), ...many(30, 2025).map((s) => ({ ...s, date: '2026' + s.date.slice(4) }))]));
-  for (let d = 1; d <= 40; d++) assert.equal(G.pick(p, d).show.date >= MARLON, d % (d < EASY ? 3 : 7) === 0, `day ${d}`);
+  for (let d = 1; d < LIST; d++) assert.equal(G.pick(p, d).show.date >= MARLON, d % (d < EASY ? 3 : 7) === 0, `day ${d}`);
   const onlyOld = pools(archive(many(10)));
   assert.ok(G.pick(onlyOld, 3), 'a Marlon day with no Marlon takes still has a jam');
 });
@@ -190,19 +191,21 @@ test('#13, open when the table came in, starts a fifth of the way in whether the
 
 // The table can't know what a day was when it opened, but origin/main does: it is what the site is serving. CI
 // fetches it and fails without it; elsewhere, a copy of the repository that has no origin/main skips this.
-test('no day open anywhere right now starts anywhere but where origin/main starts it', (t) => {
-  let source;
+test('no day open anywhere right now draws another take, or starts anywhere but where origin/main starts it', (t) => {
+  const main = (file) => execFileSync('git', ['show', `origin/main:hub/src/modules/${file}`],
+    { cwd: dirname(fileURLToPath(import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  let source, list = '';
   try {
-    source = execFileSync('git', ['show', 'origin/main:hub/src/modules/name-that-jam-game.js'],
-      { cwd: dirname(fileURLToPath(import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    source = main('name-that-jam-game.js');
+    if (source.includes('HUB.jamList')) list = main('name-that-jam-list.js');
   } catch {
     assert.ok(!process.env.CI, "can't read hub/src/modules/name-that-jam-game.js on origin/main: fetch refs/remotes/origin/main before the tests");
     t.skip('no origin/main here');
     return;
   }
-  const live = {};
+  const live = { hash01: HUB.hash01 };
   // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
-  new Function('HUB', source)(live);
+  new Function('HUB', `${list}\n${source}`)(live);
   const { from, to } = G.openDays(Date.now());
   for (let d = from; d <= to; d++) {
     for (const secs of [300, 600, 1000, 2000, 4000]) {
@@ -210,6 +213,139 @@ test('no day open anywhere right now starts anywhere but where origin/main start
       assert.equal(G.startAt(show, 0, d), live.jamGame.startAt(show, 0, d), `#${d} is open: its start can't change now`);
     }
   }
+  const drawn = (R, d) => { const A = listed(), take = R.pick(R.pools(A.shows, A.songs, A.key, MARLON), d); return `${take.key} ${R.startAt(take.show, take.k, d)}`; };
+  for (let d = from; d <= to; d++) assert.ok(drawn(G, d) === drawn(live.jamGame, d), `#${d} is open: its take and start can't change now`);
+});
+
+// The nights of the committed list as an archive: every listed take at its own place, twenty minutes long, on the
+// recording its row names, among songs that are not listed. What a day draws from it is close to that day's real answer,
+// so nothing below may say which: a check that fails gives a day's number or a line, never a song or a night.
+const LISTED_SECS = 1200;
+function listed(rows = HUB.jamList) {
+  const titles = [...new Set(['Filler', ...rows.map((x) => x.song)])], byShow = new Map();
+  for (const x of rows) { const [key] = x.key.split('#'); byShow.set(key, [...(byShow.get(key) || []), x]); }
+  const shows = [...byShow].map(([key, on]) => ({ key, date: key.slice(0, 10), countable: true, source: on[0].source,
+    tracks: Array.from({ length: 1 + Math.max(...on.map((x) => +x.key.split('#')[1])) }, (_, k) => {
+      const row = on.find((x) => x.key === `${key}#${k}`);
+      return { k, song: titles.indexOf(row ? row.song : 'Filler'), secs: LISTED_SECS, tapeSecs: LISTED_SECS, allTimer: !!row };
+    }) }));
+  return { shows, songs: titles.map((title, i) => ({ i, title, timesPlayed: 200 })), key: (s) => s.key };
+}
+
+test('from the list’s first day every take comes from the list, off the chart or in any era, and still has to be fit to play', () => {
+  const [a, b, c, d] = HUB.jamList, A = listed([a, b, c, d]), at = (key) => key.split('#')[0];
+  const take = (x) => A.shows.find((s) => s.key === at(x.key)).tracks[+x.key.split('#')[1]];
+  take(a).allTimer = false;
+  assert.deepEqual(pools(A)[EASIER + 1].loved.map((t) => t.key).sort(), [a, b, c, d].map((x) => x.key).sort());
+  assert.equal(pools(A)[EASIER + 1].marlon.length, 0);
+  take(b).tapeSecs = G.MIN_SECS - 1;
+  take(c).song = 0;                                        // the setlist has moved: another song is in its place
+  A.songs[take(d).song].timesPlayed = 119;
+  assert.deepEqual(pools(A)[EASIER + 1].loved.map((t) => t.key), [a.key]);
+  assert.equal(G.rulesFor(LIST - 1), G.RULES[EASIER]);
+  assert.equal(new Date(G.dateOf(LIST)).toISOString().slice(0, 10), '2027-01-01');
+});
+
+test('the list is walked once through before any version repeats, its songs kept apart all the way', () => {
+  const A = listed(), p = pools(A), size = HUB.jamList.length;
+  assert.equal(p[EASIER + 1].loved.length, size, 'a listed version cannot be drawn');
+  const picks = Array.from({ length: LIST - 1 + size * 2 }, (_, d) => G.pick(p, d + 1));
+  const played = new Set(picks.slice(0, LIST - 1).map((t) => t.key)), one = picks.slice(LIST - 1, LIST - 1 + size - played.size);
+  assert.equal(new Set([...played, ...one.map((t) => t.key)]).size, size, 'a version repeated before the list was used up');
+  const two = picks.slice(LIST - 1 + one.length, LIST - 1 + one.length + size);
+  assert.equal(new Set(two.map((t) => t.key)).size, size, 'a version repeated in the second round');
+  const song = new Map(), take = new Map();
+  picks.forEach((t, i) => {
+    if (i >= LIST - 1) {
+      assert.ok(!(i - song.get(t.song) < G.SONG_GAP), `#${i + 1} plays a song again too soon`);
+      assert.ok(!(i - take.get(t.key) < size / 2), `#${i + 1} plays a version again too soon`);
+    }
+    song.set(t.song, i);
+    take.set(t.key, i);
+  });
+});
+
+test('a measured start is used from the list’s first day, on its own recording only and where the whole clip fits', () => {
+  const x = HUB.jamList.find((r) => r.start !== null && r.start !== LISTED_SECS * 0.2 && r.start + G.CLIP_SECS <= LISTED_SECS);
+  const show = listed([x]).shows[0], k = +x.key.split('#')[1], fifth = LISTED_SECS * 0.2;
+  const having = (over) => ({ ...show, ...over, tracks: show.tracks.map((t) => ({ ...t, tapeSecs: over.secs || t.tapeSecs })) });
+  assert.equal(G.startAt(show, k, LIST), x.start);
+  assert.equal(G.startAt(show, k, LIST, { [LIST]: 7 }), 7);
+  assert.equal(G.startAt(show, k, LIST - 1), fifth);
+  assert.equal(G.startAt(having({ source: x.source + 1 }), k, LIST), fifth);
+  assert.equal(G.startAt(having({ secs: x.start + G.CLIP_SECS }), k, LIST), x.start);
+  assert.equal(G.startAt(having({ secs: x.start + G.CLIP_SECS - 1 }), k, LIST), Math.round((x.start + G.CLIP_SECS - 1) * 0.2));
+});
+
+// The built archive, or null where none has been built.
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+function builtArchive() {
+  const file = join(ROOT, 'hub', 'dist', 'data.json'), core = { ...win.HUB };
+  if (!existsSync(file)) return null;
+  // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
+  new Function('HUB', readFileSync(join(ROOT, 'hub', 'src', 'core', 'data.js'), 'utf8'))(core);
+  return core.data.read(JSON.parse(readFileSync(file, 'utf8')));
+}
+
+test('no answer and no name to choose is a drum solo or a placeholder, and Moshi-Drum Jam stays', () => {
+  const titles = ['Drums', 'Drumz', 'drum solo', 'Drums Jam', 'unknown', 'Moshi-Drum Jam', 'Helicopters'];
+  const songs = titles.map((title, i) => ({ title, timesPlayed: i }));
+  assert.deepEqual(HUB.jamNames.choices(songs).map((s) => s.title), ['Helicopters', 'Moshi-Drum Jam']);
+  assert.deepEqual(songs.map((s) => s.title), titles, 'the archive’s own songs were reordered');
+  assert.deepEqual(HUB.jamList.filter((x) => /drum/i.test(x.song)), []);
+});
+
+test('every song on the list is a title in the archive, at its own place in that night’s setlist', (t) => {
+  const D = builtArchive();
+  if (!D || !D.shows.some((s) => s.source)) { t.skip('no archive with tapes is built here'); return; }
+  const names = new Set(HUB.jamNames.choices(D.songs).map((s) => s.title));
+  for (const [i, x] of HUB.jamList.entries()) {
+    const [key, k] = x.key.split('#'), track = D.shows[D.showKey.indexOf(key)]?.tracks[k];
+    assert.ok(names.has(x.song), `row ${i + 1} is no song a reader can name`);
+    assert.ok(track && D.songs[track.song].title === x.song, `row ${i + 1} is not that night’s song at that place`);
+  }
+});
+
+// What these two hold: no file here pairs a day to come with its jam, and the list's own order gives no hint of one. The
+// answer only exists once the rules are run for that day.
+test('the list says which versions can come up and nothing of when: no day in a row, and an order the draw ignores', () => {
+  const place = (x) => { const [show, k] = x.key.split('#'); return `${show}#${k.padStart(3, '0')}`; };
+  const keys = HUB.jamList.map(place);
+  assert.deepEqual(keys, [...new Set(keys)].sort(), 'the rows are not in date order, each once');
+  for (const [i, x] of HUB.jamList.entries()) {
+    assert.deepEqual(Object.keys(x), ['key', 'song', 'source', 'start'], `row ${i + 1}`);
+    assert.ok(Number.isInteger(x.source) && (x.start === null || (Number.isInteger(x.start) && x.start >= 0)), `row ${i + 1}`);
+  }
+  const A = pools(listed()), B = pools(listed([...HUB.jamList].reverse()));
+  for (let d = LIST; d < LIST + 120; d++) assert.ok(G.pick(A, d).key === G.pick(B, d).key, `#${d} depends on the order of the list`);
+});
+
+test('no file in the repository names a day to come beside its jam', (t) => {
+  const root = ROOT;
+  let files;
+  try {
+    files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\0');
+  } catch {
+    t.skip('not a git checkout');
+    return;
+  }
+  // The real answers where the archive has been built, and the list's alone where it has not.
+  const data = builtArchive();
+  const draws = [listed(), ...(data ? [{ songs: data.songs, p: G.archivePools(data) }] : [])].map((A) => ({ songs: A.songs, p: A.p || pools(A) })).filter(({ p }) => G.pick(p, LIST));
+  const from = Math.max(LIST, G.openDays(Date.now()).to + 1);
+  // Every way a line might name the day: its number, as #21 or a table's 21:, and its date.
+  const days = Array.from({ length: 250 }, (_, i) => {
+    const day = from + i, on = new Date(G.dateOf(day)), month = on.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+    const date = on.getUTCDate(), named = `(?:${month}|${month.slice(0, 3)})`;
+    const names = draws.flatMap(({ songs, p }) => { const take = G.pick(p, day); return [take.key, songs[take.song].title]; });
+    return { names, when: new RegExp(`(?<![\\w-])#?${day}\\s*:|(?<!\\d)#${day}\\b|${on.toISOString().slice(0, 10)}|\\b${date} ${named}\\b|\\b${named}\\.? ${date}\\b`) };
+  });
+  const tells = (line) => days.some(({ names, when }) => names.some((name) => line.includes(name)) && when.test(line));
+  const { names: [key, title] } = days[0], date = new Date(G.dateOf(from)).toISOString().slice(0, 10);
+  for (const line of [`#${from} ${title}`, `${from}: '${key}'`, `${title} on ${date}`]) assert.ok(tells(line), 'the check would miss a day told outright');
+  const told = files.filter((f) => /\.(?:js|mjs|json|md|py|html|yml|css|ts)$/.test(f) && !f.startsWith('archive/') && existsSync(join(root, f)))
+    .flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').flatMap((line, i) => (tells(line) ? [`${f}:${i + 1}`] : [])));
+  assert.deepEqual(told, []);
 });
 
 test('from the easier rules on only songs played 120 times or more are drawn, and no day already played changes its song', () => {
@@ -228,7 +364,7 @@ test('from the easier rules on only songs played 120 times or more are drawn, an
 
 test('an archive with no take under the easier rules still has a jam on their days', () => {
   const p = pools(archive(many(10), Object.fromEntries(Array.from({ length: 30 }, (_, i) => [[`Song ${i}`, 50], [`Tune ${i}`, 50]]).flat())));
-  assert.equal(p[p.length - 1].loved.length, 0);
+  assert.equal(p[EASIER].loved.length, 0);
   assert.ok(G.pick(p, EASY + 3));
 });
 
@@ -498,12 +634,16 @@ test('a song’s own nights are every countable night it was played, and never a
 test('from the night rules on, no take comes round again until the pool has been walked, and still no song two days running', () => {
   // Every day of this archive draws on the all-timers, there being no Marlon-era take in it, so one walk of that
   // pool is one round of days.
-  const A = archive(many(80)), p = pools(A), round = p[G.RULES.length - 1].loved.length;
+  // No take in it is on the list, so the days from LIST_FROM on fall back to that same pool.
+  const A = archive(many(80)), p = pools(A), round = p[EASIER].loved.length;
   assert.ok(round > 20, `the fixture pool is too small to tell: ${round}`);
-  const picks = Array.from({ length: NIGHTS - 1 + round * 2 }, (_, d) => G.pick(p, d + 1));
-  const after = picks.slice(NIGHTS - 1).map((t) => t.key);
-  for (const walk of [after.slice(0, round), after.slice(round, round * 2)]) {
-    assert.equal(new Set(walk).size, round, 'a take came round twice inside one walk of the pool');
+  const played = new Set(Array.from({ length: LIST - 1 }, (_, d) => G.pick(p, d + 1).key)), rest = round - played.size;
+  const picks = Array.from({ length: LIST - 1 + rest + round }, (_, d) => G.pick(p, d + 1));
+  const keys = picks.map((t) => t.key);
+  assert.equal(new Set(keys.slice(NIGHTS - 1, LIST - 1)).size, LIST - NIGHTS);
+  assert.ok(keys.slice(LIST - 1, LIST - 1 + rest).every((key) => !played.has(key)), 'the first round repeated a take already played');
+  for (const walk of [keys.slice(LIST - 1, LIST - 1 + rest), keys.slice(LIST - 1 + rest)]) {
+    assert.equal(new Set(walk).size, walk.length, 'a take came round twice inside one walk of the pool');
   }
   for (let d = 1; d < picks.length; d++) assert.notEqual(picks[d].song, picks[d - 1].song, `day ${d + 1} repeats day ${d}`);
   // A day still picks the same take every time it is asked.

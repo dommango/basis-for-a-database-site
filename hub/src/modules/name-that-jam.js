@@ -48,7 +48,7 @@
   function build(root, ctx, { day, past = false }) {
     const G = HUB.jamGame, p = puzzle(ctx, day), store = past ? PAST_STORE : STORE;
     if (!p) return HUB.tooThin(root, 'No take on record is on tape and long enough to play, so there is no jam to name.');
-    const songs = HUB.jamNames.index(ctx.data.songs.filter((s) => !/^unknown$/.test(s.title)).sort((a, b) => b.timesPlayed - a.timesPlayed));
+    const songs = HUB.jamNames.index(HUB.jamNames.choices(ctx.data.songs));
     const v = { ctx, p, songs, only: null, now: null, listens: 0, past, store, record: readGames(store), status: '' };
     const on = new Date(G.dateOf(p.day)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: past ? 'numeric' : undefined, timeZone: 'UTC' });
     v.title = el('p', { class: 'label nj-title', text: `${past ? 'Past jam' : 'Today'} · #${p.day} · ${on}` });
@@ -327,6 +327,7 @@
     { label: 'How today’s jam was picked', run(v) {
       const G = HUB.jamGame, era = HUB.lineup.eras[HUB.lineup.eras.length - 1], rules = G.rulesFor(v.p.day);
       const p = G.archivePools(v.ctx.data)[G.RULES.indexOf(rules)];
+      if (rules.listed && p.loved.length) return `Today’s jam is one of ${fmt(p.loved.length)} versions fans name as favorites, each ${G.MIN_SECS / 60} minutes or more, and none comes round again until all have been played.`;
       const marlon = v.p.take.show.date >= era.first, every = rules.marlonEvery === 3 ? 'every third day' : `one day in ${rules.marlonEvery}`;
       return marlon ? `Today’s jam is one of ${fmt(p.marlon.length)} takes of ${G.MIN_SECS / 60} minutes or more from the Marlon Lewis era, which gets ${every}.`
         : `Today’s jam is one of ${fmt(p.loved.length)} all-timers on the band’s own jam chart, each ${G.MIN_SECS / 60} minutes or more of a song played ${rules.minPlays} times or more.`;

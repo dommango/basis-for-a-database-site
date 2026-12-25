@@ -1,7 +1,7 @@
 # The build needs Python (hub/export.py reads the committed sqlite archive) and
 # Node (hub/build.mjs joins hub/src into one page). Railway's language detection
 # picks one runtime, so the image is explicit instead. The runtime stage below
-# ships without Python and the archive, since only the build needs them, and with just the four
+# ships without Python and the archive, since only the build needs them, and with just the
 # files of hub/src the server runs too (server/game/jam.js).
 FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
 
@@ -86,7 +86,7 @@ COPY --from=build --chown=node:node /app/server ./server
 COPY --from=build --chown=node:node /app/hub/skeleton.mjs ./hub/skeleton.mjs
 COPY --from=build --chown=node:node /app/hub/dist ./hub/dist
 COPY --from=build --chown=node:node /app/hub/src/core/util.js /app/hub/src/core/lineup.js /app/hub/src/core/data.js ./hub/src/core/
-COPY --from=build --chown=node:node /app/hub/src/modules/name-that-jam-game.js ./hub/src/modules/
+COPY --from=build --chown=node:node /app/hub/src/modules/name-that-jam-list.js /app/hub/src/modules/name-that-jam-game.js ./hub/src/modules/
 
 ENV NODE_ENV=production
 USER node

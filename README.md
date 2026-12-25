@@ -1050,10 +1050,21 @@ seven, and each wrong name earns a hint: the year of the night after one, the so
 venue is never a hint: with the year it names the night on about half of days, and the setlist names the song.
 Days before `EASIER_FROM` keep their rules, so no day already played changes its song.
 
+From `LIST_FROM` (#21, 1 January 2027) every day draws from one list, whatever the era: the versions fans name as
+favorites (`hub/src/modules/name-that-jam-list.js`), each still held to the length, tape and 120-plays rules. Every
+version is played once before any comes round again, and a song rests `SONG_GAP` days between its versions. A version
+whose tape was measured starts its clip at the measured spot, as long as the game still plays that same recording; the
+rest start a fifth of the way in.
+
+The list says which versions can come up, never when. A day's take is worked out from a hash of the take and the day as
+it is asked for, passing over what earlier days have used, and is stored nowhere, so nothing in the repository, the data
+or the page pairs a day to come with its jam, and nothing added to them may. That keeps answers out of sight, not out of
+reach: the rules run in the browser, so someone who runs this code for a later day gets its answer.
+
 A day listed in `STARTS` starts its clip that many seconds into its take instead. The table holds day numbers and
 seconds only, and moves nothing but the start: not the take, not the score. A listed start that would leave the
-day's take too short for the longest clip is passed over for the rules' own. A day open anywhere must
-never change. Days before `STARTS_FROM` (#14) are never read from the table. From #14 on,
+day's take too short for the longest clip is passed over for the rules' share of the way in, never for a measured
+spot. A day open anywhere must never change. Days before `STARTS_FROM` (#14) are never read from the table. From #14 on,
 `hub/tests/name-that-jam.test.mjs` compares every day open when it runs with `origin/main` and fails on a
 difference, in CI as well; a missing `origin/main` fails in CI and skips the check elsewhere. It runs when the checks
 run, not at deploy time, so a change to a day's start has to be live before that day opens.
@@ -1098,7 +1109,8 @@ any past day's answer.
 
 Typed names are matched
 by `hub/src/modules/name-that-jam-names.js`, which ignores punctuation, takes run-together words, initials, a
-one-letter slip in a longer word, and a short list of fans' own names for a few songs (`ALIASES`).
+one-letter slip in a longer word, and a short list of fans' own names for a few songs (`ALIASES`). The names offered are
+the archive's own song titles, less its placeholders for an unknown song or a drum solo (`choices`).
 
 From `NIGHTS_FROM` (#15, 26 December 2026) the night is played as well, and a day is scored out of ten.
 
@@ -1121,9 +1133,10 @@ From `NIGHTS_FROM` (#15, 26 December 2026) the night is played as well, and a da
 - **The year is theirs for the asking**, free, for as long as the day is open, the song named or not: Show me the year gives the same fact a
   wrong name would have earned, and the night step then lists only that year's nights. That it was asked for is kept with
   the day and sent with the game (`revealed`); nothing is made of it yet.
-- **No take drawn from #15 on comes round again** until its pool has been walked (`once`): a round of 782 all-timer takes and 184
-  Marlon-era ones, so about two and a half years before a repeat, since a repeat would hand the night to anyone
-  who remembered it. Takes from #1 to #14 aren't counted as drawn, so one of those can still come up. Days before `NIGHTS_FROM` keep the draw, the hints and the score they were played on.
+- **No take drawn from #15 to #20 comes round again** within those days (`once`), since a repeat would hand the night to
+  anyone who remembered it. Takes from #1 to #14 aren't counted as drawn there, so one of those can still come up. From
+  `LIST_FROM` (#21) on, the list's own round decides what can repeat, as described above.
+  Days before `NIGHTS_FROM` keep the draw, the hints and the score they were played on.
 
 The finished day is a card like a tape's label (`hub/src/modules/name-that-jam-result.js`): the badge, the score, the song
 with its squares, the night, and the two points for both. It says how far off a wrong call was (`closeness` in

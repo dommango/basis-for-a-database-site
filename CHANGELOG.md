@@ -12,6 +12,7 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 
 ## 2026-12-25
 - Unfinished keeps to what discobiscuits.net marks: a song left unfinished, and a later play marked as its ending. That leaves 15 pairs. A play with no finish noted says so.
+- From 1 January, every Call the Jam comes from the versions fans name as favorites. No version repeats until all have been played, and the same song won’t turn up twice in a week.
 
 ## 2026-12-24
 - New: It’s Good to Have You in the Band. See every song played with Marlon Lewis on drums, press play to light up each first time, and search the songs still to come.

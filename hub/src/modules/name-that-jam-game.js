@@ -31,6 +31,12 @@
 // nothing is made of it yet. A take drawn from NIGHTS_FROM on is also drawn only once before any of those comes round
 // again, since a repeat would hand a reader who remembers it the night for nothing.
 //
+// From LIST_FROM on every day draws from one list, the versions fans name as favorites (name-that-jam-list.js), whatever
+// their era, and each starts where the tape itself was measured to be worth hearing, if it was. Every version on the
+// list is played once before any comes round again, those the game had already played counting as played, and a song
+// rests SONG_GAP days between its versions (`spread`). Like every pick before it, a day's is worked out from the hash as
+// the day is asked for and written down nowhere: no file, page or note may pair a day to come with its jam.
+//
 // Days keep the rules they were played on, so no day already played changes its song, its hints or its night.
 (function () {
   const LADDER = Object.freeze([1, 2, 4, 8, 16]);
@@ -41,6 +47,8 @@
   const FIRST = Date.UTC(2026, 11, 12);     // Call the Jam #1
   const EASIER_FROM = 8;                    // 19 December 2026
   const NIGHTS_FROM = 15;                   // 26 December 2026
+  const LIST_FROM = 21;                     // 1 January 2027
+  const SONG_GAP = 10;                      // days from one version of a song to the next, where the pool allows it
   // A wrong name earns a hint: after `after` of them, `kind` is shown. Never the venue: with the year it names the
   // night on about half of days, and the night's setlist names the song.
   const HINTS = Object.freeze([Object.freeze({ after: 1, kind: 'year' }), Object.freeze({ after: 2, kind: 'letter' })]);
@@ -48,6 +56,7 @@
     Object.freeze({ from: 1, minPlays: 40, marlonEvery: 3, start: 0.35, hints: Object.freeze([]), reveal: false, nights: false, once: false }),
     Object.freeze({ from: EASIER_FROM, minPlays: 120, marlonEvery: 7, start: 0.2, hints: HINTS, reveal: false, nights: false, once: false }),
     Object.freeze({ from: NIGHTS_FROM, minPlays: 120, marlonEvery: 7, start: 0.2, hints: HINTS, reveal: true, nights: true, once: true }),
+    Object.freeze({ from: LIST_FROM, minPlays: 120, marlonEvery: 0, start: 0.2, hints: HINTS, reveal: true, nights: true, once: true, listed: true }),
   ]);
   // Where a day's clip starts, in seconds from the top of its take, for the days whose standard start was judged by
   // ear and moved: the day's number and the seconds, nothing else, since this file is public and the day may be yet
@@ -118,9 +127,9 @@
   // lengths instead, so the game still draws; a listen there says the tape would not come.
   function pools(shows, songs, keyOf, marlonFrom) {
     const tapeOf = (show, t) => (show.source ? t.tapeSecs : 0);
-    const anyTaped = RULES.some((r) => { const p = gather(shows, songs, keyOf, marlonFrom, tapeOf, r.minPlays); return p.loved.length || p.marlon.length; });
+    const anyTaped = RULES.some((r) => { const p = gather(shows, songs, keyOf, marlonFrom, tapeOf, r); return p.loved.length || p.marlon.length; });
     const secsOf = anyTaped ? tapeOf : (show, t) => t.secs;
-    return Object.freeze(RULES.map((r) => gather(shows, songs, keyOf, marlonFrom, secsOf, r.minPlays)));
+    return Object.freeze(RULES.map((r) => gather(shows, songs, keyOf, marlonFrom, secsOf, r)));
   }
 
   // The pools of a whole decoded archive (core/data.js).
@@ -129,15 +138,17 @@
     return pools(D.shows.filter((s) => s.tracks.length), D.songs, (s) => D.showKey[s.i], era.first);
   }
 
-  function gather(shows, songs, keyOf, marlonFrom, secsOf, minPlays) {
-    const loved = [], marlon = [];
+  // Under rules that draw from the list, `loved` is every take on it that can be the answer, and there is no Marlon pool.
+  function gather(shows, songs, keyOf, marlonFrom, secsOf, { minPlays, listed }) {
+    const loved = [], marlon = [], list = new Map(listed ? HUB.jamList.map((x) => [x.key, x.song]) : []);
     for (const show of shows) {
       if (!show.countable || EXCLUDED_SHOWS.has(show.date)) continue;
       for (const t of show.tracks) {
         const song = songs[t.song];
         if (secsOf(show, t) < MIN_SECS || song.timesPlayed < minPlays || VEHICLE.test(song.title)) continue;
         const take = Object.freeze({ show, k: t.k, song: t.song, key: `${keyOf(show)}#${t.k}` });
-        if (show.date >= marlonFrom) marlon.push(take);
+        if (listed) { if (list.get(take.key) === song.title) loved.push(take); }
+        else if (show.date >= marlonFrom) marlon.push(take);
         else if (t.allTimer) loved.push(take);
       }
     }
@@ -151,7 +162,7 @@
     let at = RULES.indexOf(r);
     while (at > 0 && !all[at].loved.length && !all[at].marlon.length) at--;
     const p = all[at];
-    return day % r.marlonEvery === 0 && p.marlon.length ? p.marlon : p.loved.length ? p.loved : p.marlon;
+    return r.marlonEvery && day % r.marlonEvery === 0 && p.marlon.length ? p.marlon : p.loved.length ? p.loved : p.marlon;
   }
 
   // The lowest takes of a pool by hash for a day, passing over any already `spent`: `ok` the lowest whose song is
@@ -184,25 +195,61 @@
     return take;
   }
 
+  // How many of `takes` each song has.
+  const perSong = (takes) => takes.reduce((n, t) => n.set(t.song, (n.get(t.song) || 0) + 1), new Map());
+
+  // A day's take under the list's rules, given the days each take and each song were last played. A round is one walk of
+  // the pool: only takes not yet played in it can be drawn, and the first round counts those played before the list came
+  // in. Of those, a song must have rested; one with so many versions left that they would no longer fit into the round
+  // goes first; and in a new round, a take played late in the last one waits. The lowest hash wins, as ever.
+  function spread(pool, day, { round, takeAt, songAt }) {
+    if (!round.has(pool)) round.set(pool, new Set(pool.filter((t) => takeAt.has(t.key)).map((t) => t.key)));
+    const rest = (t) => day - (songAt.get(t.song) ?? -Infinity), most = Math.max(...perSong(pool).values());
+    const gap = Math.min(SONG_GAP, Math.floor(pool.length / most));
+    const unplayed = () => pool.filter((t) => !round.get(pool).has(t.key));
+    let left = unplayed();
+    if (!left.some((t) => rest(t) > 1)) { round.set(pool, new Set()); left = unplayed(); }
+    const longest = Math.min(gap, Math.max(...left.map(rest))), rested = left.filter((t) => rest(t) >= longest);
+    const n = perSong(left), due = rested.filter((t) => n.get(t.song) > 1 && n.get(t.song) * gap >= left.length);
+    const from = due.length ? due : rested, stale = from.filter((t) => day - (takeAt.get(t.key) ?? -Infinity) >= pool.length / 2);
+    const take = lowest(stale.length ? stale : from, day, null, null).top;
+    if (take) round.get(pool).add(take.key);
+    return take;
+  }
+
   // The day's take, walked forward from #1 so each day passes over the song really played the day before, and so
   // the takes a `once` round has already spent are known.
+  // Each set of pools keeps its walk, so a later day goes on from the last one asked for.
+  const walks = new WeakMap();
   function pick(p, day) {
-    let take = null;
-    const drawn = new Map();
-    for (let d = Math.min(1, day); d <= day; d++) take = choose(p, d, take, drawn);
-    return take;
+    if (day < 1) return choose(p, day, null, new Map());
+    if (!walks.has(p)) walks.set(p, { takes: [], drawn: new Map(), round: new Map(), takeAt: new Map(), songAt: new Map() });
+    const walk = walks.get(p), { takes } = walk;
+    for (let d = takes.length + 1; d <= day; d++) {
+      const take = rulesFor(d).listed ? spread(poolFor(p, d), d, walk) : choose(p, d, takes[d - 2], walk.drawn);
+      takes.push(take);
+      if (!take) continue;
+      walk.takeAt.set(take.key, d);
+      walk.songAt.set(take.song, d);
+    }
+    return takes[day - 1];
   }
 
   // Every countable night, oldest first, as the archive's own shows: the only ones a pick may name. Given a `song`,
   // the nights it was played.
   const nights = (D, song = null) => Object.freeze(D.shows.filter((s) => s.countable && (song === null || s.tracks.some((t) => t.song === song))));
 
+  // The start measured on the very recording the game plays for a take, or undefined.
+  const measured = (show, k) => HUB.jamList.find((x) => x.source === show.source && x.key.endsWith(`#${k}`) && x.start !== null)?.start;
+
   // Where day `day`'s clip starts in the take, in seconds from its top: its place in `starts` where it has one, else
-  // its rules' share of the way in. A listed start was chosen for the take the day drew then; if the archive has since
-  // given the day a take too short to play the whole clip from there, the rules' share stands.
+  // under the list's rules the take's own measured start, else its rules' share of the way in. A listed start was chosen
+  // for the take the day drew then; if the archive has since given the day a take too short to play the whole clip from
+  // there, the rules' share stands.
   function startAt(show, k, day, starts = STARTS) {
-    const secs = show.tracks[k].tapeSecs || show.tracks[k].secs, at = day >= STARTS_FROM ? starts[day] : undefined;
-    return at !== undefined && at + CLIP_SECS <= secs ? at : Math.round(secs * rulesFor(day).start);
+    const secs = show.tracks[k].tapeSecs || show.tracks[k].secs, r = rulesFor(day);
+    const at = (day >= STARTS_FROM ? starts[day] : undefined) ?? (r.listed ? measured(show, k) : undefined);
+    return at !== undefined && at + CLIP_SECS <= secs ? at : Math.round(secs * r.start);
   }
 
   // How many wrong names a game has had: the right one is the last of a game that was won.
@@ -397,7 +444,7 @@
   // Whether the reader has finished a song on any day before `today`.
   const playedBefore = (record, today) => Object.entries(record.days).some(([day, g]) => +day < today && !!g.r);
 
-  HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS,
+  HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, LIST_FROM, SONG_GAP, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS,
     rulesFor, stepsFor, dateOf, dayNumber, openDays, closesAt, closedEverywhere, pools, archivePools, pick, nights, startAt, hints,
     readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
     replay, withNight, namedAt, board, points, score, maxScore, badge, states, next, week, weekOf, playedBefore, squares, nightSquare, shareText, stats });
