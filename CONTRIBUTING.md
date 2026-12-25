@@ -209,6 +209,9 @@ in the tests. `hub/tests/acceptance.mjs` then checks, for every view:
   number, and the view stays open.
 - A1, A2: nothing runs wider than a 375 px phone, text keeps a 16 px margin,
   and a home tile's name, badge and line stay inside the tile.
+- A1-taps, A1-tap-words: on a phone every control is at least 44 px each way
+  (a link inside a sentence aside), and no line says "click". Write
+  `${HUB.press()}` for that word: it is Tap on a touch screen, Click elsewhere.
 - A4, A8, A9, A14: no animation under reduced motion, no console errors or
   warnings, the view is gone once the reader leaves it, and it still opens
   when the archive gains a show in a new year.
