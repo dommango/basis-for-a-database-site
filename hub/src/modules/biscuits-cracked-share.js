@@ -6,7 +6,7 @@
 (function () {
   const { el } = HUB;
   const { cv } = HUB.crackedDraw;
-  const { h, t, fine } = HUB.crackedParts;
+  const { h, fine } = HUB.crackedParts;
   const { SHAPES, ORDER, LINK, drawPhotograph, picture } = HUB.crackedPhoto;
   const SAID = Object.freeze({ copied: 'Picture copied.', saved: 'Picture saved.', shared: '', closed: '', failed: 'The picture could not be made in this browser.' });
 
