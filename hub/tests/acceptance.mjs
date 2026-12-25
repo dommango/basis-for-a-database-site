@@ -23,8 +23,9 @@ const commas = (n) => n.toLocaleString('en-US');
 // after the song's last one, with songs that left and came back together sharing a row.
 const recountBustOuts = (page, line = 100) => page.evaluate((line) => {
   const played = new Map();
-  window.__hub.ctx().data.shows.filter((s) => s.tracks.length).forEach((s, at) => {
-    for (const song of new Set(s.tracks.map((t) => t.song))) played.set(song, [...(played.get(song) || []), at]);
+  const { shows, songs } = window.__hub.ctx().data;
+  shows.filter((s) => s.tracks.length).forEach((s, at) => {
+    for (const song of new Set(s.tracks.map((t) => t.song).filter((song) => songs[song].title !== 'Drumz'))) played.set(song, [...(played.get(song) || []), at]);
   });
   const waits = [...played.values()].flatMap((ats) => ats.slice(1).map((to, k) => ({ from: ats[k], to, len: to - ats[k] - 1 })));
   const long = waits.filter((w) => w.len >= line);
