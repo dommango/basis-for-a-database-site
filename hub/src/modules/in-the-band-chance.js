@@ -19,10 +19,20 @@
   }
   const shelved = (plays, gap) => 1 / (1 + Math.exp(-(SHELVED.base + SHELVED.plays * Math.log(plays) + SHELVED.gap * Math.log(Math.max(ROTATION, gap)))));
 
-  // past: { joined, plays, shows, came } from in-the-band-facts.js. Returns a Map of each song still out to its
+  // A song's record as he joined, which sets its pile; `all` is every setlist that had it, before and since.
+  function entry(all, joined) {
+    const before = all.filter((k) => k < joined);
+    return { all, base: rate(before, joined), turning: before.at(-1) >= joined - ROTATION, had: 0, none: 1 };
+  }
+  function shelvedAt(all, at) {
+    const before = all.filter((k) => k < at);
+    return shelved(before.length, at - 1 - before.at(-1));
+  }
+
+  // past: { joined, next, plays, shows, came } from in-the-band-facts.js. Returns a Map of each song still out to its
   // chance of coming in the next `ahead` nights.
-  function chances({ joined, plays, shows, came }, ahead) {
-    const songs = new Map([...plays].map(([song, at]) => [song, { base: rate(at, joined), times: at.length, last: at.at(-1), turning: at.at(-1) >= joined - ROTATION, had: 0, none: 1 }]));
+  function chances({ joined, next, plays, shows, came }, ahead) {
+    const songs = new Map([...plays].map(([song, all]) => [song, entry(all, joined)]));
     let arrived = 0, expected = 0;
     // One night at setlist `at`: every song's chance on it, and what the rotation pile's bases and slips add up to.
     function night(at) {
@@ -31,7 +41,7 @@
       for (const s of songs.values()) {
         const raw = s.turning ? s.base * SLIP / (SLIP + s.had) : 0;
         sum += raw;
-        s.tonight = Math.min(TOP, s.turning ? pace * raw : shelved(s.times, at - 1 - s.last));
+        s.tonight = Math.min(TOP, s.turning ? pace * raw : shelvedAt(s.all, at));
       }
       for (const s of songs.values()) s.had += s.tonight;
       return sum;
@@ -42,8 +52,8 @@
       expected = expected * PACE_KEEP + sum;
       hits.forEach((song) => songs.delete(song));
     });
-    for (let n = 1; n <= ahead; n++) {
-      night(shows.at(-1) + n);
+    for (let n = 0; n < ahead; n++) {
+      night(next + n);
       for (const s of songs.values()) s.none *= 1 - s.tonight;
     }
     return new Map([...songs].map(([song, s]) => [song, 1 - s.none]));
