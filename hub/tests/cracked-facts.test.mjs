@@ -287,3 +287,10 @@ test('the band-wide figures are worked out per archive, never carried over from 
   assert.deepEqual([one, two], [0.5, 0]);
 });
 
+test('versions: a mark on the drum jam is no inverted, dyslexic or unfinished song', () => {
+  const INVERTED = 1, DYSLEXIC = 2, UNFINISHED = 4, ENDING_ONLY = 32;   // core/marks.js
+  const drums = (marks) => ['Drumz', 0, 0, 0, false, marks];
+  const spec = [{ date: day(0), songs: [['A', 0, 0, 300, false, INVERTED], drums(INVERTED | DYSLEXIC), drums(UNFINISHED), drums(ENDING_ONLY)] }];
+  const { versions } = facts(spec, [day(0)]).c;
+  assert.deepEqual([versions.inverted, versions.dyslexic, versions.unfinished, versions.closed], [1, 0, 0, 0]);
+});

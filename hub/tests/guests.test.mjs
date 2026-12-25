@@ -31,6 +31,14 @@ test('a guest counts each night once and each song they were on, most nights fir
   assert.deepEqual(g.nights.map((s) => s.date), [day(0), day(1), day(3), day(4)]);
 });
 
+test('a guest on the drum jam sat in that night, but on no song', () => {
+  const songs = [['Crickets'], ['Drumz'], ['Helicopters']];
+  const g = guests([night(0, [['Horn', 'saxophone', [0, 1]], ['Drums', 'drums', [1]]], { songs })]);
+  assert.deepEqual(g.players.map((p) => [p.name, p.nights.length, p.credits, p.whole, p.songs]), [['Horn', 1, 1, 0, [[0, 1]]], ['Drums', 1, 0, 0, []]]);
+  assert.deepEqual(g.songs.map((s) => [s.song, s.credits]), [[0, 1]]);
+  assert.equal(g.credits, 1);
+});
+
 test('the song guests join most counts every guest turn on it, and how many guests', () => {
   const g = guests([
     night(0, [['A', 'guitar', [1]], ['B', 'bass', [1, 2]]]),

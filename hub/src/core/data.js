@@ -122,7 +122,7 @@
         timed: tracks.reduce((a, t) => a + (t.secs ? 1 : 0), 0),
         tapeTimed: tracks.reduce((a, t) => a + (t.tapeSecs ? 1 : 0), 0),
         relistenTimed: tracks.reduce((a, t) => a + (t.relisten ? 1 : 0), 0),
-        allTimers: tracks.reduce((a, t) => a + (t.allTimer ? 1 : 0), 0),
+        allTimers: tracks.reduce((a, t) => a + (t.allTimer && HUB.drumJam.isSong(songs[t.song]) ? 1 : 0), 0),
         sitIns: Object.freeze(sits.get(i) || []),
         lineup: lineupOf(i),
         teases: teasesAt.get(i) || Object.freeze([]),

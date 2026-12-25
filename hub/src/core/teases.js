@@ -26,10 +26,11 @@
     return Object.freeze([...groups].map(([key, list]) => line(key, list, other)).sort(byCount));
   }
 
-  // shows: every show in date order, each with its teases.
-  HUB.makeTeases = function makeTeases(shows) {
+  // shows: every show in date order, each with its teases. isSong(song index): a drum jam neither carries a tease nor is one.
+  HUB.makeTeases = function makeTeases(shows, isSong) {
     const all = Object.freeze(shows.flatMap((show) => show.teases.map((t) => Object.freeze({
-      show, k: t.k, kind: t.kind, teased: t.teased, host: show.tracks[t.k].song }))));
+      show, k: t.k, kind: t.kind, teased: t.teased, host: show.tracks[t.k].song })))
+      .filter((t) => isSong(t.host) && HUB.drumJam.isSong(t.teased)));
     // A Biscuits song quoted inside a different song, not one teasing its own return.
     const inside = all.filter((t) => t.teased.by === 'band' && t.teased.song !== t.host);
     // A lyric quote is a line sung, not a song teased: it ranks on its own, apart from the rest.

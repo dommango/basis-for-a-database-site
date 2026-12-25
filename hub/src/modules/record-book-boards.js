@@ -95,8 +95,8 @@
         return `The rooms where the most nights hold an all-timer, by share of the counted nights with a setlist played there. Only the ${fmt(a.rooms.length)} rooms with ${fmt(ctx.derived.ROOM_MIN)} such nights or more are ranked, and only up to ${a.frontier ? a.frontier.date : 'the newest marked night'}, the newest night with an all-timer marked: later nights have not been charted yet.`;
       },
       rows: (ctx) => ctx.derived.allTimers().rooms,
-      row: (x) => ({ lead: x.venue.name, sub: `${x.venue.city} · ${fmt(x.marked)} of ${fmt(x.shows)} nights${x.marked ? ` · most on ${x.best.date}` : ''}`,
-        value: `${Math.round(100 * x.share)}%`, show: x.best, k: x.best.allTimers ? x.best.tracks.find((t) => t.allTimer).k : -1 }),
+      row: (x, ctx) => ({ lead: x.venue.name, sub: `${x.venue.city} · ${fmt(x.marked)} of ${fmt(x.shows)} nights${x.marked ? ` · most on ${x.best.date}` : ''}`,
+        value: `${Math.round(100 * x.share)}%`, show: x.best, k: x.best.allTimers ? ctx.derived.songsOf(x.best).find((t) => t.allTimer).k : -1 }),
     },
     {
       id: 'runs',

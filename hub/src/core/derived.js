@@ -333,7 +333,7 @@ HUB.makeDerived = function makeDerived(D) {
   // The source's completions that count as a finish: the earlier play is marked unfinished and the later
   // one ending only. A link with either mark missing proves neither, so nothing else reads D.completions.
   const finishes = once('finishes', () => D.completions.filter((c) =>
-    D.shows[c.open].tracks[c.openK].marks & HUB.MARKS.unfinished && D.shows[c.show].tracks[c.k].marks & HUB.MARKS.endingOnly));
+    isSong(D.shows[c.open].tracks[c.openK].song) && D.shows[c.open].tracks[c.openK].marks & HUB.MARKS.unfinished && D.shows[c.show].tracks[c.k].marks & HUB.MARKS.endingOnly));
 
   // Songs left unfinished one night with their finish marked on a later one. Longest wait first.
   const unfinished = once('unfinished', () => {
@@ -358,7 +358,7 @@ HUB.makeDerived = function makeDerived(D) {
     const finished = new Set(finishes().map((c) => c.open * 64 + c.openK));
     const out = [];
     for (const s of setlists()) {
-      for (const t of s.tracks) if (t.marks & HUB.MARKS.unfinished && !finished.has(s.i * 64 + t.k) && !finishedSameNight(s, t.k)) out.push(Object.freeze({ show: s, track: t }));
+      for (const t of songsOf(s)) if (t.marks & HUB.MARKS.unfinished && !finished.has(s.i * 64 + t.k) && !finishedSameNight(s, t.k)) out.push(Object.freeze({ show: s, track: t }));
     }
     return Object.freeze(out);
   });
@@ -414,9 +414,9 @@ HUB.makeDerived = function makeDerived(D) {
   // The all-timer nights, the deepest rooms and the hottest weekday, up to the charted frontier: core/all-timers.js.
   const allTimers = once('allTimers', () => HUB.makeAllTimers(setlists()));
   // Who sat in, on which nights and songs, and the songs guests join most: core/guests.js.
-  const guests = once('guests', () => HUB.makeGuests(D.shows));
+  const guests = once('guests', () => HUB.makeGuests(D.shows, isSong));
   // The songs quoted inside other songs, which songs carry them, and Biscuits songs inside others: core/teases.js.
-  const teases = once('teases', () => HUB.makeTeases(D.shows));
+  const teases = once('teases', () => HUB.makeTeases(D.shows, isSong));
   // Each counted night as a glyph's facts, and the families of nights whose setlists read alike: core/fingerprints.js.
   const fingerprints = once('fingerprints', () => HUB.makeFingerprints(self, HUB.lineup.eras));
 

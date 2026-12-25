@@ -283,7 +283,7 @@ function builtArchive() {
   const file = join(ROOT, 'hub', 'dist', 'data.json'), core = { ...win.HUB };
   if (!existsSync(file)) return null;
   // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
-  new Function('HUB', readFileSync(join(ROOT, 'hub', 'src', 'core', 'data.js'), 'utf8'))(core);
+  for (const f of ['drum-jam.js', 'data.js']) new Function('HUB', readFileSync(join(ROOT, 'hub', 'src', 'core', f), 'utf8'))(core);
   return core.data.read(JSON.parse(readFileSync(file, 'utf8')));
 }
 

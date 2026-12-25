@@ -104,7 +104,7 @@
     // The strip hands its night down a moment after it moves; a press before then must not act on the night it left.
     const settle = () => { if (opts.settle) opts.settle(); };
 
-    const openSong = (song) => plain(() => { HUB.store.set({ song }, 'home'); HUB.hub.open('connections', { focus: true }); });
+    const openSong = (song) => plain(() => { if (!ctx.derived.isSong(song)) return; HUB.store.set({ song }, 'home'); HUB.hub.open('connections', { focus: true }); });
     const play = el('button', { type: 'button', class: 'pill night-play' }, [HUB.icon('play', 14, true), 'Play this night']);
     const again = el('button', { type: 'button', class: 'btn night-deal', text: 'Deal another night' });
     play.addEventListener('click', () => {

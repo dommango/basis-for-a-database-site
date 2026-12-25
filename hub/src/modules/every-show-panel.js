@@ -12,7 +12,7 @@
   // The night's all-timers, discobiscuits.net's own jam chart, named when there is room.
   const allTimerLine = (ctx, s, names) => {
     const n = s.allTimers, head = `${n} all-timer${n === 1 ? '' : 's'}`;
-    return names ? `${head}: ${s.tracks.filter((t) => t.allTimer).map((t) => ctx.data.songs[t.song].title).join(', ')}` : head;
+    return names ? `${head}: ${ctx.derived.songsOf(s).filter((t) => t.allTimer).map((t) => ctx.data.songs[t.song].title).join(', ')}` : head;
   };
 
   // One set as a line of titles, with > wherever the band did not stop.

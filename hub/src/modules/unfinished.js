@@ -26,7 +26,7 @@
 
   // The song in its segue, as a setlist reads it: what it came out of, or went into.
   function around(ctx, show, k) {
-    const d = ctx.derived, name = (j) => ctx.data.songs[show.tracks[j].song].title;
+    const d = ctx.derived, name = (j) => HUB.drumJam.lineTitle(ctx.data.songs[show.tracks[j].song]);
     const out = [];
     if (k > 0 && d.segueAt(show, k - 1)) out.push(name(k - 1), el('span', { class: 'unf-chev', text: '>' }));
     out.push(el('b', { text: name(k) }));
@@ -75,7 +75,7 @@
 
   function rowText(ctx, row) {
     const next = row.from.tracks[row.open.k + 1];
-    const into = next ? ` > ${ctx.data.songs[next.song].title}` : '';
+    const into = next ? ` > ${HUB.drumJam.lineTitle(ctx.data.songs[next.song])}` : '';
     return { open: `left open ${row.from.date}${timed(row.open)}${into}`,
       done: `finished ${row.to.date}${timed(row.ending)}` };
   }

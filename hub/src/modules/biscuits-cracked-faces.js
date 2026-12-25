@@ -45,7 +45,7 @@
       },
       lines: f.songs
         ? [stats([[f.songs, word(f.songs, 'song')], [f.segues, word(f.segues, 'segue')], [f.allTimers, word(f.allTimers, 'all-timer')]]),
-          line('It opened with ', num(k.T(s.tracks[0].song)), '.'),
+          line('It opened with ', num(k.T(k.d.songsOf(s)[0].song)), '.'),
           fine('The ring is the setlist, clockwise. It breaks where the band stopped and runs unbroken through a segue.')]
         : [fine('No setlist in the archive for this night.')],
     };
