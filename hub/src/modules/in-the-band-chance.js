@@ -19,7 +19,8 @@
   }
   const shelved = (plays, gap) => 1 / (1 + Math.exp(-(SHELVED.base + SHELVED.plays * Math.log(plays) + SHELVED.gap * Math.log(Math.max(ROTATION, gap)))));
 
-  // A song's record as he joined, which sets its pile; `all` is every setlist that had it, before and since.
+  // A song's pile, and a rotation song's base, are fixed as of when Marlon joined: a later play with a guest on drums
+  // does not raise that base. `all` is every setlist that had the song, before and since; only a shelved song's chance reads it.
   function entry(all, joined) {
     const before = all.filter((k) => k < joined);
     return { all, base: rate(before, joined), turning: before.at(-1) >= joined - ROTATION, had: 0, none: 1 };
