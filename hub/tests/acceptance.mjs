@@ -3734,6 +3734,10 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     await settled(page);
     const at = await page.evaluate(() => ({ orbit: window.__hub.view('connections').orbit, head: document.querySelector('#connections .ego-h')?.textContent }));
     assert(at.orbit === null && !at.head, 'its address picks it: ' + at.head);
+    await go(page, 'segue-chains');
+    if (await page.locator('#segue-chains .call-more').isVisible()) await page.locator('#segue-chains .call-more').click();
+    const opens = await page.locator('#segue-chains .call-open .st').allTextContents();
+    assert(opens.length > 10 && !opens.includes('Drumz'), 'Segue chains offers Drumz as a start, among ' + opens.length);
     return '7 setlists, no segues';
   });
   await ctx.close();
@@ -3802,6 +3806,36 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     }
     return out.join(', ');
   });
+
+  const mouse = await open('/#connections');
+  await r.check('SN7', 'Segue Network: a mouse drags a song along with it on a freshly opened page', async () => {
+    const p = mouse.page, at = () => p.evaluate(() => { const v = window.__hub.view('connections'), b = v.cv.getBoundingClientRect(), d = v.byPlays[0]; return { x: b.left + v.view.x + d.x, y: b.top + v.view.y + d.y }; });
+    await p.evaluate(() => document.querySelector('#connections .web-stage').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await sleep(300);
+    const from = await at(), to = { x: from.x + 90, y: from.y + 50 };
+    await p.mouse.move(from.x, from.y);
+    await p.mouse.down();
+    for (let i = 1; i <= 10; i++) { await p.mouse.move(from.x + 9 * i, from.y + 5 * i); await sleep(40); }
+    await sleep(100);
+    const now = await at(), off = Math.hypot(now.x - to.x, now.y - to.y);
+    await p.mouse.up();
+    assert(off < 6, `the song is ${off.toFixed(1)}px from the mouse that drags it`);
+  });
+  await mouse.ctx.close();
+
+  const idle = await open('/#connections', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await r.check('SN8', 'Segue Network on a phone: the idle demo says Tap, and the orbits drift again once it ends', async () => {
+    const p = idle.page;
+    await pickSong(p, 'I-Man');
+    await p.waitForFunction(() => window.__hub.attract() && /for (its segues out|the whole web)/.test(document.getElementById('tip').innerText), null, { timeout: 12000 });
+    const tip = await p.evaluate(() => document.getElementById('tip').innerText);
+    assert(/Tap for (its segues out|the whole web)$/.test(tip.trim()), tip);
+    await p.waitForFunction(() => !window.__hub.attract(), null, { timeout: 12000 });
+    const drift = () => p.evaluate(() => window.__hub.view('connections').drift), from = await drift();
+    await sleep(600);
+    assert(await drift() !== from, 'the orbits stay frozen after the demo');
+  });
+  await idle.ctx.close();
 }
 
 // ---------- Ship 2: correctness & accessibility (findings #3, #4, #5) ----------

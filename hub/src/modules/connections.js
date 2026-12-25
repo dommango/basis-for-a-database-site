@@ -70,6 +70,8 @@
     v.knob.setAttribute('aria-valuenow', v.min);
   }
 
+  const settled = (v) => v.sim.alpha() < 0.02 && v.sim.alphaTarget() === 0;
+
   // Let the songs find their places: in view where things may move, at once where they may not.
   function settle(v, live) {
     v.moved = true;
@@ -168,7 +170,7 @@
 
   // The names that fit, most-played songs first. Placed again only once songs have moved, and not every frame.
   function webNames(v) {
-    const now = performance.now(), still = HUB.env.reducedMotion || v.sim.alpha() < 0.02;
+    const now = performance.now(), still = HUB.env.reducedMotion || settled(v);
     if (v.moved && (still || now - v.namedAt > NAMES_EVERY)) {
       v.webItems = webItems(v);
       v.names = HUB.songNames.place(v.g, v.webItems, v, v.names);
@@ -279,7 +281,7 @@
     return [ctx.data.songs[id].title, ['Played', ...count(n)],
       ...(list.length ? [['Segued out of', count(total)[0], `${count(total)[1]} (${HUB.pct(total / n)})`],
         [list.length === 1 ? 'Always into' : 'Most often into', ctx.data.songs[list[0].b].title, `, ${HUB.segueWords.times(list[0].c)}`]] : [['Never segued into another song', '']]),
-      [picked(ctx) === id ? 'Click for the whole web' : 'Click for its segues out', '']];
+      [`${HUB.webPanel.press()} for ${picked(ctx) === id ? 'the whole web' : 'its segues out'}`, '']];
   }
 
   // The song at a place on the canvas, in whichever of the two pictures is up: { id, hover } or null.
@@ -353,7 +355,7 @@
       frame(t) {
         const dt = last ? Math.min(50, t - last) : 16;
         last = t;
-        if (v.sim.alpha() < 0.02) v.sim.stop();
+        if (settled(v)) v.sim.stop();
         // Degrade ladder: halve particles, then drop the lattice, when frames run long.
         const q = HUB.clock.quality();
         if (q !== v.quality) { v.quality = q; v.parts = G().particles(v.links, Math.round(v.capBase * q)); }
