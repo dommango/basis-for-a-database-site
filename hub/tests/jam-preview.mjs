@@ -1,7 +1,8 @@
-// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP9, on a
+// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP10, on a
 // phone unless a check says otherwise, against the real server (server/app.js) with the file store in a throwaway
 // directory, a clock this suite moves and an admin token made up here. Every jam is invented and both tape hosts are
-// answered in the page, so it needs no archive and no picture it takes can give a day away.
+// answered in the page, so it needs no archive and no picture it takes can give a day away. Keep it so: its log and
+// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP10.
 // Usage: node tests/jam-preview.mjs [screenshot folder]
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -41,6 +42,16 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const b = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const r = reporter();
 
+// Kept by host alone: a tape's address has its night in it.
+const strays = [];
+const refused = (url) => { strays.push(new URL(url).host); };
+globalThis.fetch = async (input) => { refused(input.url ?? input); throw new Error('this suite is offline'); };
+async function context(options) {
+  const ctx = await b.newContext(options);
+  await ctx.route((url) => /^https?:$/.test(url.protocol) && url.origin !== base, (route) => { refused(route.request().url()); return route.abort(); });
+  return ctx;
+}
+
 async function tapes(page, { down = false } = {}) {
   await page.route(RELISTEN, (route) => {
     const date = route.request().url().split('/').pop(), day = Array.from({ length: 300 }, (_, i) => i + 1).find((d) => nightOf(d) === date);
@@ -58,7 +69,7 @@ async function tapes(page, { down = false } = {}) {
 
 let session;
 async function signIn() {
-  const ctx = await b.newContext(PHONE), page = await ctx.newPage();
+  const ctx = await context(PHONE), page = await ctx.newPage();
   await page.goto(base + PATH);
   await page.fill('input[name="token"]', TOKEN);
   await page.click('button[type="submit"]');
@@ -68,7 +79,7 @@ async function signIn() {
 }
 
 async function open(size = PHONE, { query = '', ...o } = {}) {
-  const ctx = await b.newContext({ ...size, storageState: session }), page = await ctx.newPage(), log = { errors: [], requests: [] };
+  const ctx = await context({ ...size, storageState: session }), page = await ctx.newPage(), log = { errors: [], requests: [] };
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') log.errors.push(m.text()); });
   page.on('request', (q) => log.requests.push({ url: q.url(), range: q.headers().range || '' }));
@@ -226,6 +237,10 @@ await r.check('JP9', 'more days load from the foot of the page, and everything t
   const top = await card(OPEN_TO + 15).evaluate((el) => el.getBoundingClientRect().top);
   assert(top > -5 && top < 568, `the first of the new days is ${Math.round(top)}px down the screen`);
   await ctx.close();
+});
+
+await r.check('JP10', 'no check above asked anything of a real host', async () => {
+  assert(!strays.length, `asked of ${[...new Set(strays)].join(', ')}`);
 });
 
 const failed = r.summary();

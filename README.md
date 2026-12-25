@@ -461,7 +461,7 @@ Sixer Card's late-fan link and its scored board, and a copy with no game server)
 and reduced motion, closed for good, taken down once out of date, each opening what it announces, and at phone and desk width), the Move your games suite (`tests/move-jam.mjs`: a link
 or a pasted code carrying the key, name and games, the link cleared from the address before the error reporter sees it and kept
 out of the offline copy, and a device with its own games asked before any are merged or replaced), and the days-to-come suite (`tests/jam-preview.mjs`: the
-admin's board naming no song or night until asked, each clip's start and length, marks kept, locked or told apart when a day's jam changes, on invented jams). `node
+admin's board naming no song or night until asked, each clip's start and length, marks kept, locked or told apart when a day's jam changes, on invented jams and with any real host refused). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes, data dictionary and Release notes pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
@@ -1258,6 +1258,11 @@ opened anywhere its mark is locked; its clip still plays. Nothing here changes w
 The page is blind: no song or night is in it, its title or its address until **Show the answer** is pressed, one day at a
 time. The one exception is the browser's own network tab: the page gets each recording's date from the server as it opens, and
 asks `api.relisten.net` for a night by its date when a clip is played.
+
+Testing it, by suite or by hand, uses invented jams only, because logs and pictures of a test end up in public pull
+requests. `node hub/tests/jam-preview.mjs [folder]` runs the real server on them. If something can only be checked on a real
+recording, report numbers alone (byte ranges, seconds), never a song, a night or a picture. `.no-mistakes.yaml` tells the
+no-mistakes pipeline's own test step the same.
 
 ## CI
 

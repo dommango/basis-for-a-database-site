@@ -1,0 +1,9 @@
+# Per-repo settings for the no-mistakes pipeline. Its Test step puts its own logs and pictures in the public pull
+# request. `test.instructions` is read from the default branch only, so a change here holds from the next run after it merges.
+test:
+  instructions: |
+    Call the Jam's days to come (/admin/game/jams/upcoming: server/game/jam-preview*.js, server/game/jam-marks.js, hub/tests/jam-preview.mjs) are tested on invented jams only, live runs included.
+    Never build or read an archive of real shows for it, and never ask relisten.net, archive.org or discobiscuits.net for anything.
+    Run `node hub/tests/jam-preview.mjs <screenshot folder>`: it drives the real server in a real browser on invented songs and nights with both tape hosts answered locally, so its log and pictures are safe to attach.
+    For a scenario it does not cover, such as a Postgres store, write a scratch script that starts server/app.js the way that suite does, with its invented `takeOf` and its `tapes` routes. The fixture archive has no tapes, so `npm start` on it has no clip to play; that is no reason to fetch real ones.
+    If a claim can only be shown with a real recording, report it as not tested live, unless the task asks for that check by name. Then the evidence is numbers only: byte ranges, seconds, status codes and pass or fail. No song title, night, venue, tape address, recording id, page text or picture from that run may go in a log, a report or an attachment.
