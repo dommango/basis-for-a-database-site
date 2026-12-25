@@ -318,6 +318,64 @@ const RUN_STATES = [{ name: 'a night on', at: '2026-12-16T02:00:00Z', tonight: t
   });
   await ctx.close();
 }
+{
+  const { ctx, page } = await open('/', { reducedMotion: 'reduce' });
+  await r.check('P1-half', 'Segues by year names the year songs passed half at 375, 768 and 1280 px, clear of everything else drawn, whichever sentence is showing', async () => {
+    const measure = () => page.evaluate(() => {
+      const root = document.querySelector('.climb-svg'), label = root.querySelector('.peak-label');
+      if (!label) return { bad: ['no label'] };
+      const box = label.getBoundingClientRect(), frame = root.getBoundingClientRect();
+      const hits = (b) => b.left < box.right && b.right > box.left && b.top < box.bottom && b.bottom > box.top;
+      const path = root.querySelector('path[stroke-width="2.5"]'), toScreen = path.getScreenCTM();
+      const line = Array.from({ length: Math.ceil(path.getTotalLength()) + 1 }, (_, i) => path.getPointAtLength(i).matrixTransform(toScreen));
+      const texts = [...root.querySelectorAll('text')].filter((t) => t !== label && t.textContent);
+      const half = window.__hub.ctx().derived.yearly().find((d) => d.share >= 0.5).y;
+      const bad = [
+        !(box.width > 60 && box.height > 8 && label.checkVisibility({ opacityProperty: true, visibilityProperty: true })) && 'not visible',
+        label.textContent !== `half of all songs by ${half}` && `says ${label.textContent}`,
+        getComputedStyle(label).fontSize !== '11px' && 'not 11px',
+        !(box.left >= frame.left && box.right <= frame.right && box.top >= frame.top && box.bottom <= frame.bottom) && 'outside the drawing',
+        line.some((p) => hits({ left: p.x - 1.25, right: p.x + 1.25, top: p.y - 1.25, bottom: p.y + 1.25 })) && 'on the data line',
+        [...root.querySelectorAll('circle')].some((c) => hits(c.getBoundingClientRect())) && 'on a dot',
+        ...texts.filter((t) => hits(t.getBoundingClientRect())).map((t) => `on ${t.textContent}`),
+        [...root.querySelectorAll('.era-stretch rect')].some((n) => hits(n.getBoundingClientRect())) && 'on a dashed band',
+      ].filter(Boolean);
+      return { bad, lines: label.querySelectorAll('tspan').length || 1, cap: document.querySelector('.climb-cap').textContent };
+    });
+    const seen = [];
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go(page, 'home');
+      await go(page, 'segues-by-year');
+      await page.evaluate(() => document.fonts.ready);
+      await sleep(300);
+      const rest = await measure();
+      assert(!rest.bad.length, `${width} px: ${rest.bad.join(', ')}`);
+      const years = await page.evaluate(() => window.__hub.ctx().derived.yearly().filter((d) => d.share != null).map((d) => d.y));
+      for (const year of years) {
+        await page.evaluate((y) => window.HUB.hub.instance('segues-by-year').showYear(y), year);
+        await sleep(50);
+        const door = await measure();
+        assert(door.cap?.startsWith(`${year}: `), `${width} px: the door for ${year} says ${door.cap}`);
+        assert(!door.bad.length, `${width} px, ${year}: ${door.bad.join(', ')}`);
+      }
+      seen.push(`${width} px: ${rest.lines} line${rest.lines === 1 ? '' : 's'}`);
+    }
+    return seen.join(', ');
+  });
+  await r.check('P5-covers-phone', 'On a phone Covers by artist gives the name the row’s width, with the plays on a line of their own', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await go(page, 'timelines');
+    await page.locator('#timelines button[data-key="kind"][data-val="covers"]').click();
+    const rows = await page.evaluate(() => [...document.querySelectorAll('.covers-by-artist .takes-row')].map((row) => {
+      const [all, name, songs, plays] = [row, ...['.tt', '.tv', '.ts'].map((c) => row.querySelector(c))].map((n) => n.getBoundingClientRect());
+      return { wide: name.width / all.width, apart: plays.top >= songs.bottom - 1 && songs.top >= name.bottom - 1, inside: plays.right <= all.right + 1 };
+    }));
+    assert(rows.length > 0 && rows.every((q) => q.wide > 0.8 && q.apart && q.inside), JSON.stringify(rows));
+    return `${rows.length} rows`;
+  });
+  await ctx.close();
+}
 
 // ---------- Desktop run: the home screen, opening views, and the checks that hold across all of them ----------
 const OFFERED_TILES = OFFERED.filter((id) => TILED.includes(id));

@@ -84,13 +84,36 @@
       return pts;
     }
 
-    // PEAK band: where the segue line crosses 50%, a thin thin-film stripe rides the gridline; the sentence beside the chart names the year.
+    // PEAK band: where the segue line crosses 50%, a thin thin-film stripe rides the gridline, and its label names the year.
     function peakBand(pts) {
       gPeak.selectAll('*').remove();
       const k = pts.findIndex((d, i) => i > 0 && pts[i - 1].share < 0.5 && d.share >= 0.5);
       if (k < 0) return;
       const x0 = x(pts[k - 1].y), x1 = x(pts[k].y), w = (x1 - x0) / 7;
       P.peak.forEach((c, i) => gPeak.append('rect').attr('x', x0 + i * w).attr('y', y(0.5) - 2).attr('width', w).attr('height', 4).attr('fill', c).attr('opacity', 0.9));
+      peakLabel(pts, pts[k].y);
+    }
+
+    // The label is one line over the data line where it fits between the marked stretches either side of the
+    // crossing, and otherwise two lines under the data line, after the last stretch.
+    function peakLabel(pts, year) {
+      const right = W - M.r, stretches = ctx.derived.stretches();
+      const before = stretches.filter((s) => s.from < year), after = stretches.filter((s) => s.from >= year);
+      const from = Math.max(M.l, ...before.map((s) => x(s.to))) + 6, to = Math.min(right, ...after.map((s) => x(s.from))) - 4;
+      const label = gPeak.append('text').attr('class', 'lbl peak-label').text(`half of all songs by ${year}`);
+      const width = label.node().getComputedTextLength();
+      // The points the line runs through over a stretch of the axis, with the one either side of it.
+      const heights = (x0, x1) => pts.filter((d, i) => x((pts[i + 1] || d).y) >= x0 && x((pts[i - 1] || d).y) <= x1).map((d) => y(d.share));
+      if (width <= to - from) {
+        const x0 = Math.min(x(year) + 6, to - width);
+        label.attr('x', x0).attr('y', Math.min(...heights(x0, x0 + width)) - 26);
+        return;
+      }
+      const x0 = Math.max(M.l, ...stretches.map((s) => x(s.to))) + 6;
+      label.text(null);
+      const lines = ['half of all songs ', `by ${year}`].map((text) => label.append('tspan').attr('x', x0).text(text));
+      const top = Math.max(...heights(x0, x0 + label.node().getBBox().width)) + 24;
+      lines.forEach((l, i) => l.attr('y', top + i * 13));
     }
 
     function annotate(pts, key, years, fmtV) {
