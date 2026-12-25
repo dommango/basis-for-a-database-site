@@ -533,7 +533,7 @@ under `archive/`. `test:fixture` runs the Python tests for the fixture, the
 gazetteer and the tape facts, the `node:test` suites that run on synthetic
 data (the build checks, the changelog, the derived views, the tape, the white
 whale, the eras, the Record book and the colour contrast) and the Playwright
-smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs, home banner and Move your games suites on the fixture-built page. `npm run test:server:fixture` runs the
+smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs, home banner, Move your games and days-to-come suites on the fixture-built page. `npm run test:server:fixture` runs the
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
