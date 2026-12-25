@@ -201,8 +201,8 @@
             turn: n ? HUB.motion.easeInOut(span(p, i * 0.25, i * 0.25 + 0.5)) : 1 })));
       },
       build: 1500,
-      lines: [open ? line(num(k.T(open.song)), `: you heard it opened on ${open.from.date}. It was finished ${plural(open.days, 'day')} later, on a night you missed.`) : null,
-        x.closed ? line(`${plural(x.closed, 'song')} you heard opened and finished.`) : null,
+      lines: [open ? line(num(k.T(open.song)), `: you heard it left unfinished on ${open.from.date}. It was finished ${plural(open.days, 'day')} later, on a night you missed.`) : null,
+        x.closed ? line(`${plural(x.closed, 'song')} you heard left unfinished, then finished.`) : null,
         fine('The archive marks each play. Upside down is inverted, mirrored is dyslexic, the missing piece is a song left unfinished.')],
     };
   }

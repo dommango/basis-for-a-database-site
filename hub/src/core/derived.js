@@ -327,12 +327,18 @@ HUB.makeDerived = function makeDerived(D) {
     return Object.freeze(out);
   });
 
-  // Plays the source marks unfinished with no finish noted: no later play both links back and is marked ending only.
+  // Whether a play marked unfinished got its ending later the same night: the song comes back in that show marked ending only.
+  function finishedSameNight(show, k) {
+    const t = show.tracks[k], M = HUB.MARKS;
+    return !!(t.marks & M.unfinished) && show.tracks.some((x) => x.k > k && x.song === t.song && x.marks & M.endingOnly);
+  }
+
+  // Plays the source marks unfinished with no finish noted, on a later night or later the same one.
   const leftHanging = once('leftHanging', () => {
     const finished = new Set(finishes().map((c) => c.open * 64 + c.openK));
     const out = [];
     for (const s of setlists()) {
-      for (const t of s.tracks) if (t.marks & HUB.MARKS.unfinished && !finished.has(s.i * 64 + t.k)) out.push(Object.freeze({ show: s, track: t }));
+      for (const t of s.tracks) if (t.marks & HUB.MARKS.unfinished && !finished.has(s.i * 64 + t.k) && !finishedSameNight(s, t.k)) out.push(Object.freeze({ show: s, track: t }));
     }
     return Object.freeze(out);
   });
@@ -396,7 +402,7 @@ HUB.makeDerived = function makeDerived(D) {
 
   const self = { countable, setlists, onThisDay, returns, segueAt, totals, pairs, longestChain, yearly, songYearly,
     songSegues, songNights, coversByArtist, gaps, bustOutsFor, rarity, allTimers, guests, teases, fingerprints, runs, runOf, similar, closest, setPositions, typicalSetlist, showByKey, showSuffix, takes, entries,
-    longest, timed, unfinished, unfinishedFor, leftHanging, whiteWhale, BUSTOUT, RARITY_MIN: HUB.makeRarity.SONGS_MIN,
+    longest, timed, unfinished, unfinishedFor, finishedSameNight, leftHanging, whiteWhale, BUSTOUT, RARITY_MIN: HUB.makeRarity.SONGS_MIN,
     ROOM_MIN: HUB.makeAllTimers.ROOM_MIN, DAY_MIN: HUB.makeAllTimers.DAY_MIN, range, eras, stretches };
   // The record book's rankings live in records.js, beside this file rather than in it, and read
   // the selectors above so every board counts segues and shows the way the rest of the hub does.

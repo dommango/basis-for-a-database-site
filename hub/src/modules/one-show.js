@@ -19,6 +19,7 @@
     const open = t.marks & HUB.MARKS.unfinished;
     let main;
     if (closes) main = { a: `back to ${name(k)}`, b: `, ${closes[1] - closes[0]} songs later` };
+    else if (d.finishedSameNight(show, k)) main = { a: name(k), b: ' left unfinished … finished later that night' };
     else if (opens) main = { a: name(k), b: `${open ? ' left unfinished' : ''} … reprised ${opens[1] - opens[0]} songs from now` };
     else if (ends) main = { a: name(k), b: ` — finishing the one left open on ${ends.from.date}` };
     else if (bust) main = { a: name(k), b: ` — back after ${fmt(bust)} setlists away` };

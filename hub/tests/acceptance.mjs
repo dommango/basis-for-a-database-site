@@ -3833,10 +3833,13 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
       const { data, derived } = window.__hub.ctx(), M = window.HUB.MARKS;
       const both = data.completions.filter((c) => data.shows[c.open].tracks[c.openK].marks & M.unfinished && data.shows[c.show].tracks[c.k].marks & M.endingOnly);
       const marked = derived.setlists().reduce((a, s) => a + s.tracks.filter((t) => t.marks & M.unfinished).length, 0);
-      return { both: both.length, marked, hanging: derived.leftHanging().length };
+      const sameNight = derived.setlists().flatMap((s) => s.tracks.filter((t) => t.marks & M.unfinished
+        && s.tracks.slice(t.k + 1).some((x) => x.song === t.song && x.marks & M.endingOnly)).map((t) => `${s.date} ${data.songs[t.song].title}`));
+      return { both: both.length, marked, sameNight, hanging: derived.leftHanging().length };
     });
     assert(rows.length === source.both && rows.length > 0, `${rows.length} pairs for the source's ${source.both} links with both marks`);
-    assert(rows.length + source.hanging === source.marked, `${rows.length} pairs and ${source.hanging} left hanging for ${source.marked} plays marked unfinished`);
+    assert(rows.length + source.sameNight.length + source.hanging === source.marked, `${rows.length} pairs, ${source.sameNight.length} finished the same night and ${source.hanging} left hanging for ${source.marked} plays marked unfinished`);
+    assert(source.sameNight.includes('2006-11-25 Echoes'), 'Echoes 2006-11-25 is not read as finished the same night: ' + source.sameNight);
     const has = (song, from, to) => rows.some((x) => x.song === song && x.from === from && (!to || x.to === to));
     assert(has('Hot Air Balloon', '2017-06-03', '2017-09-23'), 'the 2017 Hot Air Balloon pair, marked on both nights, is missing');
     for (const [song, from] of [['Svenghali', '2002-12-31'], ['Shelby Rose', '2002-12-31'], ['Helicopters', '2013-01-26'], ['Svenghali', '2024-02-11'], ['Hot Air Balloon', '2017-09-23']]) {

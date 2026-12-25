@@ -138,3 +138,14 @@ test('a song that came back the same night was left unfinished only if the sourc
   assert.equal(narrated(night(0), '2002-01-01', 0), `${SONG} … reprised 2 songs from now`);
   assert.equal(narrated(night(UNFINISHED), '2002-01-01', 0), `${SONG} left unfinished … reprised 2 songs from now`);
 });
+
+test('a marked play whose song comes back the same night marked ending only was finished that night', () => {
+  const night = (first, last) => [{ date: '2002-01-01', songs: [[SONG, 0, 1, 600, false, first], ['Voices Insane', 0, 0, 500], [SONG, 1, 0, 300, false, last]] }];
+  const done = night(UNFINISHED, ENDING_ONLY);
+  assert.equal(derived(done).leftHanging().length, 0, 'it still counts as having no finish noted');
+  assert.equal(derived(done).unfinished().length, 0, 'it is not a wait between two nights');
+  assert.equal(narrated(done, '2002-01-01', 0), `${SONG} left unfinished … finished later that night`);
+  assert.equal(derived(night(UNFINISHED, 0)).leftHanging().length, 1, 'coming back without the mark is not a finish');
+  assert.equal(derived(night(ENDING_ONLY, UNFINISHED)).leftHanging().length, 1, 'an ending before it is not its finish');
+  assert.equal(derived(night(UNFINISHED | ENDING_ONLY, 0)).leftHanging().length, 1, 'a play is not its own finish');
+});

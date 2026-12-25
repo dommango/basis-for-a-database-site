@@ -241,13 +241,15 @@
   }
 
   // The source's own marks on each play, and the songs left unfinished: every play it marks so whose finish the
-  // reader didn't hear, the ones with a finish noted on a later night they missed, and ones they saw both halves of.
+  // reader didn't hear, the ones with a finish noted on a later night they missed, and ones they heard both halves of,
+  // over two nights or in one.
   function versionsCard(F, d) {
     const M = HUB.MARKS, marked = new Set(F.att.map((s) => s.i));
     const count = (bit) => F.att.reduce((a, s) => a + s.tracks.filter((t) => t.marks & bit).length, 0);
     const inverted = count(M.inverted), dyslexic = count(M.dyslexic);
     const leftOpen = d.unfinished().filter((r) => marked.has(r.from.i) && !marked.has(r.to.i) && r.days >= 1);
-    const closed = d.unfinished().filter((r) => marked.has(r.from.i) && marked.has(r.to.i)).length;
+    const sameNight = F.att.reduce((a, s) => a + s.tracks.filter((t) => d.finishedSameNight(s, t.k)).length, 0);
+    const closed = d.unfinished().filter((r) => marked.has(r.from.i) && marked.has(r.to.i)).length + sameNight;
     const unfinished = count(M.unfinished) - closed;
     if (!(inverted + dyslexic + unfinished + closed)) return null;
     return { inverted, dyslexic, unfinished, leftOpen, closed };
