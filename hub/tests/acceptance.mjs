@@ -738,6 +738,20 @@ const GROUPS = ['Live games', 'Explore', 'Shows', 'Songs', 'Segues and records']
     }));
     assert(!at.hidden && /No shows, songs or places match/.test(at.empty) && at.said === at.empty, JSON.stringify(at));
   });
+  await r.check('S9', 'Search: Drumz is not offered as a song, and the seven nights that list it still name it', async () => {
+    await go(page, 'home');
+    await page.locator('#search-input').fill('drumz');
+    await sleep(150);
+    const offered = await page.locator('.search-option').allTextContents();
+    assert(!offered.some((t) => t.startsWith('Drumz')), 'offered: ' + offered.join(' | '));
+    await page.locator('#search-input').fill('');
+    const nights = ['1998-01-28', '1998-06-04', '1999-01-19', '1999-01-28', '2000-08-25', '2014-02-21', '2014-02-22'];
+    for (const night of nights) {
+      await page.evaluate((d) => { const { shows } = window.__hub.ctx().data; window.HUB.hub.openShow(shows.find((s) => s.date === d && s.tracks.length).i); }, night);
+      await sleep(400);
+      assert(/\bDrumz\b/.test(await page.locator('#one-show').innerText()), night + ' no longer lists Drumz');
+    }
+  });
   await r.check('S8', 'Search: "/" focuses the search box, but not while already typing in a field', async () => {
     await go(page, 'home');
     await page.locator('body').click();
@@ -3686,10 +3700,232 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
   }
 }
 
+// ---------- Segue Network: a picked song in orbit ----------
+{
+  // At rest: a picked song's orbits are in place, or the whole web is back. Orbits still up with no song picked are on
+  // their way out, even before the glide's first frame.
+  const settled = (page) => page.waitForFunction(() => {
+    const v = window.__hub.view('connections');
+    return v.orbit ? window.__hub.ctx().store.get().song !== null && v.mix === 1 && !v.was : v.mix === 0;
+  }, null, { timeout: 8000 });
+  // Where a song of the orbit view is on the screen, by its title.
+  const seat = (page, title) => page.evaluate((t) => {
+    const v = window.__hub.view('connections'), b = v.cv.getBoundingClientRect(), it = window.HUB.webOrbit.items(v.orbit).find((x) => x.name === t);
+    const at = window.HUB.webOrbit.spot(v.orbit, it, v.drift);
+    return { x: b.left + at.x, y: b.top + at.y };
+  }, title);
+  const pickSong = async (page, title) => {
+    await page.evaluate((t) => { const c = window.__hub.ctx(); c.store.set({ song: c.data.songs.findIndex((s) => s.title === t) }, 'test'); }, title);
+    await settled(page);
+  };
+  const { page, ctx, log } = await open('/#connections');
+  await r.check('SN1', 'Segue Network: a picked song takes the middle, and the panel lists every orbiting song with its count', async () => {
+    await pickSong(page, 'I-Man');
+    const got = await page.evaluate(() => {
+      const v = window.__hub.view('connections'), c = window.__hub.ctx(), song = c.store.get().song, name = (i) => c.data.songs[i].title;
+      const text = (q) => [...document.querySelectorAll('#connections ' + q)].map((n) => n.textContent);
+      const list = c.derived.pairs().list.filter((p) => p.a !== p.b && p.c >= v.min), sun = window.HUB.webOrbit.spot(v.orbit, v.orbit.sun, v.drift);
+      return { outs: list.filter((p) => p.a === song).map((p) => name(p.b) + ' ' + p.c), ins: list.filter((p) => p.b === song).map((p) => name(p.a) + ' ' + p.c),
+        rows: [...document.querySelectorAll('#connections .eb-row')].map((n) => n.querySelector('.eb-name').textContent + ' ' + n.querySelector('.num').textContent),
+        into: text('.ego-into li'), orbit: v.orbit.outs.map((o) => o.name + ' ' + o.c), far: v.orbit.outs.map((o) => o.rx),
+        dashed: v.orbit.ins.map((o) => o.name), two: v.orbit.outs.filter((o) => o.two).map((o) => o.name), sum: text('.ego-sum')[0], mid: [sun.x / v.W, sun.y / v.H] };
+    });
+    assert(got.outs.length === 9 && JSON.stringify(got.rows) === JSON.stringify(got.outs) && JSON.stringify(got.orbit) === JSON.stringify(got.outs), 'orbits and rows: ' + JSON.stringify(got));
+    assert(JSON.stringify(got.into) === JSON.stringify(got.ins), 'segues into it: ' + got.into.join(', '));
+    const names = new Set([...got.dashed, ...got.two]);
+    assert(names.size === got.ins.length && got.ins.every((t) => names.has(t.replace(/ \d+$/, ''))), 'a song that segues into it is on no orbit: ' + [...names].join(', '));
+    assert(got.far.every((x, i) => i === 0 || x >= got.far[i - 1]), 'a more common segue is not nearer: ' + got.far.join(', '));
+    assert(got.mid[0] === 0.5 && got.mid[1] === 0.5, 'the picked song is off the middle: ' + got.mid.join(', '));
+    assert(/counting every appearance, not shows/.test(got.sum), 'the counts do not say what they count: ' + got.sum);
+    return `${got.orbit.length} segues out, ${got.ins.length} in`;
+  });
+  await r.check('SN2', 'Segue Network: pointing says how often a song was played and segued, a click walks on, and there is a way back', async () => {
+    const to = await seat(page, 'Basis for a Day');
+    await page.evaluate((y) => scrollTo(0, scrollY + y - 400), to.y);
+    await sleep(200);
+    const at = await seat(page, 'Basis for a Day');
+    await page.mouse.move(at.x, at.y);
+    await sleep(200);
+    const tip = await page.evaluate(() => document.getElementById('tip').innerText);
+    assert(/^Basis for a Day\s+Played \d+ times\s+Segued out of \d+ times \(\d+%\)\s+Most often into .+, \d+ times\s+Click for its segues out$/.test(tip), tip);
+    await page.mouse.click(at.x, at.y);
+    await settled(page);
+    assert(await page.locator('#connections .ego-h').textContent() === 'Basis for a Day', 'the click did not pick the song');
+    await page.locator('#connections .eb-row').first().click();
+    await settled(page);
+    assert(await page.locator('#connections .ego-h').textContent() === 'I-Man', 'the row did not pick its song');
+    assert(await page.evaluate(() => document.activeElement.classList.contains('ego-h')), 'focus was lost with the row');
+    const back = page.locator('#connections .ego-back');
+    const seen = await page.evaluate(() => { const b = document.querySelector('#connections .ego-back').getBoundingClientRect(), s = document.querySelector('#connections .web-stage').getBoundingClientRect(); return b.top >= s.top - 1 && b.bottom < s.top + 100; });
+    assert(seen, 'the way back is not beside the top of the picture');
+    await back.click();
+    await settled(page);
+    assert(await page.evaluate(() => window.__hub.view('connections').orbit === null && window.__hub.ctx().store.get().song === null), 'the web did not come back');
+    assert(!(await back.isVisible()), 'the way back stays up with nothing to go back from');
+    assert(!log.errors.length, log.errors.join(' | '));
+  });
+  await r.check('SN5', 'Drumz is no song: the Segue Network and Segue chains neither pick it nor count a segue into it or out of it', async () => {
+    const got = await page.evaluate(() => {
+      const c = window.__hub.ctx(), id = c.data.songs.findIndex((s) => s.title === 'Drumz'), W = window.HUB.segueWords;
+      // The songs that ran straight into it, read off the setlists; the pairs must hold none of these segues.
+      const near = [...new Set(c.data.shows.flatMap((s) => s.tracks.filter((t, k) => c.derived.segueAt(s, k) && s.tracks[k + 1].song === id).map((t) => t.song)))];
+      return { id, near: near.length, nights: c.data.shows.filter((s) => s.tracks.some((t) => t.song === id)).length, in: [...c.derived.pairs().list, ...W.segues(c)].filter((p) => p.a === id || p.b === id).length,
+        short: near.every((a) => { const m = W.movesOut(c, a).list; return m.length > 0 && m.every((p) => p.b !== id); }) };
+    });
+    assert(got.id >= 0 && got.near > 0 && got.nights === 7, 'Drumz left the setlists: ' + JSON.stringify(got));
+    assert(got.in === 0 && got.short, 'a segue still ends at Drumz: ' + JSON.stringify(got));
+    await page.evaluate(() => { location.hash = '#connections/drumz'; });
+    await sleep(500);
+    await settled(page);
+    const at = await page.evaluate(() => ({ orbit: window.__hub.view('connections').orbit, head: document.querySelector('#connections .ego-h')?.textContent }));
+    assert(at.orbit === null && !at.head, 'its address picks it: ' + at.head);
+    await go(page, 'segue-chains');
+    if (await page.locator('#segue-chains .call-more').isVisible()) await page.locator('#segue-chains .call-more').click();
+    const opens = await page.locator('#segue-chains .call-open .st').allTextContents();
+    assert(opens.length > 10 && !opens.includes('Drumz'), 'Segue chains offers Drumz as a start, among ' + opens.length);
+    return '7 setlists, no segues';
+  });
+  await ctx.close();
+
+  const still = await open('/#connections', { reducedMotion: 'reduce' });
+  await r.check('SN3', 'Segue Network: the orbits drift with Motion on, and nothing moves with it off', async () => {
+    const shot = (p) => p.evaluate(() => window.__hub.view('connections').cv.toDataURL());
+    await pickSong(still.page, 'I-Man');
+    const one = await shot(still.page);
+    await sleep(1200);
+    assert(await shot(still.page) === one, 'the picture changed with Motion off');
+    const live = await open('/#connections');
+    await pickSong(live.page, 'I-Man');
+    const drift = () => live.page.evaluate(() => window.__hub.view('connections').drift);
+    const from = await drift();
+    await sleep(1200);
+    assert(await drift() > from, 'the orbits do not drift with Motion on');
+    await live.ctx.close();
+  });
+  await still.ctx.close();
+
+  const phone = await open('/#connections', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await r.check('SN4', 'Segue Network on a phone: a finger on a song in the picture scrolls the page, a tap picks it, and the songs into it are listed below', async () => {
+    const p = phone.page;
+    await p.evaluate(() => document.querySelector('#connections .web-stage').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await sleep(1500);
+    // The most-played song, where a node drag used to catch the finger.
+    const on = () => p.evaluate(() => { const v = window.__hub.view('connections'), b = v.cv.getBoundingClientRect(), d = v.byPlays[0]; return { x: b.left + d.x, y: b.top + d.y, name: d.name, top: scrollY, touch: getComputedStyle(v.cv).touchAction }; });
+    const at = await on();
+    assert(at.touch === 'pan-y', 'touch-action is ' + at.touch);
+    const cdp = await phone.ctx.newCDPSession(p);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+    for (let i = 1; i <= 16; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y - i * 10 }] }); await sleep(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(300);
+    const after = await on();
+    assert(after.top - at.top > 100, `the page moved ${after.top - at.top}px under a 160px swipe`);
+    await p.touchscreen.tap(after.x, after.y);
+    await settled(p);
+    const got = await p.evaluate(() => { const v = window.__hub.view('connections'), box = (q) => document.querySelector('#connections ' + q).getBoundingClientRect();
+      return { sun: v.orbit.sun.name, dashed: v.orbit.ins.length, into: document.querySelectorAll('#connections .ego-into li').length, below: box('.ego-into').top > box('.web-stage').bottom,
+        back: box('.ego-back').top - box('.web-stage').bottom, wide: document.documentElement.scrollWidth <= innerWidth }; });
+    assert(got.sun === at.name, `a tap on ${at.name} picked ${got.sun}`);
+    assert(got.dashed === 0 && got.into > 0 && got.below, 'the songs into it: ' + JSON.stringify(got));
+    assert(got.back >= 0 && got.back < 40, `the way back is ${got.back}px under the picture`);
+    assert(got.wide, 'the page scrolls sideways');
+    return `${Math.round(after.top - at.top)}px scrolled, ${got.sun} picked`;
+  });
+  await phone.ctx.close();
+
+  await r.check('SN6', 'Segue Network opens with its most-played songs named, room between linked songs, and Tap in place of Click on a phone', async () => {
+    const out = [];
+    for (const [what, opts, word] of [['desktop', {}, 'Click'], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, 'Tap']]) {
+      const { page: p, ctx: c } = await open('/#connections', { reducedMotion: 'reduce', ...opts });
+      const got = await p.evaluate(() => {
+        const v = window.__hub.view('connections'), len = (l) => Math.hypot(l.target.x - l.source.x, l.target.y - l.source.y) - v.rS(l.source.p) - v.rS(l.target.p);
+        return { unnamed: v.byPlays.slice(0, 10).filter((d) => !v.names.has(d.id)).map((d) => d.name), named: v.names.size, songs: v.nodes.length,
+          near: Math.min(...v.links.map(len)), thickest: len(v.links.reduce((a, b) => (b.c > a.c ? b : a))), say: document.querySelector('#connections .web-ego').innerText };
+      });
+      assert(!got.unnamed.length, `${what}: no name on ${got.unnamed.join(', ')}`);
+      assert(got.near > 4, `${what}: two linked songs are ${got.near.toFixed(1)}px apart`);
+      assert(got.thickest > 20, `${what}: the thickest line is ${got.thickest.toFixed(1)}px long`);
+      assert(got.say.includes(`${word} a song to see`), `${what}: ${got.say}`);
+      out.push(`${what} ${got.named} of ${got.songs} named`);
+      await c.close();
+    }
+    return out.join(', ');
+  });
+
+  const mouse = await open('/#connections');
+  await r.check('SN7', 'Segue Network: a mouse drags a song along with it on a freshly opened page', async () => {
+    const p = mouse.page, at = () => p.evaluate(() => { const v = window.__hub.view('connections'), b = v.cv.getBoundingClientRect(), d = v.byPlays[0]; return { x: b.left + v.view.x + d.x, y: b.top + v.view.y + d.y }; });
+    await p.evaluate(() => document.querySelector('#connections .web-stage').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await sleep(300);
+    const from = await at(), to = { x: from.x + 90, y: from.y + 50 };
+    await p.mouse.move(from.x, from.y);
+    await p.mouse.down();
+    for (let i = 1; i <= 10; i++) { await p.mouse.move(from.x + 9 * i, from.y + 5 * i); await sleep(40); }
+    await sleep(100);
+    const now = await at(), off = Math.hypot(now.x - to.x, now.y - to.y);
+    await p.mouse.up();
+    assert(off < 6, `the song is ${off.toFixed(1)}px from the mouse that drags it`);
+  });
+  await mouse.ctx.close();
+
+  const idle = await open('/#connections', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await r.check('SN8', 'Segue Network on a phone: the idle demo says Tap, and the orbits drift again once it ends', async () => {
+    const p = idle.page;
+    await pickSong(p, 'I-Man');
+    await p.waitForFunction(() => window.__hub.attract() && /for (its segues out|the whole web)/.test(document.getElementById('tip').innerText), null, { timeout: 12000 });
+    const tip = await p.evaluate(() => document.getElementById('tip').innerText);
+    assert(/Tap for (its segues out|the whole web)$/.test(tip.trim()), tip);
+    await p.waitForFunction(() => !window.__hub.attract(), null, { timeout: 12000 });
+    const drift = () => p.evaluate(() => window.__hub.view('connections').drift), from = await drift();
+    await sleep(600);
+    assert(await drift() !== from, 'the orbits stay frozen after the demo');
+  });
+  await idle.ctx.close();
+
+  const lower = await open('/#connections');
+  await r.check('SN9', 'Segue Network: with Motion on, lowering the number to 3 still leaves the ten most-played songs named once the web comes to rest', async () => {
+    const p = lower.page;
+    await p.locator('#connections .scrub').focus();
+    for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowLeft');
+    await p.waitForFunction(() => {
+      const v = window.__hub.view('connections'), at = v.nodes.map((d) => [d.x, d.y]), was = window.wasAt;
+      window.wasAt = at;
+      return was && was.length === at.length && at.every(([x, y], i) => Math.hypot(x - was[i][0], y - was[i][1]) < 0.05);
+    }, null, { timeout: 40000, polling: 400 });
+    await sleep(400);
+    const got = await p.evaluate(() => { const v = window.__hub.view('connections'); return { min: v.min, songs: v.nodes.length, named: v.names.size, unnamed: v.byPlays.slice(0, 10).filter((d) => !v.names.has(d.id)).map((d) => d.name) }; });
+    assert(got.min === 3, 'the number is ' + got.min);
+    assert(!got.unnamed.length, 'no name on ' + got.unnamed.join(', '));
+    return `${got.named} of ${got.songs} named`;
+  });
+  await lower.ctx.close();
+
+  const bar = await open('/#connections', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await r.check('SN10', 'Segue Network on a phone: the address bar coming or going moves no song and keeps the focus, and turning the phone still refits the web', async () => {
+    const p = bar.page;
+    await pickSong(p, 'I-Man');
+    await p.locator('#connections .eb-row').first().click();
+    await settled(p);
+    const look = () => p.evaluate(() => { const v = window.__hub.view('connections'); return { w: v.W, fits: v.cv.clientWidth === v.stage.clientWidth, at: v.nodes.map((d) => [d.x, d.y]), focus: document.activeElement.classList.contains('ego-h') }; });
+    const from = await look();
+    assert(from.focus, 'the row did not hand its focus to the new song');
+    await p.setViewportSize({ width: 390, height: 780 });
+    await sleep(700);
+    const now = await look();
+    assert(JSON.stringify(now.at) === JSON.stringify(from.at), 'the songs moved with only the height changed');
+    assert(now.focus, 'the focus was lost with only the height changed');
+    await p.setViewportSize({ width: 780, height: 390 });
+    await sleep(700);
+    const turned = await look();
+    assert(turned.w > from.w && turned.fits, `the web is ${turned.w}px wide after the turn, ${from.w}px before`);
+  });
+  await bar.ctx.close();
+}
+
 // ---------- Ship 2: correctness & accessibility (findings #3, #4, #5) ----------
 {
   const { page, ctx } = await open('/');
-  await r.check('S2-connections', 'The "Where it goes" panel follows the threshold and redraws when it changes', async () => {
+  await r.check('S2-connections', 'The panel lists every segue the picture draws out of a picked song, and follows the threshold', async () => {
     await go(page, 'connections');
     const pygmy = await hub(page, () => window.__hub.ctx().data.songs.findIndex((s) => s.title === 'Pygmy Twylyte'));
     await page.evaluate((i) => window.__hub.ctx().store.set({ song: i }, 'probe'), pygmy);
@@ -3699,8 +3935,8 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     let nums = await page.locator('#connections .ego-bars .num').allTextContents();
     assert(nums.length === 4, `panel shows ${nums.length} rows at threshold 6, expected 4`);
     assert(nums.every((n) => +n >= min), `a row is below the threshold: ${nums.join(', ')}`);
-    const summary = await page.locator('#connections .web-ego > p.muted').innerText();
-    assert(/hidden/.test(summary), 'summary does not say rarer segues are hidden: ' + summary);
+    const summary = await page.locator('#connections .ego-left').innerText();
+    assert(/not drawn/.test(summary), 'summary does not say rarer segues are not drawn: ' + summary);
     assert(/Lower the number/.test(summary), 'at 6+ the 3-5 play segues are reachable, so the summary should say to lower the number: ' + summary);
     await page.locator('#connections .scrub').focus();
     for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
@@ -3708,12 +3944,13 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     const min2 = await hub(page, () => window.__hub.view('connections').min);
     assert(min2 === 3, 'threshold after stepping down: ' + min2);
     nums = await page.locator('#connections .ego-bars .num').allTextContents();
-    assert(nums.length === 8, `panel shows ${nums.length} rows at threshold 3, expected 8 (list did not grow)`);
+    const drawn = await page.evaluate((i) => window.__hub.ctx().derived.pairs().list.filter((p) => p.a === i && p.b !== i && p.c >= 3).length, pygmy);
+    assert(drawn > 8 && nums.length === drawn, `panel shows ${nums.length} rows at threshold 3, the picture ${drawn}`);
     assert(nums.every((n) => +n >= min2), `a row is below the lowered threshold: ${nums.join(', ')}`);
-    const floorSummary = await page.locator('#connections .web-ego > p.muted').innerText();
-    assert(/hidden/.test(floorSummary), 'at the floor the summary should still say rarer segues are hidden: ' + floorSummary);
+    const floorSummary = await page.locator('#connections .ego-left').innerText();
+    assert(/not drawn/.test(floorSummary), 'at the floor the summary should still say rarer segues are not drawn: ' + floorSummary);
     assert(!/Lower the number/.test(floorSummary), 'at the floor (3) the summary tells the reader to lower a number that cannot go lower: ' + floorSummary);
-    return `4 rows at 6+, 8 rows at 3+`;
+    return `4 rows at 6+, ${drawn} rows at 3+`;
   });
   await r.check('S2-picker', 'The show picker tells apart a date with two real performances', async () => {
     await go(page, 'one-show');

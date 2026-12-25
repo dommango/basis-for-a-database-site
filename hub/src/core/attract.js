@@ -2,7 +2,7 @@
 // visiting three points in turn. It stops at the first real input and never runs under reduced motion.
 (function () {
   const IDLE = 6000, HOP = 1500;
-  let ghost = null, idleTimer = 0, hopTimer = 0, running = false, step = 0;
+  let ghost = null, idleTimer = 0, hopTimer = 0, running = false, step = 0, shown = null;
 
   function target() {
     const id = HUB.clock.activeId();
@@ -13,7 +13,11 @@
 
   function stop() {
     clearTimeout(hopTimer);
-    if (running) { running = false; HUB.tip.hide(true); if (ghost) ghost.classList.remove('on'); }
+    if (!running) return;
+    running = false;
+    if (shown) { shown.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })); shown = null; }
+    HUB.tip.hide(true);
+    if (ghost) ghost.classList.remove('on');
   }
 
   function hop() {
@@ -25,7 +29,11 @@
     ghost.style.transform = `translate(${x - 11}px, ${y - 11}px)`;
     ghost.classList.add('on');
     // Demonstrate with a synthetic hover; isTrusted is false, so it never counts as the reader's input.
-    setTimeout(() => { if (running) p.el.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerType: 'mouse' })); }, HUB.motion.T.step);
+    setTimeout(() => {
+      if (!running) return;
+      shown = p.el;
+      shown.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerType: 'mouse' }));
+    }, HUB.motion.T.step);
     hopTimer = setTimeout(hop, HOP);
   }
 

@@ -14,7 +14,8 @@
     return ['In a setlist', [
       shared('segue'),
       ['segued', 'On a night that is 60% segued, 60% of the songs segued into the next one.'],
-      ['segues out of, segues into', 'Segues out of a song start there and segue into another song. Segue chains counts them in times: every appearance in a setlist, not shows, so a song that comes back the same night counts again.'],
+      ['segues out of, segues into', 'Segues out of a song start there and segue into another song. Segue chains and Segue Network count them in times: every appearance in a setlist, not shows, so a song that comes back the same night counts again.'],
+      ['orbit', 'On Segue Network, a picked song sits in the middle. The songs it segues into ride the solid orbits, nearer for more times. The songs that only segue into it sit on the dashed one, or on a phone in the list under the picture.'],
       ['segue pair', 'Two songs joined by a segue, in that order. A into B and B into A are two different pairs.'],
       ['unbroken run, or chain', 'Songs joined by segues, one after another, with no stop. It ends when the band stops or the set does.'],
       shared('reprise'),

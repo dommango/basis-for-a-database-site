@@ -16,6 +16,8 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - From 1 January, every Call the Jam comes from the versions fans name as favorites. No version repeats until all have been played, and the same song won’t turn up twice in a week.
 
 ## 2026-12-24
+- Segue Network draws every song as its own fingerprint, with far more of them named. Pick one and it takes the middle, the songs it segues into in orbit round it: the nearer, the more often.
+- On a phone, a finger on the Segue Network's picture scrolls the page instead of getting stuck.
 - New: It’s Good to Have You in the Band. See every song played with Marlon Lewis on drums, press play to light up each first time, and search the songs still to come.
 - The Bust-outs page is gone. Old links to it open Song timelines, where a button finds the song gone longest. Bust-outs are still marked on each night and still score on the Sixer Card.
 - On a phone, the player bar has a seek line you can grab. Drag it to read the song and time under your thumb, then let go to jump there. The clock shows while a tape plays.
