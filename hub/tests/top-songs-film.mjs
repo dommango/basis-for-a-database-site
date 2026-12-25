@@ -1,4 +1,4 @@
-// Acceptance checks for the film in Top songs over the years: A7-film and TF1 to TF14, on the real archive (the
+// Acceptance checks for the film in Top songs over the years: A7-film and TF1 to TF16, on the real archive (the
 // fixture archive has no story to tell, so the view offers no film there and this suite is not part of test:fixture).
 // Usage: node tests/top-songs-film.mjs   (after python3 -I export.py && node build.mjs)
 // On its own: npm --prefix hub run test:top-songs-film
@@ -7,7 +7,7 @@
 // for the night asked about, and archive.org with silent clips (cracked-story.mjs mockTapes). Autoplay is relaxed in
 // this browser so a tape asked for after the relisten answer arrives really plays.
 import { serve, browser, reporter, assert, sleep } from './harness.mjs';
-import { mockTapes, PHONE, SHORT_PHONE, DESK, ARCHIVE, RELISTEN } from './cracked-story.mjs';
+import { mockTapes, rangeOf, PHONE, SHORT_PHONE, DESK, ARCHIVE, RELISTEN } from './cracked-story.mjs';
 
 const { server, base } = await serve();
 const r = reporter();
@@ -427,6 +427,43 @@ await r.check('TF15', 'On a wide window no scene name under the bar is cut short
     await ctx.close();
   }
   return `${seen.length} scenes at two widths; ${Math.min(...seen)} to ${Math.max(...seen)} names shown at a time, each whole`;
+});
+
+await r.check('TF16', 'A take plays on with no silence inside it while archive.org takes 7 s to send each stretch after the first', async () => {
+  const { ctx, page, log } = await open();
+  let ranges = 0;
+  await page.route(ARCHIVE, async (route) => {
+    if (rangeOf(route.request()) && ++ranges > 1) await sleep(7000);
+    return route.fallback().catch(() => {});
+  });
+  await way(page, 'Watch without sound').click();
+  const finish = (await parts(page)).find((p) => p.id === 'finish');
+  await seek(page, finish.t0 + 0.5);
+  await page.locator('.tsf-sound').click();
+  const take = await takeAt(page, finish.t0 + 0.5);
+  await upAt(page, take.key);
+  // Every 50 ms for 27 s, past the end of two stretches: where the take stands. A sample that has not moved on is quiet.
+  const run = await page.evaluate(([k, span]) => new Promise((done) => {
+    const out = [], t0 = performance.now(), f = window.HUB.hub.instance('top-songs').film;
+    const tick = () => {
+      const x = f.state().voices.find((v) => v.key && v.key.startsWith(k)), t = performance.now() - t0;
+      out.push({ t, pos: x && !x.paused && x.gain > 0.85 ? x.pos : -1 });
+      if (t < span) setTimeout(tick, 50); else done(out);
+    };
+    tick();
+  }), [take.key, 27000]);
+  let gap = 0, longest = 0;
+  for (let i = 1; i < run.length; i++) {
+    gap = run[i].pos > run[i - 1].pos ? 0 : gap + run[i].t - run[i - 1].t;
+    longest = Math.max(longest, gap);
+  }
+  const played = run.at(-1).pos - run[0].pos;
+  assert(longest <= 500, `the take went quiet for ${Math.round(longest)} ms`);
+  assert(played > 24, `the take played ${played.toFixed(1)} s in 27`);
+  assert(ranges >= 3, `${ranges} stretches were asked for: this check needs the take to run on over two`);
+  assert(!log.errors.length, log.errors.slice(0, 2).join('; '));
+  await ctx.close();
+  return `${take.date} played ${played.toFixed(1)} s over ${ranges} stretches, longest quiet ${Math.round(longest)} ms`;
 });
 
 await b.close();

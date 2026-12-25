@@ -4,6 +4,8 @@
 // anything.
 //  - The tapes go through Bisco Cracked's mixer (HUB.crackedMixer): a scene's tape crosses in over the one before
 //    once it is really playing, and the next scene's tape is found and held ready AHEAD seconds before it is due.
+//  - A take runs on for up to a minute, so the stretch after the one that sounds is fetched FETCH seconds ahead: an
+//    archive.org that is slow to answer leaves no silence inside it.
 //  - A tape starts where top-songs-film-starts.js sets it by hand, else inside the music (the 'jam' cue of
 //    HUB.tapeCue's rule), and is one take for as long as the scenes it plays under run on: the finish and the scene
 //    after it are one take of one night.
@@ -16,6 +18,7 @@
 (function () {
   const IN = 1000, CROSS = 1500, AWAY = 250;   // ms: the first tape in, one tape into the next, pause or the end
   const AHEAD = 8;                             // seconds before a scene that its tape is found and held ready
+  const FETCH = 12;                            // seconds of tape still to play when the stretch after it is fetched
   const SETTLE = 180;                          // ms after the last jump before the tape is cued to it
   const SLOW = 4000;                           // ms a tape may be looked for before the line calls it slow
   const place = ({ name, city, state }) => [name, city, state].filter(Boolean).join(', ');
@@ -149,7 +152,7 @@
       // The bar takes the speakers back when the reader presses its Play.
       HUB.player.take('film', () => { if (on) { off(); told(); } });
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
-      if (!mix) mix = HUB.crackedMixer.mixer({ told, failed: lost });
+      if (!mix) mix = HUB.crackedMixer.mixer({ told, failed: lost, ahead: FETCH });
       mix.resume();
       cue(t, true);
     }
