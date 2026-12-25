@@ -98,7 +98,8 @@
         move(dt);
         paint();
         due();
-        return dwell !== Infinity;
+        // The last card never moves on, but its drawing and its lines still have to arrive.
+        return dwell !== Infinity || ct < card.parts(held).landed;
       },
       // The motion setting changed, or the hub stopped drawing frames: carry on in the other way.
       still() { paint(); sync(); },
