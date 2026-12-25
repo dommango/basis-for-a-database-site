@@ -123,7 +123,7 @@ hub/            The page itself
                  copies into hub/dist/
   tests/        Playwright acceptance tests (acceptance.mjs, follow-the-tour.mjs,
                  follow-the-tour-sound.mjs, biscuits-cracked.mjs, biscuits-cracked-sound.mjs, biscuits-cracked-play.mjs,
-                 biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, name-that-jam.mjs, name-that-jam-wait.mjs, name-that-jam-board.mjs, past-jams.mjs, feedback.mjs, which check the real
+                 biscuits-cracked-slice.mjs, biscuits-cracked-film.mjs, top-songs-film.mjs, name-that-jam.mjs, name-that-jam-wait.mjs, name-that-jam-board.mjs, past-jams.mjs, feedback.mjs, which check the real
                  archive's figures; cracked-story.mjs opens Bisco Cracked for a sample fan;
                  smoke.mjs, biscuits-cracked-shows.mjs, sixer-card.mjs, tonights-five.mjs, winter-runs.mjs, home-banner.mjs and move-jam.mjs, which hold on any archive; jam-fixture.mjs
                  answers the tape hosts)
@@ -143,6 +143,8 @@ hub/            The page itself
                  tree-rings.test.mjs:
                  where each night sits on the tree rings and where the drummer changes step across, from core/tree-rings.js; top-songs-run.test.mjs:
                  the plays, places, ties and moves after each show in Top songs over the years, from modules/top-songs-run.js, on that harness;
+                 top-songs-story.test.mjs: the story its film tells (cast, moments, lines, both cuts' timing, stills, the tape rule and the tape line's
+                 substitute wording), from modules/top-songs-story.js and top-songs-story-scenes.js, on the scripted archive in top-songs-story-archive.mjs;
                  top-songs-play.test.mjs: its playback, every show in turn at the speed picked and by a timer with motion off, from modules/top-songs-play.js; in-the-band.test.mjs: first times with Marlon, bust-outs,
                  debuts, guest drummers, the songs still to come and their chances, from modules/in-the-band-facts.js and in-the-band-chance.js, on that harness; tape.test.mjs: Dissect a show's
                  setlist as tape from modules/one-show-tape.js; tape-cue.test.mjs: where a song starts on its tape and which song each tape track is, from core/player.js; every-show-solid.test.mjs: Every show's 3D mark, its even
@@ -431,6 +433,10 @@ browser will not record sound, sharing and saving it), the Bisco Cracked shows-s
 copied Phantasy Tour list and a search each taking three taps into the story, Play, with sound, turning
 the story's sound on inside the same press and asking only the two tape hosts, Play without sound asking none, the list by year with Undo,
 Clear all asking first and undone, the feedback button clear of Play, Your shows on every card, the cooking screen's steps, slow tape, failed tape, stalled fonts, Skip and reduced motion, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
+Top songs film suite (`tests/top-songs-film.mjs`: the three ways in, no tape host asked without sound or before the press (A7-film), the first
+tape from inside its jam, a slow tape and one that will not come, no hyphenated word broken at three widths, the feedback button put away
+while the stage is on, a jump, the finish as one take, stills with motion off, pause and the keys, To the board, the last tape handed to the
+player bar, and the one-minute cut; with both tape hosts stubbed), the
 Call the Jam suite (`tests/name-that-jam.mjs`: the clip fetched as the page opens and never from the home screen, nothing played before a press, a 1 s press
 playing what was fetched and asking for a name, a lost fetch asked for again, each clip's loudness evened out, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
 names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, the year and
@@ -465,6 +471,7 @@ cdnjs), Google Fonts, `data.json`, the game state (Sixer Card and Tonight's Five
 boards, step counts and tape location from the page's own server (`/api/game/sixer`, `/api/game/jam`), the GoatCounter beacon host when
 `GOATCOUNTER_CODE` is set, and (only after a reader presses "Hear
 the tape" or the home screen's "Play this night", plays Follow the Tour, presses Bisco Cracked's sound button or its "Play", with sound, makes its video,
+presses "Watch the story", "The 1-minute cut" or the film's Sound button in Top songs over the years,
 or presses Continue, or Play on a tape that failed, on the player bar)
 `api.relisten.net` and `archive.org`. Call the Jam and a past jam alone ask those two as they open, for the day's clip, and play
 nothing until play or a length is pressed.
@@ -527,7 +534,7 @@ smoke, Bisco Cracked shows-step, Sixer Card, Tonight's Five, winter runs, home b
 server tests on the same page. The tests that read the real archive, and the
 Playwright suites that check its real figures (`acceptance.mjs`,
 `follow-the-tour.mjs`, `follow-the-tour-sound.mjs`, `biscuits-cracked.mjs`, `biscuits-cracked-sound.mjs`,
-`biscuits-cracked-play.mjs`, `biscuits-cracked-slice.mjs`, `biscuits-cracked-film.mjs`, `name-that-jam.mjs`, `name-that-jam-wait.mjs`, `name-that-jam-board.mjs`, `past-jams.mjs`, `feedback.mjs`), need the
+`biscuits-cracked-play.mjs`, `biscuits-cracked-slice.mjs`, `biscuits-cracked-film.mjs`, `top-songs-film.mjs`, `name-that-jam.mjs`, `name-that-jam-wait.mjs`, `name-that-jam-board.mjs`, `past-jams.mjs`, `feedback.mjs`), need the
 real archive and run under `npm test`.
 
 A view the archive is too thin to draw (too few rated setlists to chart, no jam
