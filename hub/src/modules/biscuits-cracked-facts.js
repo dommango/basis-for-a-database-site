@@ -282,7 +282,7 @@
     return {
       show: r.show, avg: r.avg, top: r.top, k: r.k, longest: r.longest, rank: rar.ranked.indexOf(r) + 1, of: rar.ranked.length,
       best: best ? { show: best, rank: rated.indexOf(best) + 1, of: rated.length } : null,
-      allTimers: F.att.reduce((a, s) => a + s.allTimers, 0), allTimerNights: F.att.filter((s) => s.allTimers).length,
+      allTimers: F.att.reduce((a, s) => a + d.allTimersIn(s), 0), allTimerNights: F.att.filter((s) => d.allTimersIn(s)).length,
     };
   }
 

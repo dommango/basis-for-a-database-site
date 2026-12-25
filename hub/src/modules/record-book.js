@@ -135,7 +135,7 @@
       const rooms = v.ctx.derived.allTimers().rooms;
       if (!rooms.length) return `No room has ${fmt(v.ctx.derived.ROOM_MIN)} charted nights to rank.`;
       top(v, 'rooms');
-      const x = rooms[0], n = x.best.allTimers;
+      const x = rooms[0], n = v.ctx.derived.allTimersIn(x.best);
       return `${x.venue.name}, ${x.venue.city}: ${fmt(x.marked)} of its ${fmt(x.shows)} nights hold an all-timer (${Math.round(100 * x.share)}%), the deepest of the ${fmt(rooms.length)} rooms with ${fmt(v.ctx.derived.ROOM_MIN)} nights or more, charted through ${v.ctx.derived.allTimers().frontier.date}. ${x.best.date} there holds ${fmt(n)} all-timer${n === 1 ? '' : 's'}.`;
     } },
     { label: 'The biggest sandwich', run(v) {

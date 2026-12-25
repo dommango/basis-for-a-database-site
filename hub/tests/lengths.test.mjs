@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const source = ['drum-jam.js', 'data.js'].map((f) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', f), 'utf8')).join('\n');
+const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'data.js'), 'utf8');
 
 function decode(raw) {
   const HUB = {};
@@ -40,12 +40,6 @@ test('a night with no source lengths keeps the tape\'s, every one flagged', asyn
   const [s] = (await decode(raw({ lengths: [], check: { shows: 1, tracks: 3, segues: 0, songs: 3, timed: 2 } }))).shows;
   assert.deepEqual(s.tracks.map((t) => [t.secs, t.relisten]), [[0, false], [300, true], [2851, true]]);
   assert.equal(s.relistenTimed, 2);
-});
-
-test('a night’s all-timers count its songs, not a drum jam marked as one', async () => {
-  const songs = raw().songs.map((row, i) => (i === 1 ? ['Drumz', ...row.slice(1)] : row));
-  const [s] = (await decode(raw({ songs, allTimers: [[0, 0, 1]], check: { ...raw().check, allTimers: 2 } }))).shows;
-  assert.equal(s.allTimers, 1);
 });
 
 test('a file whose source lengths do not match its own check is refused', async () => {

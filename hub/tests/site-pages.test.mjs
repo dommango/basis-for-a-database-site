@@ -29,7 +29,7 @@ print(json.dumps({"shows": [s["slug"] for s in kept], "songs": songs}))
 
 async function decoded() {
   const HUB = {};
-  for (const f of ['drum-jam.js', 'data.js']) new Function('HUB', readFileSync(join(hub, 'src', 'core', f), 'utf8'))(HUB); // eslint-disable-line no-new-func
+  new Function('HUB', readFileSync(join(hub, 'src', 'core', 'data.js'), 'utf8'))(HUB); // eslint-disable-line no-new-func
   const body = readFileSync(join(hub, 'dist', 'data.json'), 'utf8');
   const realFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(body);

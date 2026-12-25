@@ -43,7 +43,7 @@
         const n = ctx.derived.records.longestTakes(opt).length;
         if (opt === 2) {
           const a = ctx.derived.allTimers();
-          return `The ${fmt(n)} timed takes discobiscuits.net marks as all-timers, longest first, out of ${fmt(a.nights.reduce((x, s) => x + s.allTimers, 0))} all-timers in all: a marked take with no length on tape cannot be ranked.`;
+          return `The ${fmt(n)} timed takes discobiscuits.net marks as all-timers, longest first, out of ${fmt(a.nights.reduce((x, s) => x + ctx.derived.allTimersIn(s), 0))} all-timers in all: a marked take with no length on tape cannot be ranked.`;
         }
         return opt
           ? `${fmt(n)} timed performances, longest first, with the open jams and the rock-opera scores taken out: these are songs. ${SOURCE}`
@@ -96,7 +96,7 @@
       },
       rows: (ctx) => ctx.derived.allTimers().rooms,
       row: (x, ctx) => ({ lead: x.venue.name, sub: `${x.venue.city} · ${fmt(x.marked)} of ${fmt(x.shows)} nights${x.marked ? ` · most on ${x.best.date}` : ''}`,
-        value: `${Math.round(100 * x.share)}%`, show: x.best, k: x.best.allTimers ? ctx.derived.songsOf(x.best).find((t) => t.allTimer).k : -1 }),
+        value: `${Math.round(100 * x.share)}%`, show: x.best, k: ctx.derived.allTimersIn(x.best) ? ctx.derived.songsOf(x.best).find((t) => t.allTimer).k : -1 }),
     },
     {
       id: 'runs',

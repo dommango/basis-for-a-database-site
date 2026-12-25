@@ -24,6 +24,10 @@ HUB.makeDerived = function makeDerived(D) {
     return memo.get(k);
   }
 
+  // How many of a show's songs the source marks as all-timers.
+  const allTimerCounts = once('allTimerCounts', () => D.shows.map((s) => songsOf(s).filter((t) => t.allTimer).length));
+  const allTimersIn = (show) => allTimerCounts()[show.i];
+
   function returns(show) {
     const k = 'ret' + show.i;
     if (!memo.has(k)) {
@@ -412,7 +416,7 @@ HUB.makeDerived = function makeDerived(D) {
   // Each night's rarity, the average gap of its songs, and the nights ranked by it: core/rarity.js.
   const rarity = once('rarity', () => HUB.makeRarity(setlists(), (song) => VEHICLE.test(D.songs[song].title)));
   // The all-timer nights, the deepest rooms and the hottest weekday, up to the charted frontier: core/all-timers.js.
-  const allTimers = once('allTimers', () => HUB.makeAllTimers(setlists()));
+  const allTimers = once('allTimers', () => HUB.makeAllTimers(setlists(), allTimersIn));
   // Who sat in, on which nights and songs, and the songs guests join most: core/guests.js.
   const guests = once('guests', () => HUB.makeGuests(D.shows, isSong));
   // The songs quoted inside other songs, which songs carry them, and Biscuits songs inside others: core/teases.js.
@@ -421,7 +425,7 @@ HUB.makeDerived = function makeDerived(D) {
   const fingerprints = once('fingerprints', () => HUB.makeFingerprints(self, HUB.lineup.eras));
 
   const self = { countable, setlists, isSong, songsOf, timedSongs, onThisDay, returns, segueAt, songSegueAt, seguedSongs, totals, pairs, longestChain, yearly, songYearly,
-    songSegues: seguesBySong, songNights, coversByArtist, gaps, bustOutsFor, rarity, allTimers, guests, teases, fingerprints, runs, runOf, similar, closest, setPositions, typicalSetlist, showByKey, showSuffix, takes, entries,
+    songSegues: seguesBySong, songNights, coversByArtist, gaps, bustOutsFor, rarity, allTimers, allTimersIn, guests, teases, fingerprints, runs, runOf, similar, closest, setPositions, typicalSetlist, showByKey, showSuffix, takes, entries,
     longest, timed, unfinished, unfinishedFor, finishedSameNight, leftHanging, whiteWhale, BUSTOUT, RARITY_MIN: HUB.makeRarity.SONGS_MIN,
     ROOM_MIN: HUB.makeAllTimers.ROOM_MIN, DAY_MIN: HUB.makeAllTimers.DAY_MIN, range, eras, stretches };
   // The record book's rankings live in records.js, beside this file rather than in it, and read

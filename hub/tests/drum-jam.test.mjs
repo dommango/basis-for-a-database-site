@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeData } from './records-fixture.mjs';
-import { loadHub } from './derived-harness.mjs';
+import { loadHub, fixture } from './derived-harness.mjs';
 
-const HUB = loadHub(['one-show-setlist.js', 'top-songs-run.js', 'name-that-jam-names.js']);
+const HUB = loadHub(['one-show-setlist.js', 'top-songs-run.js', 'name-that-jam-names.js', 'every-show-panel.js']);
 
 function archive(spec) {
   const D = makeData(spec), d = HUB.makeDerived(D);
@@ -68,4 +68,23 @@ test('a set that ends in the drum jam was closed by the song before it', () => {
   assert.equal(d.setPositions(id('Barfly')).closes[0], 10);
   assert.equal(d.setPositions(id('Helicopters')).opens[1], 10);
   assert.deepEqual(d.setPositions(id('Drumz')), { nights: 0, thin: true });
+});
+
+test('an all-timer mark on Drumz is on no song: no count, room, night or line of all-timers has it', () => {
+  const { D, d, ctx } = archive([
+    { date: '2001-03-01', setlist: 'Eulogy* > Drumz* > Barfly' },
+    { date: '2001-03-02', setlist: 'Helicopters , Drumz*' },
+    { date: '2001-03-03', setlist: 'Eulogy*:900 , Barfly*:800' },
+    { date: '2001-03-04', setlist: 'Bernstein , Drumz*' },
+  ]);
+  const a = d.allTimers();
+  assert.deepEqual(D.shows.map(d.allTimersIn), [1, 0, 2, 0]);
+  assert.deepEqual([a.jams, a.nights.map((s) => s.date), a.frontier.date], [3, ['2001-03-01', '2001-03-03'], '2001-03-03']);
+  assert.equal(HUB.everyShowPanel.allTimerLine(ctx, D.shows[0], true), '1 all-timer: Eulogy');
+});
+
+test('a room is ranked by its songs’ all-timers, not by one marked on Drumz', () => {
+  const nights = [[['Eulogy', 0, 0, 0, true], ['Drumz', 0, 0, 0, true]], [['Drumz', 0, 0, 0, true]], [['Eulogy', 0, 0, 0, true]]];
+  const [room] = HUB.makeDerived(fixture(nights.map((songs, i) => ({ date: `2001-03-0${i + 1}`, songs })))).allTimers().rooms;
+  assert.deepEqual([room.shows, room.marked, room.jams, room.best.date], [3, 2, 2, '2001-03-01']);
 });

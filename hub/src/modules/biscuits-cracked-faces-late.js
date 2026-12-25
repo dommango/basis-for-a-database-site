@@ -115,7 +115,7 @@
         if (X(s) > edge) continue;
         if (!rar.of(s)) { g.fillStyle = k.P.ground; g.beginPath(); g.arc(X(s), floor, 1.2, 0, TAU); g.fill(); continue; }
         if (s === x.show) continue;
-        g.fillStyle = s.allTimers ? k.P.segue : k.P.text; g.beginPath(); g.arc(X(s), Y(s), 1.8, 0, TAU); g.fill();
+        g.fillStyle = k.d.allTimersIn(s) ? k.P.segue : k.P.text; g.beginPath(); g.arc(X(s), Y(s), 1.8, 0, TAU); g.fill();
       }
       if (x.best && x.best.show !== x.show && rar.of(x.best.show) && X(x.best.show) <= edge) {
         g.strokeStyle = k.P.now; g.lineWidth = 1; g.beginPath(); g.arc(X(x.best.show), Y(x.best.show), 5.5, 0, TAU); g.stroke();

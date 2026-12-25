@@ -116,7 +116,7 @@
       hover: v.hover >= 0 ? b.k[v.hover] : -1, pick: v.picked() >= 0 ? b.k[v.picked()] : -1, like: likeOf(v, shown),
       alpha: (j) => {
         const s = b.list[j];
-        return (v.opera && !s.opera) || (v.jams && !s.allTimers) || (lit && !lit.has(j)) ? 0.13 : 1;
+        return (v.opera && !s.opera) || (v.jams && !v.ctx.derived.allTimersIn(s)) || (lit && !lit.has(j)) ? 0.13 : 1;
       },
     });
   }

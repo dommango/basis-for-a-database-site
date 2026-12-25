@@ -11,7 +11,7 @@
   const gapLine = (x) => `songs had gone ${x.avg.toFixed(1)} setlists unplayed, on average`;
   // The night's all-timers, discobiscuits.net's own jam chart, named when there is room.
   const allTimerLine = (ctx, s, names) => {
-    const n = s.allTimers, head = `${n} all-timer${n === 1 ? '' : 's'}`;
+    const n = ctx.derived.allTimersIn(s), head = `${n} all-timer${n === 1 ? '' : 's'}`;
     return names ? `${head}: ${ctx.derived.songsOf(s).filter((t) => t.allTimer).map((t) => ctx.data.songs[t.song].title).join(', ')}` : head;
   };
 
@@ -45,7 +45,7 @@
         stand ? ` · night ${stand.night} of ${stand.run.nights}` : '']),
       el('p', { class: 'es-fp muted', text: `${plural(f.songs, 'song')}, ${fmt(f.segues)} segued into the next` }),
       rare ? el('p', { class: 'es-rare muted', text: gapLine(rare) }) : null,
-      s.allTimers ? el('p', { class: 'es-at muted', text: allTimerLine(ctx, s, true) }) : null,
+      ctx.derived.allTimersIn(s) ? el('p', { class: 'es-at muted', text: allTimerLine(ctx, s, true) }) : null,
       f.open ? el('p', { class: 'es-open muted', text: `Left unfinished: ${titles(ctx, f, 'open').join(', ')}` }) : null,
       s.tapes ? el('p', { class: 'es-tapes muted', text: HUB.tapeLine(s) }) : null,
       HUB.lineupNode(s.date, 'p', 'es-lineup muted', s),
