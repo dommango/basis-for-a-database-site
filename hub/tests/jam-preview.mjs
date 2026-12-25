@@ -34,6 +34,11 @@ const takeOf = (day) => ({ title: songOf(day), key: nightOf(day), nights: new Se
 const clock = { at: NOON };
 const dir = await mkdtemp(join(tmpdir(), 'jam-preview-'));
 const store = createFileGameStore({ dir });
+// Kept by host alone: a tape's address has its night in it.
+const strays = [];
+const refused = (url) => { strays.push(new URL(url).host); };
+globalThis.fetch = async (input) => { refused(input.url ?? input); throw new Error('this suite is offline'); };
+
 const app = createApp({ config: { NODE_ENV: 'test', PORT: 0 }, logger: { info() {}, warn() {}, error() {} }, page: '<!doctype html>', assets: new Map(),
   game: { store, adminToken: TOKEN, now: () => clock.at, jam: { takeOf } } });
 const server = app.listen(0, '127.0.0.1');
@@ -42,10 +47,6 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const b = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const r = reporter();
 
-// Kept by host alone: a tape's address has its night in it.
-const strays = [];
-const refused = (url) => { strays.push(new URL(url).host); };
-globalThis.fetch = async (input) => { refused(input.url ?? input); throw new Error('this suite is offline'); };
 async function context(options) {
   const ctx = await b.newContext(options);
   await ctx.route((url) => /^https?:$/.test(url.protocol) && url.origin !== base, (route) => { refused(route.request().url()); return route.abort(); });

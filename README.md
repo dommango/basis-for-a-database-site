@@ -1260,9 +1260,8 @@ time. The one exception is the browser's own network tab: the page gets each rec
 asks `api.relisten.net` for a night by its date when a clip is played.
 
 Testing it, by suite or by hand, uses invented jams only, because logs and pictures of a test end up in public pull
-requests. `node hub/tests/jam-preview.mjs [folder]` runs the real server on them. If something can only be checked on a real
-recording, report numbers alone (byte ranges, seconds), never a song, a night or a picture. `.no-mistakes.yaml` tells the
-no-mistakes pipeline's own test step the same.
+requests. `node hub/tests/jam-preview.mjs [folder]` runs the real server on them. If a claim can only be shown with a real
+recording, report it as not tested live. `.no-mistakes.yaml` tells the no-mistakes pipeline's own test step the same.
 
 ## CI
 
