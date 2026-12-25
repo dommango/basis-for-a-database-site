@@ -147,13 +147,19 @@ test('inverted, dyslexic and unfinished: the source\'s own marks, and songs left
   const M = HUB.MARKS;
   const spec = [
     { date: day(0), songs: [['Floes', 0, 0, 0, false, M.unfinished], ['Above', 0, 0, 0, false, M.inverted], ['Mirror', 0, 0, 0, false, M.dyslexic]] },
-    { date: day(3), songs: [['Floes'], ['Other']], finishes: [[0, day(0), 0]] },
+    { date: day(3), songs: [['Floes', 0, 0, 0, false, M.endingOnly], ['Other']], finishes: [[0, day(0), 0]] },
+    { date: day(5), songs: [['Reactor', 0, 0, 0, false, M.unfinished]] },
+    { date: day(7), songs: [['Echoes', 0, 0, 0, false, M.unfinished], ['Other'], ['Echoes', 1, 0, 0, false, M.endingOnly]] },
   ];
   const away = facts(spec, [day(0)]).c.versions;
-  assert.deepEqual([away.inverted, away.dyslexic, away.leftOpen.length, away.closed], [1, 1, 1, 0]);
+  assert.deepEqual([away.inverted, away.dyslexic, away.unfinished, away.leftOpen.length, away.closed], [1, 1, 1, 1, 0]);
   assert.equal(away.leftOpen[0].days, 3);
   const both = facts(spec, [day(0), day(3)]).c.versions;
-  assert.deepEqual([both.leftOpen.length, both.closed], [0, 1]);
+  assert.deepEqual([both.unfinished, both.leftOpen.length, both.closed], [0, 0, 1]);
+  const never = facts(spec, [day(5)]).c.versions;
+  assert.deepEqual([never.unfinished, never.leftOpen.length, never.closed], [1, 0, 0], 'a marked play with no finish noted still counts as unfinished');
+  const oneNight = facts(spec, [day(7)]).c.versions;
+  assert.deepEqual([oneNight.unfinished, oneNight.leftOpen.length, oneNight.closed], [0, 0, 1], 'finished later the same night');
   assert.equal(facts(spec, [day(3)]).c.versions, null, 'the finishing night alone holds no mark');
 });
 

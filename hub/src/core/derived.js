@@ -310,11 +310,15 @@ HUB.makeDerived = function makeDerived(D) {
     return Object.freeze({ shows, tracks, secs, relisten, songs: takes().size });
   });
 
-  // Songs left open one night and finished on a later one, as the source links them: each of its
-  // completions joins the play that finishes a song to the play it was left open in. Longest wait first.
+  // The source's completions that count as a finish: the earlier play is marked unfinished and the later
+  // one ending only. A link with either mark missing proves neither, so nothing else reads D.completions.
+  const finishes = once('finishes', () => D.completions.filter((c) =>
+    D.shows[c.open].tracks[c.openK].marks & HUB.MARKS.unfinished && D.shows[c.show].tracks[c.k].marks & HUB.MARKS.endingOnly));
+
+  // Songs left unfinished one night with their finish marked on a later one. Longest wait first.
   const unfinished = once('unfinished', () => {
     const at = new Map(setlists().map((s, pos) => [s.i, pos]));
-    const out = D.completions.map((c) => {
+    const out = finishes().map((c) => {
       const from = D.shows[c.open], to = D.shows[c.show], a = runOf(from), b = runOf(to);
       return Object.freeze({ song: from.tracks[c.openK].song, from, to, open: from.tracks[c.openK], ending: to.tracks[c.k],
         len: at.get(to.i) - at.get(from.i) - 1, days: dayNumber(to) - dayNumber(from), sameRun: !!(a && b && a.run === b.run) });
@@ -323,12 +327,18 @@ HUB.makeDerived = function makeDerived(D) {
     return Object.freeze(out);
   });
 
-  // Plays the source marks unfinished that no later play is linked as finishing.
+  // Whether a play marked unfinished got its ending later the same night: the song comes back in that show marked ending only.
+  function finishedSameNight(show, k) {
+    const t = show.tracks[k], M = HUB.MARKS;
+    return !!(t.marks & M.unfinished) && show.tracks.some((x) => x.k > k && x.song === t.song && x.marks & M.endingOnly);
+  }
+
+  // Plays the source marks unfinished with no finish noted, on a later night or later the same one.
   const leftHanging = once('leftHanging', () => {
-    const finished = new Set(D.completions.map((c) => c.open * 64 + c.openK));
+    const finished = new Set(finishes().map((c) => c.open * 64 + c.openK));
     const out = [];
     for (const s of setlists()) {
-      for (const t of s.tracks) if (t.marks & HUB.MARKS.unfinished && !finished.has(s.i * 64 + t.k)) out.push(Object.freeze({ show: s, track: t }));
+      for (const t of s.tracks) if (t.marks & HUB.MARKS.unfinished && !finished.has(s.i * 64 + t.k) && !finishedSameNight(s, t.k)) out.push(Object.freeze({ show: s, track: t }));
     }
     return Object.freeze(out);
   });
@@ -392,7 +402,7 @@ HUB.makeDerived = function makeDerived(D) {
 
   const self = { countable, setlists, onThisDay, returns, segueAt, totals, pairs, longestChain, yearly, songYearly,
     songSegues, songNights, coversByArtist, gaps, bustOutsFor, rarity, allTimers, guests, teases, fingerprints, runs, runOf, similar, closest, setPositions, typicalSetlist, showByKey, showSuffix, takes, entries,
-    longest, timed, unfinished, unfinishedFor, leftHanging, whiteWhale, BUSTOUT, RARITY_MIN: HUB.makeRarity.SONGS_MIN,
+    longest, timed, unfinished, unfinishedFor, finishedSameNight, leftHanging, whiteWhale, BUSTOUT, RARITY_MIN: HUB.makeRarity.SONGS_MIN,
     ROOM_MIN: HUB.makeAllTimers.ROOM_MIN, DAY_MIN: HUB.makeAllTimers.DAY_MIN, range, eras, stretches };
   // The record book's rankings live in records.js, beside this file rather than in it, and read
   // the selectors above so every board counts segues and shows the way the rest of the hub does.

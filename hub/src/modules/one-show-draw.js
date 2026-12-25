@@ -1,5 +1,5 @@
 // Arc diagram renderer. Songs are nodes on one baseline; SEGUE segments join songs that flow into each other;
-// REPRISE arcs join an unfinished song to its reprise. Horizontal on wide stages, vertical on phones.
+// REPRISE arcs join a song to its reprise later that night. Horizontal on wide stages, vertical on phones.
 (function () {
   const { svg } = HUB;
   const FILM = ['In the Hall of the Mountain King', 'Dance of the Sugar Plum Fairies'];

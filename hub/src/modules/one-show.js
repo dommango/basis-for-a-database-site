@@ -3,7 +3,7 @@
 (function () {
   const { el, fmt } = HUB;
 
-  // What the narrator says as the playhead lands on song k.
+  // What the narrator says as the playhead lands on song k. On HUB for the unit tests.
   function narrate(ctx, show, k) {
     const D = ctx.data, d = ctx.derived, t = show.tracks[k], name = (i) => D.songs[show.tracks[i].song].title;
     const arcs = d.returns(show);
@@ -11,22 +11,30 @@
     const inside = arcs.filter(([a, b]) => a < k && k < b && !(closes && closes[0] === a));
     const firstOfSet = k === 0 || show.tracks[k - 1].set !== t.set;
     const bust = closes ? 0 : d.bustOutsFor(show).get(t.song) || 0;
-    // Songs left open on another night: this play either finishes one, or is the one left hanging.
+    // Songs left open on another night: this play either finishes one, or is the one left open. Only the
+    // source's mark makes a play unfinished; a reprise later the same night does not.
     const rows = d.unfinishedFor(show);
     const ends = rows.find((r) => r.to.i === show.i && r.ending.k === k);
     const held = rows.find((r) => r.from.i === show.i && r.open.k === k);
+    const open = t.marks & HUB.MARKS.unfinished;
     let main;
     if (closes) main = { a: `back to ${name(k)}`, b: `, ${closes[1] - closes[0]} songs later` };
-    else if (opens) main = { a: name(k), b: ` left unfinished … reprised ${opens[1] - opens[0]} songs from now` };
+    else if (d.finishedSameNight(show, k)) main = { a: name(k), b: ' left unfinished … finished later that night' };
+    else if (opens) main = { a: name(k), b: `${open ? ' left unfinished' : ''} … reprised ${opens[1] - opens[0]} songs from now` };
     else if (ends) main = { a: name(k), b: ` — finishing the one left open on ${ends.from.date}` };
     else if (bust) main = { a: name(k), b: ` — back after ${fmt(bust)} setlists away` };
     else if (held) main = { a: name(k), b: ` left open … finished on ${held.to.date}` };
+    else if (open) main = { a: name(k), b: ` left unfinished, no finish noted${d.segueAt(show, k) ? ' >' : ''}` };
     else if (inside.length) main = { a: name(k), b: ` — still inside ${name(inside[inside.length - 1][0])}` };
     else main = { a: name(k), b: d.segueAt(show, k) ? ' >' : '' };
     const pre = firstOfSet ? `${D.setNames[t.set]} opens: ` : '';
-    const marks = HUB.markWords(t.marks).map((w) => ` · ${w}`).join('');
+    // A line that already says the play was left unfinished doesn't repeat the mark.
+    const said = main.b.includes('left unfinished') ? HUB.MARKS.unfinished : 0;
+    const marks = HUB.markWords(t.marks & ~said).map((w) => ` · ${w}`).join('');
     return { pre, ...main, b: main.b + marks, closes: !!closes };
   }
+
+  HUB.narrateSong = narrate;
 
   function picker(ctx) {
     const sel = el('select', { class: 'pick', id: 'inverted-pick', 'aria-label': 'Choose a show' });

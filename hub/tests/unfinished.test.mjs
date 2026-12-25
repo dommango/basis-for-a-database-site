@@ -1,5 +1,5 @@
 // derived.unfinished() and derived.leftHanging(): songs left open one night and finished on a later
-// one, read off the source's own completions and its unfinished mark rather than inferred. Pinned
+// one, read off the source's own completions and its marks on both plays rather than inferred. Pinned
 // here on synthetic setlists rather than on the real archive, which would move under the test.
 // Usage: node --test tests/unfinished.test.mjs
 import { test } from 'node:test';
@@ -40,6 +40,22 @@ test('only the source’s completions make a pair: a segue out and a short take 
   assert.equal(derived([openNight(), endNight({ finishes: [] })]).unfinished().length, 0);
 });
 
+// The two nights with the marks given in place of their own, linked by the source either way.
+const linked = (openMarks, endMarks) => derived([
+  openNight({ songs: [['Voices Insane', 0, 1, 1679], [SONG, 0, 1, 1163, false, openMarks]] }),
+  endNight({ songs: [['M.E.M.P.H.I.S.', 0, 1, 929], [SONG, 0, 0, 300, false, endMarks]] })]);
+
+test('a link counts only with both marks: unfinished on the earlier play and ending only on the later', () => {
+  const DYSLEXIC = 2;
+  assert.equal(linked(UNFINISHED, ENDING_ONLY).unfinished().length, 1);
+  assert.equal(linked(UNFINISHED | DYSLEXIC, ENDING_ONLY | DYSLEXIC).unfinished().length, 1, 'other marks beside the two do not matter');
+  for (const [openMarks, endMarks] of [[UNFINISHED, 0], [UNFINISHED, DYSLEXIC], [0, ENDING_ONLY], [ENDING_ONLY, ENDING_ONLY], [DYSLEXIC, DYSLEXIC], [0, 0]]) {
+    const d = linked(openMarks, endMarks);
+    assert.equal(d.unfinished().length, 0, `${openMarks} to ${endMarks} made a pair`);
+    assert.equal(d.leftHanging().length, openMarks & UNFINISHED ? 1 : 0, `${openMarks} to ${endMarks}: only the mark leaves a play unfinished`);
+  }
+});
+
 test('a pair is not capped by distance, and counts the setlists in between', () => {
   const between = Array.from({ length: 9 }, (_, i) => filler(i));
   const rows = derived([openNight(), ...between, filler(9), endNight({ date: '2003-01-01' })]).unfinished();
@@ -54,7 +70,7 @@ test('a finish on a later night at the same venue is the same run', () => {
 });
 
 test('a song finished as another title keeps the song it was left open in', () => {
-  const D = fixture([openNight(), endNight({ songs: [['M.E.M.P.H.I.S.', 0, 1, 929], ['Liquid Lazer', 0, 0, 300]] })]);
+  const D = fixture([openNight(), endNight({ songs: [['M.E.M.P.H.I.S.', 0, 1, 929], ['Liquid Lazer', 0, 0, 300, false, ENDING_ONLY]] })]);
   const [row] = makeDerived(D).unfinished();
   assert.equal(D.songs[row.song].title, SONG);
   assert.equal(D.songs[row.ending.song].title, 'Liquid Lazer');
@@ -63,7 +79,7 @@ test('a song finished as another title keeps the song it was left open in', () =
 test('the pairs run longest wait first, and each night can find the pairs it belongs to', () => {
   const second = [{ date: '2003-01-01', venue: 'Third room',
     songs: [['Voices Insane', 0, 1, 1679], [SONG, 0, 1, 1163, false, UNFINISHED]] },
-  { date: '2003-03-01', venue: 'Fourth room', songs: [[SONG, 0, 0, 300]], finishes: [[0, '2003-01-01', 1]] }];
+  { date: '2003-03-01', venue: 'Fourth room', songs: [[SONG, 0, 0, 300, false, ENDING_ONLY]], finishes: [[0, '2003-01-01', 1]] }];
   const D = fixture([openNight(), endNight(), ...second]);
   const d = makeDerived(D);
   const rows = d.unfinished();
@@ -76,7 +92,7 @@ test('the pairs run longest wait first, and each night can find the pairs it bel
   assert.deepEqual(d.unfinishedFor(D.shows.find((s) => s.date === '2003-03-01')).map((r) => r.from.date), ['2003-01-01']);
 });
 
-test('a play marked unfinished with no finish linked to it is left hanging', () => {
+test('a play marked unfinished with no finish noted is left hanging', () => {
   const d = derived([openNight(), endNight(), openNight({ date: '2002-02-01' })]);
   const hanging = d.leftHanging();
   assert.deepEqual(hanging.map((h) => [h.show.date, h.track.k]), [['2002-02-01', 1]]);
@@ -99,4 +115,37 @@ test('the view counts the wait in days, with the setlists in between', () => {
   const said = longestWait([openNight(), filler(1), filler(2), endNight({ date: '2002-12-29' })]);
   assert.match(said, /finished 362 days later, 2 setlists in between\.$/);
   assert.doesNotMatch(said, /nights later/);
+});
+
+// What Dissect a show's narrator says as the playhead lands on track k of the night given.
+function narrated(spec, date, k) {
+  const data = fixture(spec), HUB = loadHub([]);
+  Object.assign(HUB, { el: () => ({}), fmt: String, register() {} });
+  loadHub(['one-show.js'], HUB);
+  const said = HUB.narrateSong({ data, derived: HUB.makeDerived(data) }, data.shows.find((s) => s.date === date), k);
+  return said.a + said.b;
+}
+
+test('the narrator names a finish night only for a pair, and says no finish is noted for the rest', () => {
+  assert.equal(narrated([openNight(), endNight()], '2002-01-01', 1), `${SONG} left open … finished on 2002-01-02 · unfinished`);
+  const bare = [openNight(), endNight({ songs: [['M.E.M.P.H.I.S.', 0, 1, 929], [SONG, 0, 0, 300]] })];
+  assert.equal(narrated(bare, '2002-01-01', 1), `${SONG} left unfinished, no finish noted >`);
+  assert.equal(narrated(bare, '2002-01-02', 1), SONG);
+});
+
+test('a song that came back the same night was left unfinished only if the source marks it so', () => {
+  const night = (marks) => [{ date: '2002-01-01', songs: [[SONG, 0, 1, 600, false, marks], ['Voices Insane', 0, 1, 500], [SONG, 0, 0, 300]] }];
+  assert.equal(narrated(night(0), '2002-01-01', 0), `${SONG} … reprised 2 songs from now`);
+  assert.equal(narrated(night(UNFINISHED), '2002-01-01', 0), `${SONG} left unfinished … reprised 2 songs from now`);
+});
+
+test('a marked play whose song comes back the same night marked ending only was finished that night', () => {
+  const night = (first, last) => [{ date: '2002-01-01', songs: [[SONG, 0, 1, 600, false, first], ['Voices Insane', 0, 0, 500], [SONG, 1, 0, 300, false, last]] }];
+  const done = night(UNFINISHED, ENDING_ONLY);
+  assert.equal(derived(done).leftHanging().length, 0, 'it still counts as having no finish noted');
+  assert.equal(derived(done).unfinished().length, 0, 'it is not a wait between two nights');
+  assert.equal(narrated(done, '2002-01-01', 0), `${SONG} left unfinished … finished later that night`);
+  assert.equal(derived(night(UNFINISHED, 0)).leftHanging().length, 1, 'coming back without the mark is not a finish');
+  assert.equal(derived(night(ENDING_ONLY, UNFINISHED)).leftHanging().length, 1, 'an ending before it is not its finish');
+  assert.equal(derived(night(UNFINISHED | ENDING_ONLY, 0)).leftHanging().length, 1, 'a play is not its own finish');
 });
