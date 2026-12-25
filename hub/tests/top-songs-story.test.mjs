@@ -25,9 +25,9 @@ test('the cast is found by rule: who leads, who led longest, the first of their 
 });
 
 test('the moments are shows of the run: the first tie and first lead, the long stretch alone, the catch and the show that pulled clear', () => {
-  const { at } = A.story, dates = Object.fromEntries(['share', 'alone', 'aloneFrom', 'widest', 'caught', 'firstLead', 'lastLevel', 'clear', 'inTen', 'third'].map((n) => [n, A.date(at[n])]));
+  const { at } = A.story, dates = Object.fromEntries(['share', 'alone', 'aloneFrom', 'widest', 'caught', 'firstLead', 'clear', 'inTen', 'third'].map((n) => [n, A.date(at[n])]));
   assert.deepEqual(dates, { share: '1992-04-05', alone: '1992-05-05', aloneFrom: '1992-11-05', widest: '1994-03-10', caught: '2001-02-20',
-    firstLead: '2001-03-05', lastLevel: '2001-04-20', clear: '2001-05-05', inTen: '1996-04-10', third: '1997-05-10' });
+    firstLead: '2001-03-05', clear: '2001-05-05', inTen: '1996-04-10', third: '1997-04-10' });
   assert.equal(at.levels, 2, 'King drew level twice more after Now first led');
 });
 
@@ -50,6 +50,61 @@ test('the story stays true as shows are added: nothing in it is written down', (
   assert.equal(B.lines('since').at(-1), 'Today: Now 37, King 35.');
   assert.equal(B.lines('next')[0], 'Next: Climber is seven plays behind King.');
   assert.equal(B.date(B.scene('since').to), '2001-08-05');
+});
+
+// Later shows of one song each, a week apart, after the scripted archive's last.
+const later = (...songs) => songs.map((s, n) => ({ date: new Date(Date.UTC(2001, 7, 5 + n * 7)).toISOString().slice(0, 10), songs: [s] }));
+const many = (song, n) => Array(n).fill(song);
+
+test('the climber drawing level with, passing and leading over the king changes only what the last scenes say', () => {
+  const next = (n) => told(TAPED, later(...many('Climber', n)));
+  assert.equal(next(6).lines('next')[0], 'Next: Climber is one play behind King.');
+  assert.equal(next(7).lines('next')[0], 'Next: Climber is level with King at 34.');
+  assert.equal(next(8).lines('next')[0], 'Climber has passed King. Next: it is two plays behind Now.');
+  const led = next(11);
+  assert.equal(led.lines('next')[0], 'Climber has passed King. No song has more plays.');
+  assert.equal(led.lines('since').at(-1), 'Today: Now 37, King 34. Climber leads with 38.');
+  assert.deepEqual(led.lines('finish'), A.lines('finish'));
+  assert.deepEqual([led.story.cuts.full.total, led.story.cuts.full.parts.length], [177, 10]);
+});
+
+test('the top two level again, and the old leader back on top, are told as they stand and the finish claims no more than is true', () => {
+  const level = told(TAPED, later(...many('King', 3))), back = told(TAPED, later(...many('King', 4)));
+  for (const B of [level, back]) {
+    assert.deepEqual(B.lines('finish').slice(-2), ['King draws level two more times. Now answers every time.', 'Now by one.']);
+    assert.deepEqual([B.title(B.story.cast.king), B.title(B.story.cast.now)], ['King', 'Now']);
+  }
+  assert.equal(level.lines('since').at(-1), 'Today: Now 37, King 37. Level again.');
+  assert.equal(back.lines('since').at(-1), 'Today: Now 37, King 38. King leads again.');
+  const answered = told(TAPED, later(...many('King', 3), 'Now'));
+  assert.deepEqual(answered.lines('finish').slice(-2), ['King draws level three more times. Now answers every time.', 'Now by one. They have not been level since.']);
+});
+
+test('a song that stood outside the story may lead, and a new long stretch on top may end, and there is still a film', () => {
+  const other = told(TAPED, later(...many('Filler 1', 30)));
+  assert.equal(other.lines('since').at(-1), `Today: Now 37, King 34. Filler 1 leads with ${other.run.plays(other.song('Filler 1'), other.run.last)}.`);
+  const long = told(TAPED, later(...many('Now', 90), ...many('Filler 1', 120)));
+  assert.equal(long.title(long.run.leader(long.run.last)), 'Filler 1');
+  assert.equal(long.story.cuts.full.parts.length, 10);
+});
+
+test('a song that drops out of the top ten and comes back is not counted as a new song twice', () => {
+  const B = told(TAPED, later('Founder', 'Founder', 'Founder', 'Filler 7', 'Filler 7', 'Filler 7', 'Founder', 'Founder', 'Founder'));
+  const entries = B.story.at.after.length, ten = (i) => B.run.order(i).slice(0, 10), first = ten(B.story.at.inTen), fresh = new Set();
+  for (let i = B.story.at.inTen; i <= B.run.last; i++) for (const s of ten(i)) if (!first.includes(s)) fresh.add(s);
+  assert.ok(entries > fresh.size, 'this case needs a song that came back');
+  assert.match(B.lines('door')[0], new RegExp(`has let in ${['no', 'one', 'two', 'three'][fresh.size]} new songs?\\.$`));
+});
+
+test('a place in a line is the board’s: songs level on plays share it, and the next is skipped', () => {
+  const spoken = (id, re) => Number(A.lines(id).map((l) => l.match(re)).find(Boolean)[1]);
+  // The rule itself, counted from the plays: one more than the songs with more plays.
+  const rule = (song, i) => 1 + A.run.songs.filter((s) => A.run.plays(s, i) > A.run.plays(song, i)).length;
+  const { king, climber } = A.story.cast, { at } = A.story, climb = A.scene('climb').from;
+  assert.notEqual(rule(king, climb), A.run.row(king, climb), 'this case needs a tie above the song');
+  assert.equal(spoken('climb', /is (\d+)(?:st|nd|rd|th)\.$/), rule(king, climb));
+  assert.equal(spoken('middle', /in (\d+)(?:st|nd|rd|th) place/), rule(climber, at.from));
+  assert.equal(spoken('door', /climbing: (\d+)/), rule(climber, at.third));
 });
 
 test('an archive too thin for the rules has no story', () => {
@@ -117,21 +172,35 @@ test('the tape line never calls another night’s tape tonight’s, and says pla
   const said = (id, pick) => { const m = A.sweep(cut).filter((x) => x.scene.id === id && x.part.tape).find(pick); return story.tapeSaid(m.part, m).text; };
   for (const m of A.sweep(cut).filter((x) => x.part.tape)) {
     const s = story.tapeSaid(m.part, m);
-    assert.equal(s.substitute, /^(No tape of |No earlier tape of |The \S+ tape (does not have|would not play))/.test(s.text), s.text);
+    assert.equal(s.substitute, /^(No tape of |The \S+ tape (does not have|would not play))/.test(s.text), s.text);
     assert.ok(!/substitute/i.test(s.text), s.text);
     if (s.text === 'Tonight’s tape.') assert.equal(m.part.tape.show, m.i);
-    if (m.beat && m.part.tape.show !== m.i && !A.run.shows[m.i].source) assert.ok(s.substitute, `${A.date(m.i)}: ${s.text}`);
+    if ((m.beat || m.stays >= 1) && !A.run.shows[m.i].source) assert.ok(s.text.startsWith(`No tape of ${A.date(m.i)}. This is `), `${A.date(m.i)}: ${s.text}`);
   }
   assert.equal(said('finish', (m) => m.i === story.at.caught), 'Tonight’s tape.');
   assert.equal(said('finish', (m) => m.i === story.at.firstLead), 'The tape of the night the two drew level.', 'a taped night under the one long take is not a substitute');
   assert.equal(said('since', (m) => m.i === story.at.clear && !m.beat), 'The tape carries on: the night the two drew level.');
   assert.equal(said('finish', (m) => m.i === story.at.clear), 'No tape of 2001-05-05. This is 2001-02-20, the night the two drew level.');
   assert.equal(said('climb', (m) => m.i === story.at.alone), 'No tape of 1992-05-05. This is the nearest, from 1992-01-05.');
-  assert.equal(said('chase', () => true), 'No earlier tape of Now. This is the earliest, from 2000-01-10.');
+  assert.equal(said('chase', () => true), 'No tape of 1994-03-10. This is the earliest, from 2000-01-10.');
   const after = cut.parts.find((x) => x.scene.id === 'since'), carried = cut.parts.find((x) => x.scene.id === 'finish').tape;
   assert.equal(story.tapeSaid(after, story.moment(cut, after.t0 + 0.1), carried).text, 'The tape carries on: the night the two drew level.', 'the take carried in from the scene before is the scene’s own');
   const p = cut.parts.find((x) => x.scene.id === 'finish'), m = story.moment(cut, p.t0 + 1);
-  assert.equal(story.tapeSaid(p, m, p.tape.backups[0]).text, 'The 2001-02-20 tape would not play. This is another tape of the song, from 2001-03-05.');
+  assert.equal(story.tapeSaid(p, m, p.tape.backups[0]).text, 'No tape of 2001-01-05. The 2001-02-20 tape would not play. This is another tape of the song, from 2001-03-05.');
+});
+
+test('with motion off too, every still of a night with no tape says so, and the nearest is said only of the night named', () => {
+  for (const cut of Object.values(A.story.cuts)) {
+    for (const m of A.sweep(cut, true).filter((x) => x.part.tape && !A.run.shows[x.i].source)) {
+      const { text } = A.story.tapeSaid(m.part, m), days = (d) => Math.abs(Date.parse(d) - Date.parse(A.date(m.i)));
+      assert.ok(text.startsWith(`No tape of ${A.date(m.i)}. This is `), text);
+      if (!/the nearest/.test(text)) continue;
+      const nights = A.run.showsOf(m.part.tape.song).map(A.date).filter((d) => TAPED.includes(d));
+      assert.equal(days(A.date(m.part.tape.show)), Math.min(...nights.map(days)), text);
+    }
+  }
+  const { finish } = Object.fromEntries(A.story.cuts.full.parts.map((p) => [p.scene.id, p])), m = A.story.moment(A.story.cuts.full, finish.t0 + finish.dur - 0.1);
+  assert.equal(A.story.tapeSaid(finish, m, finish.tape.backups[0]).text, 'No tape of 2001-05-05. The 2001-02-20 tape would not play. This is another tape of the song, from 2001-03-05.');
 });
 
 test('a take starts where the hand table sets it, by rule when it is not listed, and never past its own end', () => {

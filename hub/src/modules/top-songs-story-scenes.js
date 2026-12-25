@@ -48,12 +48,12 @@
 
   // 3. The king's climb, from where scene 2 stopped to its first show alone on top.
   function climb(k, from) {
-    const { king } = k.cast, { title, row, shows, at } = k, months = Math.round(k.days(at.alone, from) / 30.44);
+    const { king } = k.cast, { title, place, shows, at } = k, months = Math.round(k.days(at.alone, from) / 30.44);
     const level = k.topTied(at.share).filter((s) => s !== king).map(title);
     return { id: 'climb', title: `${title(king)} arrives`, dur: 15, short: 10, shortWith: 'scramble', from, to: at.alone, shot: { kind: 'follow', song: king, rows: 9 },
       focus: [king], lit: [k.cast.founder, k.cast.rival], steps: hold(hold(hold(even(k, from, at.alone), from, 16), at.share, 14), at.alone, 26, { beat: true }),
-      lines: [said(`${title(king)}, first played ${shows[k.showsOf(king)[0]].date}, is ${ord(row(king, from))}.`),
-        on(from + 1, `It climbs ${word(row(king, from) - 1)} places in ${word(months)} months.`),
+      lines: [said(`${title(king)}, first played ${shows[k.showsOf(king)[0]].date}, is ${ord(place(king, from))}.`),
+        on(from + 1, `It climbs ${word(place(king, from) - 1)} places in ${word(months)} months.`),
         on(at.share, `Level with ${list(level)} at ${k.plays(king, at.share)}.`),
         on(at.alone, `${title(king)} leads alone.`)],
       tape: k.tape(king, at.alone, 'the night it first led alone') };
@@ -75,27 +75,13 @@
       tape: k.tape(king, at.aloneFrom, 'the night its long stretch alone began') };
   }
 
-  // The first show from which the climber stays above song s, up to the show it entered the ten; null if it never does.
-  function passed(k, s, from) {
-    const { climber } = k.cast, { row } = k;
-    let at = null;
-    for (let i = from; i <= k.at.inTen; i++) {
-      if (row(climber, i) && row(s, i) && row(climber, i) < row(s, i)) { if (at === null) at = i; } else at = null;
-    }
-    return at;
-  }
-
   // 5. Further down the board: the climber rises through the songs that led first.
   function middle(k) {
-    const { climber, founder, rival, king } = k.cast, { title, yr, row, at } = k, debut = k.showsOf(climber)[0], from = k.run.endOf(yr(debut));
-    const old = [founder, rival, ...k.order(at.alone).slice(0, 3).filter((s) => ![king, founder, rival].includes(s))];
-    const fell = old.filter((s) => !(row(s, at.inTen) <= 10));
-    const passes = fell.map((s) => ({ s, i: passed(k, s, debut) })).filter((p) => p.i !== null).sort((a, b) => a.i - b.i);
-    k.need(passes.length > 0 && row(climber, from), 'the climber passed none of the songs that led first');
+    const { climber } = k.cast, { title, yr, at } = k, { from, fell, passes } = at, debut = k.showsOf(climber)[0];
     const span = yr(passes[0].i) === yr(passes.at(-1).i) ? `in ${yr(passes[0].i)}` : `between ${yr(passes[0].i)} and ${yr(passes.at(-1).i)}`;
     return { id: 'middle', title: 'Further down', dur: 22, from, to: at.inTen, shot: { kind: 'follow', song: climber, rows: 11 },
       focus: [climber], lit: fell, steps: hold(hold(even(k, from, at.inTen), from, 60), at.inTen, 110, { beat: true }),
-      lines: [said(`Further down. ${title(climber)}, first played ${k.shows[debut].date}, ends ${yr(debut)} in ${ord(row(climber, from))} place.`),
+      lines: [said(`Further down. ${title(climber)}, first played ${k.shows[debut].date}, ends ${yr(debut)} in ${ord(k.place(climber, from))} place.`),
         share(0.3, 'The songs that led first are still played. They keep slipping.'),
         on(passes[0].i, `${title(climber)} passes ${list(passes.map((p) => title(p.s)))} ${span}.`),
         on(at.inTen, `${title(climber)} is in the top ten.`)],
@@ -103,21 +89,21 @@
   }
 
   // 6. The edge of the ten, from then to the eve of the catch.
-  function door(k, eve) {
-    const { climber } = k.cast, { title, yr, at, L } = k, after = at.after.filter((c) => c.i <= eve);
+  function door(k) {
+    const { climber } = k.cast, { title, yr, at, L } = k, { eve } = at, after = at.after.filter((c) => c.i <= eve);
     const held = after.reduce((steps, c) => hold(steps, c.i, 90), even(k, at.inTen, eve));
     return { id: 'door', title: 'The top ten shuts', dur: 16, from: at.inTen, to: eve, shot: { kind: 'follow', song: climber, rows: 10, lead: 3 },
       focus: [climber], lit: after.flatMap((c) => [...c.inn, ...c.out]), steps: hold(held, at.third, 130, { beat: true }),
       // The climber may reach the first three before or after a song comes in: the lines go in the order of their shows.
-      lines: [said(`In the ${word(yr(L) - yr(at.inTen))} years since, the top ten has let in ${word(at.after.length)} new song${at.after.length === 1 ? '' : 's'}.`),
+      lines: [said(`In the ${word(yr(L) - yr(at.inTen))} years since, the top ten has let in ${word(at.fresh)} new song${at.fresh === 1 ? '' : 's'}.`),
         ...[...after.map((c) => on(c.i, `${list(c.inn.map(title))} in, ${list(c.out.map(title))} out.`)),
-          on(at.third, `${title(climber)} keeps climbing: ${ord(k.row(climber, at.third))}.`)].sort((a, b) => a.i - b.i)],
+          ...(at.third <= eve ? [on(at.third, `${title(climber)} keeps climbing: ${ord(k.place(climber, at.third))}.`)] : [])].sort((a, b) => a.i - b.i)],
       tape: k.tape(climber, at.inTen, 'the night it entered the top ten') };
   }
 
   // 7. Back at the top: the gap between the king and the song that catches it, a year end at a time.
-  function chase(k, eve) {
-    const { king, now } = k.cast, { title, yr, at } = k, gap = at.gap;
+  function chase(k) {
+    const { king, now } = k.cast, { title, yr, at } = k, { gap, eve } = at;
     const ends = k.range(yr(at.widest), yr(eve)).map(k.run.endOf);
     const least = ends.find((i) => gap(i) === Math.min(...ends.map(gap))), mid = ends.find((i) => gap(i) <= Math.round((gap(ends[0]) + gap(least)) / 2));
     const next = ends[ends.indexOf(least) + 1], most = Math.max(...ends.filter((i) => i >= least).map(gap));
@@ -133,8 +119,8 @@
   }
 
   // 8. The finish: every show that had either song, from the start of the year of the catch to the show that pulled clear.
-  function finish(k, eve) {
-    const { king, now } = k.cast, { title, plays, at } = k, either = (i) => k.played(i, king) || k.played(i, now);
+  function finish(k) {
+    const { king, now } = k.cast, { title, plays, at } = k, { eve } = at, either = (i) => k.played(i, king) || k.played(i, now);
     const kind = (i) => (i === at.caught ? 'level' : i === at.firstLead ? 'lead' : i === at.clear ? 'clear' : i < at.firstLead ? 'before' : k.level(king, now, i) ? 'again' : 'answer');
     const W = { before: 1, level: 5.5, lead: 5.5, again: 2, answer: 2, clear: 6.5 };
     const steps = k.range(eve + 1, at.clear).filter(either).map((i) => ({ i, kind: kind(i), w: kind(i) === 'before' && at.gap(i) === 1 ? 2.5 : W[kind(i)], beat: ['level', 'lead', 'clear'].includes(kind(i)) }));
@@ -147,8 +133,15 @@
         on(at.caught, `Level at ${plays(now, at.caught)}.`),
         on(at.firstLead, `${title(now)} leads, for the first time.`),
         ...(again ? [on(again.i, `${title(king)} draws level ${word(at.levels)} more time${at.levels === 1 ? '' : 's'}. ${title(now)} answers every time.`)] : []),
-        on(at.clear, `${title(now)} by one. They have not been level since.`)],
+        ...(at.clear > at.firstLead ? [on(at.clear, `${title(now)} by one.${at.levelSince ? '' : ' They have not been level since.'}`)] : [])],
       tape: k.tape(now, at.caught, 'the night the two drew level') };
+  }
+
+  // How the race for first stands today, where it is not as the finish left it.
+  function standing(k) {
+    const { king, now } = k.cast, { title, L } = k, leader = k.run.leader(L), level = k.level(king, now, L);
+    if (leader !== king && leader !== now) return `${level ? ' Level again.' : ''} ${title(leader)} leads with ${k.plays(leader, L)}.`;
+    return level ? ' Level again.' : leader === king ? ` ${title(king)} leads again.` : '';
   }
 
   // 9. Since the finish, to today. The finish's tape carries on.
@@ -158,30 +151,47 @@
     return { id: 'since', title: 'Since', dur: 10, short: 6, from: at.clear, to: L, shot: { kind: 'duel', a: king, b: now },
       focus: [king, now], steps: [...k.range(at.clear, L - 1).filter((i) => i === at.clear || either(i)).map((i) => ({ i, w: 1 })), { i: L, w: 26, beat: true }],
       lines: [said(`Since then ${title(now)} has been played ${more(now)} times, ${title(king)} ${more(king)}.`),
-        on(L, `Today: ${title(now)} ${plays(now, L)}, ${title(king)} ${plays(king, L)}.`)],
+        on(L, `Today: ${title(now)} ${plays(now, L)}, ${title(king)} ${plays(king, L)}.${standing(k)}`)],
       tape: k.tape(now, at.caught, 'the night the two drew level') };
+  }
+
+  // Where the climber stands to the king today: behind it, level with it, or past it and after the next song up.
+  function pursuit(k) {
+    const { king, climber } = k.cast, { title, plays, L } = k, behind = (s) => plays(s, L) - plays(climber, L);
+    const off = (s) => `${word(behind(s))} play${behind(s) === 1 ? '' : 's'} behind ${title(s)}`;
+    if (behind(king) > 0) return `Next: ${title(climber)} is ${off(king)}.`;
+    if (behind(king) === 0) return `Next: ${title(climber)} is level with ${title(king)} at ${plays(king, L)}.`;
+    const ahead = k.order(L).findLast((s) => behind(s) > 0);
+    return `${title(climber)} has passed ${title(king)}. ${ahead === undefined ? 'No song has more plays.' : `Next: it is ${off(ahead)}.`}`;
+  }
+
+  // The three rows from row n + 1 down: how close they stand, and all the songs at that place when they are level.
+  function huddle(k, n) {
+    const { plays, L } = k, top = k.order(L), spread = plays(top[n], L) - plays(top[n + 2], L);
+    if (spread) return `three songs ${word(spread)} play${spread === 1 ? '' : 's'} apart`;
+    return `${word(k.run.songs.filter((s) => plays(s, L) === plays(top[n], L)).length)} songs level`;
   }
 
   // 10. What to watch next, then the board pulled back to its first twenty rows.
   function next(k) {
     const { king, now, climber } = k.cast, { title, plays, L, yr } = k, top = k.order(L), lately = k.run.endOf(yr(L) - 2);
-    const lately2 = (s) => plays(s, L) - plays(s, lately), behind = plays(king, L) - plays(climber, L);
+    const lately2 = (s) => plays(s, L) - plays(s, lately);
     // The tightest three rows in a row among rows 4 to 20.
     const spread = (n) => plays(top[n], L) - plays(top[n + 2], L);
     const tight = k.range(3, Math.min(17, top.length - 3)).reduce((a, n) => (a === null || spread(n) < spread(a) ? n : a), null);
-    k.need(tight !== null && behind > 0, 'the board is too short for a last scene');
+    k.need(tight !== null, 'the board is too short for a last scene');
     return { id: 'next', title: 'Next', dur: 16, from: L, to: L, shot: { kind: 'rows', top: 1, rows: 4 },
       shots: [[0, { kind: 'rows', top: 1, rows: 4 }], [0.42, { kind: 'rows', top: Math.max(1, tight - 1), rows: 7 }], [0.75, { kind: 'rows', top: 1, rows: 20 }]],
       focus: [king, now, climber], lit: [top[tight], top[tight + 1], top[tight + 2]], steps: [{ i: L, w: 1 }],
-      lines: [said(`Next: ${title(climber)} is ${word(behind)} play${behind === 1 ? '' : 's'} behind ${title(king)}.`),
+      lines: [said(pursuit(k)),
         share(0.2, `Since the start of ${yr(lately) + 1}: ${title(climber)} ${lately2(climber)} plays, ${title(king)} ${lately2(king)}.`),
-        share(0.42, `And ${ord(tight + 1)} place: three songs ${word(spread(tight))} play${spread(tight) === 1 ? '' : 's'} apart.`),
+        share(0.42, `And ${ord(k.place(top[tight], L))} place: ${huddle(k, tight)}.`),
         share(0.75, 'The board is yours.')],
       tape: k.tape(climber, k.showsOf(climber).at(-1), 'its latest play') };
   }
 
   HUB.topSongsScenes = function topSongsScenes(k) {
-    const two = founders(k), eve = k.run.endOf(k.yr(k.at.caught) - 1);
-    return [covers(k), two, climb(k, two.to), scramble(k), middle(k), door(k, eve), chase(k, eve), finish(k, eve), since(k), next(k)];
+    const two = founders(k);
+    return [covers(k), two, climb(k, two.to), scramble(k), middle(k), door(k), chase(k), finish(k), since(k), next(k)];
   };
 })();

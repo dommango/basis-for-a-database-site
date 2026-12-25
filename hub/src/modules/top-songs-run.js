@@ -54,7 +54,7 @@
     const endOf = (year) => Math.max(0, shows.filter((s) => s.year <= year).length - 1);
     // The row a song stands on after show i, 1 for the top, or null when it is below the rows kept.
     const row = (song, i) => { const at = tops[i].indexOf(song); return at < 0 ? null : at + 1; };
-    return Object.freeze({ shows, last: shows.length - 1, songs: [...had.keys()], plays, board, movesBetween, endOf,
+    return Object.freeze({ shows, last: shows.length - 1, songs: [...had.keys()], plays, placeAfter, board, movesBetween, endOf,
       debut: (song) => had.get(song)[0], total: (song) => had.get(song).length, leader: (i) => tops[i][0],
       // The first DEPTH songs after show i, in order; a song's row in that order; and the shows that had a song.
       order: (i) => tops[i], row, showsOf: (song) => had.get(song) || Object.freeze([]), depth: DEPTH });

@@ -12,12 +12,12 @@
 //  - A tape that will not come gives way to the song's other takes, nearest first, and the tape line says which
 //    tape would not play and what this one is. When none comes the scene is silent and says so.
 //  - One sound at a time: the film takes the speakers from the player bar (HUB.player.take), and pressing play on
-//    the bar turns the film's sound off. When the film ends its tape is handed to the bar, which plays it on.
+//    the bar turns the film's sound off. When the film ends its tape fades out, and the bar is left as it was.
 (function () {
-  const IN = 1000, CROSS = 1500, AWAY = 250, OUT = 1200;   // ms: the first tape in, one tape into the next, pause, the end
-  const AHEAD = 8;                                         // seconds before a scene that its tape is found and held ready
-  const SETTLE = 180;                                      // ms after the last jump before the tape is cued to it
-  const SLOW = 4000;                                       // ms a tape may be looked for before the line calls it slow
+  const IN = 1000, CROSS = 1500, AWAY = 250;   // ms: the first tape in, one tape into the next, pause or the end
+  const AHEAD = 8;                             // seconds before a scene that its tape is found and held ready
+  const SETTLE = 180;                          // ms after the last jump before the tape is cued to it
+  const SLOW = 4000;                           // ms a tape may be looked for before the line calls it slow
   const place = ({ name, city, state }) => [name, city, state].filter(Boolean).join(', ');
 
   // The stretches of a cut that play under one tape, each { tape, t0, t1 } in the cut's seconds.
@@ -33,7 +33,7 @@
   // run, story: the film's; titleOf(song); now(): the film's second; told(): the tape line may have changed.
   HUB.topSongsFilmSound = function topSongsFilmSound({ run, story, titleOf, now, told }) {
     const { shows } = run, tapes = new Map();
-    let on = false, mix = null, alive = true, playing = true, ending = false, cut = null, parts = [], settling = 0;
+    let on = false, mix = null, alive = true, playing = true, cut = null, parts = [], settling = 0;
     // A slot is one asking for a stretch's tape: its takes in order, the one tried now (c) and its voice.
     let heard = null, wanted = null, primed = null;
 
@@ -45,7 +45,11 @@
     const secsInto = (s, take, t) => Math.min(HUB.topSongsFilmStart(shows[take.show], titleOf(s.st.tape.song), take.secs) + Math.max(0, t - s.st.t0), take.secs);
 
     function tapeOf(show) {
-      if (!tapes.has(show.i)) tapes.set(show.i, HUB.fetchTape(show));
+      if (!tapes.has(show.i)) {
+        const asked = HUB.fetchTape(show);
+        tapes.set(show.i, asked);
+        asked.then((tape) => { if (!tape) tapes.delete(show.i); });
+      }
       return tapes.get(show.i);
     }
 
@@ -126,12 +130,12 @@
       if (next && next.tape && !primed && next.t0 - t <= AHEAD && wanted.state !== 'finding' && mix.spare(keep())) { primed = slot(next); find(primed); }
     }
 
-    function off(ms) {
+    function off() {
       on = false;
       clearTimeout(settling);
       settling = 0;
       HUB.player.release('film');
-      if (mix) mix.hush(ms);
+      if (mix) mix.hush(AWAY);
       for (const s of [heard, wanted, primed]) if (s) s.token++;
       heard = null;
       wanted = null;
@@ -142,10 +146,8 @@
     // playback so an iPhone's silent switch does not mute them.
     function turnOn(t) {
       on = true;
-      ending = false;
-      // The bar takes the speakers back: at once when the reader presses its Play, gently when the film hands it its tape.
-      HUB.player.take('film', () => { if (on) { off(ending ? OUT : AWAY); told(); } });
-      HUB.player.arm();
+      // The bar takes the speakers back when the reader presses its Play.
+      HUB.player.take('film', () => { if (on) { off(); told(); } });
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
       if (!mix) mix = HUB.crackedMixer.mixer({ told, failed: lost });
       mix.resume();
@@ -181,7 +183,7 @@
       at,
       setCut(next) { cut = next; parts = stretches(next); },
       // The Sound button, and Watch the story's own press. t: the film's second.
-      toggle(t) { if (on) off(AWAY); else turnOn(t); told(); },
+      toggle(t) { if (on) off(); else turnOn(t); told(); },
       // Does a tape sound, or is there none to wait for? The film's start waits on this, a few seconds at most.
       settled: () => !on || (owns(heard) && heard.voice.live) || (!!wanted && wanted.state === 'failed'),
       // The film paused or plays on: the tape stops where it is, and plays on from there.
@@ -197,19 +199,11 @@
       },
       // Inside any press on the stage: wake audio the browser has put to sleep.
       wake() { if (on && mix) mix.resume(); },
-      // The film ended: the take that sounds goes to the player bar, at the second it had reached.
-      handOff(t) {
-        if (!on || !owns(heard)) return false;
-        const take = heard.takes[heard.c], secs = secsInto(heard, take, t);
-        ending = true;
-        HUB.player.play(shows[take.show], take.k, secs);
-        return true;
-      },
       state: () => (mix ? mix.state() : []),
       destroy() {
         alive = false;
         const m = mix;
-        off(AWAY);
+        off();
         if (m) setTimeout(() => m.close(), AWAY + 50);
       },
     });

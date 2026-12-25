@@ -442,9 +442,6 @@
       emit();
     },
     play,
-    // Inside a press: make the player's elements ready, so a tape handed to it later (the Top songs film's last
-    // one, when the film ends) may start without a press of its own.
-    arm,
     toggle,
     pause,
     close,

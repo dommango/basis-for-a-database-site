@@ -108,7 +108,7 @@
 
     // A window of rows after show m.i. snap: cut to it; otherwise the frame and the rows glide there.
     function paintRows(m, snap) {
-      const shot = m.shot, order = run.order(m.i), lead = run.plays(order[0], m.i);
+      const shot = m.shot, order = run.order(m.i), placed = run.placeAfter(m.i), lead = run.plays(order[0], m.i);
       const count = Math.min(wide.matches ? Math.round(shot.rows * DESK) : shot.rows, MOST);
       const top = shot.kind === 'follow' ? Math.max(1, (run.row(shot.song, m.i) || run.depth) - (shot.lead || Math.round(count * 0.42))) : shot.top;
       clearDuel();
@@ -118,11 +118,11 @@
       const want = new Set(order.filter((song, at) => at + 1 >= lo && at + 1 <= hi));
       for (const [song, r] of [...rows]) if (!want.has(song)) { r.root.remove(); rows.delete(song); }
       for (const song of want) {
-        const r = rows.get(song) || row(song), rank = order.indexOf(song) + 1;
-        r.to = rank;
-        if (snap || r.pos === null) r.pos = rank;
+        const r = rows.get(song) || row(song), at = order.indexOf(song) + 1;
+        r.to = at;
+        if (snap || r.pos === null) r.pos = at;
         r.root.dataset.c = kindOf(m.scene, song);
-        r.rank.textContent = rank;
+        r.rank.textContent = placed(song);
         r.count.textContent = fmt(run.plays(song, m.i));
         r.fill.style.width = `${(run.plays(song, m.i) / lead) * 100}%`;
       }
@@ -143,7 +143,7 @@
 
     // Two songs alone after show m.i, the one on the first row above. The cells frame only the plays that part them.
     function paintDuel(m) {
-      const { a, b, cells: fixed } = m.shot, i = m.i, pa = run.plays(a, i), pb = run.plays(b, i), order = run.order(i);
+      const { a, b, cells: fixed } = m.shot, i = m.i, pa = run.plays(a, i), pb = run.plays(b, i), order = run.order(i), placed = run.placeAfter(i);
       for (const r of rows.values()) r.root.remove();
       rows.clear();
       n.ten.hidden = true;
@@ -164,12 +164,12 @@
       const [lo, hi] = fixed || [Math.min(pa, pb) - 6, Math.max(pa, pb) + 3];
       for (const [x, plays] of [[duel.a, pa], [duel.b, pb]]) {
         x.n.textContent = fmt(plays);
-        x.rank.textContent = pa !== pb ? place(order.indexOf(x.song) + 1) : order.indexOf(x.song) < order.indexOf(x === duel.a ? b : a) ? 'Level · first there' : 'Level';
+        x.rank.textContent = pa !== pb ? place(placed(x.song)) : order.indexOf(x.song) < order.indexOf(x === duel.a ? b : a) ? 'Level · first there' : 'Level';
         cells(x, plays, m.was === null ? plays : run.plays(x.song, m.was), lo, hi);
       }
       duel.gap.replaceChildren(...(pa === pb ? [el('b', { text: 'Level' })] : [`${titleOf(pa > pb ? a : b)} by`, el('b', { class: 'num', text: String(Math.abs(pa - pb)) })]));
       const third = order.find((s) => s !== a && s !== b);
-      duel.third.replaceChildren(...(third == null ? [] : [el('span', { text: `${order.indexOf(third) + 1}  ${titleOf(third)}` }), el('span', { class: 'num', text: fmt(run.plays(third, i)) })]));
+      duel.third.replaceChildren(...(third == null ? [] : [el('span', { text: `${placed(third)}  ${titleOf(third)}` }), el('span', { class: 'num', text: fmt(run.plays(third, i)) })]));
       strip(m.scene, i);
       n.frame.style.top = '0px';
       n.frame.style.height = `${(2 * height) / MAP}px`;
@@ -246,9 +246,9 @@
       return moving;
     }
 
-    function setPlaying(playing, ended = false) {
+    function setPlaying(playing) {
       n.ctl.main.replaceChildren(HUB.icon(playing ? 'pause' : 'play', 20, true));
-      n.ctl.main.setAttribute('aria-label', playing ? 'Pause' : ended ? 'Play again' : 'Play');
+      n.ctl.main.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     }
     function setSound(on) {
       n.sound.replaceChildren(HUB.icon(on ? 'volume' : 'muted', 16), on ? 'Sound' : 'Sound off');

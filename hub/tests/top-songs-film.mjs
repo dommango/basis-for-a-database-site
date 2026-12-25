@@ -47,15 +47,17 @@ const parts = (page) => page.evaluate(() => {
   const f = window.HUB.hub.instance('top-songs').film, cut = f.story.cuts[f.state().cut];
   return cut.parts.map((p) => ({ id: p.scene.id, t0: p.t0, dur: p.dur, lines: p.scene.lines.map((l, n) => ({ at: p.t0 + p.lay.lineAt[n], text: l.text })) }));
 });
-// The take the cut plays under second t: its voice's key, its night, where in the row the film should be, and
+// The take the cut plays under second t: its voice's key, its night, where in the row the film should be (from the
+// film's own start for it: its line in top-songs-film-starts.js, else the rule), and
 // what the tape line says of it.
 const takeAt = (page, t) => page.evaluate((x) => {
   const f = window.HUB.hub.instance('top-songs').film, cut = f.story.cuts[f.state().cut], run = window.__hub.view('top-songs').run;
   const n = cut.parts.findLastIndex((p) => p.t0 <= x), part = cut.parts[n], tape = part.tape;
   let g = n; while (cut.parts[g].carries) g--;
   if (!tape) return null;
+  const start = window.HUB.topSongsFilmStart(run.shows[tape.show], window.__hub.ctx().data.songs[tape.song].title, tape.secs);
   const said = f.story.tapeSaid(part, f.story.moment(cut, x));
-  return { key: `${tape.show}:${tape.k}:`, date: run.shows[tape.show].date, from: cut.parts[g].t0, pos: tape.secs * window.HUB.tapeJam(tape.secs) + (x - cut.parts[g].t0),
+  return { key: `${tape.show}:${tape.k}:`, date: run.shows[tape.show].date, from: cut.parts[g].t0, pos: start + (x - cut.parts[g].t0),
     text: said.text, substitute: said.substitute, backups: tape.backups.map((k) => run.shows[k.show].date) };
 }, t);
 const upAt = (page, key, ms = 12000) => page.waitForFunction((k) => window.HUB.hub.instance('top-songs').film.state().voices.some((v) => v.key && v.key.startsWith(k) && !v.paused && v.gain > 0.85), key, { timeout: ms });
@@ -103,7 +105,7 @@ await r.check('A7-film', 'Watched without sound the film asks no tape host for a
   return `silent: 0 tape requests over 10 scenes; with sound: relisten asked for ${take.date} after the press`;
 });
 
-await r.check('TF2', 'With sound the first tape sounds from inside its jam, and a take that is not the night’s own says what is missing first', async () => {
+await r.check('TF2', 'With sound the first tape sounds from its start point, and a take that is not the night’s own says what is missing first', async () => {
   const { ctx, page } = await open();
   await way(page, 'Watch the story').click();
   const take = await takeAt(page, 0);
@@ -139,7 +141,7 @@ await r.check('TF3', 'The film waits for a slow first tape four seconds at most,
   return `started at ${held.t} after the wait; the tape joined at film second ${s.t.toFixed(1)}`;
 });
 
-await r.check('TF4', 'A tape that will not come gives way to the song’s other takes, then the film plays silent and says so', async () => {
+await r.check('TF4', 'A tape that will not come gives way to the song’s other takes, then the film plays silent and says so; Sound pressed twice asks again', async () => {
   const { ctx, page, log } = await open({ tapes: { relisten: false } });
   await way(page, 'Watch the story').click();
   await until(page, () => /could not be reached/.test(document.querySelector('.tsf-tape').textContent));
@@ -148,6 +150,11 @@ await r.check('TF4', 'A tape that will not come gives way to the song’s other 
   await until(page, () => window.HUB.hub.instance('top-songs').film.state().t > 0.3);
   const s = await film(page);
   assert(s.playing && !s.waiting && !sounding(s).length, 'the film did not play on silent');
+  const before = log.requests.filter((u) => RELISTEN.test(u)).length;
+  await page.locator('.tsf-sound').click();
+  await page.locator('.tsf-sound').click();
+  for (let n = 0; n < 40 && log.requests.filter((u) => RELISTEN.test(u)).length === before; n++) await sleep(50);
+  assert(log.requests.filter((u) => RELISTEN.test(u)).length > before, 'Sound pressed twice sent no new request');
   assert(!log.errors.filter((e) => !/404/.test(e)).length, log.errors.slice(0, 2).join('; '));
   await ctx.close();
   return `tried ${asked.slice(0, 1 + take.backups.length).join(', ')}, then silent`;
@@ -336,25 +343,26 @@ await r.check('TF12', 'To the board leaves the board standing after the show the
   return `left on ${s.date}`;
 });
 
-await r.check('TF13', 'At its end the film hands its last tape to the player bar, which plays on; the board is back on the last show and the button reads Watch it again', async () => {
+await r.check('TF13', 'At its end the film’s tape fades out and the player bar is left as it was; the board is back on the last show and the button reads Watch it again', async () => {
   const { ctx, page } = await open();
+  const held = await page.evaluate(() => { const s = window.__hub.view('top-songs').run.shows.find((x) => x.source); window.HUB.player.play(s, 0, 0); return s.date; });
+  await until(page, () => window.HUB.player.state().playing, null, 10000);
   await way(page, 'Watch the story').click();
   const s0 = await film(page), take = await takeAt(page, s0.total - 4);
   await seek(page, s0.total - 4);
   await upAt(page, take.key);
   await until(page, () => !window.HUB.hub.instance('top-songs').film.state().on, null, 9000);
-  await until(page, () => window.HUB.player.state().playing, null, 10000);
-  const bar = await page.evaluate(() => { const p = window.HUB.player.state(), v = window.__hub.view('top-songs'); return { date: p.show.date, at: p.at, last: v.run.shows[v.run.last].date }; });
-  assert(bar.date === take.date, `the bar plays ${bar.date}, the film ended on ${take.date}`);
-  assert(bar.at > take.pos - 30, `the bar started at ${bar.at.toFixed(0)} s, the film had reached about ${take.pos.toFixed(0)}`);
+  assert(take.date !== held, 'this check needs the bar on another night than the film’s last tape');
+  await sleep(1600);
+  const bar = await page.evaluate(() => { const p = window.HUB.player.state(), v = window.__hub.view('top-songs'); return { date: p.show && p.show.date, playing: p.playing, last: v.run.shows[v.run.last].date }; });
+  assert(bar.date === held && !bar.playing, `the bar holds ${bar.date}${bar.playing ? ', playing' : ''}; before the film it held ${held}`);
   assert((await text(page, '#top-songs .rot-date')) === bar.last, 'the board is not on the last show');
   assert((await way(page, 'Watch it again').count()) === 1, 'the button does not read Watch it again');
-  await sleep(1600);
-  assert(!sounding(await film(page)).length, 'the film’s own tape still sounds under the bar');
+  assert(!sounding(await film(page)).length, 'the film’s tape still sounds after its end');
   const fb = await page.evaluate(() => { const f = document.querySelector('.fb-open').getBoundingClientRect(), p = document.querySelector('.pb').getBoundingClientRect(); return f.bottom <= p.top; });
   assert(fb, 'the feedback button sits on the player bar');
   await ctx.close();
-  return `${bar.date} on the bar from ${bar.at.toFixed(0)} s`;
+  return `${take.date} faded out; the bar still holds ${bar.date}, paused`;
 });
 
 await r.check('TF14', 'The one-minute cut is the race for first in five scenes; the Sound button turns the tapes on and off mid-film, and the bar’s tape stops the film’s', async () => {

@@ -436,8 +436,8 @@ the story's sound on inside the same press and asking only the two tape hosts, P
 Clear all asking first and undone, the feedback button clear of Play, Your shows on every card, the cooking screen's steps, slow tape, failed tape, stalled fonts, Skip and reduced motion, the old `#your-shows` address, the `/cracked` landing, refused storage and the home tile), the
 Top songs film suite (`tests/top-songs-film.mjs`: the three ways in, no tape host asked without sound or before the press (A7-film), the first
 tape from its start point, a slow tape and one that will not come, no hyphenated word broken at three widths, the feedback button put away
-while the stage is on, a jump, the finish as one take, scene names under the bar shown only whole, stills with motion off, pause and the keys, To the board, the last tape handed to the
-player bar, and the one-minute cut; with both tape hosts stubbed), the
+while the stage is on, a jump, the finish as one take, scene names under the bar shown only whole, stills with motion off, pause and the keys, To the board, the last tape fading out at
+the end with the player bar left as it was, and the one-minute cut; with both tape hosts stubbed), the
 Call the Jam suite (`tests/name-that-jam.mjs`: the clip fetched as the page opens and never from the home screen, nothing played before a press, a 1 s press
 playing what was fetched and asking for a name, a lost fetch asked for again, each clip's loudness evened out, Enter naming a song only when it is the one match, a wrong name needing a longer listen, points, a share text that
 names no song or night, the day kept on reload, a missing tape said plainly, a lost day on a phone, the year and

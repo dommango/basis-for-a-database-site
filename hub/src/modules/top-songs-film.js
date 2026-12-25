@@ -27,7 +27,7 @@
     return { root: el('div', { class: 'tsf-way' }, [go, quiet, short]), go, quiet, short, said };
   }
 
-  // v: the view (its run and root). hooks.stand(i, ended): the film is over, and the board stands after show i.
+  // v: the view (its run and root). hooks.stand(i): the film is over, and the board stands after show i.
   HUB.topSongsFilm = function topSongsFilm(v, ctx, hooks) {
     const story = HUB.topSongsStory(v.run, ctx.data.songs);
     if (!story) return null;
@@ -106,7 +106,7 @@
       n.ctl.main.focus({ preventScroll: true });
     }
 
-    // Leave the stage. ended: the film played out, and its tape has gone to the player bar.
+    // Leave the stage. Its tape fades out. ended: the film played out.
     function close(ended = false) {
       if (!on) return;
       const i = m ? m.i : v.run.last;
@@ -116,13 +116,12 @@
       stage.root.remove();
       document.body.classList.remove('tsf-on');
       if (ended) way.said.textContent = 'Watch it again';
-      hooks.stand(i, ended);
+      hooks.stand(i);
       way.go.focus({ preventScroll: true });
     }
 
     function finish() {
       t = cut.total;
-      sound.handOff(t);
       close(true);
     }
 
