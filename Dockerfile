@@ -3,7 +3,7 @@
 # picks one runtime, so the image is explicit instead. The runtime stage below
 # ships without Python and the archive, since only the build needs them, and with just the
 # files of hub/src the server runs or sends too (server/game/jam.js, server/game/jam-preview-script.js).
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 git ca-certificates \
@@ -76,7 +76,7 @@ RUN if [ -n "$BISCO_FIXTURE" ]; then \
     fi \
     && node hub/build.mjs
 
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 
 WORKDIR /app
 
