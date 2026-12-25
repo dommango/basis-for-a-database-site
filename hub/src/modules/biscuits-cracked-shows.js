@@ -30,7 +30,7 @@
   // box names now, less any of those the reader took off since. Editing the box takes its nights back out.
   function marked(s) {
     const base = new Set(s.base);
-    return [...s.base, ...s.pasted.filter((k) => !base.has(k) && !s.off.has(k))];
+    return [...s.base, ...s.pasted.filter((k) => !base.has(k))].filter((k) => !s.off.has(k));
   }
 
   // The three pictures beside the Phantasy Tour steps, drawn on 48 by 48: the shows page, the list selected for
@@ -166,11 +166,11 @@
   function add(v, key) {
     const s = v.s, off = new Set(s.off);
     off.delete(key);
-    update(v, { base: s.pasted.includes(key) ? s.base : [...s.base.filter((k) => k !== key), key], off });
+    update(v, { base: s.base.includes(key) || s.pasted.includes(key) ? s.base : [...s.base, key], off });
   }
 
   function remove(v, key) {
-    update(v, { base: v.s.base.filter((k) => k !== key), off: new Set([...v.s.off, key]) });
+    update(v, { off: new Set([...v.s.off, key]) });
   }
 
   // The box was edited. A night it names now and did not before counts, even one taken off earlier.

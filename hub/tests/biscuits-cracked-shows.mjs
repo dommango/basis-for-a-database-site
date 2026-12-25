@@ -1,4 +1,4 @@
-// Acceptance checks for Bisco Cracked's shows step, phone first: BS1 to BS19. The shows each check uses are read off
+// Acceptance checks for Bisco Cracked's shows step, phone first: BS1 to BS20. The shows each check uses are read off
 // the page's own data, so the suite runs on the invented fixture archive as well as the real one.
 // Usage: node tests/biscuits-cracked-shows.mjs   (after a build)
 // On its own: npm --prefix hub run test:biscuits-cracked-shows
@@ -524,6 +524,27 @@ await r.check('BS19', 'With the page\'s fonts stalled the story still starts by 
     out.push(`${how} ${Math.round(ms)} ms`);
   }
   return out.join(', ');
+});
+
+await r.check('BS20', 'A saved night that is also in the paste box, taken off and put back from the list or from the search, stays saved once the box is cleared; a night only the box named still leaves with it', async () => {
+  for (const by of ['list', 'search']) {
+    const { ctx, page, log, keys, st } = await openList();
+    const extra = (await nights(page)).find((n) => !keys.includes(n.key)), key = keys[1], date = key.slice(0, 10);
+    await page.locator('.ck-add-btn').tap();
+    await page.fill('#ck-paste', `${date}\n${extra.date}`);
+    assert((await saved(page)).attended.includes(extra.key), `${by}: the pasted night was not saved`);
+    if (by === 'search') await page.fill('#ck-find', date);
+    const hit = page.locator(`.ck-hit[data-key="${key}"]`);
+    await (by === 'list' ? page.locator(`.ck-x[data-key="${key}"]`) : hit).tap();
+    assert(!(await saved(page)).attended.includes(key) && (await page.locator('.ck-night.off').count()) === 1 && (await page.locator('.ck-count').innerText()) === '5 shows marked', `${by}: the night was not taken off`);
+    await (by === 'list' ? page.locator(`.ck-undo[data-key="${key}"]`) : hit).tap();
+    assert((await saved(page)).attended.includes(key) && !(await page.locator('.ck-night.off').count()), `${by}: the night was not put back`);
+    await page.fill('#ck-paste', '');
+    const left = (await saved(page)).attended;
+    assert(JSON.stringify([...left].sort()) === JSON.stringify([...st.attended].sort()), `${by}: clearing the box left ${left.join(', ')}`);
+    assert((await page.locator('.ck-count').innerText()) === '5 shows marked' && !log.errors.length, `${by}: ` + log.errors.slice(0, 2).join('; '));
+    await ctx.close();
+  }
 });
 
 await b.close();
