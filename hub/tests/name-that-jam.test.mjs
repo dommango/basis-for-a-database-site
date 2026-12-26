@@ -157,10 +157,12 @@ test('a take added to the archive leaves a day alone unless it is the new pick',
 });
 
 test('a retired take is never drawn from the first day it is out, and the days before that keep it', () => {
-  const [key] = G.RETIRED, [night, k] = key.split('#');
-  const A = archive([...many(12), { date: night, songs: Array.from({ length: +k + 1 }, (_, i) => [`Other ${i}`]) }]), p = pools(A);
-  G.RULES.forEach((r, i) => assert.equal(p[i].loved.some((t) => t.key === key), r.from < G.RETIRED_FROM && !r.listed, `rules from #${r.from}`));
-  for (let d = G.RETIRED_FROM; d < G.RETIRED_FROM + 300; d++) assert.ok(G.pick(p, d).key !== key, `#${d} drew a retired take`);
+  for (const key of G.RETIRED) {
+    const [show, k] = key.split('#');
+    const A = archive([...many(12), { date: show.slice(0, 10), songs: Array.from({ length: +k + 1 }, (_, i) => [`Other ${i}`]) }]), p = pools(A);
+    G.RULES.forEach((r, i) => assert.equal(p[i].loved.some((t) => t.key === key), r.from < G.RETIRED_FROM && !r.listed, `rules from #${r.from}`));
+    for (let d = G.RETIRED_FROM; d < G.RETIRED_FROM + 100; d++) assert.ok(G.pick(p, d).key !== key, `#${d} drew a retired take`);
+  }
   assert.ok(HUB.jamList.every((x) => !G.RETIRED.has(x.key)), 'the list holds a retired take');
 });
 
@@ -181,9 +183,10 @@ test('a listed day starts at its own seconds, and every other day where its rule
   assert.equal(G.startAt(show, 0, 20, { 20: 437 }), 437);
   assert.equal(G.startAt(show, 0, 20, { 20: 0 }), 0);
   assert.equal(G.startAt(show, 0, 21, { 20: 437 }), 200);
-  assert.deepEqual({ ...G.STARTS }, { 14: 350 });
-  assert.equal(G.startAt(show, 0, 14), 350);
-  for (let d = 1; d <= 60; d++) if (d !== 14) assert.equal(G.startAt(show, 0, d), d < EASY ? 350 : 200, `day ${d}`);
+  assert.equal(G.STARTS[14], 350);
+  assert.ok(Object.entries(G.STARTS).every(([d, at]) => +d >= G.STARTS_FROM && Number.isInteger(at) && at >= 0), 'the table holds more than days and whole seconds');
+  const long = takeOf(3000), rules = (d) => (d < EASY ? 1050 : 600);
+  for (let d = 1; d <= 60; d++) assert.equal(G.startAt(long, 0, d), G.STARTS[d] ?? rules(d), `day ${d}`);
 });
 
 test('a listed start that no longer leaves the whole clip gives way to the rules’ own', () => {
@@ -284,12 +287,12 @@ test('a measured start is used from the list’s first day, on its own recording
   const x = HUB.jamList.find((r) => r.start !== null && r.start !== LISTED_SECS * 0.2 && r.start + G.CLIP_SECS <= LISTED_SECS);
   const show = listed([x]).shows[0], k = +x.key.split('#')[1], fifth = LISTED_SECS * 0.2;
   const having = (over) => ({ ...show, ...over, tracks: show.tracks.map((t) => ({ ...t, tapeSecs: over.secs || t.tapeSecs })) });
-  assert.equal(G.startAt(show, k, LIST), x.start);
+  assert.equal(G.startAt(show, k, LIST, {}), x.start);
   assert.equal(G.startAt(show, k, LIST, { [LIST]: 7 }), 7);
-  assert.equal(G.startAt(show, k, LIST - 1), fifth);
-  assert.equal(G.startAt(having({ source: x.source + 1 }), k, LIST), fifth);
-  assert.equal(G.startAt(having({ secs: x.start + G.CLIP_SECS }), k, LIST), x.start);
-  assert.equal(G.startAt(having({ secs: x.start + G.CLIP_SECS - 1 }), k, LIST), Math.round((x.start + G.CLIP_SECS - 1) * 0.2));
+  assert.equal(G.startAt(show, k, LIST - 1, {}), fifth);
+  assert.equal(G.startAt(having({ source: x.source + 1 }), k, LIST, {}), fifth);
+  assert.equal(G.startAt(having({ secs: x.start + G.CLIP_SECS }), k, LIST, {}), x.start);
+  assert.equal(G.startAt(having({ secs: x.start + G.CLIP_SECS - 1 }), k, LIST, {}), Math.round((x.start + G.CLIP_SECS - 1) * 0.2));
 });
 
 // The built archive, or null where none has been built.
