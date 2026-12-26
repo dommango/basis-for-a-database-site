@@ -188,14 +188,19 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
     // Every count kept, or one day's, as [{ day, step, reached }].
     jamSteps: (day = null) => query('SELECT day, step, reached FROM game_jam_steps WHERE $1::int IS NULL OR day = $1::int ORDER BY day, step', [day]),
 
-    // An admin's mark on a day to come and the take it had: the last one made stands.
-    async markJam({ day, take, verdict, note }) {
-      await query(`INSERT INTO game_jam_marks (day, take, verdict, note) VALUES ($1, $2, $3, $4)
-        ON CONFLICT (day, take) DO UPDATE SET verdict = EXCLUDED.verdict, note = EXCLUDED.note, marked_at = now()`, [day, take, verdict, note]);
+    // An admin's mark on a day to come and the clip it had, a take and its start: the last one made stands.
+    async markJam({ day, take, start, verdict, note }) {
+      await query(`INSERT INTO game_jam_marks (day, take, start_secs, verdict, note) VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (day, take, start_secs) DO UPDATE SET verdict = EXCLUDED.verdict, note = EXCLUDED.note, marked_at = now()`, [day, take, start, verdict, note]);
     },
 
-    // Every mark on the days `from` to `to`, on whatever take.
-    jamMarks: (from, to) => query('SELECT day, take, verdict, note FROM game_jam_marks WHERE day BETWEEN $1 AND $2 ORDER BY day, marked_at', [from, to]),
+    // Gives a mark saved before starts were kept, whose `start` reads null, the one its clip had. Nothing else of it changes.
+    async startJamMark({ day, take, start }) {
+      await query('UPDATE game_jam_marks SET start_secs = $3 WHERE day = $1 AND take = $2 AND start_secs IS NULL', [day, take, start]);
+    },
+
+    // Every mark on the days `from` to `to`, on whatever clip.
+    jamMarks: (from, to) => query('SELECT day, take, start_secs AS start, verdict, note FROM game_jam_marks WHERE day BETWEEN $1 AND $2 ORDER BY day, marked_at', [from, to]),
 
     ...pgJamModeration(query),
   });

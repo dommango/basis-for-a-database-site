@@ -38,18 +38,19 @@ ${esc(mark?.note)}</textarea></label>
 <p class="say" role="status" data-saved></p>`;
 
 const heldMark = (mark) => `<p class="was"${mark ? ' data-held' : ''}>${mark ? esc(words(mark)) : 'Never marked'}</p>`;
+const earlierMark = (mark) => `<p class="was" data-held><b>Earlier clip</b>, the same jam from another start: ${esc(words(mark))}</p>`;
 const otherMark = (mark) => `<p class="was" data-held><b>For a different jam</b>, which this day has since dropped: ${esc(words(mark))}</p>`;
 
-// A day as jam-preview.js gives it: { day, take, locked, hasTape, mark, others }; `take` is null with nothing to play.
-function dayCard({ day, take, locked, hasTape, mark, others }) {
-  const attrs = take ? ` data-take="${take}" data-marked="${mark?.verdict || ''}"${locked ? ' data-locked' : ''}` : '';
+// A day as jam-preview.js gives it: { day, take, start, locked, hasTape, mark, earlier, others }; `take` is null with nothing to play.
+function dayCard({ day, take, start, locked, hasTape, mark, earlier, others }) {
+  const attrs = take ? ` data-take="${take}" data-start="${start}" data-marked="${mark?.verdict || ''}"${locked ? ' data-locked' : ''}` : '';
   const tag = locked ? ' <span class="tag">locked</span>' : '';
   const body = take ? `${hasTape ? plays(day) : '<p class="say">There is no tape to play for this day.</p>'}
 ${locked ? heldMark(mark) : marking(day, mark)}` : '<p class="say">There is no jam for this day.</p>';
   return `<section class="note" id="day-${day}" data-day="${day}"${attrs}>
 <h2>#${day} · ${esc(dateOf(day))}${tag}</h2>
 ${body}
-${others.map(otherMark).join('\n')}
+${[...earlier.map(earlierMark), ...others.map(otherMark)].join('\n')}
 ${take ? `<button type="button" data-answer>Show the answer</button>
 <p class="told" role="status" data-told hidden></p>` : ''}
 </section>`;

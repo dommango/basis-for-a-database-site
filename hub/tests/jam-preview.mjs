@@ -1,8 +1,8 @@
-// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP11, on a
+// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP12, on a
 // phone unless a check says otherwise, against the real server (server/app.js) with the file store in a throwaway
 // directory, a clock this suite moves and an admin token made up here. Every jam is invented and both tape hosts are
 // answered in the page, so it needs no archive and no picture it takes can give a day away. Keep it so: its log and
-// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP11.
+// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP12.
 // Usage: node tests/jam-preview.mjs [screenshot folder]
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -28,8 +28,9 @@ const LENGTHS = [300, 677], AT = 135, FILLER = 41;
 const nightOf = (day) => `1987-${String(1 + Math.floor(day / 28)).padStart(2, '0')}-${String(1 + (day % 28)).padStart(2, '0')}`;
 const songOf = (day) => `Invented Song ${day}`;
 const moved = new Set();                  // days whose draw has changed
+const shifted = new Set();                // days whose clip starts somewhere else
 const takeOf = (day) => ({ title: songOf(day), key: nightOf(day), nights: new Set([nightOf(day)]), takeKey: `${nightOf(day)}#${moved.has(day) ? 0 : 1}`,
-  clip: { date: nightOf(day), source: 1000 + day, lengths: LENGTHS, k: 1, at: AT } });
+  clip: { date: nightOf(day), source: 1000 + day, lengths: LENGTHS, k: 1, at: shifted.has(day) ? AT + 60 : AT }, rulesAt: AT });
 
 const clock = { at: NOON };
 const dir = await mkdtemp(join(tmpdir(), 'jam-preview-'));
@@ -240,7 +241,38 @@ await r.check('JP9', 'more days load from the foot of the page, and everything t
   await ctx.close();
 });
 
-await r.check('JP10', 'Copy my marks copies each marked day’s number, mark and note as plain text, with no song or night, and shows it where a browser won’t copy', async () => {
+await r.check('JP10', 'a mark made on a clip that has since moved is shown, and copied, as an earlier clip’s, and the new clip starts unmarked', async () => {
+  const day = FIRST + 6, { ctx, page, card } = await open();
+  await card(day).locator('[data-verdict="too-easy"]').click();
+  await until(page, day, 'saved', '^Saved$');
+  shifted.add(day);
+  try {
+    await card(day).locator('[data-verdict="fine"]').click();
+    await until(page, day, 'saved', '^Not saved: .*starts somewhere else now');
+    await page.reload();
+    const said = await text(card(day));
+    assert(/Earlier clip.*Too easy/.test(said) && !/different jam/.test(said), 'the old mark is not told apart');
+    assert(await card(day).locator('[data-verdict][aria-pressed="true"]').count() === 0, 'the old mark is on the new clip');
+    await card(day).locator('[data-verdict="too-hard"]').click();
+    await until(page, day, 'saved', '^Saved$');
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copied = text; } } }));
+    await page.click('[data-copy]');
+    await page.waitForFunction((d) => (window.copied || '').includes(`#${d}: Earlier clip`), day);
+    const lines = (await page.evaluate(() => window.copied)).split('\n').filter((l) => l.startsWith(`#${day}:`));
+    assert(lines.join('|') === `#${day}: Too hard|#${day}: Earlier clip, the same jam from another start: Too easy`, `it copied ${lines.join('|')}`);
+    await card(day).scrollIntoViewIfNeeded();
+    await shot(page, 'phone-earlier-clip');
+    await card(day).locator('[data-verdict="too-hard"]').click();
+    await until(page, day, 'saved', '^Saved$');
+  } finally { shifted.clear(); }
+  await card(day).evaluate(() => location.reload());
+  await page.waitForFunction((d) => document.querySelector(`#day-${d}`)?.dataset.marked === 'too-easy', day);
+  await card(day).locator('[data-verdict="too-easy"]').click();   // cleared, for the count the next check makes
+  await until(page, day, 'saved', '^Saved$');
+  await ctx.close();
+});
+
+await r.check('JP11', 'Copy my marks copies each marked day’s number, mark and note as plain text, with no song or night, and shows it where a browser won’t copy', async () => {
   const { ctx, page, card } = await open(), copy = () => page.click('[data-copy]'), said = (p) => page.waitForFunction((x) => new RegExp(x).test(document.querySelector('[data-copied]').textContent), p);
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copied = text; } } }));
   await card(FIRST + 1).locator('[data-verdict="too-easy"]').click();
@@ -270,7 +302,7 @@ await r.check('JP10', 'Copy my marks copies each marked day’s number, mark and
   await ctx.close();
 });
 
-await r.check('JP11', 'no check above asked anything of a real host', async () => {
+await r.check('JP12', 'no check above asked anything of a real host', async () => {
   assert(!strays.length, `asked of ${[...new Set(strays)].join(', ')}`);
 });
 

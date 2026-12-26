@@ -1255,8 +1255,9 @@ window, a cleared browser or a made-up request counts again: these are rough num
 request. A card plays the day's 1, 2, 4, 8 and 16 second clips from the start the game will use: the day's take and start
 come from the game's own rules (`server/game/jam.js`), and the page plays them with the game's own sound files
 (`jam-preview-script.js`). A day can be marked Fine, Too easy or Too hard, with a note. Marks are kept in `game_jam_marks`
-and never sent to a public page or written to a log; the log says only that a day was marked. A mark belongs to the day
-and the take it had, so if the day's draw changes, the old mark is shown as being for a different jam. Once a day has
+and never sent to a public page or written to a log; the log says only that a day was marked. A mark belongs to the exact
+clip that was heard, the day's take and where it started: if the start moves, the old mark is kept and shown as an earlier
+clip's, and if the day's draw changes, as being for a different jam. Once a day has
 opened anywhere its mark is locked; its clip still plays. Nothing here changes what a day plays.
 **Copy my marks**, at the top, copies the marks on the page as plain text, one a line: day number, mark and note. A song
 or a night is in it only if a note names one.

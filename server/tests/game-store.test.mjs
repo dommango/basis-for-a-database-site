@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createDb, migrate, sharedMigration } from '../db.js';
+import { createDb, migrate, migrationFiles, sharedMigration } from '../db.js';
 import { createFileGameStore } from '../game/store-file.js';
 import { createPgGameStore } from '../game/store-pg.js';
 
@@ -281,17 +281,19 @@ async function stepsContract(store) {
   assert.deepEqual([await store.jams(15), await store.jamDays()], [[], []]);
 }
 
-// A mark is one per day and take, the last one made; another take's stands beside it.
+// A mark is one per day, take and start, the last one made; another take's or start's stands beside it.
 async function marksContract(store) {
-  const [one, two] = ['1'.repeat(16), '2'.repeat(16)], put = (day, take, verdict, note = '') => store.markJam({ day, take, verdict, note });
+  const [one, two] = ['1'.repeat(16), '2'.repeat(16)], put = (day, take, verdict, note = '', start = 100) => store.markJam({ day, take, start, verdict, note });
   assert.deepEqual(await store.jamMarks(1, 99), []);
   await put(20, one, 'fine');
   await put(20, one, 'too-hard', "O'Brien'; --");
   await put(20, two, 'too-easy');
+  await put(20, two, 'fine', '', 0);
   await put(21, one, '', 'a note alone');
-  const marks = (await store.jamMarks(20, 21)).sort((a, b) => a.day - b.day || (a.take < b.take ? -1 : 1));
-  assert.deepEqual(marks, [{ day: 20, take: one, verdict: 'too-hard', note: "O'Brien'; --" }, { day: 20, take: two, verdict: 'too-easy', note: '' },
-    { day: 21, take: one, verdict: '', note: 'a note alone' }]);
+  await store.startJamMark({ day: 20, take: one, start: 7 }); // it has its start already
+  const marks = (await store.jamMarks(20, 21)).sort((a, b) => a.day - b.day || (a.take < b.take ? -1 : a.take > b.take ? 1 : b.start - a.start));
+  assert.deepEqual(marks, [{ day: 20, take: one, start: 100, verdict: 'too-hard', note: "O'Brien'; --" }, { day: 20, take: two, start: 100, verdict: 'too-easy', note: '' },
+    { day: 20, take: two, start: 0, verdict: 'fine', note: '' }, { day: 21, take: one, start: 100, verdict: '', note: 'a note alone' }]);
   assert.equal((await store.jamMarks(21, 30)).length, 1);
   assert.deepEqual([await store.jamDays(), await store.jamLog()], [[], []]);
 }
@@ -299,6 +301,34 @@ async function marksContract(store) {
 test('the file store keeps an admin’s marks on the days to come', async () => {
   await withDir((dir) => marksContract(createFileGameStore({ dir })));
 });
+
+test('the file store gives a mark saved before starts were kept its start, once, and loses nothing of it', async () => {
+  await withDir(async (dir) => {
+    const old = { day: 20, take: '1'.repeat(16), verdict: 'fine', note: 'kept' };
+    await writeFile(join(dir, 'game.ndjson'), `${JSON.stringify({ event: 'mark', mark: old })}\n`);
+    const store = createFileGameStore({ dir });
+    assert.deepEqual(await store.jamMarks(1, 99), [{ ...old, start: null }]);
+    await store.startJamMark({ ...old, start: 100 });
+    await store.startJamMark({ ...old, start: 200 });
+    assert.deepEqual(await createFileGameStore({ dir }).jamMarks(1, 99), [{ ...old, start: 100 }]);
+  });
+});
+
+test('on a real Postgres the marks saved before starts were kept are all still there, each for the start its day had then', { skip: !process.env.TEST_DATABASE_URL }, () => withSchema('game_old_marks_test', async (db) => {
+  const files = migrationFiles(), upTo = files.findIndex((f) => f.name.startsWith('011')), take = '1'.repeat(16), store = createPgGameStore(db);
+  await migrate(db, files.slice(0, upTo));
+  const add = (day, at) => db.query("INSERT INTO game_jam_marks (day, take, verdict, note, marked_at) VALUES ($1, $2, 'fine', 'kept', $3)", [day, take, at]);
+  await add(18, '2026-12-25T23:00:00Z');
+  await add(19, '2026-12-26T03:00:00Z');
+  await add(40, '2026-12-26T03:00:00Z');
+  await migrate(db);
+  await store.startJamMark({ day: 18, take, start: 100 });
+  await store.markJam({ day: 18, take, start: 557, verdict: 'too-hard', note: '' });
+  await migrate(db);
+  const was = { take, verdict: 'fine', note: 'kept' };
+  assert.deepEqual((await store.jamMarks(1, 99)).sort((a, b) => a.day - b.day || a.start - b.start), [{ day: 18, ...was, start: 100 },
+    { day: 18, take, start: 557, verdict: 'too-hard', note: '' }, { day: 19, ...was, start: 561 }, { day: 40, ...was, start: null }]);
+}));
 
 test('on a real Postgres an admin’s marks are kept, and only real ones', { skip: !process.env.TEST_DATABASE_URL }, () => withSchema('game_marks_test', async (db) => {
   await migrate(db);
