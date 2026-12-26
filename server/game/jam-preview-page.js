@@ -17,7 +17,7 @@ button:disabled{opacity:.5;cursor:default}
 .say{margin:4px 0 0;min-height:1.5em;font-size:.875rem;color:var(--muted)}
 textarea{width:100%;font:inherit;font-size:1rem;padding:8px 12px;color:var(--text);background:var(--bg);border:1px solid var(--rule);border-radius:0}
 .told{display:grid;gap:2px;margin:12px 0 0;overflow-wrap:anywhere}
-.told[hidden],button[hidden]{display:none}
+.told[hidden],button[hidden],textarea[hidden]{display:none}
 .told small{color:var(--muted)}
 .was{margin:12px 0;font-size:.875rem;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 .more{display:block;padding:12px 0}
@@ -37,8 +37,8 @@ ${esc(mark?.note)}</textarea></label>
 <button type="button" data-save hidden>Save note</button>
 <p class="say" role="status" data-saved></p>`;
 
-const heldMark = (mark) => `<p class="was">${mark ? esc(words(mark)) : 'Never marked'}</p>`;
-const otherMark = (mark) => `<p class="was"><b>For a different jam</b>, which this day has since dropped: ${esc(words(mark))}</p>`;
+const heldMark = (mark) => `<p class="was"${mark ? ' data-held' : ''}>${mark ? esc(words(mark)) : 'Never marked'}</p>`;
+const otherMark = (mark) => `<p class="was" data-held><b>For a different jam</b>, which this day has since dropped: ${esc(words(mark))}</p>`;
 
 // A day as jam-preview.js gives it: { day, take, locked, hasTape, mark, others }; `take` is null with nothing to play.
 function dayCard({ day, take, locked, hasTape, mark, others }) {
@@ -62,6 +62,9 @@ export function upcomingPage({ days, shown, more }) {
 <h1>${JAM_UPCOMING_TITLE}</h1>
 <p><a href="${JAM_ADMIN_PATH}">${JAM_ADMIN_TITLE}</a></p>
 <p class="count">Each day’s real clip, from where the game will start it. The song and night stay hidden until you ask, a day at a time. A mark saves as you make it; press it again to take it off. A day marked locked has already opened somewhere in the world: it still plays, but its mark can’t change.</p>
+<button type="button" data-copy>Copy my marks</button>
+<p class="say" role="status" data-copied></p>
+<textarea data-copy-text rows="6" readonly hidden aria-label="Your marks, to copy"></textarea>
 <noscript><p class="msg">This page needs JavaScript to play the clips and keep the marks.</p></noscript>
 <div data-upcoming="${JAM_UPCOMING_PATH}" data-days="${shown}">
 ${days.map(dayCard).join('\n')}

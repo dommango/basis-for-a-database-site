@@ -1,8 +1,8 @@
-// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP10, on a
+// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP11, on a
 // phone unless a check says otherwise, against the real server (server/app.js) with the file store in a throwaway
 // directory, a clock this suite moves and an admin token made up here. Every jam is invented and both tape hosts are
 // answered in the page, so it needs no archive and no picture it takes can give a day away. Keep it so: its log and
-// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP10.
+// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP11.
 // Usage: node tests/jam-preview.mjs [screenshot folder]
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -240,7 +240,35 @@ await r.check('JP9', 'more days load from the foot of the page, and everything t
   await ctx.close();
 });
 
-await r.check('JP10', 'no check above asked anything of a real host', async () => {
+await r.check('JP10', 'Copy my marks copies each marked day’s number, mark and note as plain text, with no song or night, and shows it where a browser won’t copy', async () => {
+  const { ctx, page, card } = await open(), copy = () => page.click('[data-copy]'), said = (p) => page.waitForFunction((x) => new RegExp(x).test(document.querySelector('[data-copied]').textContent), p);
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copied = text; } } }));
+  await card(FIRST + 1).locator('[data-verdict="too-easy"]').click();
+  await card(FIRST + 1).locator('textarea').fill('Singing\nfrom the start.');
+  await card(FIRST + 4).locator('[data-verdict="fine"]').click();
+  await card(FIRST + 5).locator('[data-answer]').click();
+  await card(FIRST + 5).locator('[data-told] b').waitFor();
+  await copy();
+  await said('^Copied 4 marks');
+  const want = [`#${FIRST}: No mark: The crowd is louder than the band.`, `#${FIRST + 1}: Too easy: Singing from the start.`,
+    `#${FIRST + 3}: For a different jam, which this day has since dropped: Too easy`, `#${FIRST + 4}: Fine`].join('\n');
+  moved.add(FIRST + 3);
+  try {
+    await until(page, FIRST + 1, 'saved', '^Saved$');
+    await until(page, FIRST + 4, 'saved', '^Saved$');
+    await page.reload();
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('no'); } } }));
+    await copy();
+    await said('would not copy');
+    const box = await page.locator('[data-copy-text]').inputValue();
+    assert(box === want, `the box holds ${box}`);
+    assert(!/Invented|1987/.test(box), 'a song or a night is in the text');
+    await shot(page, 'phone-copy');
+  } finally { moved.clear(); }
+  await ctx.close();
+});
+
+await r.check('JP11', 'no check above asked anything of a real host', async () => {
   assert(!strays.length, `asked of ${[...new Set(strays)].join(', ')}`);
 });
 

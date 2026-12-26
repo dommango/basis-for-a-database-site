@@ -124,6 +124,36 @@
     });
   }
 
+  // ---- copying the marks
+
+  // A card's marks as lines of text, from what is on it: the day's number, then the verdict and the note as the page words
+  // them. The answer is never read, so a song or a night is in it only if a note says one.
+  function marksOn(card) {
+    const day = `#${card.dataset.day}`, flat = (text) => text.replace(/\s+/g, ' ').trim();
+    const note = part(card, 'note'), pressed = card.querySelector('[data-verdict][aria-pressed="true"]'), typed = note ? flat(note.value) : '';
+    const now = pressed || typed ? [[pressed ? pressed.textContent : 'No mark', typed].filter(Boolean).join(': ')] : [];
+    const held = [...card.querySelectorAll('[data-held]')].map((el) => flat(el.textContent));   // a locked day's, and those for a jam since dropped
+    return [...now, ...held].map((text) => `${day}: ${text}`);
+  }
+
+  function copying() {
+    const [button, said, box] = ['copy', 'copied', 'copy-text'].map((name) => part(document, name));
+    button.addEventListener('click', async () => {
+      const lines = cards.flatMap(marksOn);
+      box.hidden = true;
+      if (!lines.length) return say(said, 'There are no marks on this page yet.');
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        return say(said, `Copied ${lines.length} mark${lines.length === 1 ? '' : 's'}.`);
+      } catch (e) {
+        box.value = lines.join('\n');
+        box.hidden = false;
+        box.select();
+        return say(said, 'This browser would not copy them. Copy them from the box.');
+      }
+    });
+  }
+
   // ---- the page opens
 
   async function begin() {
@@ -146,5 +176,6 @@
   }
 
   for (const card of cards) { marking(card); answering(card); }
+  copying();
   begin();
 })();

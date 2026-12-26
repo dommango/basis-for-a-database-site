@@ -1258,6 +1258,7 @@ come from the game's own rules (`server/game/jam.js`), and the page plays them w
 and never sent to a public page or written to a log; the log says only that a day was marked. A mark belongs to the day
 and the take it had, so if the day's draw changes, the old mark is shown as being for a different jam. Once a day has
 opened anywhere its mark is locked; its clip still plays. Nothing here changes what a day plays.
+**Copy my marks**, at the top, copies the marks on the page as plain text, one a line: day number, mark and note, never a song or a night.
 
 The page is blind: no song or night is in it, its title or its address until **Show the answer** is pressed, one day at a
 time. The one exception is the browser's own network tab: the page gets each recording's date from the server as it opens, and
