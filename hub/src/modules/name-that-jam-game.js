@@ -58,16 +58,18 @@
     Object.freeze({ from: NIGHTS_FROM, minPlays: 120, marlonEvery: 7, start: 0.2, hints: HINTS, reveal: true, nights: true, once: true }),
     Object.freeze({ from: LIST_FROM, minPlays: 120, marlonEvery: 0, start: 0.2, hints: HINTS, reveal: true, nights: true, once: true, listed: true }),
   ]);
-  // Where a day's clip starts, in seconds from the top of its take, for the days whose standard start was judged by
-  // ear and moved: the day's number and the seconds, nothing else, since this file is public and the day may be yet
-  // to come. A day not listed starts where its RULES say. Only the start moves: the take a day draws, and what a
-  // game scores, never look here. #14 is a stand-in, 35% of the way into its take, until a start is chosen by ear.
+  // Where a day's clip starts, in seconds from the top of its take, for the days whose standard start was moved: the
+  // day's number and the seconds, nothing else, since this file is public and the day may be yet to come. Never put the
+  // same seconds beside a take anywhere else (name-that-jam-list.js, say), or the two together tell the day. A day not
+  // listed starts where its RULES say. Only the start moves: the take a day draws, and what a game scores, never look here.
+  // #14 is a stand-in, 35% of the way into its take. From #16 on each was chosen by measurement, not by ear: seventeen
+  // seconds in which two sound models found no singing and no talking, past the song's first sung part, and lively.
   // Never add, change or drop a day that is open anywhere (openDays), or its players hear different clips: the tests
   // compare every open day with origin/main. The clock can't be the guard here, since it would drop a listed start
   // the moment its day opened. STARTS_FROM is the first day not yet open when the table came in; it never moves, and
   // an entry for an earlier day is ignored.
   const STARTS_FROM = 14;
-  const STARTS = Object.freeze({ 14: 350 });
+  const STARTS = Object.freeze({ 14: 350, 16: 587, 17: 797, 18: 557, 19: 561, 20: 664, 21: 1056, 22: 1141, 23: 745, 24: 1037, 25: 323, 26: 818, 27: 758, 28: 831, 29: 933, 30: 269, 31: 513 });
   const CLIP_SECS = 17;                     // seconds of tape a day needs from its start: the longest clip and its fall
   // The name a day's score out of ten earns, worst to best: `from` is the lowest score that earns it. The words are
   // the fans' own, kept exactly as they were given.
@@ -95,10 +97,10 @@
   // db2026-07-04 (4 July 2026, Borgata), confirmed 14 December 2026.
   const EXCLUDED_SHOWS = new Set(['2026-07-04']);
 
-  // Takes judged by ear to make a poor game: every draw from RETIRED_FROM on passes over them. They are takes' keys and
+  // Takes that make a poor game, judged by ear or measured to have no clip fit to play: every draw from RETIRED_FROM on passes over them. They are takes' keys and
   // nothing more: never say here which day one was drawn for.
   const RETIRED_FROM = NIGHTS_FROM;
-  const RETIRED = new Set(['2003-04-11#8']);
+  const RETIRED = new Set(['1999-10-19#3', '2003-04-11#8', '2009-01-22#8']);
   // A day drawn again: its number, and the number its draw is made with in place of it, which picks the pool and the hash.
   // One day, once. #15 was already open east of Europe when this came in, and a day open anywhere is never changed; it was
   // changed all the same, on the site owner's explicit order of 25 December 2026, because its clip was too indistinct to

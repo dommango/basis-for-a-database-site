@@ -10,6 +10,9 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - At most one example. No mechanics, thresholds or counts, beyond a single headline number.
 - The detail lives in the view itself, not here.
 
+## 2026-12-26
+- Call the Jam clips from 27 December to 11 January start deeper in the jam, at spots picked to keep clear of the singing.
+
 ## 2026-12-25
 - It’s Good to Have You in the Band now shows the chance that each song still to come gets its first time with Marlon on the next run, the likeliest first.
 - On a computer, the strip of every night on the home screen keeps the night you picked. Click one and it stays while you move down to Play this night.
