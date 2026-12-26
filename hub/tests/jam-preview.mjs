@@ -250,8 +250,10 @@ await r.check('JP10', 'Copy my marks copies each marked day’s number, mark and
   await card(FIRST + 5).locator('[data-told] b').waitFor();
   await copy();
   await said('^Copied 4 marks');
-  const want = [`#${FIRST}: No mark: The crowd is louder than the band.`, `#${FIRST + 1}: Too easy: Singing from the start.`,
-    `#${FIRST + 3}: For a different jam, which this day has since dropped: Too easy`, `#${FIRST + 4}: Fine`].join('\n');
+  const marksWith = (third) => [`#${FIRST}: No mark: The crowd is louder than the band.`, `#${FIRST + 1}: Too easy: Singing from the start.`,
+    `#${FIRST + 3}: ${third}`, `#${FIRST + 4}: Fine`].join('\n');
+  const copied = await page.evaluate(() => window.copied);
+  assert(copied === marksWith('Too easy'), `the clipboard was given ${copied}`);
   moved.add(FIRST + 3);
   try {
     await until(page, FIRST + 1, 'saved', '^Saved$');
@@ -261,7 +263,7 @@ await r.check('JP10', 'Copy my marks copies each marked day’s number, mark and
     await copy();
     await said('would not copy');
     const box = await page.locator('[data-copy-text]').inputValue();
-    assert(box === want, `the box holds ${box}`);
+    assert(box === marksWith('For a different jam, which this day has since dropped: Too easy'), `the box holds ${box}`);
     assert(!/Invented|1987/.test(box), 'a song or a night is in the text');
     await shot(page, 'phone-copy');
   } finally { moved.clear(); }
