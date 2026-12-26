@@ -36,6 +36,7 @@ export const jamGame = HUB.jamGame;
 //   takeKey     which take of that night it is, and
 //   clip        what a page needs to play the day, for the admin's preview alone (jam-preview.js): that recording, the tape
 //               `lengths` of the night's tracks, the take's place `k` among them and the second `at` its clip starts; null with no tape
+//   rulesAt     where the clip would start had the day no start of its own (STARTS), as every clip did when the first marks were made
 // Only what a day needs is kept of the archive, and each day is worked out once.
 export function createJamSongs(raw) {
   const data = HUB.data.read(raw), pools = jamGame.archivePools(data);
@@ -61,6 +62,7 @@ export function createJamSongs(raw) {
         tape: take.tape,
         takeKey: take.key,
         clip: clipOf(take, day),
+        rulesAt: jamGame.startAt(take.show, take.k, day, {}),
       }) : null);
     }
     return days.get(day);

@@ -32,7 +32,7 @@ const IDS = Object.freeze({
   night: (n) => `${n.run}\n${n.night}`,
   five: (f) => `${f.run}\n${f.night}\n${f.keyHash}`,
   jam: scoreId,
-  mark: (m) => `${m.day}\n${m.take}`,
+  mark: (m) => `${m.day}\n${m.take}\n${m.start ?? ''}`,
 });
 
 function fold(lines) {
@@ -46,6 +46,7 @@ function fold(lines) {
     const id = IDS[entry.event];
     if (!id) continue;
     const item = entry[entry.event], key = id(item), before = kept[entry.event].get(key);
+    if (entry.event === 'mark') kept.mark.delete(IDS.mark({ ...item, start: null })); // the same mark before it was given its start
     kept[entry.event].set(key, before?.createdAt ? { ...item, createdAt: before.createdAt } : item);
   }
   return { cards: [...kept.card.values()], nights: [...kept.night.values()], fives: [...kept.five.values()], jams: [...kept.jam.values()], marks: [...kept.mark.values()], moderations, steps };
@@ -206,15 +207,23 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
       return [...counts.values()].sort((a, b) => a.day - b.day || (a.step < b.step ? -1 : 1));
     },
 
-    // An admin's mark on a day to come and the take it had: the last one made stands.
-    markJam({ day, take, verdict, note }) {
-      return serial(() => append('mark', { day, take, verdict, note }));
+    // An admin's mark on a day to come and the clip it had, a take and its start: the last one made stands.
+    markJam({ day, take, start, verdict, note }) {
+      return serial(() => append('mark', { day, take, start, verdict, note }));
     },
 
-    // Every mark on the days `from` to `to`, on whatever take.
+    // Gives a mark saved before starts were kept, whose `start` reads null, the one its clip had. Nothing else of it changes.
+    startJamMark({ day, take, start }) {
+      return serial(async () => {
+        const old = (await all()).marks.find((m) => m.day === day && m.take === take && m.start === undefined);
+        if (old) await append('mark', { ...old, start });
+      });
+    },
+
+    // Every mark on the days `from` to `to`, on whatever clip.
     async jamMarks(from, to) {
       await queue;
-      return (await all()).marks.filter((m) => m.day >= from && m.day <= to).sort((a, b) => a.day - b.day);
+      return (await all()).marks.filter((m) => m.day >= from && m.day <= to).map((m) => ({ ...m, start: m.start ?? null })).sort((a, b) => a.day - b.day);
     },
 
     ...fileJamModeration({ serial, all, append, now, settled: () => queue.then(all) }),

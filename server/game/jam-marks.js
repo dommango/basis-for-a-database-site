@@ -9,8 +9,11 @@ export const takeId = (day, takeKey) => createHash('sha256').update(`jam-mark\n$
 
 export const isBlank = ({ verdict, note }) => !verdict && !note;
 
-// A day's marks -> `mark`, the one on the take it draws now, or null, and `others`, those left on takes it drew before.
-export function marksOf(marks, day, take) {
-  const own = marks.filter((m) => m.day === day && !isBlank(m));
-  return Object.freeze({ mark: own.find((m) => m.take === take) || null, others: own.filter((m) => m.take !== take) });
+// A mark is of the exact clip that was heard: the day's take and the second it started at (`start`). A day's marks ->
+// `mark`, the one on the clip it plays now, or null; `earlier`, those on the same take from another start; and `others`,
+// those left on takes it drew before.
+export function marksOf(marks, day, take, start) {
+  const own = marks.filter((m) => m.day === day && !isBlank(m)), same = own.filter((m) => m.take === take);
+  return Object.freeze({ mark: same.find((m) => m.start === start) || null, earlier: same.filter((m) => m.start !== start),
+    others: own.filter((m) => m.take !== take) });
 }

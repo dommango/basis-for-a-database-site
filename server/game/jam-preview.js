@@ -5,7 +5,7 @@
 //   GET  .../upcoming/script.js     its script, the game's own sound among it (jam-preview-script.js)
 //   GET  .../upcoming/clips?days=N  the recording, track and start of each of those days, for the script to play
 //   GET  .../upcoming/answer        one day's song and night, asked for by its day and take
-//   POST .../upcoming/mark          a day's mark: refused once the day has opened anywhere, or if it now has another take
+//   POST .../upcoming/mark          a day's mark: refused once the day has opened anywhere, or if it now has another take or start
 // Blind means blind: the page names no song or night. To play a tape the browser must ask the tape hosts for it by its
 // date, so the clips' answer and those requests give the night to anyone who opens the browser's network tab.
 // A log line here says the day and nothing else.
@@ -29,6 +29,7 @@ const dayTake = z.object({
   take: z.string().regex(/^[0-9a-f]{16}$/, 'not a jam'),
 });
 const markSchema = dayTake.extend({
+  start: z.string('this page is out of date; reload it').regex(/^\d{1,5}$/, 'not a start').transform(Number),
   verdict: z.enum(['', ...Object.keys(VERDICTS)]),
   note: z.string().transform((text) => text.replace(/\r\n/g, '\n').trim()).pipe(z.string().max(NOTE_MAX, `the note is over ${NOTE_MAX} characters`)),
 });
@@ -45,6 +46,7 @@ function nightWords(key) {
 export function addJamPreviewRoutes(router, { store, takeOf, signedIn, login, noStore, form, logger, now }) {
   const lastOpen = () => jamGame.openDays(now()).to;
   const idOf = (day) => { const take = takeOf(day); return take ? takeId(day, take.takeKey) : null; };
+  const startOf = (day) => takeOf(day)?.clip?.at ?? 0;   // a day with no tape has no clip to tell apart
   const refuse = (res, status, error) => res.status(status).json({ success: false, error });
   const allowed = (req, res, next) => (signedIn(req) ? next() : refuse(res, 401, 'sign in first'));
 
@@ -63,15 +65,27 @@ export function addJamPreviewRoutes(router, { store, takeOf, signedIn, login, no
     return parsed.data;
   }
 
+  // The marks on some days, each with the start of the clip it was made on. One saved before starts were kept has none:
+  // its clip started where the rules put it, which is kept now, so that no later change to a start can alter it.
+  async function marksOn(list) {
+    const marks = await store.jamMarks(list[0], list[list.length - 1]);
+    return Promise.all(marks.map(async (mark) => {
+      if (mark.start !== null || mark.take !== idOf(mark.day)) return mark;
+      const dated = { ...mark, start: takeOf(mark.day).rulesAt };
+      await store.startJamMark(dated);
+      return dated;
+    }));
+  }
+
   router.get(JAM_UPCOMING_PATH, async (req, res) => {
     if (!signedIn(req)) return login(res);
     if (!store) return noStore(res);
     if (!takeOf) return res.status(503).type('text/plain').send('The archive could not be read, so there are no days to show.\n');
     const shown = daysField.parse(req.query.days), list = listed(shown), to = lastOpen();
-    const marks = await store.jamMarks(list[0], list[list.length - 1]);
+    const marks = await marksOn(list);
     const days = list.map((day) => {
-      const take = idOf(day);
-      return { day, take, locked: day <= to, hasTape: !!takeOf(day)?.clip, ...marksOf(marks, day, take) };
+      const take = idOf(day), start = startOf(day);
+      return { day, take, start, locked: day <= to, hasTape: !!takeOf(day)?.clip, ...marksOf(marks, day, take, start) };
     });
     res.setHeader('Content-Security-Policy', CSP);
     return res.type('html').send(upcomingPage({ days, shown, more: shown < DAYS_MAX ? Math.min(shown + DAYS_STEP, DAYS_MAX) : null }));
@@ -95,6 +109,7 @@ export function addJamPreviewRoutes(router, { store, takeOf, signedIn, login, no
   router.post(`${JAM_UPCOMING_PATH}/mark`, allowed, form, async (req, res) => {
     const mark = current(req, res, markSchema, req.body);
     if (!mark) return undefined;
+    if (mark.start !== startOf(mark.day)) return refuse(res, 409, 'this day’s clip starts somewhere else now; reload the page');
     if (mark.day <= lastOpen()) return refuse(res, 423, 'this day has opened somewhere, so its mark is locked');
     if (!store) return refuse(res, 503, 'game storage is not available');
     await store.markJam(mark);

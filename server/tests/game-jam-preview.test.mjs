@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { withGameApp } from './helpers.mjs';
 import { jamGame } from '../game/jam.js';
@@ -14,11 +14,13 @@ const PATH = '/admin/game/jams/upcoming';
 const DAY_MS = 86_400_000;
 
 // An invented jam for every day, each its own song and night; `redrawn` days have moved on to another.
-const redrawn = new Set();
+// `restarted` days play the same take from another second.
+const redrawn = new Set(), restarted = new Set();
 const songOf = (day) => `Invented Song ${day}${redrawn.has(day) ? ' Again' : ''}`;
+const atOf = (day) => (restarted.has(day) ? 400 : 135);
 const nightOf = (day) => `19${redrawn.has(day) ? 88 : 87}-03-${String(day).padStart(2, '0')}`;
 const takeOf = (day) => Object.freeze({ title: songOf(day), key: nightOf(day), nights: new Set([nightOf(day)]), takeKey: `${nightOf(day)}#1`,
-  clip: { date: nightOf(day), source: 1000 + day, lengths: [300, 677], k: 1, at: 135 } });
+  clip: { date: nightOf(day), source: 1000 + day, lengths: [300, 677], k: 1, at: atOf(day) }, rulesAt: 135 });
 const GAME = { adminToken: TOKEN, now: () => NOON, jam: { takeOf } };
 
 const post = (base, path, fields, cookie) => fetch(`${base}${path}`, { method: 'POST', redirect: 'manual',
@@ -27,7 +29,7 @@ const signIn = async (base) => (await post(base, '/admin/game/login', { token: T
 const get = (base, cookie, rest = '') => fetch(`${base}${PATH}${rest}`, { headers: cookie ? { cookie } : {} });
 const page = async (base, cookie, query) => (await get(base, cookie, query)).text();
 const idOf = (day) => takeId(day, takeOf(day).takeKey);
-const mark = (base, cookie, over = {}) => post(base, `${PATH}/mark`, { day: DAY, take: idOf(over.day || DAY), verdict: 'too-hard', note: '', ...over }, cookie);
+const mark = (base, cookie, over = {}) => post(base, `${PATH}/mark`, { day: DAY, take: idOf(over.day || DAY), start: atOf(over.day || DAY), verdict: 'too-hard', note: '', ...over }, cookie);
 const cardOf = (html, day) => html.split('<section ').find((x) => x.includes(`data-day="${day}"`)).split('</section>')[0];
 const daysIn = (html) => [...html.matchAll(/data-day="(\d+)"/g)].map((m) => Number(m[1]));
 
@@ -138,6 +140,45 @@ test('when a day draws another take, its old mark is shown as a different jam’
   });
 });
 
+test('when a day’s clip starts elsewhere, its old mark is kept as an earlier clip’s, and the page that heard it can’t mark the new one', async (t) => {
+  t.after(() => restarted.clear());
+  await withGameApp(GAME, async ({ base, store }) => {
+    const cookie = await signIn(base);
+    await mark(base, cookie, { note: 'sung' });
+    restarted.add(DAY);
+    const card = cardOf(await page(base, cookie), DAY);
+    assert.match(card, /data-start="400" data-marked=""/);
+    assert.ok(!card.includes('aria-pressed="true"') && !card.includes('different jam'));
+    assert.match(card, /data-held><b>Earlier clip<\/b>[^<]*: Too hard: sung</);
+    assert.ok(!/<textarea[^>]*>\s*sung/.test(card));
+    assert.equal((await mark(base, cookie, { start: 135 })).status, 409);
+    assert.equal((await mark(base, cookie, { verdict: 'fine' })).status, 200);
+    assert.deepEqual((await store.jamMarks(DAY, DAY)).map((m) => [m.start, m.verdict]).sort(), [[135, 'too-hard'], [400, 'fine']]);
+    const both = cardOf(await page(base, cookie), DAY);
+    assert.ok(/data-marked="fine"/.test(both) && /Earlier clip/.test(both));
+    // Back at its first start, the day has that clip's own mark again.
+    restarted.clear();
+    assert.match(cardOf(await page(base, cookie), DAY), /data-marked="too-hard"/);
+  });
+});
+
+test('a mark saved before starts were kept is for the clip its day had then: an earlier clip’s if the day has moved, its own if not', async (t) => {
+  t.after(() => restarted.clear());
+  await withGameApp(GAME, async ({ base, store, dir }) => {
+    const cookie = await signIn(base), old = (day) => ({ day, take: idOf(day), verdict: 'too-easy', note: `old ${day}` });
+    await writeFile(join(dir, 'game.ndjson'), [DAY, DAY + 1].map((day) => `${JSON.stringify({ event: 'mark', mark: old(day) })}\n`).join(''));
+    restarted.add(DAY);
+    const html = await page(base, cookie);
+    assert.match(cardOf(html, DAY), /data-marked=""[\s\S]*Earlier clip<\/b>[^<]*: Too easy: old/);
+    assert.match(cardOf(html, DAY + 1), /data-marked="too-easy"/);
+    assert.deepEqual(await store.jamMarks(DAY, DAY + 1), [DAY, DAY + 1].map((day) => ({ ...old(day), start: 135 })));
+    // Taken off the day that never moved, it does not come back.
+    await mark(base, cookie, { day: DAY + 1, verdict: '' });
+    const after = cardOf(await page(base, cookie), DAY + 1);
+    assert.ok(/data-marked=""/.test(after) && !after.includes(`old ${DAY + 1}`));
+  });
+});
+
 test('a day’s mark locks the moment the day opens anywhere, its clip and mark still there', async () => {
   let at = NOON;
   await withGameApp({ ...GAME, now: () => at }, async ({ base, store }) => {
@@ -161,8 +202,8 @@ test('a day’s mark locks the moment the day opens anywhere, its clip and mark 
 test('what is no day here, no jam, no verdict or too long a note is refused, and nothing is kept', async () => {
   await withGameApp(GAME, async ({ base, store }) => {
     const cookie = await signIn(base), status = async (over) => (await mark(base, cookie, { take: idOf(DAY), ...over })).status;
-    assert.deepEqual([await status({ day: 'x' }), await status({ take: 'x' }), await status({ verdict: 'great' }), await status({ note: 'x'.repeat(501) }), await status({ day: 1 }), await status({ day: 99999 })],
-      [400, 400, 400, 400, 404, 404]);
+    assert.deepEqual([await status({ day: 'x' }), await status({ take: 'x' }), await status({ verdict: 'great' }), await status({ note: 'x'.repeat(501) }), await status({ start: 'x' }), await status({ day: 1 }), await status({ day: 99999 })],
+      [400, 400, 400, 400, 400, 404, 404]);
     assert.equal((await post(base, `${PATH}/mark`, {}, cookie)).status, 400);
     assert.equal((await get(base, cookie, `/answer?day=1&take=${idOf(1)}`)).status, 404);
     assert.deepEqual(await store.jamMarks(1, 99999), []);
@@ -184,6 +225,6 @@ test('a day with no tape, or no jam at all, says so and offers nothing to press'
 test('the marks of the file store are lines of their own and outlive it', async () => {
   await withGameApp(GAME, async ({ base, dir }) => {
     await mark(base, await signIn(base), { note: 'n' });
-    assert.deepEqual(JSON.parse(await readFile(join(dir, 'game.ndjson'), 'utf8')), { event: 'mark', mark: { day: DAY, take: idOf(DAY), verdict: 'too-hard', note: 'n' } });
+    assert.deepEqual(JSON.parse(await readFile(join(dir, 'game.ndjson'), 'utf8')), { event: 'mark', mark: { day: DAY, take: idOf(DAY), start: 135, verdict: 'too-hard', note: 'n' } });
   });
 });

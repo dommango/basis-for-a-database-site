@@ -82,7 +82,7 @@
         if (mark.verdict === kept.verdict && mark.note.trim() === kept.note.trim()) return;
         say(said, 'Saving…');
         try {
-          await ask('/mark', { method: 'POST', keepalive: true, body: new URLSearchParams({ day: card.dataset.day, take: card.dataset.take, ...mark }) });
+          await ask('/mark', { method: 'POST', keepalive: true, body: new URLSearchParams({ day: card.dataset.day, take: card.dataset.take, start: card.dataset.start, ...mark }) });
           kept = mark;
           say(said, 'Saved');
         } catch (e) {
@@ -132,7 +132,7 @@
     const day = `#${card.dataset.day}`, flat = (text) => text.replace(/\s+/g, ' ').trim();
     const note = part(card, 'note'), pressed = card.querySelector('[data-verdict][aria-pressed="true"]'), typed = note ? flat(note.value) : '';
     const now = pressed || typed ? [[pressed ? pressed.textContent : 'No mark', typed].filter(Boolean).join(': ')] : [];
-    const held = [...card.querySelectorAll('[data-held]')].map((el) => flat(el.textContent));   // a locked day's, and those for a jam since dropped
+    const held = [...card.querySelectorAll('[data-held]')].map((el) => flat(el.textContent));   // a locked day's, and those for an earlier clip or a jam since dropped
     return [...now, ...held].map((text) => `${day}: ${text}`);
   }
 
@@ -166,7 +166,7 @@
     for (const card of cards) {
       const clip = clips.get(Number(card.dataset.day)), buttons = [...card.querySelectorAll('[data-secs]')];
       if (!buttons.length) continue;
-      if (!clip || clip.take !== card.dataset.take) { say(part(card, 'heard'), 'This day has changed since the page opened. Reload it.'); continue; }
+      if (!clip || clip.take !== card.dataset.take || String(clip.at) !== card.dataset.start) { say(part(card, 'heard'), 'This day has changed since the page opened. Reload it.'); continue; }
       for (const b of buttons) {
         b.disabled = false;
         b.addEventListener('click', () => hear(card, clip, b));
