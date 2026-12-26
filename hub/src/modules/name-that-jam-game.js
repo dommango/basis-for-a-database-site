@@ -97,8 +97,8 @@
   // db2026-07-04 (4 July 2026, Borgata), confirmed 14 December 2026.
   const EXCLUDED_SHOWS = new Set(['2026-07-04']);
 
-  // Takes that make a poor game, judged by ear or measured to have no clip fit to play: every draw from RETIRED_FROM on passes over them. They are takes' keys and
-  // nothing more: never say here which day one was drawn for.
+  // Takes that make a poor game, judged by ear or measured to have no clip fit to play: every draw from RETIRED_FROM on
+  // passes over them. They are takes' keys and nothing more: never say here which day one was drawn for.
   const RETIRED_FROM = NIGHTS_FROM;
   const RETIRED = new Set(['1999-10-19#3', '2003-04-11#8', '2009-01-22#8']);
   // A day drawn again: its number, and the number its draw is made with in place of it, which picks the pool and the hash.
