@@ -461,7 +461,7 @@ Sixer Card's late-fan link and its scored board, and a copy with no game server)
 and reduced motion, closed for good, taken down once out of date, each opening what it announces, and at phone and desk width), the Move your games suite (`tests/move-jam.mjs`: a link
 or a pasted code carrying the key, name and games, the link cleared from the address before the error reporter sees it and kept
 out of the offline copy, and a device with its own games asked before any are merged or replaced), and the days-to-come suite (`tests/jam-preview.mjs`: the
-admin's board naming no song or night until asked, each clip's start and length, marks kept, locked or told apart when a day's jam changes, on invented jams and with any real host refused). `node
+admin's board naming no song or night until asked, each clip's start and length, marks kept, locked or told apart when a day's jam or its start changes, on invented jams and with any real host refused). `node
 tests/screens.mjs [outDir]` screenshots every view (held-back ones included) and
 the notes, data dictionary and Release notes pages at desktop and 390 px phone width, lays the phone
 shots out on one sheet (`phone-views.png`), then draws Bisco Cracked's
