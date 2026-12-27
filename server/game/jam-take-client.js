@@ -120,6 +120,7 @@
       source.buffer = piece.pcm;
       source.connect(gain);
       source.start(begins, off);
+      place = at();
       queue = [...queue.filter((q) => q.begins + q.piece.pcm.duration > ac.currentTime), { source, begins, piece, off }];
       return begins + piece.pcm.duration - off;
     }

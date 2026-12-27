@@ -1,8 +1,8 @@
-// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP19, on a
+// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP20, on a
 // phone unless a check says otherwise, against the real server (server/app.js) with the file store in a throwaway
 // directory, a clock this suite moves and an admin token made up here. Every jam is invented and both tape hosts are
 // answered in the page, so it needs no archive and no picture it takes can give a day away. Keep it so: its log and
-// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP19.
+// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP20.
 // Usage: node tests/jam-preview.mjs [screenshot folder]
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -484,7 +484,32 @@ await r.check('JP18', 'Start here too near the end of a jam that is playing says
   await ctx.close();
 });
 
-await r.check('JP19', 'no check above asked anything of a real host', async () => {
+await r.check('JP19', 'a jam whose next piece of tape comes late goes on from where it stopped, and never says an earlier second', async () => {
+  const day = FIRST + 7, piece = 677 / 34, from = 6 * piece + 0.01, { ctx, page } = await open();   // from the head of the seventh piece
+  const starts = (route, i) => (route.request().headers().range || '').startsWith(`bytes=${Math.floor(i * piece * RATE)}-`);
+  let release;
+  const held = new Promise((done) => { release = done; });
+  await page.route(ARCHIVE, async (route) => {
+    if (starts(route, 7)) await held;
+    if (!starts(route, 6)) return route.fallback();
+    const [a, z] = rangeOf(route.request());   // sound enough for a second and a half, so its end is soon
+    return route.fulfill({ status: 206, contentType: 'audio/wav', headers: { ...CORS, 'content-range': `bytes ${a}-${z}/${RATE * LENGTHS[1]}` }, body: silentAudio(1.5, 0.1) });
+  });
+  await page.evaluate(({ show, k, from }) => {
+    const take = HUB.jamTake.make(show, k);
+    window.heardAt = [];
+    take.play(from);
+    setInterval(() => window.heardAt.push(take.at()), 4);
+  }, { show: { date: nightOf(day), source: 1000 + day, tracks: LENGTHS.map((tapeSecs, i) => ({ k: i, tapeSecs })) }, k: 1, from });
+  await page.waitForFunction(() => { const all = window.heardAt; return all.at(-1) > 139 && all.length > 100 && all.at(-1) === all.at(-100); }, null, { timeout: 8000 });
+  release();
+  await page.waitForFunction(() => window.heardAt.at(-1) > 140, null, { timeout: 8000 });
+  const back = await page.evaluate(() => window.heardAt.reduce((most, x, i, all) => Math.max(most, i ? all[i - 1] - x : 0), 0));
+  assert(back < 0.05, `it went back ${back.toFixed(2)} s`);
+  await ctx.close();
+});
+
+await r.check('JP20', 'no check above asked anything of a real host', async () => {
   assert(!strays.length, `asked of ${[...new Set(strays)].join(', ')}`);
 });
 
