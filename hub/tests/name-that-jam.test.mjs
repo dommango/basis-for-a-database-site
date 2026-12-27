@@ -166,8 +166,29 @@ test('a retired take is never drawn from the first day it is out, and the days b
   assert.ok(HUB.jamList.every((x) => !G.RETIRED.has(x.key)), 'the list holds a retired take');
 });
 
-test('one day only was ever drawn again', () => {
-  assert.deepEqual(Object.keys(G.DRAWN_AS), ['15']);
+test('only the days listed here were ever drawn again, each from the first day of the night rules on', () => {
+  assert.deepEqual(Object.keys(G.DRAWN_AS), ['15', '19']);
+  assert.ok(Object.keys(G.DRAWN_AS).every((d) => +d >= G.NIGHTS_FROM && +d < LIST), 'the list’s own draw never looks at DRAWN_AS');
+});
+
+test('a day drawn again that holds its place moves no other day, where its new take is one no later day draws from', () => {
+  const file = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'modules', 'name-that-jam-game.js'), source = readFileSync(file, 'utf8');
+  const A = listed(), more = archive(many(200)), at = A.songs.length, key = (s) => (s.key ? s.key : more.key(s));
+  const shows = [...A.shows, ...more.shows.map((s) => ({ ...s, tracks: s.tracks.map((t) => ({ ...t, song: t.song + at })) }))];
+  const songs = [...A.songs, ...more.songs], onList = new Set(HUB.jamList.map((x) => x.key));
+  const drawn = (as, holds, last) => {
+    const R = { ...HUB }, table = as ? `{ 19: ${as} }` : '{}';
+    // eslint-disable-next-line no-new-func -- the only input is this repo's own committed source
+    new Function('HUB', source.replace(/(const DRAWN_AS = Object\.freeze\()\{[^}]*\}/, `$1${table}`).replace(/(const HOLDS_PLACE = new Set\()\[[^\]]*\]/, `$1[${holds}]`))(R);
+    const p = R.jamGame.pools(shows, songs, key, MARLON);
+    return Array.from({ length: last }, (_, i) => R.jamGame.pick(p, i + 1).key);
+  };
+  const last = LIST + HUB.jamList.length * 2, was = drawn(0, '', last), moved = (is) => is.flatMap((k, i) => (k === was[i] ? [] : [i + 1]));
+  assert.ok(onList.has(was[18]), 'the take given up has to be on the list for this to show anything');
+  let as = 1000;
+  while (as % 7 === 0 || onList.has(drawn(as, '19', 19)[18])) as++;
+  assert.deepEqual(moved(drawn(as, '19', last)), [19]);
+  assert.ok(moved(drawn(as, '', last)).length > 1, 'without its place held, later days move');
 });
 
 test('the clip starts past the opening: a third of the way in at first, a fifth from the easier rules', () => {
@@ -268,8 +289,9 @@ test('the list is walked once through before any version repeats, its songs kept
   const A = listed(), p = pools(A), size = HUB.jamList.length;
   assert.equal(p[EASIER + 1].loved.length, size, 'a listed version cannot be drawn');
   const picks = Array.from({ length: LIST - 1 + size * 2 }, (_, d) => G.pick(p, d + 1));
-  const played = new Set(picks.slice(0, LIST - 1).map((t) => t.key)), one = picks.slice(LIST - 1, LIST - 1 + size - played.size);
-  assert.equal(new Set([...played, ...one.map((t) => t.key)]).size, size, 'a version repeated before the list was used up');
+  const held = G.HOLDS_PLACE.size;                        // takes that sit out the round: a day drawn again gave them up
+  const played = new Set(picks.slice(0, LIST - 1).map((t) => t.key)), one = picks.slice(LIST - 1, LIST - 1 + size - played.size - held);
+  assert.equal(new Set([...played, ...one.map((t) => t.key)]).size, size - held, 'a version repeated before the list was used up');
   const two = picks.slice(LIST - 1 + one.length, LIST - 1 + one.length + size);
   assert.equal(new Set(two.map((t) => t.key)).size, size, 'a version repeated in the second round');
   const song = new Map(), take = new Map();

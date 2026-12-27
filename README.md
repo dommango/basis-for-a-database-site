@@ -1087,6 +1087,9 @@ run, not at deploy time, so a change to a day's start has to be live before that
 The one open day ever changed was #15: on 25 December 2026, with the day open in the far east and its board empty, the
 site owner ordered its take replaced. `DRAWN_AS` draws that day with another number, and `RETIRED` holds the keys of
 takes that no draw from #15 on may use; it says nothing of which day drew them.
+A day to come before `LIST_FROM` can be drawn again the same way, as long as that is live before it opens anywhere; the
+list's own draw never looks at `DRAWN_AS`. Listed in `HOLDS_PLACE` too, its first take still counts as
+played that day, so no other day's draw moves.
 
 The page is one play button under a strip of the five lengths (`name-that-jam-deck.js`). The first press plays a
 second; after a clip the reader names the song or hears the next length for a point less, and the button plays the same

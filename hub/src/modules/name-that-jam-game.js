@@ -70,7 +70,7 @@
   // the moment its day opened. STARTS_FROM is the first day not yet open when the table came in; it never moves, and
   // an entry for an earlier day is ignored.
   const STARTS_FROM = 14;
-  const STARTS = Object.freeze({ 14: 350, 16: 587, 18: 557, 19: 561, 20: 664, 21: 1056, 22: 1141, 23: 745, 24: 1037, 25: 323, 26: 818, 27: 758, 28: 831, 29: 933, 30: 269, 31: 513 });
+  const STARTS = Object.freeze({ 14: 350, 16: 587, 18: 557, 20: 664, 21: 1056, 22: 1141, 23: 745, 24: 1037, 25: 323, 26: 818, 27: 758, 28: 831, 29: 933, 30: 269, 31: 513 });
   const CLIP_SECS = 17;                     // seconds of tape a day needs from its start: the longest clip and its fall
   // The name a day's score out of ten earns, worst to best: `from` is the lowest score that earns it. The words are
   // the fans' own, kept exactly as they were given.
@@ -103,11 +103,16 @@
   const RETIRED_FROM = NIGHTS_FROM;
   const RETIRED = new Set(['1999-10-19#3', '2003-04-11#8']);
   // A day drawn again: its number, and the number its draw is made with in place of it, which picks the pool and the hash.
-  // One day, once. #15 was already open east of Europe when this came in, and a day open anywhere is never changed; it was
+  // Each number was chosen so that the draw lands on a clip already judged good or fair by ear, at the start it was heard
+  // from. A day to come before LIST_FROM (the list never looks here) may be drawn again before it opens anywhere, as when
+  // its song would come round too soon; the take it gives up is not retired.
+  // One open day, once: #15 was already open east of Europe when this came in, and a day open anywhere is never changed; it was
   // changed all the same, on the site owner's explicit order of 25 December 2026, because its clip was too indistinct to
-  // name and nobody was on its board yet. The number was chosen so that the draw lands on a clip already judged fair by ear.
-  // Not a way to change any other open day.
-  const DRAWN_AS = Object.freeze({ 15: 96110 });
+  // name and nobody was on its board yet. Not a way to change any other open day.
+  const DRAWN_AS = Object.freeze({ 15: 96110, 19: 4077 });
+  // The days drawn again whose first take still counts as played that day, so that no other day's draw moves. That take
+  // sits out the round, unheard, and comes back in the next.
+  const HOLDS_PLACE = new Set([19]);
 
   // The rules a day is played by: the last set that has begun by then.
   const rulesFor = (day) => RULES.reduce((at, r) => (day >= r.from ? r : at), RULES[0]);
@@ -198,8 +203,8 @@
   // Under rules that draw each take `once`, the takes already drawn from that pool this round are passed over, so
   // no take comes round again until nearly all have been played; `drawn` carries those sets from day to day, a pool
   // each. A round that has only yesterday's song left ends there rather than giving that song two days running.
-  function choose(all, day, before, drawn) {
-    const as = DRAWN_AS[day] ?? day, pool = poolFor(all, day, as);
+  function choose(all, day, before, drawn, as = DRAWN_AS[day] ?? day) {
+    const pool = poolFor(all, day, as);
     if (!rulesFor(day).once) { const { ok, top } = lowest(pool, as, before, null); return ok || top; }
     let spent = drawn.get(pool) || new Set();
     if (spent.size >= pool.length) spent = new Set();
@@ -241,12 +246,13 @@
     if (day < 1) return choose(p, day, null, new Map());
     if (!walks.has(p)) walks.set(p, { takes: [], drawn: new Map(), round: new Map(), takeAt: new Map(), songAt: new Map() });
     const walk = walks.get(p), { takes } = walk;
+    const played = (take, d) => { walk.takeAt.set(take.key, d); walk.songAt.set(take.song, d); };
     for (let d = takes.length + 1; d <= day; d++) {
+      const first = HOLDS_PLACE.has(d) ? choose(p, d, takes[d - 2], walk.drawn, d) : null;
+      if (first) played(first, d);
       const take = rulesFor(d).listed ? spread(poolFor(p, d), d, walk) : choose(p, d, takes[d - 2], walk.drawn);
       takes.push(take);
-      if (!take) continue;
-      walk.takeAt.set(take.key, d);
-      walk.songAt.set(take.song, d);
+      if (take) played(take, d);
     }
     return takes[day - 1];
   }
@@ -460,7 +466,7 @@
   // Whether the reader has finished a song on any day before `today`.
   const playedBefore = (record, today) => Object.entries(record.days).some(([day, g]) => +day < today && !!g.r);
 
-  HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, LIST_FROM, SONG_GAP, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS, RETIRED, RETIRED_FROM, DRAWN_AS,
+  HUB.jamGame = Object.freeze({ LADDER, POINTS, NIGHT_POINTS, COMBO_POINTS, MAX_SCORE, MIN_SECS, EASIER_FROM, NIGHTS_FROM, LIST_FROM, SONG_GAP, RULES, STARTS, STARTS_FROM, CLIP_SECS, BADGES, SQUARE, EXCLUDED_SHOWS, RETIRED, RETIRED_FROM, HOLDS_PLACE, DRAWN_AS,
     rulesFor, stepsFor, dateOf, dayNumber, openDays, closesAt, closedEverywhere, pools, archivePools, pick, nights, startAt, hints,
     readRecord, game, canGuess, heard, guess, canReveal, reveal, canPickNight, pickNight, over,
     replay, withNight, namedAt, board, points, score, maxScore, badge, states, next, week, weekOf, playedBefore, squares, nightSquare, shareText, stats });
