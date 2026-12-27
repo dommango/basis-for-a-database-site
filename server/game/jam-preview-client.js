@@ -46,15 +46,9 @@
   }
 
   // Play the length a button names from second `at` of the take, saying how it goes in `heard`: how it ended, as
-  // HUB.jamSound's play has it, or 'stopped' for a second press or one made since.
+  // HUB.jamSound's play has it, or 'stopped' for a press made since.
   async function hear(card, clip, button, at = clip.at, heard = part(card, 'heard')) {
     const mine = ++run, secs = Number(button.dataset.secs || button.dataset.try);
-    if (button.getAttribute('aria-pressed') === 'true') {
-      settle();
-      live.sound.stop();
-      say(heard, '');
-      return 'stopped';
-    }
     settle();
     button.setAttribute('aria-pressed', 'true');
     const sound = soundOf(card, clip, at, heard);
@@ -65,6 +59,15 @@
     settle();
     say(heard, FAILED[out] || '');
     return out;
+  }
+
+  // A press on a length: a second one, while it plays or loads, stops it.
+  function press(card, clip, button, at, heard = part(card, 'heard')) {
+    if (button.getAttribute('aria-pressed') !== 'true') { hear(card, clip, button, at, heard); return; }
+    run++;
+    settle();
+    live.sound.stop();
+    say(heard, '');
   }
 
   // ---- marking it
@@ -178,9 +181,9 @@
       if (!clip || clip.take !== card.dataset.take || String(clip.at) !== card.dataset.start) { say(part(card, 'heard'), 'This day has changed since the page opened. Reload it.'); continue; }
       for (const b of buttons) {
         b.disabled = false;
-        b.addEventListener('click', () => hear(card, clip, b));
+        b.addEventListener('click', () => press(card, clip, b));
       }
-      if (part(card, 'pick')) HUB.jamPicker(card, clip, { ask, answer: () => answerOf(card), hear: (b, at, heard) => hear(card, clip, b, at, heard) });
+      if (part(card, 'pick')) HUB.jamPicker(card, clip, { ask, answer: () => answerOf(card), hear: (...how) => hear(card, clip, ...how), press: (...how) => press(card, clip, ...how) });
     }
     return undefined;
   }

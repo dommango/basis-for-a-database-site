@@ -9,8 +9,9 @@
   let live = null;    // the card whose jam is held, { close }: one at a time, for a phone's memory
 
   // card: the day's. clip: its recording and start, as the page has them. ask(path, options) asks the server. answer() gives
-  // the day's song and night. hear(button, at, said) plays that button's length from second `at` and resolves as HUB.jamSound's play does.
-  function jamPicker(card, clip, { ask, answer, hear }) {
+  // the day's song and night. hear(button, at, said) plays that button's length from second `at` and resolves as HUB.jamSound's play does;
+  // press(button, at, said) does the same for a reader's own press on it, where a second one stops it.
+  function jamPicker(card, clip, { ask, answer, hear, press }) {
     const part = (name) => card.querySelector(`[data-${name}]`), secs = clip.lengths[clip.k];
     const [button, panel, scrub, play, heard, saved, told] = ['pick', 'picker', 'scrub', 'play', 'pick-heard', 'pick-saved', 'pick-told'].map(part), tried = part('tried');
     const tries = [...card.querySelectorAll('[data-try]')], choices = [...card.querySelectorAll('[data-choose]')];
@@ -35,12 +36,14 @@
     function rest() {
       playing = false;
       clearInterval(timer);
+      timer = 0;
       play.textContent = 'Play';
     }
 
     function halt() {
       if (take) take.stop();
       rest();
+      heard.textContent = '';
     }
 
     async function start() {
@@ -57,7 +60,7 @@
       playing = true;
       play.textContent = 'Pause';
       const turn = timer, out = await run;
-      if (turn !== timer || take !== mine) return;   // moved, or played again, since
+      if (turn !== timer) return;   // halted, moved, or played again, since
       rest();
       heard.textContent = out === 'failed' ? FAILED : '';
     }
@@ -133,9 +136,9 @@
     scrub.addEventListener('input', () => { dragging = true; at = Number(scrub.value); show(); });
     scrub.addEventListener('change', () => { dragging = false; move(Number(scrub.value)); });
     for (const b of card.querySelectorAll('[data-jump]')) b.addEventListener('click', () => move((playing ? take.at() : at) + Number(b.dataset.jump)));
-    play.addEventListener('click', () => { if (playing) { at = take.at(); halt(); show(); heard.textContent = ''; } else start(); });
+    play.addEventListener('click', () => { if (playing) { at = take.at(); halt(); show(); } else start(); });
     part('set').addEventListener('click', set);
-    for (const b of tries) b.addEventListener('click', () => { demo++; hear(b, chosen, tried); });
+    for (const b of tries) b.addEventListener('click', () => { demo++; press(b, chosen, tried); });
     for (const b of choices) b.addEventListener('click', () => choose(b));
   }
 

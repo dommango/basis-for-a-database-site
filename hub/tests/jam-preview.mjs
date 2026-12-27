@@ -1,8 +1,8 @@
-// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP17, on a
+// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP19, on a
 // phone unless a check says otherwise, against the real server (server/app.js) with the file store in a throwaway
 // directory, a clock this suite moves and an admin token made up here. Every jam is invented and both tape hosts are
 // answered in the page, so it needs no archive and no picture it takes can give a day away. Keep it so: its log and
-// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP17.
+// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP19.
 // Usage: node tests/jam-preview.mjs [screenshot folder]
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -57,8 +57,9 @@ async function context(options) {
   return ctx;
 }
 
-async function tapes(page, { down = false } = {}) {
-  await page.route(RELISTEN, (route) => {
+async function tapes(page, { down = false, held = null } = {}) {   // held: a promise the tapes wait for
+  await page.route(RELISTEN, async (route) => {
+    await held;
     const date = route.request().url().split('/').pop(), day = Array.from({ length: 300 }, (_, i) => i + 1).find((d) => nightOf(d) === date);
     const tracks = [FILLER, ...LENGTHS].map((duration, i) => ({ title: `Track ${i}`, duration, track_position: i + 1, mp3_url: `https://archive.org/download/night-${day}/t${i}.mp3` }));
     return route.fulfill({ status: down ? 503 : 200, contentType: 'application/json', headers: CORS, body: JSON.stringify({ sources: [{ id: 1000 + day, sets: [{ index: 1, tracks }] }] }) });
@@ -439,7 +440,51 @@ await r.check('JP16', 'the singing readings are shaded where they are along the 
   await ctx.close();
 });
 
-await r.check('JP17', 'no check above asked anything of a real host', async () => {
+await r.check('JP17', 'Start here pressed again, while the first try is loading or sounding, plays the new start from its shortest length', async () => {
+  const day = FIRST + 7;
+  let release;
+  const { ctx, page, log } = await open(PHONE, { held: new Promise((done) => { release = done; }) }), p = await picker(page, day);
+  await p.at.locator('[data-scrub]').fill('300');
+  await p.press('set');
+  await until(page, day, 'tried', '^Getting the tape');
+  await p.jump(1);
+  await p.press('set');
+  release();
+  await until(page, day, 'tried', '^Playing 1 second');
+  assert(rangesOf(log).includes(301 * RATE), `while loading, the clip was cut from ${rangesOf(log)}`);
+  await p.jump(1);
+  await p.press('set');
+  assert(await text(p.at.locator('[data-from]')) === '5:02', `it set ${await text(p.at.locator('[data-from]'))}`);
+  for (const secs of [1, 2]) await until(page, day, 'tried', `^Playing ${secs} second`, 9000);
+  assert(rangesOf(log).includes(302 * RATE), `while sounding, the clip was cut from ${rangesOf(log)}`);
+  await p.at.locator('[data-try="2"]').click();
+  await sleep(300);
+  assert(await text(p.at.locator('[data-tried]')) === '' && await p.at.locator('[data-try][aria-pressed="true"]').count() === 0, 'a press on the length playing did not stop it');
+  await ctx.close();
+});
+
+await r.check('JP18', 'Start here too near the end of a jam that is playing says why and goes on saying it, and a jam left for another day’s stops saying it is on its way', async () => {
+  const day = FIRST + 7, one = await open(), p = await picker(one.page, day);
+  await p.at.locator('[data-scrub]').fill('662');
+  await p.press('play');
+  await one.page.waitForFunction((d) => document.querySelector(`#day-${d} [data-now]`).textContent === '11:03', day, { timeout: 8000 });
+  await p.press('set');
+  await sleep(500);
+  assert(/latest start is 11:00/.test(await text(p.at.locator('[data-pick-heard]'))), `it says “${await text(p.at.locator('[data-pick-heard]'))}”`);
+  assert(await text(p.at.locator('[data-play]')) === 'Play' && !await p.at.locator('[data-chosen]').isVisible(), 'the jam plays on, or the start was taken');
+  await one.ctx.close();
+  let release;
+  const { ctx, page } = await open(PHONE, { held: new Promise((done) => { release = done; }) }), left = await picker(page, day), next = await picker(page, FIRST + 8);
+  await left.press('play');
+  await until(page, day, 'pick-heard', '^Getting the tape');
+  await next.press('play');
+  await until(page, FIRST + 8, 'pick-heard', '^Getting the tape');
+  assert(await text(left.at.locator('[data-pick-heard]')) === '', 'the jam left behind still says it is on its way');
+  release();
+  await ctx.close();
+});
+
+await r.check('JP19', 'no check above asked anything of a real host', async () => {
   assert(!strays.length, `asked of ${[...new Set(strays)].join(', ')}`);
 });
 
