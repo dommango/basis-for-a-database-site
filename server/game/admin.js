@@ -32,7 +32,7 @@ const nightSchema = z.object({
 // A lookup that failed for a reason worth a look (not just a setlist not posted yet) is logged.
 const TROUBLE = new Set(['refused', 'unreachable', 'unreadable']);
 
-export function createGameAdminRouter({ store, token, songs = null, takeOf = null, runs = RUNS, source = null, logger, rateLimit = ADMIN_RATE_LIMIT, loginLimit = LOGIN_RATE_LIMIT, now = () => Date.now() }) {
+export function createGameAdminRouter({ store, token, songs = null, takeOf = null, sung = {}, runs = RUNS, source = null, logger, rateLimit = ADMIN_RATE_LIMIT, loginLimit = LOGIN_RATE_LIMIT, now = () => Date.now() }) {
   const router = express.Router();
   if (!token) return router;
 
@@ -106,7 +106,7 @@ export function createGameAdminRouter({ store, token, songs = null, takeOf = nul
   });
 
   addJamAdminRoutes(router, { store, signedIn, login, noStore, form, logger, now });
-  addJamPreviewRoutes(router, { store, takeOf, signedIn, login, noStore, form, logger, now });
+  addJamPreviewRoutes(router, { store, takeOf, sung, signedIn, login, noStore, form, logger, now });
 
   // A form body too large or malformed is refused plainly.
   router.use(GAME_ADMIN_PATH, (error, _req, res, next) => {

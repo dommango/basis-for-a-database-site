@@ -1,8 +1,8 @@
-// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP12, on a
+// Acceptance checks for /admin/game/jams/upcoming, Call the Jam's days to come for the admin's ear: JP1 to JP17, on a
 // phone unless a check says otherwise, against the real server (server/app.js) with the file store in a throwaway
 // directory, a clock this suite moves and an admin token made up here. Every jam is invented and both tape hosts are
 // answered in the page, so it needs no archive and no picture it takes can give a day away. Keep it so: its log and
-// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP12.
+// pictures go in public pull requests. Anything else asked of the network, by a page or the server, is refused and fails JP17.
 // Usage: node tests/jam-preview.mjs [screenshot folder]
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,6 +12,7 @@ import { PHONE, DESK, RELISTEN, ARCHIVE, rangeOf } from './cracked-story.mjs';
 import { createApp } from '../../server/app.js';
 import { createFileGameStore } from '../../server/game/store-file.js';
 import { jamGame } from '../../server/game/jam.js';
+import { takeId } from '../../server/game/jam-marks.js';
 
 const shots = process.argv[2];
 const TOKEN = 'invented-admin-token-0123456789';
@@ -40,8 +41,10 @@ const strays = [];
 const refused = (url) => { strays.push(new URL(url).host); };
 globalThis.fetch = async (input) => { refused(input.url ?? input); throw new Error('this suite is offline'); };
 
+const SUNG = [[100, 200], [400, 420]];     // where the singing detector heard a voice, on one day only
+const sung = { [takeId(FIRST + 7, takeOf(FIRST + 7).takeKey)]: SUNG };
 const app = createApp({ config: { NODE_ENV: 'test', PORT: 0 }, logger: { info() {}, warn() {}, error() {} }, page: '<!doctype html>', assets: new Map(),
-  game: { store, adminToken: TOKEN, now: () => clock.at, jam: { takeOf } } });
+  game: { store, adminToken: TOKEN, now: () => clock.at, jam: { takeOf, sung } } });
 const server = app.listen(0, '127.0.0.1');
 await new Promise((resolve) => server.once('listening', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -93,7 +96,9 @@ async function open(size = PHONE, { query = '', ...o } = {}) {
 }
 const text = (locator) => locator.evaluate((el) => el.textContent.trim());
 const until = (page, day, name, pattern, ms = 5000) => page.waitForFunction(([d, n, p]) => new RegExp(p).test(document.querySelector(`#day-${d} [data-${n}]`).textContent), [day, name, pattern], { timeout: ms });
+const copySays = (page, pattern) => page.waitForFunction((p) => new RegExp(p).test(document.querySelector('[data-copied]').textContent), pattern, { timeout: 5000 });
 const press = (card, secs) => card.locator(`[data-secs="${secs}"]`).click();
+const cardShot = async (card, name) => { if (shots) await card.screenshot({ path: join(shots, `${name}.png`) }); };
 const shot = async (page, name, o = {}) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`), ...o }); };
 
 await signIn();
@@ -232,6 +237,13 @@ await r.check('JP9', 'more days load from the foot of the page, and everything t
     low: [...document.querySelectorAll('section button')].filter((x) => x.getClientRects().length && (x.offsetHeight < 44 || x.offsetWidth < 44)).map((x) => x.textContent),
     cut: [...document.querySelectorAll('section button')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent) }));
   assert(small.wide <= 0, `the page runs ${small.wide}px wide of the screen`);
+  const long = await card(FIRST).locator('[data-pick]');
+  await long.click();
+  await card(FIRST).locator('[data-pick-told] b').waitFor();
+  const picker = await card(FIRST).evaluate((el) => ({ wide: document.documentElement.scrollWidth - innerWidth,
+    bad: [...el.querySelectorAll('[data-picker] button, [data-scrub]')].filter((x) => x.getClientRects().length && (x.offsetHeight < 44 || x.offsetWidth < 44 || x.scrollWidth > x.clientWidth + 1)).map((x) => x.textContent) }));
+  assert(picker.wide <= 0 && !picker.bad.length, `the picker is ${picker.wide}px wide of the screen; too small or cut short: ${picker.bad}`);
+  await long.click();
   assert(!small.low.length && !small.cut.length, `too small: ${small.low}; cut short: ${small.cut}`);
   await page.click('.more');
   await page.waitForFunction((n) => document.querySelectorAll('[data-day]').length === n, OPEN_TO - OPEN + 1 + 28);
@@ -251,7 +263,7 @@ await r.check('JP10', 'a mark made on a clip that has since moved is shown, and 
     await until(page, day, 'saved', '^Not saved: .*starts somewhere else now');
     await page.reload();
     const said = await text(card(day));
-    assert(/Earlier clip.*Too easy/.test(said) && !/different jam/.test(said), 'the old mark is not told apart');
+    assert(/Earlier clip.*Too easy/.test(said) && !/For a different jam/.test(said), 'the old mark is not told apart');
     assert(await card(day).locator('[data-verdict][aria-pressed="true"]').count() === 0, 'the old mark is on the new clip');
     await card(day).locator('[data-verdict="too-hard"]').click();
     await until(page, day, 'saved', '^Saved$');
@@ -302,7 +314,132 @@ await r.check('JP11', 'Copy my marks copies each marked day’s number, mark and
   await ctx.close();
 });
 
-await r.check('JP12', 'no check above asked anything of a real host', async () => {
+// ---- picking a clip's start by ear
+
+const picker = async (page, day) => {
+  const at = page.locator(`#day-${day}`);
+  await at.locator('[data-pick]').click();
+  await at.locator('[data-pick-told] b').waitFor({ timeout: 3000 });
+  return { at, now: () => text(at.locator('[data-now]')), jump: (n) => at.locator(`[data-jump="${n}"]`).click(), press: (name) => at.locator(`[data-${name}]`).click() };
+};
+const rangesOf = (log) => log.requests.filter((q) => q.range).map((q) => Number(/=(\d+)-/.exec(q.range)[1]));
+
+await r.check('JP12', 'Pick the 16 seconds shows the day’s song and night, and plays its whole jam from where the clip starts now, on into the next piece of tape', async () => {
+  for (const size of [PHONE, DESK]) {
+    const { ctx, page, log } = await open(size), day = FIRST + 7, p = await picker(page, day);
+    assert((await text(p.at.locator('[data-pick-told]'))).startsWith(songOf(day)), 'the song is not shown');
+    assert((await page.evaluate(() => document.body.innerText)).match(/Invented Song/g).length === 1, 'another day’s song is shown');
+    assert(await p.now() === '2:15' && await text(p.at.locator('[data-end]')) === '11:17', `the bar is at ${await p.now()}`);
+    assert(!rangesOf(log).length, 'the tape was asked for before a press');
+    await p.press('play');
+    await page.waitForFunction((d) => document.querySelector(`#day-${d} [data-now]`).textContent === '2:17', day, { timeout: 8000 });
+    assert(await text(p.at.locator('[data-play]')) === 'Pause', 'it does not offer to pause');
+    // Pieces of 677 / 34 s: the seventh holds 2:15, and the eighth is ready behind it.
+    const piece = (677 / 34) * RATE;
+    assert(rangesOf(log).join() === [6, 7].map((i) => Math.floor(i * piece)).join(), `it asked for the tape from ${rangesOf(log)}`);
+    await cardShot(p.at, size === PHONE ? 'phone-picker' : 'desktop-picker');
+    await page.waitForFunction((d) => document.querySelector(`#day-${d} [data-now]`).textContent === '2:21', day, { timeout: 8000 });
+    await p.press('play');
+    const held = await p.now();
+    await sleep(500);
+    assert(await p.now() === held && await text(p.at.locator('[data-play]')) === 'Play', 'it did not pause');
+    assert(!log.errors.length, log.errors.join('; '));
+    await ctx.close();
+  }
+});
+
+await r.check('JP13', 'the bar and the jumps move through the jam, playing or not, and stop at its ends', async () => {
+  const { ctx, page } = await open(), day = FIRST + 7, p = await picker(page, day);
+  for (const [n, says] of [[30, '2:45'], [-5, '2:40'], [1, '2:41'], [-1, '2:40'], [5, '2:45'], [-30, '2:15']]) {
+    await p.jump(n);
+    assert(await p.now() === says, `${n} s went to ${await p.now()}`);
+  }
+  await p.at.locator('[data-scrub]').fill('10');
+  await p.jump(-30);
+  assert(await p.now() === '0:00', `before the start it says ${await p.now()}`);
+  await p.press('play');
+  await page.waitForFunction((d) => document.querySelector(`#day-${d} [data-now]`).textContent === '0:01', day, { timeout: 8000 });
+  await p.at.locator('[data-scrub]').fill('500');
+  await page.waitForFunction((d) => document.querySelector(`#day-${d} [data-now]`).textContent === '8:22', day, { timeout: 8000 });
+  await p.at.locator('[data-scrub]').fill('674');
+  await page.waitForFunction((d) => document.querySelector(`#day-${d} [data-play]`).textContent === 'Play', day, { timeout: 8000 });
+  assert(await p.now() === '11:17' || await p.now() === '11:16', `it ended at ${await p.now()}`);
+  await p.press('set');
+  await until(page, day, 'pick-heard', 'latest start is 11:00');
+  assert(!await p.at.locator('[data-chosen]').isVisible(), 'a start too late for the clip was taken');
+  await ctx.close();
+});
+
+await r.check('JP14', 'one press starts the clip at the second being heard and plays it at each length, cut where the game would; Save keeps it, and Copy my marks copies it', async () => {
+  const { ctx, page, log, card } = await open(), day = FIRST + 7, p = await picker(page, day);
+  await p.at.locator('[data-scrub]').fill('300');
+  await p.press('play');
+  await page.waitForFunction((d) => document.querySelector(`#day-${d} [data-now]`).textContent === '5:02', day, { timeout: 8000 });
+  await p.press('set');
+  assert(await text(p.at.locator('[data-from]')) === '5:02' && await text(p.at.locator('[data-play]')) === 'Play', `it set ${await text(p.at.locator('[data-from]'))}`);
+  for (const secs of [1, 2, 4]) await until(page, day, 'tried', `^Playing ${secs} second`, 9000);
+  assert(rangesOf(log).includes(302 * RATE), `the clip was cut from ${rangesOf(log)}`);
+  await cardShot(p.at, 'phone-picked');
+  await p.at.locator('[data-try="1"]').click();
+  await until(page, day, 'tried', '^Playing 1 second');
+  await until(page, day, 'tried', '^$');
+  await sleep(300);
+  assert(await text(p.at.locator('[data-tried]')) === '', 'the lengths went on after one was pressed');
+  await p.at.locator('[data-choose="start"]').click();
+  await until(page, day, 'pick-saved', '^Saved$');
+  const said = 'Your pick: the clip starts at 5:02. The game still starts it at 2:15.';
+  assert(await text(card(day).locator('[data-picked]')) === said, 'the pick is not on the card');
+  await cardShot(card(day), 'phone-saved');
+  await page.reload();
+  assert(await text(card(day).locator('[data-picked]')) === said && await card(day).getAttribute('data-start') === String(AT), 'after a reload the pick is gone, or the clip moved');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (x) => { window.copied = x; } } }));
+  await page.click('[data-copy]');
+  await copySays(page, 'and 1 pick\\.$');
+  const lines = (await page.evaluate(() => window.copied)).split('\n').filter((l) => l.startsWith(`#${day}:`));
+  assert(lines.join('|') === `#${day}: Clip start picked: 302 seconds in (5:02)`, `it copied ${lines.join('|')}`);
+  await ctx.close();
+});
+
+await r.check('JP15', 'a day can be sent back for a different jam in place of a start, a pick can be removed, and a day that has opened takes neither', async () => {
+  const { ctx, page, card } = await open(), day = FIRST + 7;
+  await page.waitForFunction((d) => !document.querySelector(`#day-${d} [data-pick]`).disabled, day);
+  const p = await picker(page, day), other = p.at.locator('[data-choose="other-jam"]'), remove = p.at.locator('[data-choose=""]');
+  await other.click();
+  await until(page, day, 'pick-saved', '^Saved$');
+  assert(/different jam/.test(await text(card(day).locator('[data-picked]'))) && await other.getAttribute('aria-pressed') === 'true', 'it does not say so');
+  await cardShot(p.at, 'phone-other-jam');
+  await remove.click();
+  await until(page, day, 'pick-saved', '^Removed$');
+  assert(!await card(day).locator('[data-picked]').isVisible() && !await remove.isVisible() && await other.getAttribute('aria-pressed') === 'false', 'the pick is still there');
+  clock.at = NOON + 8 * 24 * HOUR;
+  try {
+    await other.click();
+    await until(page, day, 'pick-saved', '^Not saved: .*locked');
+    await page.reload();
+    assert(await card(day).locator('[data-pick], [data-picker]').count() === 0, 'an open day can still be picked for');
+  } finally { clock.at = NOON; }
+  await ctx.close();
+});
+
+await r.check('JP16', 'the singing readings are shaded where they are along the jam, only on the day that has them, and one sound plays at a time', async () => {
+  const { ctx, page, card } = await open(), day = FIRST + 7, p = await picker(page, day);
+  const spans = await p.at.locator('[data-strip] i:not(.start)').evaluateAll((all) => all.map((x) => [x.offsetLeft / x.parentElement.clientWidth, x.offsetWidth / x.parentElement.clientWidth]));
+  assert(spans.length === 2 && spans.every(([left, wide], i) => Math.abs(left - SUNG[i][0] / 677) < 0.01 && Math.abs(wide - (SUNG[i][1] - SUNG[i][0]) / 677) < 0.01), `the shading is at ${JSON.stringify(spans)}`);
+  await p.press('play');
+  await page.waitForFunction((d) => document.querySelector(`#day-${d} [data-now]`).textContent === '2:16', day, { timeout: 8000 });
+  await press(card(day), 1);
+  await until(page, day, 'heard', '^Playing 1');
+  assert(await text(p.at.locator('[data-play]')) === 'Play', 'the jam plays on under the clip');
+  const q = await picker(page, FIRST + 8);
+  assert(await q.at.locator('[data-strip] i:not(.start)').count() === 0 && !/Shaded/.test(await text(q.at)), 'a day with no readings shows some');
+  await p.press('play');
+  await q.press('play');
+  await page.waitForFunction((d) => document.querySelector(`#day-${d} [data-now]`).textContent === '2:16', FIRST + 8, { timeout: 8000 });
+  assert(await text(p.at.locator('[data-play]')) === 'Play' && await text(q.at.locator('[data-play]')) === 'Pause', 'two jams are up at once');
+  await ctx.close();
+});
+
+await r.check('JP17', 'no check above asked anything of a real host', async () => {
   assert(!strays.length, `asked of ${[...new Set(strays)].join(', ')}`);
 });
 

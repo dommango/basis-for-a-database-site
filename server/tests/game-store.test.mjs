@@ -298,6 +298,33 @@ async function marksContract(store) {
   assert.deepEqual([await store.jamDays(), await store.jamLog()], [[], []]);
 }
 
+// A pick is one per day and take, the last one made; one taken off is kept as neither a start nor another jam.
+async function picksContract(store) {
+  const [one, two] = ['1'.repeat(16), '2'.repeat(16)], put = (day, take, start, otherJam = false) => store.pickJam({ day, take, start, otherJam });
+  assert.deepEqual(await store.jamPicks(1, 99), []);
+  await put(20, one, 100);
+  await put(20, one, 372);
+  await put(20, two, null, true);
+  await put(21, one, 0);
+  await put(21, one, null);
+  const picks = (await store.jamPicks(20, 21)).sort((a, b) => a.day - b.day || (a.take < b.take ? -1 : 1));
+  assert.deepEqual(picks, [{ day: 20, take: one, start: 372, otherJam: false }, { day: 20, take: two, start: null, otherJam: true }, { day: 21, take: one, start: null, otherJam: false }]);
+  assert.equal((await store.jamPicks(21, 30)).length, 1);
+  assert.deepEqual([await store.jamMarks(1, 99), await store.jamDays(), await store.jamLog()], [[], [], []]);
+}
+
+test('the file store keeps the clip starts an admin picks', async () => {
+  await withDir((dir) => picksContract(createFileGameStore({ dir })));
+});
+
+test('on a real Postgres an admin’s picks are kept, and only real ones', { skip: !process.env.TEST_DATABASE_URL }, () => withSchema('game_picks_test', async (db) => {
+  await migrate(db);
+  await migrate(db);
+  await picksContract(createPgGameStore(db));
+  await assert.rejects(db.query("INSERT INTO game_jam_picks (day, take, start_secs) VALUES (1, '2001-11-02#5', 10)"), /check constraint/);
+  await assert.rejects(db.query('INSERT INTO game_jam_picks (day, take, start_secs, other_jam) VALUES (1, $1, 10, true)', ['1'.repeat(16)]), /check constraint/);
+}));
+
 test('the file store keeps an admin’s marks on the days to come', async () => {
   await withDir((dir) => marksContract(createFileGameStore({ dir })));
 });

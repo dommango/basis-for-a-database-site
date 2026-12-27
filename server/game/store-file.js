@@ -4,7 +4,7 @@
 //
 // One append-only file of newline-delimited JSON: a `card` line per Sixer Card save, a `night`
 // line per confirmed setlist, a `five` line per Tonight's Five save, a `jam` line per Call the
-// Jam game put on its day's board, a `step` line, a day and a step and no more, per step of that game reached, a `mark` line per mark an admin made on a day to come (jam-marks.js), and a `moderation` line per change an admin made to those boards
+// Jam game put on its day's board, a `step` line, a day and a step and no more, per step of that game reached, a `mark` line per mark an admin made on a day to come (jam-marks.js), a `pick` line per clip start picked for one (jam-picks.js), and a `moderation` line per change an admin made to those boards
 // (jam-moderation-file.js). Reading folds them into the newest of each (a card per run and
 // device key, a night per run and date, a five per run, night and device key, a jam per day and
 // device key). Nothing is rewritten in place.
@@ -33,10 +33,11 @@ const IDS = Object.freeze({
   five: (f) => `${f.run}\n${f.night}\n${f.keyHash}`,
   jam: scoreId,
   mark: (m) => `${m.day}\n${m.take}\n${m.start ?? ''}`,
+  pick: (p) => `${p.day}\n${p.take}`,
 });
 
 function fold(lines) {
-  const kept = { card: new Map(), night: new Map(), five: new Map(), jam: new Map(), mark: new Map() }, moderations = [], steps = [];
+  const kept = { card: new Map(), night: new Map(), five: new Map(), jam: new Map(), mark: new Map(), pick: new Map() }, moderations = [], steps = [];
   for (const line of lines) {
     if (!line.trim()) continue;
     let entry;
@@ -49,7 +50,7 @@ function fold(lines) {
     if (entry.event === 'mark') kept.mark.delete(IDS.mark({ ...item, start: null })); // the same mark before it was given its start
     kept[entry.event].set(key, before?.createdAt ? { ...item, createdAt: before.createdAt } : item);
   }
-  return { cards: [...kept.card.values()], nights: [...kept.night.values()], fives: [...kept.five.values()], jams: [...kept.jam.values()], marks: [...kept.mark.values()], moderations, steps };
+  return { cards: [...kept.card.values()], nights: [...kept.night.values()], fives: [...kept.five.values()], jams: [...kept.jam.values()], marks: [...kept.mark.values()], picks: [...kept.pick.values()], moderations, steps };
 }
 
 export function createFileGameStore({ dir, now = () => new Date() }) {
@@ -218,6 +219,17 @@ export function createFileGameStore({ dir, now = () => new Date() }) {
         const old = (await all()).marks.find((m) => m.day === day && m.take === take && m.start === undefined);
         if (old) await append('mark', { ...old, start });
       });
+    },
+
+    // Where an admin wants a day to come's clip to start in the take it has, or that they want another jam: the last one made stands.
+    pickJam({ day, take, start, otherJam }) {
+      return serial(() => append('pick', { day, take, start, otherJam }));
+    },
+
+    // Every pick on the days `from` to `to`, on whatever take; one taken off has neither a start nor `otherJam`.
+    async jamPicks(from, to) {
+      await queue;
+      return (await all()).picks.filter((p) => p.day >= from && p.day <= to).sort((a, b) => a.day - b.day);
     },
 
     // Every mark on the days `from` to `to`, on whatever clip.

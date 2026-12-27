@@ -199,6 +199,15 @@ export function createPgGameStore(db, { prepare = async () => {} } = {}) {
       await query('UPDATE game_jam_marks SET start_secs = $3 WHERE day = $1 AND take = $2 AND start_secs IS NULL', [day, take, start]);
     },
 
+    // Where an admin wants a day to come's clip to start in the take it has, or that they want another jam: the last one made stands.
+    async pickJam({ day, take, start, otherJam }) {
+      await query(`INSERT INTO game_jam_picks (day, take, start_secs, other_jam) VALUES ($1, $2, $3, $4)
+        ON CONFLICT (day, take) DO UPDATE SET start_secs = EXCLUDED.start_secs, other_jam = EXCLUDED.other_jam, picked_at = now()`, [day, take, start, otherJam]);
+    },
+
+    // Every pick on the days `from` to `to`, on whatever take; one taken off has neither a start nor `otherJam`.
+    jamPicks: (from, to) => query('SELECT day, take, start_secs AS start, other_jam AS "otherJam" FROM game_jam_picks WHERE day BETWEEN $1 AND $2 ORDER BY day, picked_at', [from, to]),
+
     // Every mark on the days `from` to `to`, on whatever clip.
     jamMarks: (from, to) => query('SELECT day, take, start_secs AS start, verdict, note FROM game_jam_marks WHERE day BETWEEN $1 AND $2 ORDER BY day, marked_at', [from, to]),
 
