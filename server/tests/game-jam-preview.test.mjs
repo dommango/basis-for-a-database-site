@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { compileFunction } from 'node:vm';
 import { withGameApp } from './helpers.mjs';
 import { jamGame } from '../game/jam.js';
 import { takeId } from '../game/jam-marks.js';
+import { OTHER_JAM } from '../game/jam-picks.js';
 
 const TOKEN = 'invented-admin-token-0123456789';
 const NOON = Date.UTC(2026, 11, 16, 17); // noon Eastern on day 5: days 5 and 6 are open somewhere
@@ -30,6 +32,7 @@ const get = (base, cookie, rest = '') => fetch(`${base}${PATH}${rest}`, { header
 const page = async (base, cookie, query) => (await get(base, cookie, query)).text();
 const idOf = (day) => takeId(day, takeOf(day).takeKey);
 const mark = (base, cookie, over = {}) => post(base, `${PATH}/mark`, { day: DAY, take: idOf(over.day || DAY), start: atOf(over.day || DAY), verdict: 'too-hard', note: '', ...over }, cookie);
+const pick = (base, cookie, choice, over = {}) => post(base, `${PATH}/pick`, { day: DAY, take: idOf(over.day || DAY), choice, ...over }, cookie);
 const cardOf = (html, day) => html.split('<section ').find((x) => x.includes(`data-day="${day}"`)).split('</section>')[0];
 const daysIn = (html) => [...html.matchAll(/data-day="(\d+)"/g)].map((m) => Number(m[1]));
 
@@ -148,7 +151,7 @@ test('when a day’s clip starts elsewhere, its old mark is kept as an earlier c
     restarted.add(DAY);
     const card = cardOf(await page(base, cookie), DAY);
     assert.match(card, /data-start="400" data-marked=""/);
-    assert.ok(!card.includes('aria-pressed="true"') && !card.includes('different jam'));
+    assert.ok(!card.includes('aria-pressed="true"') && !card.includes('or a different jam'));
     assert.match(card, /data-held><b>Earlier clip<\/b>[^<]*: Too hard: sung</);
     assert.ok(!/<textarea[^>]*>\s*sung/.test(card));
     assert.equal((await mark(base, cookie, { start: 135 })).status, 409);
@@ -176,6 +179,78 @@ test('a mark saved before starts were kept is for the clip its day had then: an 
     await mark(base, cookie, { day: DAY + 1, verdict: '' });
     const after = cardOf(await page(base, cookie), DAY + 1);
     assert.ok(/data-marked=""/.test(after) && !after.includes(`old ${DAY + 1}`));
+  });
+});
+
+test('a start picked by ear is kept with its day and take, said on the card, changed and taken off, and moves no clip', async () => {
+  await withGameApp(GAME, async ({ base, store, logger }) => {
+    const cookie = await signIn(base), line = async () => /data-picked data-copied-as="([^"]*)"( hidden)?>([^<]*)</.exec(cardOf(await page(base, cookie), DAY)).slice(1);
+    assert.deepEqual(await line(), ['', ' hidden', '']);
+    const words = { said: 'Your pick: the clip starts at 6:12. The game still starts it at 2:15.', copied: 'Clip start picked: 372 seconds in (6:12)' };
+    const res = await pick(base, cookie, '372');
+    assert.deepEqual([res.status, (await res.json()).data], [200, words]);
+    assert.deepEqual(await line(), [words.copied, undefined, words.said]);
+    assert.deepEqual(await store.jamPicks(1, 999), [{ day: DAY, take: idOf(DAY), start: 372, otherJam: false }]);
+    assert.equal((await (await get(base, cookie, '/clips')).json()).data.find((c) => c.day === DAY).at, 135);
+    assert.match((await (await pick(base, cookie, '135')).json()).data.copied, /^Clip start picked: 135 seconds in \(2:15\), as the game has it$/);
+    await pick(base, cookie, OTHER_JAM);
+    assert.deepEqual((await line()).slice(0, 1), ['Use a different jam']);
+    assert.match(cardOf(await page(base, cookie), DAY), /data-choose="other-jam" aria-pressed="true"/);
+    await pick(base, cookie, '');
+    assert.deepEqual(await line(), ['', ' hidden', '']);
+    assert.deepEqual(logger.lines.map((l) => l.fields), Array(4).fill({ day: DAY }));
+    assert.ok(!/372|6:12|Invented|198\d/.test(JSON.stringify(logger.lines)));
+  });
+});
+
+test('a pick is refused with no sign-in, off the end of the jam, for a day that is open or not here, or for a take the day has dropped', async (t) => {
+  t.after(() => redrawn.clear());
+  await withGameApp(GAME, async ({ base, store }) => {
+    const cookie = await signIn(base), status = async (choice, over) => (await pick(base, cookie, choice, over)).status;
+    assert.equal((await pick(base, null, '372')).status, 401);
+    assert.deepEqual([await status('661'), await status('x'), await status('-1'), await status('1.5'), await status('372', { day: OPEN_TO }), await status(OTHER_JAM, { day: OPEN_FROM }), await status('372', { day: 1 })],
+      [400, 400, 400, 400, 423, 423, 404]);
+    assert.deepEqual(await store.jamPicks(1, 999), []);
+    assert.equal(await status('660'), 200);
+    const before = idOf(DAY);
+    redrawn.add(DAY);
+    assert.equal(await status('372', { take: before }), 409);
+    const card = cardOf(await page(base, cookie), DAY);
+    assert.match(card, /data-copied-as="" hidden/);
+    assert.match(card, /data-held><b>Picked for a different jam<\/b>[^<]*: Clip start picked: 660 seconds in \(11:00\)</);
+  });
+});
+
+test('an open day shows what was picked for it and offers nothing to change it with', async () => {
+  let at = NOON;
+  await withGameApp({ ...GAME, now: () => at }, async ({ base }) => {
+    const cookie = await signIn(base);
+    await pick(base, cookie, '372');
+    assert.match(cardOf(await page(base, cookie), DAY), /data-picker/);
+    at = Date.UTC(2026, 11, 11 + DAY) - 14 * 3600_000;
+    assert.equal((await pick(base, cookie, '400')).status, 423);
+    const card = cardOf(await page(base, cookie), DAY);
+    assert.ok(card.includes('starts at 6:12') && !/data-pick |data-choose|data-scrub/.test(card));
+  });
+});
+
+test('the second heard in a piece of tape follows its mp3 frames, however their sizes swing, and is even where it has none', async () => {
+  const HUB = { clamp: (x, a, b) => Math.max(a, Math.min(b, x)) };
+  compileFunction(await readFile(new URL('../game/jam-take-client.js', import.meta.url), 'utf8'), ['HUB'])(HUB);
+  const { framesOf, byteShare, soundShare } = HUB.jamTake;
+  // MPEG 1 layer III at 44,100 a second: 128 kbit/s is 417 bytes a frame, 320 is 1,044. The slice starts inside a frame.
+  const frame = (bits, size) => { const b = Buffer.alloc(size); b.set([0xff, 0xfb, bits << 4, 0]); return b; };
+  const bytes = Buffer.concat([Buffer.alloc(100, 7), ...Array(10).fill(frame(9, 417)), ...Array(10).fill(frame(14, 1044))]), frames = framesOf(bytes);
+  assert.deepEqual([frames.length, frames[0], frames[10]], [20, 100 / bytes.length, 4270 / bytes.length]);
+  assert.equal(byteShare(frames, 0.5), 4270 / bytes.length);   // half the sound is well under half the bytes
+  for (const share of [0.1, 0.3, 0.5, 0.9]) assert.ok(Math.abs(soundShare(frames, byteShare(frames, share)) - share) < 1e-9);
+  assert.deepEqual([byteShare(frames, 1), soundShare(frames, 0), byteShare(framesOf(Buffer.alloc(500)), 0.25)], [1, 0, 0.25]);
+});
+
+test('singing readings go only with the clip they are of, and only where there are some', async () => {
+  await withGameApp({ ...GAME, jam: { takeOf, sung: { [idOf(DAY)]: [[10, 42]] } } }, async ({ base }) => {
+    const { data } = await (await get(base, await signIn(base), '/clips')).json();
+    assert.deepEqual(data.filter((c) => 'sung' in c).map((c) => [c.day, c.sung]), [[DAY, [[10, 42]]]]);
   });
 });
 

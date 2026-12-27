@@ -5,6 +5,9 @@ import { z } from 'zod';
 import { logger } from './logger.js';
 
 const blank = (v) => (v === '' ? undefined : v);
+function readJson(text, ctx) {
+  try { return JSON.parse(text); } catch { ctx.addIssue({ code: 'custom', message: 'must be JSON' }); return z.NEVER; }
+}
 
 // Required: the process cannot run correctly without these, so a bad value stops the boot.
 const required = z.object({
@@ -74,6 +77,14 @@ const optional = {
   DISCOBISCUITS_API_KEY: {
     feature: 'setlist pre-fill on /admin/game',
     schema: z.preprocess(blank, z.string().regex(/^[\x21-\x7e]{16,512}$/, 'must be 16 to 512 characters with no spaces').optional()),
+  },
+  // Where a singing detector, run elsewhere, heard a voice in Call the Jam's days to come, to show beside the tape on
+  // /admin/game/jams/upcoming: JSON, a mark's take id (server/game/jam-marks.js) -> [[from, to], ...] in seconds of the take.
+  // Kept here and not in the code, which is public. Unset or empty, that page shows no readings.
+  JAM_SUNG: {
+    feature: 'the singing readings on /admin/game/jams/upcoming',
+    schema: z.preprocess(blank, z.string().transform(readJson)
+      .pipe(z.record(z.string().regex(/^[0-9a-f]{16}$/), z.array(z.tuple([z.number().min(0), z.number().min(0)])).max(500), 'must be take ids, each with its stretches')).optional()),
   },
 };
 

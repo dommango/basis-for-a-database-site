@@ -117,6 +117,16 @@ test('a bad optional variable does not soften a bad required one', () => {
   assert.throws(() => readConfig({ PORT: 'eight', FEEDBACK_ADMIN_TOKEN: 'short' }), /Invalid environment: PORT/);
 });
 
+test('JAM_SUNG is optional, read as JSON, and anything else in it turns the readings off without a word of it logged', () => {
+  const take = '0123456789abcdef';
+  assert.equal(readConfig({ JAM_SUNG: '' }).JAM_SUNG, undefined);
+  assert.deepEqual(readConfig({ JAM_SUNG: `{"${take}":[[10,42.5]]}` }).JAM_SUNG, { [take]: [[10, 42.5]] });
+  for (const bad of ['secret words', '{"secret":[[1,2]]}', `{"${take}":[["secret",2]]}`]) {
+    assertDisabled({ JAM_SUNG: bad }, 'JAM_SUNG');
+    assert.ok(!JSON.stringify(readWithWarnings({ JAM_SUNG: bad }).warnings).includes('secret'));
+  }
+});
+
 test('DISCOBISCUITS_API_KEY is optional, never logged, and a key with spaces or too short turns pre-fill off', () => {
   assert.equal(readConfig({}).DISCOBISCUITS_API_KEY, undefined);
   assert.equal(readConfig({ DISCOBISCUITS_API_KEY: '' }).DISCOBISCUITS_API_KEY, undefined);

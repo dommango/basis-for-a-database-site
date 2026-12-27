@@ -74,7 +74,7 @@ const app = createApp({
   feedback: { store: stores.feedback, adminToken: config.FEEDBACK_ADMIN_TOKEN },
   game: { store: stores.game, adminToken: config.FEEDBACK_ADMIN_TOKEN,
     songs,
-    jam: { takeOf, tapeAt: tape?.at },
+    jam: { takeOf, tapeAt: tape?.at, sung: config.JAM_SUNG },
     source },
 });
 
