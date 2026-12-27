@@ -1279,7 +1279,7 @@ or a night is in it only if a note names one.
 
 The page is blind: no song or night is in it, its title or its address until **Show the answer** or **Pick the 16 seconds** is pressed, one day at a
 time. The one exception is the browser's own network tab: the page gets each recording's date from the server as it opens, and
-asks `api.relisten.net` for a night by its date when a clip is played.
+asks `api.relisten.net` for a night by its date when a clip or the whole jam is played.
 
 Testing it, by suite or by hand, uses invented jams only, because logs and pictures of a test end up in public pull
 requests. `node hub/tests/jam-preview.mjs [folder]` runs the real server on them. If a claim can only be shown with a real

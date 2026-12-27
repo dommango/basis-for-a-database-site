@@ -62,8 +62,9 @@
   // day's number and the seconds, nothing else, since this file is public and the day may be yet to come. Never put the
   // same seconds beside a take anywhere else (name-that-jam-list.js, say), or the two together tell the day. A day not
   // listed starts where its RULES say. Only the start moves: the take a day draws, and what a game scores, never look here.
-  // #14 is a stand-in, 35% of the way into its take. From #16 on each was chosen by measurement, not by ear: seventeen
+  // #14 is a stand-in, 35% of the way into its take. #16 to #31 were chosen by measurement, not by ear: seventeen
   // seconds in which two sound models found no singing and no talking, past the song's first sung part, and lively.
+  // From #32 on the site owner picks each by ear (server/game/jam-picks.js), and the picks are put in here by hand.
   // A clip the site owner has judged good by ear keeps the take and start they heard, whatever the models say of it.
   // Never add, change or drop a day that is open anywhere (openDays), or its players hear different clips: the tests
   // compare every open day with origin/main. The clock can't be the guard here, since it would drop a listed start
