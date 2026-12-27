@@ -104,8 +104,8 @@
   const RETIRED = new Set(['1999-10-19#3', '2003-04-11#8']);
   // A day drawn again: its number, and the number its draw is made with in place of it, which picks the pool and the hash.
   // Each number was chosen so that the draw lands on a clip already judged good or fair by ear, at the start it was heard
-  // from. A day to come may be drawn again before it opens anywhere, as when its song would come round too soon; the take
-  // it gives up is not retired.
+  // from. A day to come before LIST_FROM (the list never looks here) may be drawn again before it opens anywhere, as when
+  // its song would come round too soon; the take it gives up is not retired.
   // One open day, once: #15 was already open east of Europe when this came in, and a day open anywhere is never changed; it was
   // changed all the same, on the site owner's explicit order of 25 December 2026, because its clip was too indistinct to
   // name and nobody was on its board yet. Not a way to change any other open day.
