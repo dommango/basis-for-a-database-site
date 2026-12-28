@@ -1,29 +1,46 @@
 // Checks the live site the way a fan uses it, against the real tape hosts the offline suites never reach.
 // Usage: node .claude/skills/verify/live.mjs [--sha <commit>] [--url <address>]
-// --sha waits up to 10 minutes for that commit to be what the site serves. Exit: 0 passed, 1 a check failed, 2 not deployed.
+// --sha waits up to 10 minutes for the site to serve that commit, or a later one built on it.
+// Exit: 0 passed, 1 a check failed, 2 not deployed, 3 the checks could not run (a bad --sha, or no browser).
 // Changes nothing: every request that is not a GET is answered here, and visitor counts and error reports are dropped.
 // Prints no song or night of an open Call the Jam day.
+import { execFileSync } from 'node:child_process';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { browser, reporter, assert, sleep } from '../../../hub/tests/harness.mjs';
 
-const { values: { url, sha } } = parseArgs({ options: { url: { type: 'string', default: 'https://basis-for-a-database.up.railway.app' }, sha: { type: 'string' } } });
+const { values: { url: address, sha } } = parseArgs({ options: { url: { type: 'string', default: 'https://basis-for-a-database.up.railway.app' }, sha: { type: 'string' } } });
+const url = address.replace(/\/+$/, '');
+const here = dirname(fileURLToPath(import.meta.url));
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' };
-const DEPLOY_WAIT = 600000, READY_WAIT = 20000;
+const DEPLOY_WAIT = 600000, READY_WAIT = 20000, SETTLE = 1000;
 const LISTENS = 3, TYPICAL_MS = 5000, SLOWEST_MS = 12000, GIVE_UP_MS = 30000;   // Call the Jam, from the press to sound
 const LOUD = 0.001;   // the peak a clip must reach to count as sound
 const STALE_DAYS = 2;
 const DEALS = 20;
 
 async function released() {
-  const html = await (await fetch(url, { cache: 'no-store' })).text();
+  const html = await (await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(READY_WAIT) })).text();
   return html.match(/release:\s*"([0-9a-f]{7,40})"/i)?.[1] ?? null;
+}
+
+// Whether `live` is the commit asked for, or a later one that holds it: another merge can deploy over it during the wait.
+function holds(live) {
+  if (live.startsWith(sha) || sha.startsWith(live)) return true;
+  const git = (...args) => execFileSync('git', ['-C', here, ...args], { stdio: 'ignore', timeout: READY_WAIT });
+  try {
+    git('fetch', '--quiet', 'origin', 'main');
+    git('merge-base', '--is-ancestor', sha, live);
+    return true;
+  } catch { return false; }
 }
 
 async function waitForDeploy() {
   const ends = Date.now() + DEPLOY_WAIT;
   for (;;) {
     const live = await released().catch(() => null);
-    if (live && (live.startsWith(sha) || sha.startsWith(live))) return true;
+    if (live && holds(live)) return true;
     if (Date.now() > ends) { console.log(`NOT DEPLOYED wanted ${sha}, the site serves ${live ?? 'no commit it names'}`); return false; }
     await sleep(15000);
   }
@@ -47,8 +64,14 @@ const listenIn = () => {
   }));
 };
 
+let shut = async () => {};
+
+// Opens the site in a fresh browser context, closing the one before. The last one stays open, so a failed check can be screenshotted.
 async function open(b, hash = '') {
+  await shut();
   const ctx = await b.newContext(PHONE), page = await ctx.newPage(), errors = [];
+  shut = () => ctx.close();
+  r.setPage(page);
   await ctx.route('**/*', (route) => {
     const q = route.request();
     if (/goatcounter|sentry/.test(new URL(q.url()).hostname)) return route.fulfill({ contentType: 'text/javascript', body: '' });
@@ -59,21 +82,21 @@ async function open(b, hash = '') {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${url}/${hash}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__hub?.ready, null, { timeout: READY_WAIT });
-  r.setPage(page);
-  return { page, errors, close: () => ctx.close() };
+  assert(await page.evaluate(() => !!window.__hub.ctx()), 'the page opened but its archive data did not load');
+  return { page, errors };
 }
 
 async function pressToSound(b) {
-  const { page, close } = await open(b, '#name-that-jam');
+  const { page } = await open(b, '#name-that-jam');
+  const t0 = Date.now();
+  await page.click('.nj-play');
   try {
-    const t0 = Date.now();
-    await page.click('.nj-play');
     await page.waitForFunction((loud) => window.__peak() > loud, LOUD, { timeout: GIVE_UP_MS, polling: 50 });
     return Date.now() - t0;
   } catch (e) {
     if (e.name === 'TimeoutError') return Infinity;
     throw e;
-  } finally { await close(); }
+  }
 }
 
 // Deals another night, passing over those with no recording, and presses Play once. Answers the night it played.
@@ -102,24 +125,23 @@ const secs = (ms) => (ms === Infinity ? `none in ${GIVE_UP_MS / 1000} s` : `${(m
 
 async function checks(b) {
   await r.check('L1', 'the home page opens on a phone with no script errors and no sideways scroll', async () => {
-    const { page, errors, close } = await open(b);
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const { page, errors } = await open(b);
+    await sleep(SETTLE);
+    // Against the screen itself: a phone's innerWidth grows to fit a page that is too wide.
+    const over = await page.evaluate((wide) => document.documentElement.scrollWidth - wide, PHONE.viewport.width);
     assert(!errors.length, errors.join('; '));
     assert(over <= 0, `${over} px wider than the screen`);
-    await close();
   });
   await r.check('L2', 'no announced show is still waiting for its setlist', async () => {
-    const { page, close } = await open(b);
+    const { page } = await open(b);
     const [upcoming, newest] = await page.evaluate(() => { const D = window.__hub.ctx().data; return [D.upcoming.map((s) => s.date), D.shows.at(-1).date]; });
     const cutoff = new Date(Date.now() - STALE_DAYS * 864e5).toISOString().slice(0, 10), late = upcoming.filter((d) => d < cutoff);
     assert(!late.length, `played but not in the archive: ${late.join(', ')}`);
-    await close();
     return `newest night ${newest}`;
   });
   await r.check('L3', 'Play this night plays the night on screen on the first press, twice running', async () => {
-    const { page, close } = await open(b);
+    const { page } = await open(b);
     const nights = [await playDealtNight(page), await playDealtNight(page)];
-    await close();
     return nights.join(' then ');
   });
   await r.check('L4', `Call the Jam is heard within ${TYPICAL_MS / 1000} s of Play, typically`, async () => {
@@ -131,8 +153,11 @@ async function checks(b) {
   });
 }
 
-if (sha && !await waitForDeploy()) process.exit(2);
-console.log(`Checking ${url} at commit ${await released() ?? 'unknown'}`);
-const b = await browser({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const cannotRun = (why) => { console.log(`COULD NOT RUN ${why}`); process.exit(3); };
+
+if (sha !== undefined && !/^[0-9a-f]{7,40}$/.test(sha)) cannotRun(`--sha needs a commit of 7 to 40 hex digits, not "${sha}"`);
+const b = await browser().catch((e) => cannotRun(e.message.split('\n')[0]));
+if (sha && !await waitForDeploy()) { await b.close(); process.exit(2); }
+console.log(`Checking ${url} at commit ${await released().catch(() => null) ?? 'unknown'}`);
 await checks(b).finally(() => b.close());
 process.exit(r.summary() ? 1 : 0);

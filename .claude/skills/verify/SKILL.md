@@ -19,6 +19,7 @@ description: Check the live Basis for a Database site after a merge deploys, or 
 - Exit 0: say what passed, with the Call the Jam waits.
 - Exit 1: the site is broken for fans now. Run it once more. If it fails again, report it before anything else, with the
   failing line and the screenshot in `hub/test-results/`. If only L3 or L4 fails, time archive.org itself before blaming the merge.
-- Exit 2: that commit is not live. Look at the Railway deploy; do not report the change as shipped.
+- Exit 2: neither that commit nor a later one holding it is live. Look at the Railway deploy; do not report the change as shipped.
+- Exit 3, or any exit with no PASS or FAIL line: the checks did not run. Fix the setup (step 1); it says nothing about the site.
 
 Never name an open Call the Jam day's song or night in a report. When a fan finds a break this missed, add a check for it to `live.mjs`.

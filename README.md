@@ -205,6 +205,8 @@ server/         Express app: serves hub/dist/
                  heard, marked and given a start by ear at /admin/game/jams/upcoming (jam-preview*.js, jam-marks.js, jam-picks.js,
                  jam-picker-client.js, jam-take-client.js)
   tests/        node:test unit/integration tests
+.claude/skills/verify/
+                A skill for coding agents: live.mjs checks the live site after a deploy. Not part of npm test or CI
 ```
 
 ## Data pipeline
