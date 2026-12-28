@@ -89,8 +89,9 @@
     const { FIVE } = HUB.sixer, { OPENER_BONUS, ENCORE_BONUS } = HUB.sixerScore, { least, most } = HUB.fiveRuns.POINTS;
     const worth = run.openAll ? `each of your five songs earns its points if it’s played that night. Points run from ${least} for a likely song to ${most} for a long shot. `
       : `each of your ${FIVE} songs earns its Sixer Card points if it is played that night. `;
+    const swap = run.openAll ? 'If one you’ve already saved is played on an earlier night, swap it before the lock: left in, it scores only if it’s played again on your night. ' : '';
     return `How it scores: ${worth}Tag one as the opener for ${OPENER_BONUS} more if it opens the night, and one for the encore for ${ENCORE_BONUS} more if it is played in the encore. `
-      + 'A song played earlier in the run can\'t be picked. Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.';
+      + `A song played earlier in the run can't be picked. ${swap}Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.`;
   }
 
   function ledeFor(run) {
@@ -98,7 +99,8 @@
     return `: five songs for each night ${run.place}. Pick any night ahead of time; each one locks at show time.`;
   }
 
-  // The songs on a saved five that an earlier night has since played: they can't score again, so say so.
+  // The songs on a saved five that an earlier night has since played: left in, they score only if they're
+  // played again on the five's own night, so say so.
   function played(five, rows) {
     const offered = new Set(rows.map((r) => r.title));
     return five.picks.filter((t) => !offered.has(t));
@@ -114,7 +116,8 @@
     v.five = usable(start, rows);
     const gone = night.five === 'open' ? played(start, rows) : [];
     v.swap.hidden = !gone.length;
-    v.swap.textContent = gone.length ? `Already played this run: ${gone.join(', ')}. Pick ${gone.length === 1 ? 'another song' : 'other songs'} and save again.` : '';
+    const [others, again] = gone.length === 1 ? ['another song', 'it scores only if it’s'] : ['other songs', 'they score only if they’re'];
+    v.swap.textContent = gone.length ? `Already played this run: ${gone.join(', ')}. Pick ${others} and save again, or ${again} played again that night.` : '';
     v.nameEl.value = v.name;
     render(v);
   }

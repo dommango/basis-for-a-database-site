@@ -119,12 +119,13 @@ await r.check('WR2', 'Every night can be saved ahead of time, and the likeliest-
   await page.close();
 });
 
-await r.check('WR3', 'Once a night is played, a pick saved for a later night that it used up is named, and the page still opens on the next open night', async () => {
+await r.check('WR3', 'Once a night is played, a pick saved for a later night that it used up is named, with what it can still score, and the page still opens on the next open night', async () => {
   clock.at = Date.parse(PORTLAND.starts[0]) + 4 * HOUR;
   await played(PORTLAND, 0, [[T[0], T[5]], [T[1]]], [T[2]]);
   const page = await open(), s = await seen(page);
   assert(s.i === 1 && s.open, JSON.stringify([s.i, s.note]));
-  assert(s.swap && s.swap.startsWith(`Already played this run: ${T[5]}.`), String(s.swap));
+  assert(s.swap === `Already played this run: ${T[5]}. Pick another song and save again, or it scores only if it’s played again that night.`, String(s.swap));
+  assert(s.rules.includes('A song played earlier in the run can\'t be picked. If one you’ve already saved is played on an earlier night, swap it before the lock: left in, it scores only if it’s played again on your night. Free to play'), s.rules);
   assert(!s.picks.includes(T[5]), 'a used-up song is still picked');
   assert(s.result && s.board, 'no result or board for the scored night');
   await page.close();
@@ -201,7 +202,7 @@ await r.check('WR7', 'Portland’s final board and Ardmore stay a press away, ea
   assert(JSON.stringify(await rowsOf(page)) === JSON.stringify(rows), 'Portland’s prices moved');
   await turn(page, 'sixer-2026');
   const ardmore = await seen(page);
-  assert(ardmore.tabs === 6 && /Sixer Card points/.test(ardmore.rules) && !/from 2 for a likely/.test(ardmore.rules), JSON.stringify(ardmore));
+  assert(ardmore.tabs === 6 && /Sixer Card points/.test(ardmore.rules) && !/from 2 for a likely|already saved/.test(ardmore.rules), JSON.stringify(ardmore));
   const card = await page.evaluate(() => window.HUB.sixer.prices(window.__hub.view('tonights-five').ctx).rows.map((x) => x.points).join());
   assert(card === (await rowsOf(page)).map((x) => x.points).join(), 'Ardmore’s prices are not the Sixer Card’s');
   await page.close();
