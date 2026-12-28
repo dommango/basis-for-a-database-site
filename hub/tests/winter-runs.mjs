@@ -119,7 +119,19 @@ await r.check('WR2', 'Every night can be saved ahead of time, and the likeliest-
   await page.close();
 });
 
-await r.check('WR3', 'Once a night is played, a pick saved for a later night that it used up is named, with what it can still score, and the page still opens on the next open night', async () => {
+await r.check('WR3', 'Once a night is played, a pick saved for a later night that it used up is named, with what it can still score, and the page still opens on the next open night; one never saved is named with no score to come', async () => {
+  const small = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  const drafter = await b.newContext(small), draft = await open(drafter);
+  await tab(draft, 1);
+  await pick(draft, [T[5]]);
+  await draft.close();
+  // The same player's device, copied, with a played song added to the saved five and not saved again.
+  const editor = await b.newContext({ ...small, storageState: await phone.storageState() }), edit = await open(editor);
+  await tab(edit, 1);
+  const spare = (await seen(edit)).picks.find((t) => t !== T[5]);
+  await edit.evaluate((t) => [...document.querySelectorAll('#tonights-five .sx-drop')].find((n) => n.dataset.title === t).click(), spare);
+  await pick(edit, [T[0]]);
+  await edit.close();
   clock.at = Date.parse(PORTLAND.starts[0]) + 4 * HOUR;
   await played(PORTLAND, 0, [[T[0], T[5]], [T[1]]], [T[2]]);
   const page = await open(), s = await seen(page);
@@ -129,6 +141,12 @@ await r.check('WR3', 'Once a night is played, a pick saved for a later night tha
   assert(!s.picks.includes(T[5]), 'a used-up song is still picked');
   assert(s.result && s.board, 'no result or board for the scored night');
   await page.close();
+  const unsaved = await seen(await open(drafter)), edited = await seen(await open(editor));
+  assert(unsaved.i === 1 && unsaved.swap === `Already played this run: ${T[5]}. Pick another song and save again.`, String(unsaved.swap));
+  const named = [`${T[5]}, ${T[0]}`, `${T[0]}, ${T[5]}`].map((t) => `Already played this run: ${t}. Pick other songs and save again.`);
+  assert(edited.i === 1 && named.includes(edited.swap), String(edited.swap));
+  await drafter.close();
+  await editor.close();
 });
 
 await r.check('WR4', 'A pick played only on a later night earns nothing, and once its night is scored it is marked not played', async () => {

@@ -99,8 +99,8 @@
     return `: five songs for each night ${run.place}. Pick any night ahead of time; each one locks at show time.`;
   }
 
-  // The songs on a saved five that an earlier night has since played: left in, they score only if they're
-  // played again on the five's own night, so say so.
+  // The songs on a saved or drafted five that an earlier night has since played: left in a saved one, they
+  // score only if they're played again on the five's own night, so say so.
   function played(five, rows) {
     const offered = new Set(rows.map((r) => r.title));
     return five.picks.filter((t) => !offered.has(t));
@@ -117,7 +117,8 @@
     const gone = night.five === 'open' ? played(start, rows) : [];
     v.swap.hidden = !gone.length;
     const [others, again] = gone.length === 1 ? ['another song', 'it scores only if it’s'] : ['other songs', 'they score only if they’re'];
-    v.swap.textContent = gone.length ? `Already played this run: ${gone.join(', ')}. Pick ${others} and save again, or ${again} played again that night.` : '';
+    const left = saved && gone.every((t) => saved.picks.includes(t)) ? `, or ${again} played again that night` : '';
+    v.swap.textContent = gone.length ? `Already played this run: ${gone.join(', ')}. Pick ${others} and save again${left}.` : '';
     v.nameEl.value = v.name;
     render(v);
   }
