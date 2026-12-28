@@ -129,21 +129,33 @@ test('a ranked card is ranked among every night the archive scores', () => {
   }
 });
 
-test('each fan\'s soundtrack: Home Again, the kind of fan\'s two songs around their own best take, I Remember When, then Magellan', () => {
+// The fan's best rated night with a song on tape, a tie going to the earlier night: worked out here from the
+// archive's ratings, which move with every vote, so no test names the night or the song it gives.
+const songOnTape = (s, t) => !!(s.source && t.tapeSecs && ctx.derived.isSong(t.song));
+const bestTapedNight = (id) => nightsOf(id).filter((s) => s.tracks.some((t) => songOnTape(s, t)))
+  .reduce((best, s) => ((s.cal || 0) > (best.cal || 0) || ((s.cal || 0) === (best.cal || 0) && s.i < best.i) ? s : best));
+
+test('each fan\'s soundtrack: Home Again, the kind of fan\'s two songs around a song from their own best rated taped night, I Remember When, then Magellan', () => {
   const T2 = (m) => `${T(m.show.tracks[m.k].song)} ${m.show.date}`;
+  // Each kind's two songs, then the spare that steps in when one of them is the fan's own song.
+  const HOMETOWN = ['Hometown Regular', ['I-Man 2002-12-29', 'Helicopters 2002-10-05', 'Crickets 2004-12-31']];
   const want = {
-    a: ['Hometown Regular', 'I-Man 2002-12-29', 'Loose Change 2017-04-29', 'Helicopters 2002-10-05'],
-    b: ['Old School', 'Mindless Dribble 2001-09-01', 'Basis for a Day 1999-04-09', 'Shem-Rah Boo 2002-10-05'],
-    c: ['First Run', 'Story of the World 2001-09-01', '7-11 2025-02-26', 'Hot Air Balloon 2002-10-05'],
-    d: ['Hometown Regular', 'I-Man 2002-12-29', 'House Dog Party Favor 2026-07-26', 'Helicopters 2002-10-05'],
-    // Basis for a Day is the lifer's own song, so the spare, Morph Dusseldorf, takes its place.
-    e: ['Lifer', 'Above the Waves 2001-09-01', 'Basis for a Day 1999-04-09', 'Morph Dusseldorf 2005-05-27'],
+    a: HOMETOWN,
+    b: ['Old School', ['Mindless Dribble 2001-09-01', 'Shem-Rah Boo 2002-10-05', 'Vassillios 1999-12-30']],
+    c: ['First Run', ['Story of the World 2001-09-01', 'Hot Air Balloon 2002-10-05', 'Save the Robots 2002-10-05']],
+    d: HOMETOWN,
+    e: ['Lifer', ['Basis for a Day 1999-04-09', 'Above the Waves 2001-09-01', 'Morph Dusseldorf 2005-05-27']],
   };
-  for (const [id, [kind, one, own, two]] of Object.entries(want)) {
-    const { soundtrack: st, tape } = factsOf(id);
+  for (const [id, [kind, songs]] of Object.entries(want)) {
+    const { soundtrack: st, tape } = factsOf(id), own = st.parts[2].moment, best = bestTapedNight(id);
     assert.equal(st.kind.name, kind, id);
-    assert.deepEqual(st.parts.map((p) => T2(p.moment)), ['Home Again 2007-07-19', one, own, two, 'I Remember When 2004-12-31', 'Magellan 2001-12-30'], id);
-    assert.equal(st.parts[2].moment, tape, `${id}: the middle song is the film's tape`);
+    assert.equal(own.show.date, best.date, `${id}: the middle song is from their best rated taped night`);
+    assert.equal(own.show.i, best.i, `${id}: and from that very show`);
+    assert.ok(songOnTape(own.show, own.show.tracks[own.k]), `${id}: the middle song is on tape`);
+    const ownTitle = T(own.show.tracks[own.k].song);
+    const [one, two] = songs.filter((x) => x.replace(/ \S+$/, '') !== ownTitle);
+    assert.deepEqual(st.parts.map((p) => T2(p.moment)), ['Home Again 2007-07-19', one, T2(own), two, 'I Remember When 2004-12-31', 'Magellan 2001-12-30'], id);
+    assert.equal(own, tape, `${id}: the middle song is the film's tape`);
   }
 });
 
