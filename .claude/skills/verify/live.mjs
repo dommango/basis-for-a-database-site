@@ -17,12 +17,12 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
 const DEPLOY_WAIT = 600000, READY_WAIT = 20000, SETTLE = 1000;
 const LISTENS = 3, TYPICAL_MS = 5000, SLOWEST_MS = 12000, GIVE_UP_MS = 30000;   // Call the Jam, from the press to sound
 const LOUD = 0.001;   // the peak a clip must reach to count as sound
-const STALE_DAYS = 2;
+const STALE_DAYS = 2, RECENT_DAYS = 60;
 const DEALS = 20;
 
 async function released() {
   const html = await (await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(READY_WAIT) })).text();
-  return html.match(/release:\s*"([0-9a-f]{7,40})"/i)?.[1] ?? null;
+  return html.match(/\/commit\/([0-9a-f]{7,40})"/)?.[1] ?? null;
 }
 
 // Whether `live` is the commit asked for, or a later one that holds it: another merge can deploy over it during the wait.
@@ -63,6 +63,8 @@ const listenIn = () => {
     return wave.reduce((top, x) => Math.max(top, Math.abs(x)), 0);
   }));
 };
+
+const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 
 let shut = async () => {};
 
@@ -132,12 +134,18 @@ async function checks(b) {
     assert(!errors.length, errors.join('; '));
     assert(over <= 0, `${over} px wider than the screen`);
   });
-  await r.check('L2', 'no announced show is still waiting for its setlist', async () => {
+  await r.check('L2', 'no show is still waiting for its setlist', async () => {
     const { page } = await open(b);
-    const [upcoming, newest] = await page.evaluate(() => { const D = window.__hub.ctx().data; return [D.upcoming.map((s) => s.date), D.shows.at(-1).date]; });
-    const cutoff = new Date(Date.now() - STALE_DAYS * 864e5).toISOString().slice(0, 10), late = upcoming.filter((d) => d < cutoff);
-    assert(!late.length, `played but not in the archive: ${late.join(', ')}`);
-    return `newest night ${newest}`;
+    const { missing, empty, newest } = await page.evaluate(([since, cutoff]) => {
+      const D = window.__hub.ctx().data, late = (s) => s.date < cutoff, dates = (list) => list.map((s) => s.date);
+      return {
+        missing: dates(D.upcoming.filter(late)),
+        empty: dates(D.shows.filter((s) => s.date >= since && late(s) && !s.tracks.length && s.reason !== 'cancelled')),
+        newest: D.shows.findLast((s) => s.tracks.length)?.date,
+      };
+    }, [daysAgo(RECENT_DAYS), daysAgo(STALE_DAYS)]);
+    assert(!missing.length && !empty.length, `played but not in the archive: ${missing.join(', ') || 'none'}; in the archive with no setlist: ${empty.join(', ') || 'none'}`);
+    return `newest night with a setlist ${newest}`;
   });
   await r.check('L3', 'Play this night plays the night on screen on the first press, twice running', async () => {
     const { page } = await open(b);
