@@ -4281,7 +4281,7 @@ for (const [label, opts] of [['desk', {}], ['phone', { viewport: { width: 375, h
     assert(source.sameNight.includes('2006-11-25 Echoes'), 'Echoes 2006-11-25 is not read as finished the same night: ' + source.sameNight);
     assert(source.sameNight.includes('2026-12-19 Spraypaint'), 'Spraypaint 2026-12-19, named by a setlist note, is not read as finished the same night: ' + source.sameNight);
     const has = (song, from, to) => rows.some((x) => x.song === song && x.from === from && (!to || x.to === to));
-    assert(has('Hot Air Balloon', '2017-06-03', '2017-09-23'), 'the 2017 Hot Air Balloon pair, marked on both nights, is missing');
+    assert(has('Save the Robots', '2017-06-03', '2017-08-24'), 'the 2017 Save the Robots pair, marked on both nights, is missing');
     for (const [song, from, to] of [['Magellan', '2003-04-10', '2003-04-12'], ['Helicopters', '2002-05-03', '2002-05-05']]) {
       assert(has(song, from, to), `${song} ${from} to ${to}, named by a setlist note, is missing`);
     }
