@@ -81,6 +81,7 @@
 .sx-rank{flex:none;min-width:2ch;color:var(--text-muted)}
 .sx-score{flex:none;margin-left:auto;font-size:.8125rem;color:var(--return)}
 .sx-hit{color:var(--return);font-weight:600}
+.sx-miss{color:var(--text-muted)}
 .sx-tick{flex:none}
 .sx-you{padding-inline:12px;background:var(--surface-raised);box-shadow:inset 3px 0 0 var(--return),inset 0 -1px 0 var(--rule)}
 .sx-you-tag{flex:none;padding:1px 6px;font:600 .6875rem var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--surface);background:var(--return)}

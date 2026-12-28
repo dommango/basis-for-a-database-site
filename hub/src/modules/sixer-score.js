@@ -7,9 +7,8 @@
 //    run's segues breaks a tie.
 //  - Tonight's Five: each of the five played that night earns its points; the song tagged as the
 //    opener earns OPENER_BONUS more if it opened the night, and the one tagged for the encore
-//    ENCORE_BONUS more if it was played in the encore. On a run whose nights open together, one
-//    played on a later night instead earns half its points, rounded up. Its five are picked from the songs not yet
-//    played on a confirmed night before it.
+//    ENCORE_BONUS more if it was played in the encore. A song played only on another night earns nothing. Its
+//    five are picked from the songs not yet played on a confirmed night before it.
 (function () {
   const OPENER_BONUS = 5;
   const ENCORE_BONUS = 3;
@@ -43,20 +42,13 @@
       off: Math.abs(card.segues - facts.segues) };
   }
 
-  // The songs played on the confirmed nights after night i.
-  const laterThan = (nights, i) => new Set(nights.slice(i + 1).filter((n) => n.setlist).flatMap((n) => songsOf(n.setlist)));
-  const half = (points) => Math.ceil(points / 2);
-
-  // later: the songs played later in the run (laterThan), on a run that gives half points for them; `late`
-  // is then the picks that earned them.
-  function fiveScore(five, setlist, prices, later = null) {
+  function fiveScore(five, setlist, prices) {
     if (!setlist) return null;
     const played = new Set(songsOf(setlist)), hits = five.picks.filter((t) => played.has(t));
     const opener = five.opener ? firstOf(setlist) === five.opener : null;
     const encore = five.encore ? setlist.encore.includes(five.encore) : null;
-    const late = later ? five.picks.filter((t) => !played.has(t) && later.has(t)) : [];
-    const points = pointsOf(hits, prices) + (opener ? OPENER_BONUS : 0) + (encore ? ENCORE_BONUS : 0) + late.reduce((a, t) => a + half(pointsOf([t], prices)), 0);
-    return { points, hits, opener, encore, ...(later ? { late } : {}) };
+    const points = pointsOf(hits, prices) + (opener ? OPENER_BONUS : 0) + (encore ? ENCORE_BONUS : 0);
+    return { points, hits, opener, encore };
   }
 
   // Rows in order with a rank each; rows that tie on `same` share it (1, 2, 2, 4).
@@ -78,20 +70,18 @@
   }
 
   // One night's fives with their scores, most points first; unscored (no setlist yet) in the order they came.
-  function nightBoard(fives, setlist, prices, later = null) {
-    const rows = fives.map((five) => ({ ...five, score: fiveScore(five, setlist, prices, later) }));
+  function nightBoard(fives, setlist, prices) {
+    const rows = fives.map((five) => ({ ...five, score: fiveScore(five, setlist, prices) }));
     if (!setlist) return rows.map((r) => ({ ...r, rank: null }));
     return ranked(rows, (a, b) => b.score.points - a.score.points || byName(a, b), (a, b) => a.score.points === b.score.points);
   }
 
-  // halves: whether the run gives half points for a song played later.
   // Each player's scored nights added up: { player, name (their latest), points, nights, best, hits }.
-  function fiveRunBoard(fives, nights, prices, halves = false) {
+  function fiveRunBoard(fives, nights, prices) {
     const setlists = new Map(nights.filter((n) => n.setlist).map((n) => [n.date, n.setlist]));
-    const later = new Map(halves ? nights.map((n, i) => [n.date, laterThan(nights, i)]) : []);
     const players = new Map();
     for (const five of fives) {
-      const s = fiveScore(five, setlists.get(five.night), prices, later.get(five.night) || null);
+      const s = fiveScore(five, setlists.get(five.night), prices);
       if (!s) continue;
       const p = players.get(five.player) || { player: five.player, name: five.name, points: 0, nights: 0, best: 0, hits: 0 };
       players.set(five.player, { ...p, name: five.name, points: p.points + s.points, nights: p.nights + 1, best: Math.max(p.best, s.points), hits: p.hits + s.hits.length });
@@ -119,6 +109,6 @@
     return prices.rows.filter((r) => !before.has(r.title));
   }
 
-  HUB.sixerScore = Object.freeze({ OPENER_BONUS, ENCORE_BONUS, songsOf, firstOf, lastOf, laterThan, half, runFacts, cardScore, fiveScore,
+  HUB.sixerScore = Object.freeze({ OPENER_BONUS, ENCORE_BONUS, songsOf, firstOf, lastOf, runFacts, cardScore, fiveScore,
     cardBoard, nightBoard, fiveRunBoard, badges, pool });
 })();

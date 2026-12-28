@@ -1037,7 +1037,7 @@ Portland and Colorado (`RUNS` in `server/game/run.js`, held to `hub/src/modules/
 - A song is worth half a point over its chance of being played on any one night, from 2 to 12. The chance
   comes from how often it has been played lately and how long since its last play; `five-runs.js` holds the
   fitted weights and how they were tried.
-- A pick played on a later night of the run instead earns half its points, rounded up.
+- Each of the five songs earns its points if it's played that night. One played only on another night earns nothing.
 - Prices don't move with the run's own setlists. Portland's come from the archive before 31 December; Colorado's count
   Portland's setlists too, which the server sends with the run (`prior`).
 - Colorado opens once Portland's last setlist is confirmed, or at noon Eastern on 4 January

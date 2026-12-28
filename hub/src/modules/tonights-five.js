@@ -1,8 +1,8 @@
 // Tonight's Five: five songs for one night of a run (five-runs.js), from the songs the run hasn't played
 // yet, one of them tagged for the night's opener and one for its encore. On the runs after Ardmore every
-// night is open from the start, and a pick played on a later night earns half; at Ardmore each night opened
-// once the night before it had a confirmed setlist. A five changes freely until the server's clock reaches
-// its start, every five for it is shown then, and it is scored once its own setlist is in (sixer-score.js).
+// night is open from the start; at Ardmore each night opened once the night before it had a confirmed
+// setlist. A five changes freely until the server's clock reaches its start, every five for it is shown
+// then, and it is scored once its own setlist is in (sixer-score.js).
 // The page opens on the run the server says is on now; the others, over or still to come, are a press away.
 (function () {
   const { el, fmt } = HUB;
@@ -87,7 +87,7 @@
 
   function rulesFor(run) {
     const { FIVE } = HUB.sixer, { OPENER_BONUS, ENCORE_BONUS } = HUB.sixerScore, { least, most } = HUB.fiveRuns.POINTS;
-    const worth = run.openAll ? `each of your ${FIVE} songs earns its points if it is played that night, from ${least} for a likely one to ${most} for a long shot. Played on a later night of the run instead, it earns half. `
+    const worth = run.openAll ? `each of your five songs earns its points if it’s played that night. Points run from ${least} for a likely song to ${most} for a long shot. `
       : `each of your ${FIVE} songs earns its Sixer Card points if it is played that night. `;
     return `How it scores: ${worth}Tag one as the opener for ${OPENER_BONUS} more if it opens the night, and one for the encore for ${ENCORE_BONUS} more if it is played in the encore. `
       + 'A song played earlier in the run can\'t be picked. Free to play, for bragging rights and badges. Setlists come from discobiscuits.net.';
@@ -222,7 +222,7 @@
     const ok = !!saved && (night.five !== 'open' || same(v.five, own(saved)));
     v.share.hidden = !ok;
     if (!ok) return;
-    const F = HUB.fiveShare.facts(saved, v.i, night.started, night.setlist, v.prices, v.run.id, HUB.fiveBoard.laterOf(v, v.i));
+    const F = HUB.fiveShare.facts(saved, v.i, night.started, night.setlist, v.prices, v.run.id);
     const key = JSON.stringify(F);
     if (key === v.pictureOf) return;
     v.pictureOf = key;

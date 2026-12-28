@@ -1,5 +1,5 @@
 // Acceptance checks for Tonight's Five on the runs after Ardmore, Portland and Colorado, played end to end on a
-// phone against the real game server: WR1 to WR15.
+// phone against the real game server: WR1 to WR16.
 // Usage: node tests/winter-runs.mjs   (after the export and build; holds on the fixture archive too)
 //
 // Served as in tests/tonights-five.mjs: the site's own app, a throwaway file store, and one clock for the server,
@@ -75,7 +75,7 @@ await r.check('WR1', 'Portland leads: three nights, all open, each song with its
   assert(JSON.stringify(s.runs) === JSON.stringify([['Colorado', 'false'], ['Portland', 'true'], ['Ardmore', 'false']]), JSON.stringify(s.runs));
   assert(s.note === 'Night 1 is open for picks. Picks lock at 8:00 pm Pacific (11:00 pm Eastern) on Thursday 31 December.', s.note);
   assert(/% a night/.test(s.first), s.first);
-  assert(/from 2 for a likely one to 12 for a long shot/.test(s.rules) && /it earns half/.test(s.rules), s.rules);
+  assert(/each of your five songs earns its points if it’s played that night\. Points run from 2 for a likely song to 12 for a long shot\./.test(s.rules) && !/half/.test(s.rules), s.rules);
   assert(rows.every((x) => x.points === Math.max(2, Math.min(12, Math.round(0.5 / x.rate)))), 'a price is off its chance');
   await tab(page, 2);
   const last = await seen(page);
@@ -130,17 +130,40 @@ await r.check('WR3', 'Once a night is played, a pick saved for a later night tha
   await page.close();
 });
 
-await r.check('WR4', 'A pick played on a later night earns half, on the reader’s result, and the run’s board', async () => {
+await r.check('WR4', 'A pick played only on a later night earns nothing, and once its night is scored it is marked not played', async () => {
+  // A second player whose only five, for Night 2, will hit nothing.
+  const other = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), quietFan = await open(other);
+  await pick(quietFan, T.slice(10, 15));
+  await quietFan.locator('#tonights-five .sx-name').fill('Quiet Fan');
+  await save(quietFan);
+  await quietFan.close();
   clock.at = Date.parse(PORTLAND.starts[1]) + 4 * HOUR;
   await played(PORTLAND, 1, [[T[3], 'A Song Nobody Picked']]);
-  const page = await open();
-  const total = await page.evaluate(() => { const v = window.__hub.view('tonights-five'); return window.HUB.sixerScore.fiveRunBoard(v.fives, v.nights, v.prices, true)[0].points; });
-  const want = points(T[0]) + points(T[1]) + points(T[2]) + Math.ceil(points(T[3]) / 2);
-  assert(total === want, `${total}, wanted ${want}`);
+  const page = await open(), want = points(T[0]) + points(T[1]) + points(T[2]);
   await tab(page, 0);
-  const board = await page.locator('#tonights-five section[aria-label="Every five for the night"]').evaluate((n) => n.textContent);
-  assert(board.includes(`${want} points`) && board.includes(T[3]), `want ${want}: ${board}`);
-  assert(await page.locator('#tonights-five [aria-label="Played later, half points:"]').count() >= 1, 'no half mark');
+  const board = page.locator('#tonights-five section[aria-label="Every five for the night"]');
+  assert((await board.textContent()).includes(`${want} points`), `want ${want}: ${await board.textContent()}`);
+  const missed = await board.locator('.sx-miss').allTextContents();
+  assert(JSON.stringify(missed) === JSON.stringify([T[3], T[4]].map((t) => `–\u2060\u00a0${t}`)), JSON.stringify(missed));
+  assert(await board.locator('.sx-hit').count() === 3, 'the songs played that night are not the three ticked');
+  await page.close();
+
+  const again = await open(other), s = await seen(again), all = await again.evaluate(() => document.querySelector('#tonights-five').textContent);
+  assert(/^Night 2: none of your five came up this time/i.test(s.result) && /A hard night to call\. Night 3 is open for a fresh five\./.test(s.result) && /Run so far: no points yet/.test(s.result), s.result);
+  assert(/Your run so far · no points yet after 1 night/.test(all), all);
+  await tab(again, 1);
+  assert(/Your five for Night 2 · none of them came up this time/i.test(await again.locator('#tonights-five section[aria-label="Every five for the night"]').innerText()), 'the night’s board');
+  await other.close();
+});
+
+await r.check('WR16', 'A night with no points shares as a quiet night, its songs marked not played', async () => {
+  const page = await open();
+  const said = await page.evaluate(() => {
+    const v = window.__hub.view('tonights-five'), words = [], g = new Proxy({ measureText: (t) => ({ width: t.length * 6 }), fillText: (t) => words.push(t) }, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {} })), set: () => true });
+    window.HUB.fiveShare.draw(g, window.HUB.fiveShare.facts(v.mine.get(v.nights[1].date), 1, true, v.nights[1].setlist, v.prices, v.run.id));
+    return words;
+  });
+  assert(said.includes('A quiet Night 2') && said.filter((t) => t === 'NOT PLAYED').length === 5, said.join(' | '));
   await page.close();
 });
 
@@ -178,7 +201,7 @@ await r.check('WR7', 'Portland’s final board and Ardmore stay a press away, ea
   assert(JSON.stringify(await rowsOf(page)) === JSON.stringify(rows), 'Portland’s prices moved');
   await turn(page, 'sixer-2026');
   const ardmore = await seen(page);
-  assert(ardmore.tabs === 6 && /Sixer Card points/.test(ardmore.rules) && !/it earns half/.test(ardmore.rules), JSON.stringify(ardmore));
+  assert(ardmore.tabs === 6 && /Sixer Card points/.test(ardmore.rules) && !/from 2 for a likely/.test(ardmore.rules), JSON.stringify(ardmore));
   const card = await page.evaluate(() => window.HUB.sixer.prices(window.__hub.view('tonights-five').ctx).rows.map((x) => x.points).join());
   assert(card === (await rowsOf(page)).map((x) => x.points).join(), 'Ardmore’s prices are not the Sixer Card’s');
   await page.close();
