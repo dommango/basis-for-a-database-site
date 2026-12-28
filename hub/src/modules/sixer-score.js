@@ -100,7 +100,7 @@
       (a, b) => a.points === b.points && a.best === b.best);
   }
 
-  // Bragging rights, from a score: the calls that came in, a bust-out played, every pick played.
+  // Bragging rights, from a score: the calls that came in, a bust-out or a song at the top price played, every pick played.
   function badges(score, picks, prices) {
     if (!score) return [];
     const out = [];
@@ -108,7 +108,7 @@
     if (score.closer) out.push('Called the closer');
     if (score.encore) out.push('Called the encore');
     if (score.hits.some((t) => prices.byTitle.get(t)?.tier === 'bustout' || prices.byTitle.get(t)?.gap >= HUB.sixer.BUSTOUT_GAP)) out.push('Caught a bust-out');
-    else if (score.hits.some((t) => prices.byTitle.get(t)?.tier === 'long')) out.push('Hit a long shot');
+    else if (score.hits.some((t) => prices.byTitle.get(t)?.points === HUB.fiveRuns.POINTS.most)) out.push(`Hit a ${HUB.fiveRuns.POINTS.most}-point song`);
     if (picks.length && score.hits.length === picks.length) out.push(`${picks.length} for ${picks.length}`);
     return out;
   }

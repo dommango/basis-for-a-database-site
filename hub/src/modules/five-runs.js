@@ -1,7 +1,7 @@
 // The runs Tonight's Five is played on, and what a song is worth on each. The Ardmore run keeps its Sixer Card
 // prices (sixer-card-prices.js). The runs after it price a song by its chance of being played on any one night:
-// half a point over the chance, from 2 for a likely song to 20 for a long shot, so a safe five and a wild one
-// earn about the same over time.
+// half a point over the chance, from 2 for a likely song to 12 for a long shot. The cap keeps one lucky long shot
+// from outweighing several good calls.
 //
 // The chance is a logistic model of how often a song has been played lately and how long since its last play: the
 // band seldom repeats a song within a few shows and favors one a week or two gone. WEIGHTS were fitted on the 512
@@ -31,12 +31,11 @@
   const GAPS = [0, 1, 2, 4, 7, 12, 20, 35, 50, 100];   // setlists since the last play: the top of each band
   const WEIGHTS = { base: 1.7395, recent: [0.7155, 0.6306, 0.1434], life: -0.0838,
     gap: [-2.1673, -1.7042, -1.2728, -0.8022, -0.3981, -0.1657, 0, 0.2691, 0.6373, 1.2684, 0.5029] };
-  const POINTS = Object.freeze({ least: 2, most: 20 });
+  const POINTS = Object.freeze({ least: 2, most: 12 });
   const TIERS = Object.freeze([
     Object.freeze({ id: 'likely', max: 3, label: '2–3 · likely', name: 'likely songs', one: 'likely song' }),
     Object.freeze({ id: 'maybe', max: 6, label: '4–6 · maybes', name: 'maybes', one: 'maybe' }),
-    Object.freeze({ id: 'reach', max: 12, label: '7–12 · reaches', name: 'reaches', one: 'reach' }),
-    Object.freeze({ id: 'long', max: POINTS.most, label: '13–20 · long shots', name: 'long shots', one: 'long shot' }),
+    Object.freeze({ id: 'reach', max: POINTS.most, label: '7–12 · reaches', name: 'reaches', one: 'reach' }),
   ]);
 
   const pointsFor = (chance) => Math.max(POINTS.least, Math.min(POINTS.most, Math.round(0.5 / chance)));

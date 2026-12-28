@@ -10,6 +10,9 @@ How to write an entry (`hub/tests/build-changelog.test.mjs` fails any bullet ove
 - At most one example. No mechanics, thresholds or counts, beyond a single headline number.
 - The detail lives in the view itself, not here.
 
+## 2026-12-28
+- Tonight’s Five, for Portland and Colorado: no song is worth more than 12 points now, so one lucky long shot decides less.
+
 ## 2026-12-26
 - Most Call the Jam clips from 27 December to 11 January start deeper in the jam, at spots picked to keep clear of the singing.
 

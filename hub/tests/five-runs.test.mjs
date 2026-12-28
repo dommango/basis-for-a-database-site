@@ -45,8 +45,8 @@ const SPEC = Array.from({ length: N }, (_, k) => ({
 const ctxOf = (spec) => { const D = fixture(spec); return { data: D, derived: HUB.makeDerived(D) }; };
 const priced = (run, spec, prior) => F.prices(run, ctxOf(spec), prior);
 
-test('a song is worth half a point over its chance, from 2 to 20', () => {
-  assert.deepEqual([0.9, 0.25, 0.2, 0.1, 0.05, 0.026, 0.001].map(F.pointsFor), [2, 2, 3, 5, 10, 19, 20]);
+test('a song is worth half a point over its chance, from 2 to 12', () => {
+  assert.deepEqual([0.9, 0.25, 0.2, 0.1, 0.05, 0.026, 0.001].map(F.pointsFor), [2, 2, 3, 5, 10, 12, 12]);
   const list = priced(PORTLAND, SPEC);
   for (const r of list.rows) assert.equal(r.points, F.pointsFor(r.rate));
   assert.deepEqual([...new Set(list.rows.map((r) => r.title))].sort(), ['Fresh', 'Often', 'Old', 'Once']);
@@ -56,7 +56,7 @@ test('a song is worth half a point over its chance, from 2 to 20', () => {
 test('a song just played is worth more than one as common that has had a rest, and one long gone the most', () => {
   const by = (t) => priced(PORTLAND, SPEC).byTitle.get(t);
   assert.ok(by('Fresh').rate < by('Often').rate / 2, `${by('Fresh').rate} against ${by('Often').rate}`);
-  assert.deepEqual([by('Often').tier, by('Old').tier, by('Old').points], ['likely', 'long', 20]);
+  assert.deepEqual([by('Often').tier, by('Old').tier, by('Old').points], ['likely', 'reach', 12]);
 });
 
 test('Portland’s prices never move once its nights reach the archive; Colorado’s count Portland’s setlists, sent or archived alike', () => {
@@ -78,6 +78,9 @@ test('a pick played later in the run earns half, rounded up; one played that nig
   assert.deepEqual(S.fiveScore(five, lists[1], prices, S.laterThan(nights, 1)), { points: 2 + 2 + 10, hits: ['C'], opener: false, encore: false, late: ['A', 'B'] });
   assert.equal(S.fiveRunBoard([five], nights, prices, true)[0].points, 14);
   assert.equal(S.fiveRunBoard([five], nights, prices)[0].points, 2);
-  assert.deepEqual(S.badges({ hits: ['B'] }, ['B', 'A'], { byTitle: new Map([['B', { tier: 'long', gap: 20 }]]) }), ['Hit a long shot']);
-  assert.deepEqual(S.badges({ hits: ['B'] }, ['B', 'A'], { byTitle: new Map([['B', { tier: 'long', gap: 60 }]]) }), ['Caught a bust-out']);
+});
+
+test('a song at the top price earns a badge, one long gone the bust-out badge instead, and a cheaper one neither', () => {
+  const badges = (points, gap) => S.badges({ hits: ['B'] }, ['B', 'A'], { byTitle: new Map([['B', { tier: 'reach', points, gap }]]) });
+  assert.deepEqual([badges(12, 20), badges(12, 60), badges(11, 20)], [['Hit a 12-point song'], ['Caught a bust-out'], []]);
 });

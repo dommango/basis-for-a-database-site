@@ -75,8 +75,8 @@ await r.check('WR1', 'Portland leads: three nights, all open, each song with its
   assert(JSON.stringify(s.runs) === JSON.stringify([['Colorado', 'false'], ['Portland', 'true'], ['Ardmore', 'false']]), JSON.stringify(s.runs));
   assert(s.note === 'Night 1 is open for picks. Picks lock at 8:00 pm Pacific (11:00 pm Eastern) on Thursday 31 December.', s.note);
   assert(/% a night/.test(s.first), s.first);
-  assert(/from 2 for a likely one to 20 for a long shot/.test(s.rules) && /it earns half/.test(s.rules), s.rules);
-  assert(rows.every((x) => x.points === Math.max(2, Math.min(20, Math.round(0.5 / x.rate)))), 'a price is off its chance');
+  assert(/from 2 for a likely one to 12 for a long shot/.test(s.rules) && /it earns half/.test(s.rules), s.rules);
+  assert(rows.every((x) => x.points === Math.max(2, Math.min(12, Math.round(0.5 / x.rate)))), 'a price is off its chance');
   await tab(page, 2);
   const last = await seen(page);
   assert(last.open && /^Night 3 is open for picks\. .* on Saturday 2 January\.$/.test(last.note), last.note);
@@ -186,7 +186,7 @@ await r.check('WR7', 'Portland’s final board and Ardmore stay a press away, ea
 
 await r.check('WR8', 'Picks not yet saved for one night are still there after picking for another, and after a reload', async () => {
   const page = await open(), [a, c] = colorado.slice(-2).map((x) => x.title);
-  await page.evaluate(() => window.__hub.view('tonights-five').pool.showTier('long'));
+  await page.evaluate(() => window.__hub.view('tonights-five').pool.showTier('reach'));
   await tab(page, 2);
   await page.evaluate((t) => { const v = window.__hub.view('tonights-five'); v.pool.setRows(v.pool.rows.filter((x) => t.includes(x.title))); v.pool.render(); }, [a, c]);
   await pick(page, [a]);

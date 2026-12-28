@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadHub } from './derived-harness.mjs';
 
-const HUB = loadHub(['sixer-card-prices.js', 'sixer-score.js', 'tonights-five-result.js']);
+const HUB = loadHub(['sixer-card-prices.js', 'five-runs.js', 'sixer-score.js', 'tonights-five-result.js']);
 const S = HUB.sixerScore;
 const { CALL_POINTS } = HUB.sixer;
 

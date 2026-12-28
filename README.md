@@ -1034,7 +1034,7 @@ Portland and Colorado (`RUNS` in `server/game/run.js`, held to `hub/src/modules/
 `hub/tests/five-runs.test.mjs`) play by newer rules:
 
 - Every night is open from the start of its run and locks at the show time its venue lists.
-- A song is worth half a point over its chance of being played on any one night, from 2 to 20. The chance
+- A song is worth half a point over its chance of being played on any one night, from 2 to 12. The chance
   comes from how often it has been played lately and how long since its last play; `five-runs.js` holds the
   fitted weights and how they were tried.
 - A pick played on a later night of the run instead earns half its points, rounded up.
