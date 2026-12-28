@@ -22,7 +22,6 @@ const rank = (set) => (RANKS.includes(set?.label) ? RANKS.indexOf(set.label) : R
 
 // Why a lookup came back empty: the source lists no show that night, lists it with no setlist yet,
 // refused the key, could not be reached in time, or answered with something unreadable.
-export const MISSES = Object.freeze(['not-listed', 'not-posted', 'refused', 'unreachable', 'unreadable']);
 
 class Miss extends Error {
   constructor(reason, detail = '') {

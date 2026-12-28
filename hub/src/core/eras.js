@@ -121,9 +121,6 @@
     return HUB.el(tag, { class: 'lineup ' + cls }, [HUB.lineupLine(date, show) + (l.note ? ` — ${l.note}` : '') + (source ? ' ' : ''), source]);
   };
 
-  // The years an era covers, as the label a reader sees: "1995–2005".
-  HUB.eraYears = (e) => (e.first.slice(0, 4) === e.last.slice(0, 4) ? e.first.slice(0, 4) : `${e.first.slice(0, 4)}–${e.last.slice(0, 4)}`);
-
   // The dates an era or stretch covers: "2005-09-13 to 2005-11-19".
   HUB.eraDates = (e) => `${e.first} to ${e.last}`;
 

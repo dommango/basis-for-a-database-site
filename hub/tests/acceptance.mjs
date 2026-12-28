@@ -105,11 +105,6 @@ async function open(path = '/', opts = {}) {
   r.setPage(page);
   return { ctx, page, log };
 }
-async function scrollThrough(page, pause = 120) {
-  const h = await page.evaluate(() => document.documentElement.scrollHeight);
-  const vh = await page.evaluate(() => innerHeight);
-  for (let y = 0; y <= h; y += Math.round(vh * 0.6)) { await page.evaluate((yy) => scrollTo(0, yy), y); await sleep(pause); }
-}
 const hub = (page, expr) => page.evaluate(expr);
 // Open a view the way a tile does, and wait until it is the one on screen.
 async function go(page, id) {
