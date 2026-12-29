@@ -19,7 +19,7 @@
     p.matching = () => {
       const q = p.query.trim().toLowerCase();
       const out = p.rows.filter((r) => (p.tier === 'all' || r.tier === p.tier) && (!q || r.title.toLowerCase().includes(q)));
-      return p.tier === 'bustout' || p.tier === 'long' ? [...out].sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title)) : out;
+      return p.tier === 'bustout' ? [...out].sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title)) : out;
     };
 
     p.render = () => {
